@@ -1,26 +1,28 @@
 /* ==========================================================================
-   DinoDex — RPG Clássico 2D Top-Down em Pixel Art (JavaScript Puro)
+   DinoDex — RPG Clássico 2D Top-Down em Pixel Art Estilo GBA (JavaScript Puro)
    Arquitetura em módulos internos:
-   1. Constantes, Tipos Elementais, Itens e Golpes
-   2. Catálogo das 12 Espécies × 29 Estágios de Crescimento (Filhote -> Jovem -> Adulto/Alfa)
-   3. Gerador de Sprites Pixel Art (24x24 frente/costas/ícone) + Tileset 16x16
+   1. Constantes, Tipos Elementais, Itens, Variantes Cromáticas e Golpes
+   2. Catálogo das 13 Espécies × 31 Estágios (Filhote -> Jovem -> Adulto/Alfa)
+   3. Gerador de Sprites Pixel Art 32x32 (3 tons + contorno) e Tileset 24x24
    4. Áudio 8-bit Sintetizado (Web Audio API)
-   5. Mapas das 4 Áreas Interconectadas e NPCs
+   5. Mapas das 4 Áreas Interconectadas, História em 3 Atos e Fósseis
    6. Estado Global, Save Automático (dinodex_save_v1) e Export/Import JSON
-   7. Motor de Batalha por Turnos, Captura com Âmbar e Evolução
-   8. Renderização no Canvas, UI/Modais e Controles (Teclado + Touch Mobile)
+   7. Motor de Exploração, Batalha por Turnos, Captura e Evolução
+   8. Renderização GBA no Canvas (480x360), UI/Modais e Controles
    ========================================================================== */
 
 (() => {
   'use strict';
 
   const SAVE_KEY = 'dinodex_save_v1';
-  const TILE_SIZE = 16;
-  const CANVAS_W = 320;
-  const CANVAS_H = 240;
+  const TILE_SIZE = 24;
+  const CANVAS_W = 480;
+  const CANVAS_H = 360;
+  const CHROMATIC_RATE = 1 / 32; // ~3,1% de chance de variante Albina ou Melânica
+  const FOSSIL_COST = 3;
 
   /* ========================================================================
-     1. TIPOS ELEMENTAIS, ITENS E GOLPES
+     1. TIPOS ELEMENTAIS, VARIANTES CROMÁTICAS, ITENS E GOLPES
      ======================================================================== */
 
   const TYPES = {
@@ -30,7 +32,6 @@
     rocha:  { label: 'Rocha',  color: '#8C7A6B' }
   };
 
-  // Matriz de eficácia elemental
   const TYPE_CHART = {
     fogo:   { planta: 1.5, agua: 0.65, rocha: 0.65 },
     planta: { agua: 1.5, rocha: 1.5, fogo: 0.65 },
@@ -41,6 +42,33 @@
   function getTypeMultiplier(atkType, defType) {
     return (TYPE_CHART[atkType] && TYPE_CHART[atkType][defType]) || 1;
   }
+
+  const VARIANT_META = {
+    albino: {
+      label: 'Albino',
+      badgeClass: 'variant-albino',
+      palette: {
+        main: '#F2EAD9',
+        light: '#FFFFFF',
+        dark: '#C4B79C',
+        accent: '#F6C244',
+        belly: '#FFFDF5',
+        eye: '#D93B3B'
+      }
+    },
+    melanico: {
+      label: 'Melânico',
+      badgeClass: 'variant-melanico',
+      palette: {
+        main: '#313642',
+        light: '#5B6375',
+        dark: '#161820',
+        accent: '#F6A832',
+        belly: '#474E5E',
+        eye: '#FFE066'
+      }
+    }
+  };
 
   const ITEMS = {
     amber: {
@@ -59,55 +87,51 @@
       kind: 'capture',
       power: 1.75,
       price: 110,
-      desc: 'Âmbar refinado com alta taxa de captura para Jovens, Adultos e Alfas.'
+      desc: 'Âmbar refinado com alta taxa de captura para Jovens, Adultos, Alfas e variantes ✦.'
     },
     potion: {
       id: 'potion',
       name: 'Poção de Cura',
       short: 'Poção',
       kind: 'heal',
-      power: 28,
+      power: 30,
       price: 30,
-      desc: 'Recupera até 28 de HP de um dinossauro.'
+      desc: 'Recupera até 30 de HP de um dinossauro.'
     },
     superPotion: {
       id: 'superPotion',
       name: 'Super Poção',
       short: 'Super Poção',
       kind: 'heal',
-      power: 70,
+      power: 75,
       price: 70,
-      desc: 'Recupera até 70 de HP de um dinossauro ferido.'
+      desc: 'Recupera até 75 de HP de um dinossauro ferido.'
     }
   };
 
   const MOVES = {
-    // Planta
-    investida:     { id: 'investida',     name: 'Investida',          type: 'rocha',  power: 35, acc: 98, pp: 25 },
-    chicote:       { id: 'chicote',       name: 'Chicote Samambaia',  type: 'planta', power: 42, acc: 95, pp: 20 },
-    folhaNavalha:  { id: 'folhaNavalha',  name: 'Folha Navalha',      type: 'planta', power: 58, acc: 92, pp: 15 },
-    chifrada:      { id: 'chifrada',      name: 'Chifrada Selvagem',  type: 'planta', power: 76, acc: 90, pp: 10 },
-    tempJurassica: { id: 'tempJurassica', name: 'Tempestade Verde',   type: 'planta', power: 92, acc: 86, pp: 8 },
-    // Fogo
-    arranhao:      { id: 'arranhao',      name: 'Arranhão Ágil',      type: 'fogo',   power: 38, acc: 98, pp: 25 },
-    brasa:         { id: 'brasa',         name: 'Brasa Vulcânica',    type: 'fogo',   power: 46, acc: 95, pp: 20 },
-    garraFogo:     { id: 'garraFogo',     name: 'Garra Flamejante',   type: 'fogo',   power: 64, acc: 92, pp: 14 },
-    mergulhoIgneo: { id: 'mergulhoIgneo', name: 'Mergulho Ígneo',     type: 'fogo',   power: 78, acc: 88, pp: 10 },
-    furiaMagma:    { id: 'furiaMagma',    name: 'Fúria Magmática',    type: 'fogo',   power: 96, acc: 85, pp: 8 },
-    // Água
-    jatoAgua:      { id: 'jatoAgua',      name: 'Jato d\'Água',       type: 'agua',   power: 42, acc: 96, pp: 22 },
-    mordidaMar:    { id: 'mordidaMar',    name: 'Mordida Marinha',    type: 'agua',   power: 56, acc: 94, pp: 16 },
-    ondaCretacea:  { id: 'ondaCretacea',  name: 'Onda Cretácea',      type: 'agua',   power: 74, acc: 90, pp: 12 },
-    turbilhao:     { id: 'turbilhao',     name: 'Turbilhão Abissal',  type: 'agua',   power: 92, acc: 86, pp: 8 },
-    // Rocha
-    cabecada:      { id: 'cabecada',      name: 'Cabeçada Fóssil',    type: 'rocha',  power: 44, acc: 96, pp: 20 },
-    lancaPedra:    { id: 'lancaPedra',    name: 'Lança-Pedras',       type: 'rocha',  power: 58, acc: 92, pp: 15 },
-    caudaFerro:    { id: 'caudaFerro',    name: 'Cauda Blindada',     type: 'rocha',  power: 75, acc: 90, pp: 10 },
-    impactoSismo:  { id: 'impactoSismo',  name: 'Impacto Sísmico',    type: 'rocha',  power: 94, acc: 86, pp: 8 }
+    investida:     { id: 'investida',     name: 'Investida',         type: 'rocha',  power: 35, acc: 98, pp: 25 },
+    chicote:       { id: 'chicote',       name: 'Chicote Samambaia', type: 'planta', power: 42, acc: 95, pp: 20 },
+    folhaNavalha:  { id: 'folhaNavalha',  name: 'Folha Navalha',     type: 'planta', power: 58, acc: 92, pp: 15 },
+    chifrada:      { id: 'chifrada',      name: 'Chifrada Selvagem', type: 'planta', power: 76, acc: 90, pp: 10 },
+    tempJurassica: { id: 'tempJurassica', name: 'Tempestade Verde',  type: 'planta', power: 92, acc: 86, pp: 8 },
+    arranhao:      { id: 'arranhao',      name: 'Arranhão Ágil',     type: 'fogo',   power: 38, acc: 98, pp: 25 },
+    brasa:         { id: 'brasa',         name: 'Brasa Vulcânica',   type: 'fogo',   power: 46, acc: 95, pp: 20 },
+    garraFogo:     { id: 'garraFogo',     name: 'Garra Flamejante',  type: 'fogo',   power: 64, acc: 92, pp: 14 },
+    mergulhoIgneo: { id: 'mergulhoIgneo', name: 'Mergulho Ígneo',    type: 'fogo',   power: 80, acc: 88, pp: 10 },
+    furiaMagma:    { id: 'furiaMagma',    name: 'Fúria Magmática',   type: 'fogo',   power: 96, acc: 85, pp: 8 },
+    jatoAgua:      { id: 'jatoAgua',      name: 'Jato d\'Água',      type: 'agua',   power: 42, acc: 96, pp: 22 },
+    mordidaMar:    { id: 'mordidaMar',    name: 'Mordida Marinha',   type: 'agua',   power: 56, acc: 94, pp: 16 },
+    ondaCretacea:  { id: 'ondaCretacea',  name: 'Onda Cretácea',     type: 'agua',   power: 74, acc: 90, pp: 12 },
+    turbilhao:     { id: 'turbilhao',     name: 'Turbilhão Abissal', type: 'agua',   power: 92, acc: 86, pp: 8 },
+    cabecada:      { id: 'cabecada',      name: 'Cabeçada Fóssil',   type: 'rocha',  power: 44, acc: 96, pp: 20 },
+    lancaPedra:    { id: 'lancaPedra',    name: 'Lança-Pedras',      type: 'rocha',  power: 58, acc: 92, pp: 15 },
+    caudaFerro:    { id: 'caudaFerro',    name: 'Cauda Blindada',    type: 'rocha',  power: 75, acc: 90, pp: 10 },
+    impactoSismo:  { id: 'impactoSismo',  name: 'Impacto Sísmico',   type: 'rocha',  power: 94, acc: 86, pp: 8 }
   };
 
   /* ========================================================================
-     2. CATÁLOGO DAS 12 ESPÉCIES × 29 ESTÁGIOS DE CRESCIMENTO NATURAL
+     2. CATÁLOGO DAS 13 ESPÉCIES × 31 ESTÁGIOS DE CRESCIMENTO NATURAL
      ======================================================================== */
 
   const SPECIES_LIST = [
@@ -120,8 +144,8 @@
       evolveTo: 2, evolveLevel: 8,
       learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'chicote' }, { lv: 6, move: 'folhaNavalha' }],
       habitat: 'Acampamento / Vale da Samambaia',
-      desc: 'Filhote curioso com pequenos brotos de chifres e gola macia.',
-      palette: { main: '#4FA663', dark: '#2E6E3E', light: '#8AD48E', accent: '#E8D595', belly: '#D8E8B8' }
+      desc: 'Filhote curioso com pequenos brotos de chifres e gola flexível.',
+      palette: { main: '#4FA663', dark: '#2A6338', light: '#8AD992', accent: '#E8D595', belly: '#D8E8B8' }
     },
     {
       id: 2, speciesKey: 'triceratops', speciesName: 'Triceratops',
@@ -132,7 +156,7 @@
       learnset: [{ lv: 1, move: 'chicote' }, { lv: 1, move: 'folhaNavalha' }, { lv: 10, move: 'chifrada' }],
       habitat: 'Planalto das Cristas',
       desc: 'Já possui gola firme com pontas ósseas e chifres frontais definidos.',
-      palette: { main: '#3C8C52', dark: '#205430', light: '#74C27D', accent: '#F0D075', belly: '#C7DCAA' }
+      palette: { main: '#3C8C52', dark: '#1D4D2B', light: '#74C77E', accent: '#F0D075', belly: '#C7DCAA' }
     },
     {
       id: 3, speciesKey: 'triceratops', speciesName: 'Triceratops',
@@ -143,7 +167,7 @@
       learnset: [{ lv: 1, move: 'folhaNavalha' }, { lv: 1, move: 'chifrada' }, { lv: 14, move: 'tempJurassica' }, { lv: 16, move: 'impactoSismo' }],
       habitat: 'Desfiladeiro Vulcânico',
       desc: 'Líder de manada com três chifres enormes, gola blindada e marcas de batalha.',
-      palette: { main: '#296E42', dark: '#153F25', light: '#57A86C', accent: '#F6C244', belly: '#B8CFA0' }
+      palette: { main: '#296E42', dark: '#143B22', light: '#5CB373', accent: '#F6C244', belly: '#B8CFA0' }
     },
 
     // 2. Velociraptor (Inicial de Fogo)
@@ -156,7 +180,7 @@
       learnset: [{ lv: 1, move: 'arranhao' }, { lv: 1, move: 'brasa' }, { lv: 6, move: 'garraFogo' }],
       habitat: 'Acampamento / Vale da Samambaia',
       desc: 'Ágil e inquieto, aquece a plumagem alaranjada antes de dar saltos curtos.',
-      palette: { main: '#E0683C', dark: '#9B3618', light: '#F59A5D', accent: '#F6CE62', belly: '#F4DFB4' }
+      palette: { main: '#E0683C', dark: '#963214', light: '#F79F63', accent: '#F6CE62', belly: '#F4DFB4' }
     },
     {
       id: 5, speciesKey: 'velociraptor', speciesName: 'Velociraptor',
@@ -167,7 +191,7 @@
       learnset: [{ lv: 1, move: 'brasa' }, { lv: 1, move: 'garraFogo' }, { lv: 10, move: 'mergulhoIgneo' }],
       habitat: 'Planalto das Cristas',
       desc: 'Caçador veloz de listras dorsais escuras e garras em foice aquecidas.',
-      palette: { main: '#D44D2B', dark: '#872410', light: '#F08048', accent: '#F8D458', belly: '#ECD2A4' }
+      palette: { main: '#D44D2B', dark: '#80200D', light: '#F5854E', accent: '#F8D458', belly: '#ECD2A4' }
     },
     {
       id: 6, speciesKey: 'velociraptor', speciesName: 'Velociraptor',
@@ -178,7 +202,7 @@
       learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 14, move: 'furiaMagma' }, { lv: 16, move: 'caudaFerro' }],
       habitat: 'Desfiladeiro Vulcânico',
       desc: 'Predador no auge com penacho flamejante, garras longas e cicatriz no focinho.',
-      palette: { main: '#B8331B', dark: '#6E160A', light: '#E66335', accent: '#FFD24C', belly: '#E5C48F' }
+      palette: { main: '#B8331B', dark: '#691408', light: '#EB683A', accent: '#FFD24C', belly: '#E5C48F' }
     },
 
     // 3. Plesiossauro (Inicial de Água)
@@ -191,7 +215,7 @@
       learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'jatoAgua' }, { lv: 6, move: 'mordidaMar' }],
       habitat: 'Acampamento / Vale da Samambaia',
       desc: 'Filhote dócil de pescoço flexível que desliza por riachos cristalinos.',
-      palette: { main: '#4698BE', dark: '#225E7D', light: '#82CCE8', accent: '#E8F4FA', belly: '#CBEAF4' }
+      palette: { main: '#4698BE', dark: '#1F5878', light: '#87D2ED', accent: '#E8F4FA', belly: '#CBEAF4' }
     },
     {
       id: 8, speciesKey: 'plesiossauro', speciesName: 'Plesiossauro',
@@ -202,7 +226,7 @@
       learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 10, move: 'ondaCretacea' }],
       habitat: 'Planalto das Cristas',
       desc: 'Suas quatro nadadeiras já vencem correntezas fortes com facilidade.',
-      palette: { main: '#2F7FA6', dark: '#184A66', light: '#65B8DC', accent: '#D6F0FF', belly: '#BBE0F0' }
+      palette: { main: '#2F7FA6', dark: '#164561', light: '#6BC0E3', accent: '#D6F0FF', belly: '#BBE0F0' }
     },
     {
       id: 9, speciesKey: 'plesiossauro', speciesName: 'Plesiossauro',
@@ -213,7 +237,7 @@
       learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 14, move: 'turbilhao' }, { lv: 16, move: 'caudaFerro' }],
       habitat: 'Desfiladeiro Vulcânico',
       desc: 'Majestoso guardião aquático com barbatanas estriadas e crista marinha.',
-      palette: { main: '#1E638A', dark: '#10374F', light: '#4DA3CC', accent: '#F2DC83', belly: '#A8D4E8' }
+      palette: { main: '#1E638A', dark: '#0E334A', light: '#54AAD4', accent: '#F2DC83', belly: '#A8D4E8' }
     },
 
     // 4. Estegossauro (Rocha)
@@ -226,7 +250,7 @@
       learnset: [{ lv: 1, move: 'cabecada' }, { lv: 1, move: 'lancaPedra' }, { lv: 8, move: 'caudaFerro' }],
       habitat: 'Vale da Samambaia',
       desc: 'Pequenas placas triangulares despontam no dorso para regular o calor.',
-      palette: { main: '#9C8A6E', dark: '#5E503B', light: '#C8B89A', accent: '#D97B48', belly: '#E2D6BE' }
+      palette: { main: '#9C8A6E', dark: '#594A35', light: '#CFC0A3', accent: '#D97B48', belly: '#E2D6BE' }
     },
     {
       id: 11, speciesKey: 'estegossauro', speciesName: 'Estegossauro',
@@ -237,7 +261,7 @@
       learnset: [{ lv: 1, move: 'lancaPedra' }, { lv: 1, move: 'caudaFerro' }, { lv: 12, move: 'impactoSismo' }],
       habitat: 'Planalto / Desfiladeiro',
       desc: 'Placas dorsais imponentes e quatro espinhos afiados na ponta da cauda.',
-      palette: { main: '#7E6D53', dark: '#463A29', light: '#B09E82', accent: '#E69238', belly: '#CFC1A5' }
+      palette: { main: '#7E6D53', dark: '#423625', light: '#B5A386', accent: '#E69238', belly: '#CFC1A5' }
     },
 
     // 5. Anquilossauro (Rocha)
@@ -250,7 +274,7 @@
       learnset: [{ lv: 1, move: 'cabecada' }, { lv: 1, move: 'lancaPedra' }, { lv: 9, move: 'caudaFerro' }],
       habitat: 'Vale da Samambaia / Planalto',
       desc: 'Carapaça ainda arredondada, mas já consegue rebater pequenas pedras.',
-      palette: { main: '#8A7B70', dark: '#4E433C', light: '#B8AAA0', accent: '#E0B85A', belly: '#D8CFC5' }
+      palette: { main: '#8A7B70', dark: '#4A3F38', light: '#BFB1A6', accent: '#E0B85A', belly: '#D8CFC5' }
     },
     {
       id: 13, speciesKey: 'anquilossauro', speciesName: 'Anquilossauro',
@@ -261,7 +285,7 @@
       learnset: [{ lv: 1, move: 'lancaPedra' }, { lv: 1, move: 'caudaFerro' }, { lv: 13, move: 'impactoSismo' }],
       habitat: 'Desfiladeiro Vulcânico',
       desc: 'Fortaleza viva com armadura espinhosa completa e clava caudal destruidora.',
-      palette: { main: '#695C54', dark: '#38302B', light: '#998A80', accent: '#F0BC42', belly: '#C2B8AE' }
+      palette: { main: '#695C54', dark: '#332B26', light: '#9E8E84', accent: '#F0BC42', belly: '#C2B8AE' }
     },
 
     // 6. Pteranodon (Fogo)
@@ -274,7 +298,7 @@
       learnset: [{ lv: 1, move: 'arranhao' }, { lv: 1, move: 'brasa' }, { lv: 8, move: 'garraFogo' }],
       habitat: 'Vale da Samambaia / Planalto',
       desc: 'Plana baixo entre as samambaias treinando mergulhos rápidos.',
-      palette: { main: '#D97C3E', dark: '#8E431A', light: '#F4AE6A', accent: '#F6D86B', belly: '#F2DFC0' }
+      palette: { main: '#D97C3E', dark: '#8A3F16', light: '#F7B470', accent: '#F6D86B', belly: '#F2DFC0' }
     },
     {
       id: 15, speciesKey: 'pteranodon', speciesName: 'Pteranodon',
@@ -285,7 +309,7 @@
       learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 13, move: 'furiaMagma' }],
       habitat: 'Desfiladeiro Vulcânico',
       desc: 'Domina correntes térmicas vulcânicas com enorme envergadura e crista afiada.',
-      palette: { main: '#C44D24', dark: '#73240C', light: '#ED8247', accent: '#FFE066', belly: '#EAC99E' }
+      palette: { main: '#C44D24', dark: '#6E210A', light: '#F2884D', accent: '#FFE066', belly: '#EAC99E' }
     },
 
     // 7. Braquiossauro (Planta)
@@ -298,7 +322,7 @@
       learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'chicote' }, { lv: 8, move: 'folhaNavalha' }],
       habitat: 'Vale da Samambaia / Planalto',
       desc: 'Filhote gentil que se alimenta dos brotos mais altos do vale.',
-      palette: { main: '#65A86E', dark: '#386E41', light: '#99D49E', accent: '#DCE88E', belly: '#E2EED0' }
+      palette: { main: '#65A86E', dark: '#34693D', light: '#9ED9A3', accent: '#DCE88E', belly: '#E2EED0' }
     },
     {
       id: 17, speciesKey: 'braquiossauro', speciesName: 'Braquiossauro',
@@ -309,20 +333,20 @@
       learnset: [{ lv: 1, move: 'folhaNavalha' }, { lv: 1, move: 'chifrada' }, { lv: 13, move: 'tempJurassica' }, { lv: 15, move: 'impactoSismo' }],
       habitat: 'Desfiladeiro Vulcânico',
       desc: 'Colosso pacífico cujo pisão faz tremer todo o vale pré-histórico.',
-      palette: { main: '#428A52', dark: '#21522C', light: '#78BF83', accent: '#E8D86A', belly: '#CFE0B8' }
+      palette: { main: '#428A52', dark: '#1E4C28', light: '#7EC489', accent: '#E8D86A', belly: '#CFE0B8' }
     },
 
-    // 8. Espinossauro (Água — 3 estágios)
+    // 8. Espinossauro (Água — 3 estágios / também revivível no Laboratório)
     {
       id: 18, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
       name: 'Espinossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
-      type: 'agua',
+      type: 'agua', fossil: true,
       base: { hp: 48, atk: 52, def: 42, spd: 46 }, catchRate: 0.65,
       evolveTo: 19, evolveLevel: 9,
       learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 7, move: 'ondaCretacea' }],
-      habitat: 'Vale da Samambaia (Raro)',
+      habitat: 'Laboratório de Fósseis / Vale (Raro)',
       desc: 'Pequena vela dorsal colorida que corta a superfície dos rios.',
-      palette: { main: '#3E8F9C', dark: '#1E5460', light: '#74C4CE', accent: '#E89B48', belly: '#C9E6E8' }
+      palette: { main: '#3E8F9C', dark: '#1B4E59', light: '#79CAD4', accent: '#E89B48', belly: '#C9E6E8' }
     },
     {
       id: 19, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
@@ -333,7 +357,7 @@
       learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 12, move: 'turbilhao' }],
       habitat: 'Planalto das Cristas',
       desc: 'Focinho alongado e vela serrilhada temidos por predadores fluviais.',
-      palette: { main: '#2B7787', dark: '#154450', light: '#5AB0BF', accent: '#F08832', belly: '#B8DCE0' }
+      palette: { main: '#2B7787', dark: '#133F4A', light: '#5FB5C4', accent: '#F08832', belly: '#B8DCE0' }
     },
     {
       id: 20, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
@@ -344,20 +368,20 @@
       learnset: [{ lv: 1, move: 'ondaCretacea' }, { lv: 1, move: 'turbilhao' }, { lv: 15, move: 'caudaFerro' }, { lv: 17, move: 'impactoSismo' }],
       habitat: 'Desfiladeiro Vulcânico',
       desc: 'Soberano anfíbio com vela colossal azul-dourada e mandíbula esmagadora.',
-      palette: { main: '#1C5B6E', dark: '#0D3340', light: '#4492A8', accent: '#F6B838', belly: '#A4CFD6' }
+      palette: { main: '#1C5B6E', dark: '#0B2E3B', light: '#4B99B0', accent: '#F6B838', belly: '#A4CFD6' }
     },
 
-    // 9. T-Rex (Fogo — 3 estágios)
+    // 9. T-Rex (Fogo — 3 estágios / também revivível no Laboratório)
     {
       id: 21, speciesKey: 'trex', speciesName: 'T-Rex',
       name: 'T-Rex Filhote', stage: 'filhote', stageLabel: 'Filhote',
-      type: 'fogo',
+      type: 'fogo', fossil: true,
       base: { hp: 50, atk: 56, def: 44, spd: 44 }, catchRate: 0.62,
       evolveTo: 22, evolveLevel: 9,
       learnset: [{ lv: 1, move: 'arranhao' }, { lv: 1, move: 'brasa' }, { lv: 7, move: 'garraFogo' }],
-      habitat: 'Planalto das Cristas (Raro)',
+      habitat: 'Laboratório de Fósseis / Planalto (Raro)',
       desc: 'Cabeça grande e rugido estridente, sempre pronto para desafiar rivais.',
-      palette: { main: '#C9543B', dark: '#7D2818', light: '#EB886B', accent: '#F5C452', belly: '#F0D9B5' }
+      palette: { main: '#C9543B', dark: '#782414', light: '#F08D70', accent: '#F5C452', belly: '#F0D9B5' }
     },
     {
       id: 22, speciesKey: 'trex', speciesName: 'T-Rex',
@@ -368,7 +392,7 @@
       learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 12, move: 'caudaFerro' }],
       habitat: 'Planalto das Cristas',
       desc: 'Ágil, musculoso e marcado por listras de caça ao longo do dorso.',
-      palette: { main: '#B03A24', dark: '#661A0D', light: '#DE6B4F', accent: '#F8BA38', belly: '#E6CAA0' }
+      palette: { main: '#B03A24', dark: '#61170B', light: '#E37154', accent: '#F8BA38', belly: '#E6CAA0' }
     },
     {
       id: 23, speciesKey: 'trex', speciesName: 'T-Rex',
@@ -378,8 +402,8 @@
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'mergulhoIgneo' }, { lv: 1, move: 'furiaMagma' }, { lv: 15, move: 'impactoSismo' }, { lv: 17, move: 'garraFogo' }],
       habitat: 'Desfiladeiro Vulcânico',
-      desc: 'Rei supremo do desfiladeiro com crista óssea, dentes expostos e cicatriz antiga.',
-      palette: { main: '#8F2316', dark: '#4A0E08', light: '#C74934', accent: '#FFD048', belly: '#D9B686' }
+      desc: 'Rei supremo da cratera com crista óssea, dentes expostos e cicatriz antiga.',
+      palette: { main: '#8F2316', dark: '#450C06', light: '#CC4E39', accent: '#FFD048', belly: '#D9B686' }
     },
 
     // 10. Compsognato (Planta)
@@ -392,7 +416,7 @@
       learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'chicote' }, { lv: 7, move: 'folhaNavalha' }],
       habitat: 'Vale da Samambaia',
       desc: 'Pequenino e veloz, se camufla entre as folhas do Vale da Samambaia.',
-      palette: { main: '#72B854', dark: '#3E752A', light: '#A8E28A', accent: '#F2E072', belly: '#E6F2C4' }
+      palette: { main: '#72B854', dark: '#3A7026', light: '#ADE890', accent: '#F2E072', belly: '#E6F2C4' }
     },
     {
       id: 25, speciesKey: 'compsognato', speciesName: 'Compsognato',
@@ -403,7 +427,7 @@
       learnset: [{ lv: 1, move: 'folhaNavalha' }, { lv: 1, move: 'chifrada' }, { lv: 12, move: 'tempJurassica' }],
       habitat: 'Planalto / Desfiladeiro',
       desc: 'Líder de bando com crista folhosa vibrante e ataques relâmpago.',
-      palette: { main: '#4B9639', dark: '#26591C', light: '#82CC6C', accent: '#F6CC46', belly: '#D4E8AE' }
+      palette: { main: '#4B9639', dark: '#23541A', light: '#87D171', accent: '#F6CC46', belly: '#D4E8AE' }
     },
 
     // 11. Paquicefalossauro (Rocha)
@@ -416,7 +440,7 @@
       learnset: [{ lv: 1, move: 'cabecada' }, { lv: 1, move: 'lancaPedra' }, { lv: 8, move: 'caudaFerro' }],
       habitat: 'Vale / Planalto das Cristas',
       desc: 'Treina cabeçadas contra troncos para endurecer o topo do crânio.',
-      palette: { main: '#A68868', dark: '#664E38', light: '#D1B493', accent: '#E8C476', belly: '#EADBC8' }
+      palette: { main: '#A68868', dark: '#614A34', light: '#D6B998', accent: '#E8C476', belly: '#EADBC8' }
     },
     {
       id: 27, speciesKey: 'paquicefalossauro', speciesName: 'Paquicefalossauro',
@@ -427,7 +451,7 @@
       learnset: [{ lv: 1, move: 'lancaPedra' }, { lv: 1, move: 'caudaFerro' }, { lv: 13, move: 'impactoSismo' }],
       habitat: 'Desfiladeiro Vulcânico',
       desc: 'Cúpula craniana maciça rodeada por coroa de pontas capaz de partir basalto.',
-      palette: { main: '#826449', dark: '#4B3624', light: '#B39372', accent: '#F6BA42', belly: '#DAC6B0' }
+      palette: { main: '#826449', dark: '#453120', light: '#B89877', accent: '#F6BA42', belly: '#DAC6B0' }
     },
 
     // 12. Ictiossauro (Água)
@@ -440,7 +464,7 @@
       learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 8, move: 'ondaCretacea' }],
       habitat: 'Vale da Samambaia',
       desc: 'Nadador hidrodinâmico de olhos grandes que salta sobre as águas.',
-      palette: { main: '#4A89C4', dark: '#23517D', light: '#86BEED', accent: '#D8F2FF', belly: '#DCF0FA' }
+      palette: { main: '#4A89C4', dark: '#204C78', light: '#8AC3F2', accent: '#D8F2FF', belly: '#DCF0FA' }
     },
     {
       id: 29, speciesKey: 'ictiossauro', speciesName: 'Ictiossauro',
@@ -451,15 +475,45 @@
       learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 12, move: 'turbilhao' }],
       habitat: 'Planalto / Desfiladeiro',
       desc: 'Cortador de ondas com barbatana dorsal alta e velocidade impressionante.',
-      palette: { main: '#2B68A4', dark: '#143963', light: '#62A0DB', accent: '#F2E07A', belly: '#C4E2F5' }
+      palette: { main: '#2B68A4', dark: '#12355E', light: '#67A5E0', accent: '#F2E07A', belly: '#C4E2F5' }
+    },
+
+    // 13. Quetzalcoatlus Ancestral (Fogo — Exclusivo do Laboratório de Fósseis!)
+    {
+      id: 30, speciesKey: 'quetzalcoatlus', speciesName: 'Quetzalcoatlus',
+      name: 'Quetzalcoatlus Filhote', stage: 'filhote', stageLabel: 'Filhote',
+      type: 'fogo', fossil: true,
+      base: { hp: 54, atk: 58, def: 46, spd: 64 }, catchRate: 0.45,
+      evolveTo: 31, evolveLevel: 13,
+      learnset: [{ lv: 1, move: 'brasa' }, { lv: 1, move: 'garraFogo' }, { lv: 9, move: 'mergulhoIgneo' }],
+      habitat: 'Laboratório da Dra. Helena (Fóssil)',
+      desc: 'Lendário réptil alado revivido de âmbar ancestral; exibe crista real dourada.',
+      palette: { main: '#B84C72', dark: '#6E223D', light: '#E683A4', accent: '#FFD24C', belly: '#F5DFC6' }
+    },
+    {
+      id: 31, speciesKey: 'quetzalcoatlus', speciesName: 'Quetzalcoatlus',
+      name: 'Quetzalcoatlus Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      type: 'fogo',
+      base: { hp: 96, atk: 108, def: 82, spd: 116 }, catchRate: 0.20,
+      evolveTo: null, evolveLevel: null,
+      learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 13, move: 'furiaMagma' }, { lv: 16, move: 'impactoSismo' }],
+      habitat: 'Evolução de Fóssil Ancestral',
+      desc: 'Soberano absoluto dos céus da Ilha Pangeia com envergadura colossal e brilho solar.',
+      palette: { main: '#962E55', dark: '#4F122A', light: '#D15C85', accent: '#FFE066', belly: '#EDD2B0' }
     }
   ];
 
   const SPECIES_MAP = Object.fromEntries(SPECIES_LIST.map((s) => [s.id, s]));
+  const TOTAL_SPECIES_COUNT = new Set(SPECIES_LIST.map((s) => s.speciesKey)).size; // 13 espécies
   const STARTER_IDS = [1, 4, 7];
+  const LAB_RECIPES = [
+    { speciesId: 30, tag: 'Exclusivo de Fóssil', note: 'Lendário alado ancestral que evolui para Quetzalcoatlus Alfa (Nv. 13).' },
+    { speciesId: 18, tag: 'Raro dos Rios', note: 'Predador anfíbio de 3 estágios que cresce até Espinossauro Alfa (Nv. 15).' },
+    { speciesId: 21, tag: 'Predador Ápice', note: 'Rei pré-histórico de 3 estágios que cresce até T-Rex Alfa (Nv. 15).' }
+  ];
 
   /* ========================================================================
-     3. GERADOR DE SPRITES PIXEL ART (24×24 DINOSSAUROS + 16×16 TILES/NPCS)
+     3. GERADOR DE SPRITES PIXEL ART 32×32 (3 TONS + CONTORNO) E TILES 24×24
      ======================================================================== */
 
   const spriteCache = new Map();
@@ -472,7 +526,6 @@
     return c;
   }
 
-  // Adiciona contorno pixelado 1px ao redor dos pixels opacos
   function addPixelOutline(ctx, w, h, color = '#121618') {
     const img = ctx.getImageData(0, 0, w, h);
     const data = img.data;
@@ -496,7 +549,6 @@
     }
   }
 
-  // Utilitários de desenho pixel art sobre grade 24x24
   function createPixelPainter(ctx) {
     const px = (x, y, color) => {
       ctx.fillStyle = color;
@@ -516,86 +568,106 @@
         for (let x = x0; x <= x1; x++) {
           const dx = (x - cx) / (rx || 1);
           const dy = (y - cy) / (ry || 1);
-          if (dx * dx + dy * dy <= 1.02) {
-            ctx.fillRect(x, y, 1, 1);
-          }
+          if (dx * dx + dy * dy <= 1.02) ctx.fillRect(x, y, 1, 1);
         }
       }
     };
-    return { px, rect, oval };
+    // Oval sombreado com 3 tons reais (sombra embaixo, base no centro, luz no topo)
+    const shadedOval = (cx, cy, rx, ry, pal) => {
+      oval(cx, cy, rx, ry, pal.dark);
+      oval(cx, cy - ry * 0.14, rx * 0.92, ry * 0.84, pal.main);
+      oval(cx - rx * 0.12, cy - ry * 0.42, rx * 0.62, ry * 0.42, pal.light);
+    };
+    // Olho expressivo com pupila e brilho branco
+    const eye = (x, y, pal, big = false) => {
+      if (big) {
+        rect(x, y, 2, 2, pal.eye || '#121618');
+        px(x, y, '#FFFFFF');
+      } else {
+        px(x, y, pal.eye || '#121618');
+        px(x + 1, y, '#FFFFFF');
+      }
+    };
+    return { px, rect, oval, shadedOval, eye };
   }
 
-  // Desenha sprite exclusivo 24x24 por espécie, estágio (porte + detalhes) e visão (front/back)
-  function getDinoSprite(speciesId, view = 'front') {
-    const key = `${speciesId}_${view}`;
+  function getEffectivePalette(speciesId, variant = null) {
+    const sp = SPECIES_MAP[speciesId];
+    if (variant && VARIANT_META[variant]) {
+      return VARIANT_META[variant].palette;
+    }
+    return { ...sp.palette, eye: '#121618' };
+  }
+
+  // Renderiza sprite exclusivo 32×32 com 3 tons, contorno escuro e crescimento por estágio
+  function getDinoSprite(speciesId, view = 'front', variant = null) {
+    const vKey = variant || 'normal';
+    const key = `${speciesId}_${view}_${vKey}`;
     if (spriteCache.has(key)) return spriteCache.get(key);
 
     const sp = SPECIES_MAP[speciesId];
-    const canvas = makeOffscreen(24, 24);
+    const pal = getEffectivePalette(speciesId, variant);
+    const canvas = makeOffscreen(32, 32);
     const ctx = canvas.getContext('2d');
     const p = createPixelPainter(ctx);
-    const pal = sp.palette;
+
     const isBaby = sp.stage === 'filhote';
     const isYoung = sp.stage === 'jovem';
     const isAdult = sp.stage === 'adulto' || sp.stage === 'alfa';
     const isAlfa = sp.stage === 'alfa';
     const isBack = view === 'back';
-
-    // Fator de porte visual: Filhote (compacto) < Jovem (médio) < Adulto/Alfa (imponente)
     const size = isBaby ? 0 : isYoung ? 1 : 2;
-    const baseY = 21;
+    const baseY = 28;
 
     switch (sp.speciesKey) {
       case 'triceratops': {
         if (!isBack) {
           // Cauda
-          p.rect(14 + size, baseY - 5 - size, 4 + size, 2, pal.dark);
-          // Corpo
-          p.oval(12, baseY - 5 - size, 4.5 + size * 1.3, 3.2 + size * 0.9, pal.main);
-          p.oval(12, baseY - 3.5 - size * 0.6, 3.5 + size, 1.8 + size * 0.5, pal.belly);
-          // Pernas
-          p.rect(8 - size * 0.5, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(14 + size * 0.5, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          // Gola (cresce dramaticamente do Filhote para Alfa)
-          p.oval(8 - size * 0.4, baseY - 8 - size * 1.4, 2.6 + size * 1.2, 3.0 + size * 1.2, pal.dark);
-          p.oval(8 - size * 0.4, baseY - 8 - size * 1.4, 2.0 + size * 1.0, 2.2 + size * 1.0, pal.main);
+          p.rect(20 + size, baseY - 7 - size, 5 + size * 2, 3, pal.dark);
+          p.rect(20 + size, baseY - 7 - size, 4 + size * 2, 1, pal.main);
+          // Corpo sombreado 3 tons
+          p.shadedOval(16, baseY - 7 - size * 1.2, 6 + size * 1.6, 4.4 + size * 1.2, pal);
+          p.oval(16, baseY - 4.5 - size * 0.6, 4.5 + size * 1.2, 2.0 + size * 0.5, pal.belly);
+          // Pernas robustas
+          p.rect(10 - size * 0.5, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.rect(18 + size * 0.5, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.px(10 - size * 0.5, baseY - 1, pal.accent);
+          p.px(18 + size * 0.5, baseY - 1, pal.accent);
+          // Gola cranial (cresce de filhote para escudo gigante no Alfa)
+          p.oval(10 - size * 0.4, baseY - 11 - size * 1.8, 3.6 + size * 1.6, 4.2 + size * 1.5, pal.dark);
+          p.oval(10 - size * 0.4, baseY - 11.4 - size * 1.8, 2.8 + size * 1.3, 3.3 + size * 1.2, pal.main);
           if (size >= 1) {
-            // Pontas da gola
-            p.px(6 - size, baseY - 11 - size * 2, pal.accent);
-            p.px(9 - size * 0.3, baseY - 12 - size * 2, pal.accent);
-            p.px(11, baseY - 10 - size * 2, pal.accent);
+            p.rect(6 - size, baseY - 14 - size * 2.5, 2, 2, pal.accent);
+            p.rect(10 - size * 0.2, baseY - 16 - size * 2.5, 2, 2, pal.accent);
+            p.rect(14, baseY - 14 - size * 2.3, 2, 2, pal.accent);
           }
-          // Cabeça
-          p.oval(6, baseY - 6.5 - size, 2.8 + size * 0.6, 2.4 + size * 0.5, pal.light);
-          // Olho
-          p.px(6, baseY - 7 - size, '#121618');
-          if (isBaby) p.px(5, baseY - 7 - size, '#FFFFFF');
-          // Chifres (brotinhos no filhote -> grandes no Alfa)
+          // Cabeça com bico
+          p.shadedOval(8, baseY - 8.5 - size * 1.3, 3.8 + size * 0.8, 3.0 + size * 0.7, pal);
+          p.rect(4 - size * 0.4, baseY - 8 - size, 2, 2, pal.accent);
+          p.eye(7, baseY - 9.5 - size * 1.3, pal, isBaby);
+          // 3 Chifres crescendo
           if (isBaby) {
-            p.px(4, baseY - 8, pal.accent);
-            p.px(6, baseY - 9, pal.accent);
+            p.px(5, baseY - 10, pal.accent);
+            p.px(8, baseY - 11, pal.accent);
           } else if (isYoung) {
-            p.rect(3, baseY - 9, 2, 1, pal.accent);
-            p.rect(5, baseY - 11, 1, 2, pal.accent);
+            p.rect(3, baseY - 11, 3, 1, pal.accent);
+            p.rect(6, baseY - 14, 2, 3, pal.accent);
           } else {
-            p.rect(2, baseY - 10, 3, 1, pal.accent);
-            p.rect(4, baseY - 13, 2, 3, pal.accent);
-            p.px(3, baseY - 14, '#FFF6D0');
-            // Cicatriz de alfa
-            p.px(11, baseY - 7, '#F0B69C');
-            p.px(12, baseY - 6, '#F0B69C');
+            p.rect(2, baseY - 13, 4, 2, pal.accent);
+            p.rect(5, baseY - 18, 2, 5, pal.accent);
+            p.px(4, baseY - 19, '#FFF7D6');
+            p.rect(14, baseY - 9, 2, 1, '#F2B8A0'); // cicatriz Alfa
           }
         } else {
-          // Costas do Triceratops: dorso, cauda e verso da gola com chifres saindo
-          p.oval(12, baseY - 5 - size, 4.8 + size * 1.4, 3.6 + size, pal.main);
-          p.oval(12, baseY - 6 - size, 3.4 + size, 2.2 + size * 0.6, pal.light);
-          p.rect(8 - size * 0.5, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(14 + size * 0.5, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(16 + size * 0.6, baseY - 4 - size * 0.5, 4, 2, pal.dark);
-          p.oval(10, baseY - 9 - size * 1.5, 3.2 + size * 1.2, 2.8 + size * 1.1, pal.dark);
+          p.rect(21 + size, baseY - 6 - size, 5 + size, 3, pal.dark);
+          p.shadedOval(16, baseY - 7 - size * 1.2, 6.2 + size * 1.6, 4.6 + size * 1.2, pal);
+          p.rect(10 - size * 0.5, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.rect(18 + size * 0.5, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.oval(13, baseY - 12 - size * 2, 4.2 + size * 1.5, 3.8 + size * 1.3, pal.dark);
+          p.oval(13, baseY - 12.5 - size * 2, 3.4 + size * 1.2, 2.8 + size, pal.main);
           if (size >= 1) {
-            p.rect(7 - size, baseY - 12 - size * 1.5, 2, 2, pal.accent);
-            p.rect(12, baseY - 12 - size * 1.5, 2, 2, pal.accent);
+            p.rect(8 - size, baseY - 16 - size * 2, 2, 3, pal.accent);
+            p.rect(16 + size * 0.5, baseY - 16 - size * 2, 2, 3, pal.accent);
           }
         }
         break;
@@ -603,112 +675,104 @@
 
       case 'velociraptor': {
         if (!isBack) {
-          // Cauda longa levantada
-          p.rect(14, baseY - 7 - size * 1.2, 5 + size * 1.5, 2, pal.dark);
-          if (isAdult) p.rect(19, baseY - 10, 3, 2, pal.accent); // penacho na cauda
-          // Corpo ágil inclinado
-          p.oval(11, baseY - 6 - size, 3.6 + size * 1.1, 2.6 + size * 0.7, pal.main);
-          p.oval(10, baseY - 5 - size * 0.7, 2.4 + size * 0.7, 1.6 + size * 0.4, pal.belly);
-          // Listras dorsais (Jovem e Adulto)
+          // Cauda longa com penacho
+          p.rect(19, baseY - 9 - size * 1.6, 7 + size * 2, 3, pal.dark);
+          p.rect(19, baseY - 9 - size * 1.6, 6 + size * 2, 1, pal.main);
+          if (isAdult) p.rect(25, baseY - 13, 4, 3, pal.accent);
+          // Corpo ágil 3 tons + listras
+          p.shadedOval(15, baseY - 8 - size * 1.3, 4.8 + size * 1.3, 3.5 + size * 0.9, pal);
+          p.oval(14, baseY - 6.5 - size * 0.9, 3.0 + size * 0.8, 1.8 + size * 0.5, pal.belly);
           if (size >= 1) {
-            p.rect(10, baseY - 8 - size, 1, 2, pal.dark);
-            p.rect(12, baseY - 8 - size, 1, 2, pal.dark);
-            if (isAdult) p.rect(14, baseY - 9, 1, 2, pal.dark);
+            p.rect(13, baseY - 11 - size * 1.3, 1, 3, pal.dark);
+            p.rect(16, baseY - 11 - size * 1.3, 1, 3, pal.dark);
+            if (isAdult) p.rect(19, baseY - 12, 1, 3, pal.dark);
           }
           // Pernas e garra em foice
-          p.rect(9, baseY - 3 - size * 0.5, 2, 3 + size * 0.5, pal.dark);
-          p.rect(12, baseY - 3 - size * 0.5, 2, 3 + size * 0.5, pal.dark);
-          p.px(8, baseY - 1, pal.accent); // garra falciforme
+          p.rect(12, baseY - 4 - size * 0.6, 3, 4 + size * 0.6, pal.dark);
+          p.rect(16, baseY - 4 - size * 0.6, 3, 4 + size * 0.6, pal.dark);
+          p.rect(10, baseY - 2, 2, 2, pal.accent); // garra em foice
           // Pescoço e cabeça
-          p.rect(7, baseY - 9 - size * 1.6, 2 + (isAdult ? 1 : 0), 4 + size, pal.main);
-          p.oval(6, baseY - 10 - size * 2, 2.8 + size * 0.7, 2.0 + size * 0.5, pal.light);
-          // Penacho flamejante na cabeça
+          p.rect(10, baseY - 13 - size * 2, 3 + (isAdult ? 1 : 0), 6 + size, pal.main);
+          p.shadedOval(8, baseY - 14 - size * 2.4, 3.8 + size * 0.9, 2.5 + size * 0.6, pal);
           if (size >= 1) {
-            p.rect(7, baseY - 12 - size * 2.2, 3 + size, 1, pal.accent);
-            if (isAdult) p.rect(8, baseY - 14 - size, 3, 2, '#FFE066');
+            p.rect(9, baseY - 17 - size * 2.6, 4 + size * 1.5, 2, pal.accent);
+            if (isAdult) p.rect(10, baseY - 20 - size, 4, 2, '#FFE066');
           }
-          // Olho + cicatriz no adulto
-          p.px(5, baseY - 10 - size * 2, '#121618');
-          if (isAdult) p.px(6, baseY - 9 - size * 2, '#FFF2CC');
+          p.eye(6, baseY - 14.5 - size * 2.4, pal, isBaby);
+          if (size >= 1) {
+            p.px(5, baseY - 12 - size * 2, '#FFFFFF');
+            p.px(7, baseY - 12 - size * 2, '#FFFFFF');
+          }
         } else {
-          // Costas do Velociraptor
-          p.rect(15, baseY - 8 - size, 5 + size, 2, pal.dark);
-          p.oval(11, baseY - 6 - size, 3.8 + size * 1.1, 2.8 + size * 0.8, pal.main);
-          p.rect(9, baseY - 3, 2, 3, pal.dark);
-          p.rect(13, baseY - 3, 2, 3, pal.dark);
-          p.oval(10, baseY - 10 - size * 1.8, 2.6 + size * 0.6, 2.2 + size * 0.6, pal.light);
-          if (size >= 1) {
-            p.rect(9, baseY - 13 - size * 2, 4, 2, pal.accent);
-            p.rect(10, baseY - 7 - size, 4, 1, pal.dark);
-          }
+          p.rect(20, baseY - 10 - size * 1.4, 7 + size, 3, pal.dark);
+          p.shadedOval(15, baseY - 8 - size * 1.3, 5 + size * 1.3, 3.8 + size, pal);
+          p.rect(12, baseY - 4, 3, 4, pal.dark);
+          p.rect(17, baseY - 4, 3, 4, pal.dark);
+          p.shadedOval(14, baseY - 14 - size * 2.2, 3.6 + size * 0.8, 2.8 + size * 0.7, pal);
+          if (size >= 1) p.rect(13, baseY - 18 - size * 2.3, 5, 3, pal.accent);
         }
         break;
       }
 
       case 'plesiossauro': {
         if (!isBack) {
-          // Nadadeiras e corpo
-          p.oval(13, baseY - 4 - size * 0.5, 4.5 + size * 1.2, 2.8 + size * 0.7, pal.main);
-          p.oval(13, baseY - 3 - size * 0.3, 3.2 + size, 1.5 + size * 0.4, pal.belly);
-          // Nadadeiras frontais/traseiras
-          p.rect(8 - size, baseY - 2, 4 + size, 2, pal.dark);
-          p.rect(15, baseY - 2, 4 + size, 2, pal.dark);
-          // Pescoço longo em S
-          const neckH = 5 + size * 2.5;
-          p.rect(8, baseY - 5 - neckH, 2 + (isAdult ? 1 : 0), neckH, pal.main);
-          p.rect(9, baseY - 5 - neckH, 1, neckH - 1, pal.light);
-          // Cabeça
-          p.oval(7, baseY - 6 - neckH, 2.4 + size * 0.6, 1.8 + size * 0.4, pal.light);
-          p.px(6, baseY - 6 - neckH, '#121618');
+          p.shadedOval(17, baseY - 5.5 - size * 0.8, 6 + size * 1.5, 3.8 + size * 0.9, pal);
+          p.oval(17, baseY - 4 - size * 0.4, 4.4 + size * 1.2, 1.8 + size * 0.5, pal.belly);
+          // 4 nadadeiras
+          p.rect(10 - size, baseY - 3, 5 + size * 1.5, 3, pal.dark);
+          p.rect(20, baseY - 3, 5 + size * 1.5, 3, pal.dark);
+          // Pescoço longo
+          const neckH = 7 + size * 3.2;
+          p.rect(10, baseY - 7 - neckH, 3 + (isAdult ? 1 : 0), neckH, pal.main);
+          p.rect(11, baseY - 7 - neckH, 1, neckH - 1, pal.light);
+          p.shadedOval(9, baseY - 8 - neckH, 3.4 + size * 0.8, 2.3 + size * 0.5, pal);
+          p.eye(7, baseY - 8.5 - neckH, pal, isBaby);
           if (isAdult) {
-            p.rect(8, baseY - 8 - neckH, 3, 1, pal.accent); // crista marinha
-            p.px(12, baseY - 6, pal.accent);
-            p.px(15, baseY - 6, pal.accent);
+            p.rect(10, baseY - 11 - neckH, 4, 2, pal.accent);
+            p.px(16, baseY - 8, pal.accent);
+            p.px(20, baseY - 8, pal.accent);
           }
         } else {
-          p.oval(12, baseY - 4 - size * 0.5, 4.8 + size * 1.2, 3.0 + size * 0.7, pal.main);
-          p.rect(6, baseY - 2, 4 + size, 2, pal.dark);
-          p.rect(15, baseY - 2, 4 + size, 2, pal.dark);
-          const neckH = 5 + size * 2.5;
-          p.rect(11, baseY - 5 - neckH, 3, neckH, pal.main);
-          p.oval(12, baseY - 6 - neckH, 2.4 + size * 0.5, 2.0 + size * 0.4, pal.light);
-          if (isAdult) p.rect(12, baseY - 8 - neckH, 2, 2, pal.accent);
+          p.shadedOval(16, baseY - 5.5 - size * 0.8, 6.2 + size * 1.5, 4 + size * 0.9, pal);
+          p.rect(8, baseY - 3, 5 + size, 3, pal.dark);
+          p.rect(20, baseY - 3, 5 + size, 3, pal.dark);
+          const neckH = 7 + size * 3.2;
+          p.rect(14, baseY - 7 - neckH, 4, neckH, pal.main);
+          p.shadedOval(16, baseY - 8 - neckH, 3.2 + size * 0.7, 2.5 + size * 0.5, pal);
+          if (isAdult) p.rect(15, baseY - 11 - neckH, 3, 2, pal.accent);
         }
         break;
       }
 
       case 'estegossauro': {
         if (!isBack) {
-          // Cauda com espinhos (thagomizer no Adulto)
-          p.rect(15, baseY - 5 - size, 5 + size, 2, pal.dark);
+          p.rect(20, baseY - 7 - size, 7 + size, 3, pal.dark);
           if (isAdult) {
-            p.px(19, baseY - 8, pal.accent);
-            p.px(21, baseY - 8, pal.accent);
-            p.px(20, baseY - 4, pal.accent);
+            p.rect(25, baseY - 11, 2, 3, pal.accent);
+            p.rect(28, baseY - 10, 2, 3, pal.accent);
+            p.rect(26, baseY - 5, 2, 2, pal.accent);
           }
-          // Corpo arqueado
-          p.oval(12, baseY - 5 - size, 4.6 + size * 1.4, 3.4 + size, pal.main);
-          p.oval(12, baseY - 3.5 - size * 0.5, 3.2 + size, 1.8 + size * 0.4, pal.belly);
-          // Pernas
-          p.rect(8, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(14, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          // Cabeça pequena baixa
-          p.oval(5, baseY - 5 - size * 0.5, 2.2 + size * 0.4, 1.8 + size * 0.3, pal.light);
-          p.px(4, baseY - 5 - size * 0.5, '#121618');
-          // Placas dorsais (3 pequenas no filhote -> 5 altas no adulto)
-          const plates = isAdult ? [7, 10, 13, 16] : [9, 12, 14];
-          const ph = isAdult ? 4 : 2;
-          plates.forEach((pxPos, idx) => {
+          p.shadedOval(16, baseY - 7 - size * 1.2, 6.2 + size * 1.6, 4.6 + size * 1.2, pal);
+          p.oval(16, baseY - 4.5, 4.4 + size * 1.2, 2.0 + size * 0.4, pal.belly);
+          p.rect(10, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.rect(18, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.shadedOval(6, baseY - 7 - size * 0.8, 3.0 + size * 0.6, 2.3 + size * 0.4, pal);
+          p.eye(5, baseY - 7.5 - size * 0.8, pal, isBaby);
+          // Placas dorsais em losango
+          const xs = isAdult ? [9, 13, 17, 21] : [11, 15, 19];
+          const ph = isAdult ? 6 : 3;
+          xs.forEach((pxPos, idx) => {
             const h = idx === 1 || idx === 2 ? ph + 1 : ph;
-            p.rect(pxPos, baseY - 8 - size * 2 - h + 2, 2, h, pal.accent);
+            p.rect(pxPos, baseY - 11 - size * 2 - h + 2, 3, h, pal.accent);
+            p.px(pxPos + 1, baseY - 12 - size * 2 - h + 2, '#FFF3CC');
           });
         } else {
-          p.oval(12, baseY - 5 - size, 4.8 + size * 1.4, 3.6 + size, pal.main);
-          p.rect(8, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(14, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          const ph = isAdult ? 5 : 2;
+          p.shadedOval(16, baseY - 7 - size * 1.2, 6.5 + size * 1.6, 4.8 + size * 1.2, pal);
+          p.rect(10, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.rect(18, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          const ph = isAdult ? 7 : 3;
           for (let i = 0; i < (isAdult ? 4 : 3); i++) {
-            p.rect(8 + i * 3, baseY - 9 - size - ph + 2, 2, ph, pal.accent);
+            p.rect(10 + i * 4, baseY - 12 - size - ph + 2, 3, ph, pal.accent);
           }
         }
         break;
@@ -716,251 +780,226 @@
 
       case 'anquilossauro': {
         if (!isBack) {
-          // Cauda com clava pesada
-          p.rect(15, baseY - 4 - size * 0.5, 4 + size, 2, pal.dark);
-          p.oval(19 + (isAdult ? 1 : 0), baseY - 4 - size * 0.5, isAdult ? 2.4 : 1.4, isAdult ? 2.0 : 1.2, pal.accent);
-          // Carapaça blindada
-          p.oval(11, baseY - 4 - size * 0.8, 5.2 + size * 1.4, 3.0 + size * 0.9, pal.dark);
-          p.oval(11, baseY - 4.5 - size * 0.8, 4.4 + size * 1.1, 2.2 + size * 0.7, pal.main);
-          // Espinhos da armadura
-          for (let sx = 7; sx <= 15; sx += 2) {
-            p.px(sx, baseY - 7 - size * 1.6, pal.accent);
-            if (isAdult) p.px(sx, baseY - 5 - size, pal.light);
+          p.rect(20, baseY - 5 - size * 0.6, 6 + size, 2, pal.dark);
+          p.oval(26 + (isAdult ? 1 : 0), baseY - 5 - size * 0.6, isAdult ? 3.2 : 2.0, isAdult ? 2.6 : 1.6, pal.accent);
+          p.oval(14, baseY - 5.5 - size, 7 + size * 1.6, 4.2 + size * 1.1, pal.dark);
+          p.shadedOval(14, baseY - 6 - size, 6 + size * 1.4, 3.2 + size * 0.9, pal);
+          for (let sx = 9; sx <= 20; sx += 3) {
+            p.rect(sx, baseY - 10 - size * 2, 2, isAdult ? 3 : 2, pal.accent);
+            if (isAdult) p.px(sx, baseY - 7 - size, pal.light);
           }
-          // Pernas curtas robustas
-          p.rect(7, baseY - 2, 2 + (isAdult ? 1 : 0), 2, pal.dark);
-          p.rect(13, baseY - 2, 2 + (isAdult ? 1 : 0), 2, pal.dark);
-          // Cabeça blindada
-          p.oval(5, baseY - 4 - size * 0.5, 2.4 + size * 0.5, 2.0 + size * 0.4, pal.light);
-          p.px(4, baseY - 4 - size * 0.5, '#121618');
-          if (isAdult) p.px(6, baseY - 6 - size, pal.accent);
+          p.rect(9, baseY - 3, 3 + (isAdult ? 1 : 0), 3, pal.dark);
+          p.rect(17, baseY - 3, 3 + (isAdult ? 1 : 0), 3, pal.dark);
+          p.shadedOval(6, baseY - 5.5 - size * 0.6, 3.2 + size * 0.7, 2.5 + size * 0.5, pal);
+          p.eye(5, baseY - 6 - size * 0.6, pal, isBaby);
         } else {
-          p.oval(12, baseY - 4 - size * 0.8, 5.4 + size * 1.4, 3.2 + size * 0.9, pal.dark);
-          p.oval(12, baseY - 4.5 - size * 0.8, 4.4 + size * 1.2, 2.3 + size * 0.7, pal.main);
-          for (let sx = 7; sx <= 16; sx += 3) {
-            p.rect(sx, baseY - 7 - size * 1.5, 2, isAdult ? 2 : 1, pal.accent);
+          p.oval(16, baseY - 5.5 - size, 7.2 + size * 1.6, 4.4 + size * 1.1, pal.dark);
+          p.shadedOval(16, baseY - 6 - size, 6 + size * 1.4, 3.4 + size * 0.9, pal);
+          for (let sx = 9; sx <= 21; sx += 4) {
+            p.rect(sx, baseY - 10 - size * 2, 2, isAdult ? 3 : 2, pal.accent);
           }
-          p.oval(18, baseY - 3, isAdult ? 2.4 : 1.4, isAdult ? 2.0 : 1.2, pal.accent);
+          p.oval(25, baseY - 4, isAdult ? 3.2 : 2.0, isAdult ? 2.5 : 1.5, pal.accent);
         }
         break;
       }
 
-      case 'pteranodon': {
-        const flyY = isAdult ? 11 : 13;
-        const span = isAdult ? 9 : 5;
+      case 'pteranodon':
+      case 'quetzalcoatlus': {
+        const isQuetz = sp.speciesKey === 'quetzalcoatlus';
+        const flyY = isAdult ? 14 : 17;
+        const span = isAdult ? 13 : 8;
         if (!isBack) {
-          // Asas abertas
-          p.rect(12 - span, flyY - 1, span * 2, 3 + (isAdult ? 1 : 0), pal.main);
-          p.rect(12 - span, flyY - 2, span * 2, 1, pal.dark);
+          // Asas em 3 tons
+          p.rect(16 - span, flyY - 1, span * 2, 4 + (isAdult ? 1 : 0), pal.main);
+          p.rect(16 - span, flyY - 3, span * 2, 2, pal.dark);
+          p.rect(16 - span + 2, flyY, span * 2 - 4, 1, pal.light);
           if (isAdult) {
-            p.rect(12 - span, flyY + 2, 4, 2, pal.light);
-            p.rect(12 + span - 4, flyY + 2, 4, 2, pal.light);
+            p.rect(16 - span, flyY + 3, 5, 3, pal.light);
+            p.rect(16 + span - 5, flyY + 3, 5, 3, pal.light);
           }
-          // Corpo central
-          p.oval(12, flyY + 2, 2.4 + size * 0.6, 3.2 + size * 0.6, pal.light);
-          // Cabeça, bico longo e crista cranial
-          p.rect(8 - size, flyY - 3 - size, 4 + size, 2, pal.accent); // bico
-          p.rect(12, flyY - 4 - size, 4 + size * 1.5, 2, pal.dark);  // crista traseira
-          p.px(10, flyY - 3 - size, '#121618');
+          // Corpo
+          p.shadedOval(16, flyY + 3, 3.2 + size * 0.8, 4.2 + size * 0.8, pal);
+          // Bico longo + crista real
+          p.rect(9 - size * 1.5, flyY - 5 - size, 6 + size * 1.5, 3, pal.accent);
+          p.rect(15, flyY - 6 - size, 6 + size * 2, isQuetz ? 4 : 3, pal.dark);
+          if (isQuetz) {
+            p.rect(14, flyY - 9 - size, 5 + size, 3, '#FFE066'); // coroa ancestral Quetzalcoatlus
+          }
+          p.eye(13, flyY - 5 - size, pal, isBaby);
         } else {
-          p.rect(12 - span, flyY - 1, span * 2, 3 + (isAdult ? 1 : 0), pal.dark);
-          p.rect(12 - span + 1, flyY, span * 2 - 2, 2, pal.main);
-          p.oval(12, flyY + 2, 2.6 + size * 0.6, 3.2 + size * 0.6, pal.main);
-          p.rect(10, flyY - 4 - size, 5 + size, 2, pal.accent);
+          p.rect(16 - span, flyY - 1, span * 2, 4 + (isAdult ? 1 : 0), pal.dark);
+          p.rect(16 - span + 1, flyY, span * 2 - 2, 3, pal.main);
+          p.shadedOval(16, flyY + 3, 3.4 + size * 0.8, 4.4 + size * 0.8, pal);
+          p.rect(13, flyY - 7 - size, 7 + size, 3, pal.accent);
         }
         break;
       }
 
       case 'braquiossauro': {
         if (!isBack) {
-          // Cauda
-          p.rect(15, baseY - 4, 5, 2, pal.dark);
-          // Corpo grande
-          p.oval(13, baseY - 5 - size * 0.6, 4.4 + size * 1.2, 3.0 + size * 0.9, pal.main);
-          p.oval(13, baseY - 3.5, 3.0 + size, 1.5 + size * 0.4, pal.belly);
-          // Pernas colunares (frente mais alta que trás)
-          p.rect(9, baseY - 4 - size * 0.5, 2 + (isAdult ? 1 : 0), 4 + size * 0.5, pal.dark);
-          p.rect(14, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          // Pescoço altíssimo no adulto
-          const neckH = isAdult ? 12 : 6;
-          p.rect(8, baseY - 6 - neckH, 2 + (isAdult ? 1 : 0), neckH, pal.main);
-          p.rect(9, baseY - 6 - neckH, 1, neckH, pal.light);
-          // Cabeça com crista nasal
-          p.oval(7, baseY - 7 - neckH, 2.4 + size * 0.5, 2.0 + size * 0.4, pal.light);
-          p.px(6, baseY - 7 - neckH, '#121618');
+          p.rect(20, baseY - 5, 7, 3, pal.dark);
+          p.shadedOval(17, baseY - 6.5 - size, 5.8 + size * 1.5, 4.0 + size * 1.1, pal);
+          p.oval(17, baseY - 4.5, 4 + size, 1.8 + size * 0.4, pal.belly);
+          p.rect(12, baseY - 5 - size * 0.5, 3 + (isAdult ? 1 : 0), 5 + size * 0.5, pal.dark);
+          p.rect(19, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          const neckH = isAdult ? 15 : 8;
+          p.rect(10, baseY - 8 - neckH, 3 + (isAdult ? 1 : 0), neckH, pal.main);
+          p.rect(11, baseY - 8 - neckH, 1, neckH, pal.light);
+          p.shadedOval(9, baseY - 9 - neckH, 3.3 + size * 0.7, 2.5 + size * 0.5, pal);
+          p.eye(7, baseY - 9.5 - neckH, pal, isBaby);
           if (isAdult) {
-            p.rect(6, baseY - 10 - neckH, 3, 2, pal.accent); // crista nasal
-            p.px(12, baseY - 7, pal.accent);
-            p.px(14, baseY - 6, pal.accent);
+            p.rect(8, baseY - 13 - neckH, 4, 3, pal.accent);
+            p.px(16, baseY - 9, pal.accent);
+            p.px(19, baseY - 8, pal.accent);
           }
         } else {
-          p.oval(12, baseY - 5 - size * 0.6, 4.6 + size * 1.2, 3.2 + size * 0.9, pal.main);
-          p.rect(9, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(14, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          const neckH = isAdult ? 12 : 6;
-          p.rect(11, baseY - 6 - neckH, 3, neckH, pal.main);
-          p.oval(12, baseY - 7 - neckH, 2.4 + size * 0.4, 2.0 + size * 0.4, pal.light);
-          if (isAdult) p.rect(11, baseY - 10 - neckH, 3, 2, pal.accent);
+          p.shadedOval(16, baseY - 6.5 - size, 6 + size * 1.5, 4.2 + size * 1.1, pal);
+          p.rect(12, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.rect(19, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          const neckH = isAdult ? 15 : 8;
+          p.rect(14, baseY - 8 - neckH, 4, neckH, pal.main);
+          p.shadedOval(16, baseY - 9 - neckH, 3.2 + size * 0.6, 2.5 + size * 0.5, pal);
+          if (isAdult) p.rect(14, baseY - 13 - neckH, 4, 3, pal.accent);
         }
         break;
       }
 
       case 'espinossauro': {
         if (!isBack) {
-          // Cauda aquática longa
-          p.rect(15, baseY - 5 - size, 5 + size * 1.5, 2 + (isAlfa ? 1 : 0), pal.dark);
-          // Vela dorsal característica (cresce muito até o Alfa!)
-          const sailH = 3 + size * 2.5;
-          p.oval(12, baseY - 8 - size - sailH * 0.4, 3.4 + size * 1.2, sailH * 0.7, pal.accent);
-          p.oval(12, baseY - 7 - size - sailH * 0.25, 2.6 + size, sailH * 0.45, pal.light);
-          // Corpo
-          p.oval(12, baseY - 5 - size, 4.2 + size * 1.2, 2.8 + size * 0.8, pal.main);
-          p.oval(11, baseY - 4 - size * 0.6, 2.8 + size * 0.8, 1.5 + size * 0.4, pal.belly);
-          // Pernas
-          p.rect(9, baseY - 3, 2 + (isAlfa ? 1 : 0), 3, pal.dark);
-          p.rect(13, baseY - 3, 2 + (isAlfa ? 1 : 0), 3, pal.dark);
-          // Focinho comprido de crocodiliano
-          p.rect(3, baseY - 9 - size * 1.5, 5 + size, 2 + (isAlfa ? 1 : 0), pal.light);
-          p.oval(7, baseY - 9 - size * 1.5, 2.2 + size * 0.5, 2.0 + size * 0.4, pal.main);
-          p.px(6, baseY - 10 - size * 1.5, '#121618');
-          if (isAlfa) {
-            p.px(4, baseY - 7 - size * 1.5, '#FFFFFF'); // dente
-            p.px(6, baseY - 7 - size * 1.5, '#FFFFFF');
+          p.rect(20, baseY - 7 - size, 7 + size * 1.8, 3 + (isAlfa ? 1 : 0), pal.dark);
+          const sailH = 4 + size * 3.4;
+          p.oval(16, baseY - 11 - size - sailH * 0.4, 4.6 + size * 1.5, sailH * 0.75, pal.accent);
+          p.oval(16, baseY - 10 - size - sailH * 0.25, 3.4 + size * 1.2, sailH * 0.5, pal.light);
+          p.shadedOval(16, baseY - 7 - size * 1.2, 5.6 + size * 1.5, 3.8 + size, pal);
+          p.oval(15, baseY - 5 - size * 0.8, 3.8 + size, 1.8 + size * 0.5, pal.belly);
+          p.rect(12, baseY - 4, 3 + (isAlfa ? 1 : 0), 4, pal.dark);
+          p.rect(17, baseY - 4, 3 + (isAlfa ? 1 : 0), 4, pal.dark);
+          p.rect(4, baseY - 12 - size * 1.8, 7 + size * 1.4, 3 + (isAlfa ? 1 : 0), pal.light);
+          p.shadedOval(10, baseY - 12 - size * 1.8, 3.0 + size * 0.6, 2.6 + size * 0.5, pal);
+          p.eye(8, baseY - 13 - size * 1.8, pal, isBaby);
+          if (size >= 1) {
+            p.px(5, baseY - 9 - size * 1.8, '#FFFFFF');
+            p.px(7, baseY - 9 - size * 1.8, '#FFFFFF');
           }
         } else {
-          const sailH = 3 + size * 2.5;
-          p.oval(12, baseY - 8 - size - sailH * 0.4, 3.6 + size * 1.2, sailH * 0.75, pal.accent);
-          p.oval(12, baseY - 5 - size, 4.4 + size * 1.2, 3.0 + size * 0.8, pal.main);
-          p.rect(9, baseY - 3, 2 + (isAlfa ? 1 : 0), 3, pal.dark);
-          p.rect(14, baseY - 3, 2 + (isAlfa ? 1 : 0), 3, pal.dark);
+          const sailH = 4 + size * 3.4;
+          p.oval(16, baseY - 11 - size - sailH * 0.4, 4.8 + size * 1.5, sailH * 0.8, pal.accent);
+          p.shadedOval(16, baseY - 7 - size * 1.2, 5.8 + size * 1.5, 4 + size, pal);
+          p.rect(12, baseY - 4, 3 + (isAlfa ? 1 : 0), 4, pal.dark);
+          p.rect(18, baseY - 4, 3 + (isAlfa ? 1 : 0), 4, pal.dark);
         }
         break;
       }
 
       case 'trex': {
         if (!isBack) {
-          // Cauda musculosa
-          p.rect(15, baseY - 6 - size * 1.2, 5 + size * 1.5, 2 + (isAlfa ? 1 : 0), pal.dark);
-          // Corpo bípede maciço
-          p.oval(12, baseY - 6 - size * 1.2, 4.0 + size * 1.3, 3.2 + size, pal.main);
-          p.oval(10, baseY - 5 - size, 2.6 + size * 0.8, 2.0 + size * 0.6, pal.belly);
-          // Pernas fortes
-          p.rect(9, baseY - 4, 3, 4, pal.dark);
-          p.rect(13, baseY - 4, 3, 4, pal.dark);
-          // Bracinhos curtos clássicos
-          p.rect(7, baseY - 6 - size, 2, 1, pal.light);
-          // Cabeça colossal
-          p.rect(4 - size * 0.5, baseY - 12 - size * 2.2, 5 + size * 1.5, 4 + size, pal.main);
-          p.rect(4 - size * 0.5, baseY - 12 - size * 2.2, 5 + size * 1.5, 1, pal.light);
-          // Olho + crista óssea + dentes expostos no Jovem/Alfa
-          p.px(6, baseY - 11 - size * 2.2, '#FFE066');
-          p.px(5, baseY - 11 - size * 2.2, '#121618');
+          p.rect(20, baseY - 8 - size * 1.4, 7 + size * 1.8, 3 + (isAlfa ? 1 : 0), pal.dark);
+          p.shadedOval(16, baseY - 8 - size * 1.4, 5.5 + size * 1.6, 4.4 + size * 1.2, pal);
+          p.oval(13, baseY - 6.5 - size, 3.4 + size, 2.5 + size * 0.6, pal.belly);
+          p.rect(12, baseY - 5, 4, 5, pal.dark);
+          p.rect(17, baseY - 5, 4, 5, pal.dark);
+          p.rect(9, baseY - 8 - size * 1.2, 3, 2, pal.light); // bracinhos clássicos
+          // Cabeça imponente
+          p.rect(5 - size * 0.6, baseY - 16 - size * 2.6, 7 + size * 2, 5 + size * 1.5, pal.main);
+          p.rect(5 - size * 0.6, baseY - 16 - size * 2.6, 7 + size * 2, 2, pal.light);
+          p.eye(7, baseY - 14.5 - size * 2.6, pal, isBaby);
           if (size >= 1) {
-            p.px(4, baseY - 9 - size * 1.4, '#FFFFFF');
-            p.px(6, baseY - 9 - size * 1.4, '#FFFFFF');
-            p.rect(11, baseY - 9 - size * 1.3, 1, 3, pal.dark);
-            p.rect(13, baseY - 9 - size * 1.3, 1, 3, pal.dark);
+            p.px(5, baseY - 11 - size * 1.4, '#FFFFFF');
+            p.px(7, baseY - 11 - size * 1.4, '#FFFFFF');
+            p.px(9, baseY - 11 - size * 1.4, '#FFFFFF');
+            p.rect(15, baseY - 12 - size * 1.4, 2, 4, pal.dark);
+            p.rect(18, baseY - 12 - size * 1.4, 2, 4, pal.dark);
           }
           if (isAlfa) {
-            p.rect(6, baseY - 14 - size * 2, 3, 2, pal.accent); // crista superciliar Alfa
-            p.px(7, baseY - 10 - size * 2, '#F7C2B0');         // cicatriz de batalha
-            p.px(8, baseY - 9 - size * 2, '#F7C2B0');
+            p.rect(8, baseY - 19 - size * 2.4, 4, 3, pal.accent); // crista Alfa
+            p.rect(9, baseY - 13 - size * 2.2, 2, 1, '#F7C2B0'); // cicatriz
           }
         } else {
-          p.rect(15, baseY - 6 - size, 5 + size, 2 + (isAlfa ? 1 : 0), pal.dark);
-          p.oval(12, baseY - 6 - size * 1.2, 4.2 + size * 1.3, 3.4 + size, pal.main);
-          p.rect(9, baseY - 4, 3, 4, pal.dark);
-          p.rect(13, baseY - 4, 3, 4, pal.dark);
-          p.rect(8, baseY - 12 - size * 2.2, 6 + size, 4 + size, pal.main);
-          if (isAlfa) {
-            p.rect(9, baseY - 14 - size * 2, 4, 2, pal.accent);
-            p.rect(11, baseY - 8 - size, 2, 4, pal.dark);
-          }
+          p.rect(20, baseY - 8 - size * 1.2, 7 + size, 3 + (isAlfa ? 1 : 0), pal.dark);
+          p.shadedOval(16, baseY - 8 - size * 1.4, 5.8 + size * 1.6, 4.6 + size * 1.2, pal);
+          p.rect(12, baseY - 5, 4, 5, pal.dark);
+          p.rect(17, baseY - 5, 4, 5, pal.dark);
+          p.rect(11, baseY - 16 - size * 2.6, 8 + size, 5 + size * 1.5, pal.main);
+          p.rect(11, baseY - 16 - size * 2.6, 8 + size, 2, pal.light);
+          if (isAlfa) p.rect(13, baseY - 19 - size * 2.4, 5, 3, pal.accent);
         }
         break;
       }
 
       case 'compsognato': {
         if (!isBack) {
-          p.rect(14, baseY - 5 - size, 6 + size, 1 + (isAdult ? 1 : 0), pal.dark);
-          p.oval(11, baseY - 5 - size * 0.7, 3.0 + size, 2.2 + size * 0.6, pal.main);
-          p.rect(10, baseY - 3, 1 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(12, baseY - 3, 1 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(8, baseY - 8 - size * 1.4, 2, 4 + size, pal.main);
-          p.oval(7, baseY - 9 - size * 1.6, 2.2 + size * 0.5, 1.8 + size * 0.4, pal.light);
-          p.px(6, baseY - 9 - size * 1.6, '#121618');
-          if (isAdult) {
-            p.rect(7, baseY - 12 - size * 1.5, 4, 2, pal.accent); // crista folhosa
-          }
+          p.rect(19, baseY - 7 - size, 8 + size, 2, pal.dark);
+          p.shadedOval(15, baseY - 7 - size, 4.0 + size * 1.2, 3.0 + size * 0.8, pal);
+          p.rect(13, baseY - 4, 2 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.rect(16, baseY - 4, 2 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.rect(11, baseY - 11 - size * 1.6, 3, 5 + size, pal.main);
+          p.shadedOval(9, baseY - 12 - size * 2, 3.0 + size * 0.7, 2.3 + size * 0.5, pal);
+          p.eye(8, baseY - 12.5 - size * 2, pal, isBaby);
+          if (isAdult) p.rect(9, baseY - 16 - size * 1.8, 5, 3, pal.accent);
         } else {
-          p.rect(14, baseY - 5 - size, 6, 2, pal.dark);
-          p.oval(11, baseY - 5 - size * 0.7, 3.2 + size, 2.4 + size * 0.6, pal.main);
-          p.oval(11, baseY - 9 - size * 1.5, 2.2 + size * 0.5, 2.0 + size * 0.4, pal.light);
-          if (isAdult) p.rect(10, baseY - 12 - size * 1.5, 3, 2, pal.accent);
+          p.rect(19, baseY - 7 - size, 8, 2, pal.dark);
+          p.shadedOval(15, baseY - 7 - size, 4.2 + size * 1.2, 3.2 + size * 0.8, pal);
+          p.shadedOval(15, baseY - 12 - size * 1.8, 3 + size * 0.7, 2.5 + size * 0.5, pal);
+          if (isAdult) p.rect(13, baseY - 16 - size * 1.8, 4, 3, pal.accent);
         }
         break;
       }
 
       case 'paquicefalossauro': {
         if (!isBack) {
-          p.rect(14, baseY - 6 - size, 6, 2, pal.dark);
-          p.oval(12, baseY - 6 - size, 3.8 + size * 1.1, 2.8 + size * 0.8, pal.main);
-          p.rect(9, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(13, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          // Cabeça com domo espesso
-          p.oval(6, baseY - 9 - size * 1.5, 2.8 + size * 0.8, 2.4 + size * 0.7, pal.light);
-          p.oval(6, baseY - 10.5 - size * 1.8, 2.4 + size * 0.8, 1.4 + size * 0.5, pal.accent); // cúpula óssea
-          p.px(5, baseY - 8 - size * 1.5, '#121618');
+          p.rect(19, baseY - 8 - size, 8, 3, pal.dark);
+          p.shadedOval(16, baseY - 8 - size * 1.2, 5.0 + size * 1.3, 3.8 + size, pal);
+          p.rect(12, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.rect(17, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.shadedOval(8, baseY - 12 - size * 1.8, 3.8 + size, 3.2 + size * 0.8, pal);
+          p.oval(8, baseY - 14 - size * 2.2, 3.4 + size, 1.9 + size * 0.6, pal.accent);
+          p.eye(6, baseY - 11 - size * 1.8, pal, isBaby);
           if (isAdult) {
-            p.px(8, baseY - 11 - size * 1.5, '#FFF2CC');
-            p.px(9, baseY - 10 - size * 1.5, '#FFF2CC');
+            p.rect(11, baseY - 15 - size * 1.8, 2, 2, '#FFF2CC');
+            p.rect(12, baseY - 13 - size * 1.8, 2, 2, '#FFF2CC');
           }
         } else {
-          p.oval(12, baseY - 6 - size, 4.0 + size * 1.1, 3.0 + size * 0.8, pal.main);
-          p.oval(12, baseY - 10 - size * 1.6, 3.0 + size * 0.8, 2.2 + size * 0.6, pal.accent);
-          p.rect(9, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(13, baseY - 3, 2 + (isAdult ? 1 : 0), 3, pal.dark);
+          p.shadedOval(16, baseY - 8 - size * 1.2, 5.2 + size * 1.3, 4 + size, pal);
+          p.oval(16, baseY - 13 - size * 2, 4.0 + size, 2.8 + size * 0.7, pal.accent);
+          p.rect(12, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
+          p.rect(17, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
         }
         break;
       }
 
       case 'ictiossauro': {
-        const swimY = 14;
+        const swimY = 18;
         if (!isBack) {
-          // Cauda crescente
-          p.rect(16 + size, swimY - 3 - size, 2, 6 + size * 2, pal.dark);
-          // Barbatana dorsal alta no adulto
-          p.rect(11, swimY - 4 - size * 1.8, 2 + (isAdult ? 1 : 0), 3 + size * 1.5, pal.dark);
-          // Corpo hidrodinâmico
-          p.oval(11, swimY, 5.0 + size * 1.4, 2.4 + size * 0.7, pal.main);
-          p.oval(11, swimY + 1, 3.8 + size, 1.2 + size * 0.3, pal.belly);
-          // Focinho pontudo
-          p.rect(3 - (isAdult ? 1 : 0), swimY, 4 + size, 1 + (isAdult ? 1 : 0), pal.light);
-          p.px(6, swimY - 1, '#121618');
-          if (isAdult) p.px(12, swimY - 5, pal.accent);
+          p.rect(22 + size, swimY - 4 - size, 3, 8 + size * 2.5, pal.dark);
+          p.rect(15, swimY - 5 - size * 2, 3 + (isAdult ? 1 : 0), 4 + size * 1.8, pal.dark);
+          p.shadedOval(15, swimY, 6.8 + size * 1.6, 3.2 + size * 0.8, pal);
+          p.oval(15, swimY + 1.5, 5 + size, 1.4 + size * 0.3, pal.belly);
+          p.rect(4 - (isAdult ? 1 : 0), swimY, 5 + size * 1.4, 2, pal.light);
+          p.eye(9, swimY - 1, pal, isBaby);
+          if (isAdult) p.rect(16, swimY - 7, 2, 2, pal.accent);
         } else {
-          p.oval(12, swimY, 5.2 + size * 1.4, 2.6 + size * 0.7, pal.main);
-          p.rect(11, swimY - 4 - size * 1.8, 3, 3 + size * 1.5, pal.dark);
-          p.rect(17, swimY - 3 - size, 2, 6 + size * 2, pal.dark);
+          p.shadedOval(16, swimY, 7 + size * 1.6, 3.4 + size * 0.8, pal);
+          p.rect(15, swimY - 5 - size * 2, 4, 4 + size * 1.8, pal.dark);
+          p.rect(23, swimY - 4 - size, 3, 8 + size * 2.5, pal.dark);
         }
         break;
       }
     }
 
-    addPixelOutline(ctx, 24, 24, '#121618');
+    addPixelOutline(ctx, 32, 32, '#121618');
     spriteCache.set(key, canvas);
     return canvas;
   }
 
-  function getDinoIconUrl(speciesId) {
-    if (iconDataUrlCache.has(speciesId)) return iconDataUrlCache.get(speciesId);
-    const sprite = getDinoSprite(speciesId, 'front');
-    const url = sprite.toDataURL();
-    iconDataUrlCache.set(speciesId, url);
+  function getDinoIconUrl(speciesId, variant = null) {
+    const key = `${speciesId}_${variant || 'normal'}`;
+    if (iconDataUrlCache.has(key)) return iconDataUrlCache.get(key);
+    const url = getDinoSprite(speciesId, 'front', variant).toDataURL();
+    iconDataUrlCache.set(key, url);
     return url;
   }
 
-  /* Tileset 16x16 pré-renderizado em canvases offscreen */
+  /* Tileset enriquecido 24×24 estilo GBA */
   const tileCache = new Map();
 
   function getTileCanvas(tileId, animFrame = 0) {
@@ -969,214 +1008,230 @@
 
     const c = makeOffscreen(TILE_SIZE, TILE_SIZE);
     const ctx = c.getContext('2d');
-
-    const fill = (color) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, 16, 16);
-    };
+    const fill = (color) => { ctx.fillStyle = color; ctx.fillRect(0, 0, TILE_SIZE, TILE_SIZE); };
 
     switch (tileId) {
-      case 0: // Grama do acampamento/vale
-        fill('#4D8C4A');
-        ctx.fillStyle = '#5CA055';
-        ctx.fillRect(2, 3, 2, 2);
-        ctx.fillRect(10, 9, 2, 2);
-        ctx.fillStyle = '#3F783D';
-        ctx.fillRect(6, 12, 2, 1);
-        ctx.fillRect(12, 2, 1, 2);
+      case 0: // Grama jurássica detalhada
+        fill('#4D9149');
+        ctx.fillStyle = '#5EA657';
+        ctx.fillRect(3, 4, 3, 2);
+        ctx.fillRect(15, 13, 3, 2);
+        ctx.fillRect(9, 19, 2, 2);
+        ctx.fillStyle = '#3C7A3A';
+        ctx.fillRect(8, 7, 2, 2);
+        ctx.fillRect(18, 4, 2, 3);
+        ctx.fillRect(4, 17, 3, 2);
         break;
 
-      case 1: // Mato alto (Vale da Samambaia — Filhotes)
-        fill('#3B783A');
-        ctx.fillStyle = '#255928';
-        for (let x = 1; x < 15; x += 3) {
-          ctx.fillRect(x, 3, 2, 11);
+      case 1: // Mato alto verde (Vale da Samambaia — Filhotes)
+        fill('#367536');
+        for (let x = 2; x < 22; x += 4) {
+          ctx.fillStyle = '#205224';
+          ctx.fillRect(x, 6, 3, 16);
+          ctx.fillStyle = '#5BB352';
+          ctx.fillRect(x + 1, 3 + (animFrame % 2), 2, 13);
+          ctx.fillStyle = '#8BE070';
+          ctx.fillRect(x + 1, 3 + (animFrame % 2), 1, 4);
         }
-        ctx.fillStyle = '#62B356';
-        for (let x = 2; x < 15; x += 3) {
-          ctx.fillRect(x, 2 + (animFrame % 2), 1, 8);
-        }
-        ctx.fillStyle = '#87D16B';
-        ctx.fillRect(3, 4, 1, 2);
-        ctx.fillRect(11, 6, 1, 2);
         break;
 
-      case 2: // Trilha de terra
-        fill('#C2A36B');
-        ctx.fillStyle = '#B0905A';
-        ctx.fillRect(2, 2, 3, 2);
-        ctx.fillRect(10, 10, 4, 2);
-        ctx.fillStyle = '#D4B77E';
-        ctx.fillRect(7, 5, 2, 2);
-        ctx.fillRect(3, 12, 2, 1);
+      case 2: // Trilha de terra com seixos
+        fill('#C4A56D');
+        ctx.fillStyle = '#B09058';
+        ctx.fillRect(3, 3, 5, 3);
+        ctx.fillRect(14, 15, 6, 3);
+        ctx.fillStyle = '#D9BE86';
+        ctx.fillRect(11, 7, 3, 3);
+        ctx.fillRect(5, 18, 3, 2);
         break;
 
-      case 3: // Árvore jurássica (colisão)
-        fill('#3E733B');
-        ctx.fillStyle = '#5C3D24';
-        ctx.fillRect(6, 10, 4, 6);
-        ctx.fillStyle = '#1E4C28';
-        ctx.fillRect(1, 2, 14, 9);
+      case 3: // Árvore jurássica 3 tons (colisão)
+        fill('#3E7A3C');
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(3, 19, 18, 4);
+        ctx.fillStyle = '#5E3D22';
+        ctx.fillRect(9, 14, 6, 9);
+        ctx.fillStyle = '#7A5230';
+        ctx.fillRect(10, 14, 2, 8);
+        ctx.fillStyle = '#1B4725';
+        ctx.fillRect(2, 3, 20, 13);
         ctx.fillStyle = '#2E6E3B';
-        ctx.fillRect(2, 1, 12, 8);
-        ctx.fillStyle = '#4E9952';
-        ctx.fillRect(4, 2, 7, 4);
+        ctx.fillRect(3, 1, 18, 12);
+        ctx.fillStyle = '#53A357';
+        ctx.fillRect(5, 3, 11, 6);
+        ctx.fillStyle = '#7ACC72';
+        ctx.fillRect(7, 4, 5, 3);
         break;
 
-      case 4: // Água animada (colisão)
-        fill('#257299');
-        ctx.fillStyle = '#3D96BF';
-        const wx = animFrame % 2 === 0 ? 2 : 5;
-        ctx.fillRect(wx, 4, 5, 2);
-        ctx.fillRect((wx + 6) % 12, 11, 5, 2);
-        ctx.fillStyle = '#8CD2ED';
-        ctx.fillRect(wx + 1, 4, 2, 1);
+      case 4: // Água animada 3 tons (colisão)
+        fill('#226E96');
+        ctx.fillStyle = '#3891BD';
+        const wx = animFrame % 2 === 0 ? 2 : 7;
+        ctx.fillRect(wx, 5, 8, 3);
+        ctx.fillRect((wx + 9) % 16, 16, 8, 3);
+        ctx.fillStyle = '#8ED8F2';
+        ctx.fillRect(wx + 2, 6, 4, 1);
+        ctx.fillRect(((wx + 9) % 16) + 2, 17, 3, 1);
         break;
 
-      case 5: // Rocha / paredão (colisão)
-        fill('#5A524C');
+      case 5: // Rocha / paredão 3 tons (colisão)
+        fill('#544D47');
         ctx.fillStyle = '#7A7068';
-        ctx.fillRect(1, 2, 14, 12);
-        ctx.fillStyle = '#998E84';
-        ctx.fillRect(2, 2, 10, 4);
-        ctx.fillStyle = '#3E3834';
-        ctx.fillRect(1, 12, 14, 3);
-        ctx.fillRect(12, 4, 3, 10);
+        ctx.fillRect(2, 2, 20, 19);
+        ctx.fillStyle = '#A3978C';
+        ctx.fillRect(3, 2, 14, 6);
+        ctx.fillStyle = '#38322E';
+        ctx.fillRect(2, 18, 20, 4);
+        ctx.fillRect(18, 5, 4, 15);
         break;
 
       case 6: // Ponte de madeira
-        fill('#257299');
+        fill('#226E96');
         ctx.fillStyle = '#8C5B32';
-        ctx.fillRect(0, 1, 16, 14);
-        ctx.fillStyle = '#B07946';
-        for (let x = 1; x < 16; x += 4) {
-          ctx.fillRect(x, 2, 3, 12);
+        ctx.fillRect(0, 2, 24, 20);
+        ctx.fillStyle = '#B57D48';
+        for (let x = 1; x < 24; x += 5) {
+          ctx.fillRect(x, 4, 4, 16);
         }
-        ctx.fillStyle = '#57361B';
-        ctx.fillRect(0, 1, 16, 2);
-        ctx.fillRect(0, 13, 16, 2);
+        ctx.fillStyle = '#523218';
+        ctx.fillRect(0, 2, 24, 3);
+        ctx.fillRect(0, 19, 24, 3);
         break;
 
       case 7: // Tenda Centro de Cura (colisão)
-        fill('#4D8C4A');
-        ctx.fillStyle = '#EDE2C8';
-        ctx.fillRect(1, 4, 14, 11);
+        fill('#4D9149');
+        ctx.fillStyle = '#EFE4CA';
+        ctx.fillRect(2, 7, 20, 15);
         ctx.fillStyle = '#2F6E49';
-        ctx.fillRect(0, 1, 16, 5);
+        ctx.fillRect(1, 1, 22, 8);
+        ctx.fillStyle = '#479466';
+        ctx.fillRect(3, 2, 18, 3);
         ctx.fillStyle = '#D94E34';
-        ctx.fillRect(7, 2, 2, 4);
-        ctx.fillRect(6, 3, 4, 2);
-        ctx.fillStyle = '#30383C';
-        ctx.fillRect(6, 9, 4, 6);
+        ctx.fillRect(10, 3, 4, 6);
+        ctx.fillRect(9, 4, 6, 4);
+        ctx.fillStyle = '#232B2E';
+        ctx.fillRect(9, 13, 6, 9);
         break;
 
       case 8: // Terminal de Cercado (colisão)
-        fill('#C2A36B');
-        ctx.fillStyle = '#39464E';
-        ctx.fillRect(2, 1, 12, 14);
-        ctx.fillStyle = animFrame % 2 === 0 ? '#5BD2F0' : '#3FA8C9';
-        ctx.fillRect(4, 3, 8, 6);
+        fill('#C4A56D');
+        ctx.fillStyle = '#36434B';
+        ctx.fillRect(3, 2, 18, 20);
+        ctx.fillStyle = animFrame % 2 === 0 ? '#5BD2F0' : '#3CA8C9';
+        ctx.fillRect(6, 5, 12, 9);
         ctx.fillStyle = '#E6A832';
-        ctx.fillRect(4, 11, 3, 2);
-        ctx.fillRect(9, 11, 3, 2);
+        ctx.fillRect(6, 16, 4, 3);
+        ctx.fillRect(14, 16, 4, 3);
         break;
 
       case 9: // Posto de Suprimentos (colisão)
-        fill('#4D8C4A');
+        fill('#4D9149');
         ctx.fillStyle = '#E6A832';
-        ctx.fillRect(1, 1, 14, 5);
+        ctx.fillRect(1, 2, 22, 7);
         ctx.fillStyle = '#B56E18';
-        ctx.fillRect(3, 1, 2, 5);
-        ctx.fillRect(9, 1, 2, 5);
+        ctx.fillRect(4, 2, 3, 7);
+        ctx.fillRect(12, 2, 3, 7);
+        ctx.fillRect(19, 2, 3, 7);
         ctx.fillStyle = '#8C5B32';
-        ctx.fillRect(2, 6, 12, 9);
+        ctx.fillRect(3, 9, 18, 13);
         ctx.fillStyle = '#F2E8CF';
-        ctx.fillRect(4, 8, 8, 4);
+        ctx.fillRect(6, 12, 12, 6);
         break;
 
       case 10: // Placa de madeira (colisão interativa)
-        fill('#4D8C4A');
+        fill('#4D9149');
         ctx.fillStyle = '#5E3D22';
-        ctx.fillRect(7, 9, 2, 6);
-        ctx.fillStyle = '#A87645';
-        ctx.fillRect(2, 2, 12, 8);
+        ctx.fillRect(10, 14, 4, 8);
+        ctx.fillStyle = '#AD7B48';
+        ctx.fillRect(3, 3, 18, 12);
         ctx.fillStyle = '#F2E8CF';
-        ctx.fillRect(4, 4, 8, 1);
-        ctx.fillRect(4, 6, 6, 1);
+        ctx.fillRect(6, 6, 12, 2);
+        ctx.fillRect(6, 10, 9, 2);
         break;
 
       case 11: // Solo do Planalto das Cristas
-        fill('#9C8868');
-        ctx.fillStyle = '#8A7658';
-        ctx.fillRect(2, 3, 3, 2);
-        ctx.fillRect(10, 11, 3, 2);
-        ctx.fillStyle = '#B09C7A';
-        ctx.fillRect(9, 4, 2, 2);
+        fill('#9E8A6A');
+        ctx.fillStyle = '#877456';
+        ctx.fillRect(3, 4, 4, 3);
+        ctx.fillRect(15, 16, 5, 3);
+        ctx.fillStyle = '#B8A482';
+        ctx.fillRect(14, 6, 3, 3);
         break;
 
       case 12: // Mato médio dourado (Planalto — Jovens Nv. 8-13)
-        fill('#8A7648');
-        ctx.fillStyle = '#695428';
-        for (let x = 1; x < 15; x += 3) {
-          ctx.fillRect(x, 3, 2, 11);
-        }
-        ctx.fillStyle = '#D9B24C';
-        for (let x = 2; x < 15; x += 3) {
-          ctx.fillRect(x, 2 + (animFrame % 2), 1, 9);
+        fill('#8A7546');
+        for (let x = 2; x < 22; x += 4) {
+          ctx.fillStyle = '#634E24';
+          ctx.fillRect(x, 6, 3, 16);
+          ctx.fillStyle = '#DEB64E';
+          ctx.fillRect(x + 1, 3 + (animFrame % 2), 2, 13);
+          ctx.fillStyle = '#F7DA7E';
+          ctx.fillRect(x + 1, 3 + (animFrame % 2), 1, 4);
         }
         break;
 
       case 13: // Solo de basalto (Desfiladeiro Vulcânico)
-        fill('#3B393D');
-        ctx.fillStyle = '#2B292D';
-        ctx.fillRect(2, 3, 4, 2);
-        ctx.fillRect(10, 10, 4, 3);
-        ctx.fillStyle = '#4E4B52';
-        ctx.fillRect(8, 3, 2, 2);
+        fill('#3B393E');
+        ctx.fillStyle = '#29272C';
+        ctx.fillRect(3, 4, 6, 3);
+        ctx.fillRect(14, 15, 6, 4);
+        ctx.fillStyle = '#545059';
+        ctx.fillRect(12, 5, 3, 3);
         break;
 
-      case 14: // Lava animada (colisão)
-        fill('#C73B1C');
-        ctx.fillStyle = '#F07824';
-        const lx = animFrame % 2 === 0 ? 1 : 4;
-        ctx.fillRect(lx, 3, 6, 3);
-        ctx.fillRect((lx + 6) % 11, 10, 6, 3);
-        ctx.fillStyle = '#FFE066';
-        ctx.fillRect(lx + 2, 4, 2, 1);
-        ctx.fillRect((lx + 8) % 12, 11, 2, 1);
+      case 14: // Lava animada borbulhante (colisão)
+        fill('#C4381A');
+        ctx.fillStyle = '#F27C24';
+        const lx = animFrame % 2 === 0 ? 2 : 6;
+        ctx.fillRect(lx, 4, 9, 4);
+        ctx.fillRect((lx + 8) % 15, 15, 9, 4);
+        ctx.fillStyle = '#FFE46B';
+        ctx.fillRect(lx + 3, 5, 3, 2);
+        ctx.fillRect(((lx + 8) % 15) + 3, 16, 3, 2);
         break;
 
       case 15: // Mato vulcânico / cinzas (Desfiladeiro — Adultos/Alfas)
-        fill('#4A322E');
-        ctx.fillStyle = '#2E1B18';
-        for (let x = 1; x < 15; x += 3) {
-          ctx.fillRect(x, 3, 2, 11);
+        fill('#4A312D');
+        for (let x = 2; x < 22; x += 4) {
+          ctx.fillStyle = '#2B1815';
+          ctx.fillRect(x, 6, 3, 16);
+          ctx.fillStyle = '#DB5B35';
+          ctx.fillRect(x + 1, 3 + (animFrame % 2), 2, 12);
+          ctx.fillStyle = '#F6C04A';
+          ctx.fillRect(x + 1, 4 + (animFrame % 2), 1, 3);
         }
-        ctx.fillStyle = '#D95A34';
-        for (let x = 2; x < 15; x += 3) {
-          ctx.fillRect(x, 2 + (animFrame % 2), 1, 8);
-        }
-        ctx.fillStyle = '#F6B846';
-        ctx.fillRect(5, 5, 1, 2);
-        ctx.fillRect(11, 7, 1, 2);
         break;
 
-      case 16: // Passagem / Portal de área
-        fill('#C2A36B');
+      case 16: // Portal de passagem entre áreas
+        fill('#C4A56D');
         ctx.fillStyle = animFrame % 2 === 0 ? '#F6CE62' : '#E6A832';
-        ctx.fillRect(4, 4, 8, 8);
-        ctx.fillStyle = '#FFF5D1';
-        ctx.fillRect(6, 6, 4, 4);
+        ctx.fillRect(6, 6, 12, 12);
+        ctx.fillStyle = '#FFF7D6';
+        ctx.fillRect(9, 9, 6, 6);
         break;
 
       case 17: // Fogueira do acampamento (animada, colisão)
-        fill('#C2A36B');
+        fill('#C4A56D');
         ctx.fillStyle = '#5E3D22';
-        ctx.fillRect(3, 11, 10, 3);
+        ctx.fillRect(4, 16, 16, 4);
         ctx.fillStyle = '#D94E34';
-        ctx.fillRect(5, 5 + (animFrame % 2), 6, 7);
+        ctx.fillRect(7, 7 + (animFrame % 2), 10, 11);
         ctx.fillStyle = '#F6CE62';
-        ctx.fillRect(6, 7 - (animFrame % 2), 4, 4);
+        ctx.fillRect(9, 10 - (animFrame % 2), 6, 6);
+        break;
+
+      case 18: // Laboratório da Dra. Helena (colisão)
+        fill('#4D9149');
+        ctx.fillStyle = '#E8E3D5';
+        ctx.fillRect(2, 7, 20, 15);
+        ctx.fillStyle = '#2C7DA0';
+        ctx.fillRect(1, 1, 22, 8);
+        ctx.fillStyle = '#5CB2D6';
+        ctx.fillRect(3, 2, 18, 3);
+        ctx.fillStyle = '#F6CE62';
+        ctx.fillRect(9, 3, 6, 4); // símbolo âmbar
+        ctx.fillStyle = '#232B2E';
+        ctx.fillRect(9, 13, 6, 9);
         break;
     }
 
@@ -1184,60 +1239,82 @@
     return c;
   }
 
-  // Desenha personagem 16x16 (protagonista ou NPC)
+  function drawFossilPickup(ctx, tileX, tileY, animTickNow) {
+    const px = tileX * TILE_SIZE;
+    const py = tileY * TILE_SIZE + Math.round(Math.sin(animTickNow * 4) * 1.5);
+    // Brilho dourado no chão
+    ctx.fillStyle = 'rgba(246, 206, 98, 0.35)';
+    ctx.fillRect(px + 4, py + 15, 16, 6);
+    // Cristal de Âmbar / Fóssil
+    ctx.fillStyle = '#121618';
+    ctx.fillRect(px + 7, py + 5, 10, 12);
+    ctx.fillStyle = '#E6A832';
+    ctx.fillRect(px + 8, py + 6, 8, 10);
+    ctx.fillStyle = '#FFE47A';
+    ctx.fillRect(px + 9, py + 7, 4, 4);
+    ctx.fillStyle = '#9C5610';
+    ctx.fillRect(px + 11, py + 10, 3, 4); // inclusão fóssil
+  }
+
+  // Personagem 24×24 estilo GBA
   function drawCharacter(ctx, x, y, style, dir = 'down', step = 0) {
     const px = Math.round(x);
     const py = Math.round(y);
-    // Sombra no chão
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(px + 3, py + 13, 10, 3);
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.fillRect(px + 4, py + 19, 16, 4);
 
     const colors = {
       player:   { hat: '#D94E34', shirt: '#2F6E49', pants: '#2C4257', skin: '#F2C69B' },
-      prof:     { hat: '#E8E4D8', shirt: '#F2EFE6', pants: '#5E4B3C', skin: '#ECC096' },
+      helena:   { hat: '#8C4E27', shirt: '#F5F2EA', pants: '#3D5666', skin: '#F2C7A2' },
       nurse:    { hat: '#F2E8CF', shirt: '#3E9B6C', pants: '#2A5942', skin: '#F5CCA8' },
       merchant: { hat: '#E6A832', shirt: '#8C5B32', pants: '#3B2B1E', skin: '#E5B285' },
       scout:    { hat: '#2C7DA0', shirt: '#4C7A52', pants: '#3A3A3A', skin: '#DDA678' },
-      leader:   { hat: '#1E2428', shirt: '#B52B1E', pants: '#1C1E21', skin: '#E8B88C' }
+      rival:    { hat: '#5C1E1B', shirt: '#9E3124', pants: '#242228', skin: '#E6B892' },
+      leader:   { hat: '#1A1E22', shirt: '#B8291C', pants: '#17191C', skin: '#E8B88C' }
     }[style] || { hat: '#D94E34', shirt: '#2F6E49', pants: '#2C4257', skin: '#F2C69B' };
 
-    // Pernas (animação de passo)
-    const leftLegY = step % 2 === 1 ? 11 : 12;
-    const rightLegY = step % 2 === 1 ? 12 : 11;
+    const leftLegY = step % 2 === 1 ? 16 : 18;
+    const rightLegY = step % 2 === 1 ? 18 : 16;
+
+    // Pernas
     ctx.fillStyle = '#121618';
-    ctx.fillRect(px + 4, py + leftLegY, 3, 3);
-    ctx.fillRect(px + 9, py + rightLegY, 3, 3);
+    ctx.fillRect(px + 6, py + leftLegY, 5, 5);
+    ctx.fillRect(px + 13, py + rightLegY, 5, 5);
     ctx.fillStyle = colors.pants;
-    ctx.fillRect(px + 5, py + leftLegY, 2, 2);
-    ctx.fillRect(px + 9, py + rightLegY, 2, 2);
+    ctx.fillRect(px + 7, py + leftLegY, 3, 4);
+    ctx.fillRect(px + 14, py + rightLegY, 3, 4);
 
-    // Tronco
+    // Tronco / jaleco / jaqueta
     ctx.fillStyle = '#121618';
-    ctx.fillRect(px + 3, py + 7, 10, 5);
+    ctx.fillRect(px + 5, py + 10, 14, 8);
     ctx.fillStyle = colors.shirt;
-    ctx.fillRect(px + 4, py + 8, 8, 4);
-
-    // Cabeça e chapéu de explorador
-    ctx.fillStyle = '#121618';
-    ctx.fillRect(px + 3, py + 1, 10, 7);
-    ctx.fillStyle = colors.skin;
-    ctx.fillRect(px + 4, py + 3, 8, 4);
-    ctx.fillStyle = colors.hat;
-    ctx.fillRect(px + 3, py + 1, 10, 3);
-    if (style === 'leader') {
+    ctx.fillRect(px + 6, py + 11, 12, 6);
+    if (style === 'rival' || style === 'leader') {
       ctx.fillStyle = '#F6CE62';
-      ctx.fillRect(px + 6, py + 2, 4, 1);
+      ctx.fillRect(px + 10, py + 12, 4, 2); // emblema Caçadores de Âmbar
     }
 
-    // Olhos conforme direção
+    // Cabeça e chapéu/cabelo
+    ctx.fillStyle = '#121618';
+    ctx.fillRect(px + 5, py + 2, 14, 9);
+    ctx.fillStyle = colors.skin;
+    ctx.fillRect(px + 6, py + 5, 12, 5);
+    ctx.fillStyle = colors.hat;
+    ctx.fillRect(px + 5, py + 2, 14, 4);
+    if (style === 'leader') {
+      ctx.fillStyle = '#F6CE62';
+      ctx.fillRect(px + 9, py + 3, 6, 2);
+    }
+
+    // Olhos
     ctx.fillStyle = '#121618';
     if (dir === 'down') {
-      ctx.fillRect(px + 5, py + 5, 1, 2);
-      ctx.fillRect(px + 10, py + 5, 1, 2);
+      ctx.fillRect(px + 8, py + 7, 2, 2);
+      ctx.fillRect(px + 14, py + 7, 2, 2);
     } else if (dir === 'left') {
-      ctx.fillRect(px + 5, py + 5, 1, 2);
+      ctx.fillRect(px + 7, py + 7, 2, 2);
     } else if (dir === 'right') {
-      ctx.fillRect(px + 10, py + 5, 1, 2);
+      ctx.fillRect(px + 15, py + 7, 2, 2);
     }
   }
 
@@ -1256,9 +1333,7 @@
         if (!AudioCtx) return null;
         ctx = new AudioCtx();
       }
-      if (ctx.state === 'suspended') {
-        ctx.resume().catch(() => {});
-      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       return ctx;
     }
 
@@ -1282,28 +1357,31 @@
       isMuted: () => muted,
       setMuted: (val) => { muted = Boolean(val); },
       stepGrass: () => {
-        tone(170, 0.04, 'triangle', 0.05, 0);
-        tone(220, 0.03, 'triangle', 0.04, 0.03);
+        tone(175, 0.04, 'triangle', 0.05, 0);
+        tone(225, 0.03, 'triangle', 0.04, 0.03);
       },
-      ui: () => tone(520, 0.05, 'square', 0.05),
+      ui: () => tone(540, 0.05, 'square', 0.05),
       back: () => tone(320, 0.06, 'square', 0.05),
+      fossil: () => {
+        [587, 740, 880, 1174].forEach((f, i) => tone(f, 0.09, 'triangle', 0.08, i * 0.07));
+      },
+      chromatic: () => {
+        [880, 1174, 1396, 1760].forEach((f, i) => tone(f, 0.11, 'sine', 0.09, i * 0.075));
+      },
       encounter: () => {
-        [330, 392, 494, 659, 523, 659, 784].forEach((f, i) => {
-          tone(f, 0.07, 'square', 0.07, i * 0.06);
-        });
+        [330, 392, 494, 659, 523, 659, 784].forEach((f, i) => tone(f, 0.07, 'square', 0.07, i * 0.06));
       },
       hit: (superEff = false) => {
-        tone(superEff ? 180 : 140, 0.11, 'sawtooth', 0.09, 0);
+        tone(superEff ? 185 : 140, 0.11, 'sawtooth', 0.09, 0);
         if (superEff) {
           tone(520, 0.09, 'square', 0.07, 0.07);
-          tone(720, 0.11, 'square', 0.07, 0.14);
+          tone(740, 0.11, 'square', 0.07, 0.14);
         }
       },
       throwSphere: () => {
         tone(380, 0.06, 'triangle', 0.07, 0);
-        tone(560, 0.08, 'triangle', 0.07, 0.07);
+        tone(580, 0.08, 'triangle', 0.07, 0.07);
       },
-      wobble: () => tone(260, 0.07, 'square', 0.05, 0),
       capture: () => {
         [440, 554, 659, 880].forEach((f, i) => tone(f, 0.12, 'square', 0.08, i * 0.1));
       },
@@ -1311,9 +1389,7 @@
         [392, 494, 587, 784].forEach((f, i) => tone(f, 0.12, 'triangle', 0.08, i * 0.09));
       },
       evolve: () => {
-        [330, 392, 440, 523, 587, 659, 784, 1046].forEach((f, i) => {
-          tone(f, 0.11, 'square', 0.08, i * 0.085);
-        });
+        [330, 392, 440, 523, 587, 659, 784, 1046].forEach((f, i) => tone(f, 0.11, 'square', 0.08, i * 0.085));
       },
       victory: () => {
         [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.14, 'square', 0.08, i * 0.11));
@@ -1322,37 +1398,50 @@
   })();
 
   /* ========================================================================
-     5. MAPAS DAS 4 ÁREAS INTERCONECTADAS E NPCS
+     5. MAPAS DAS 4 ÁREAS INTERCONECTADAS, HISTÓRIA EM 3 ATOS E FÓSSEIS
      ======================================================================== */
 
-  const SOLID_TILES = new Set([3, 4, 5, 7, 8, 9, 10, 14, 17]);
+  const SOLID_TILES = new Set([3, 4, 5, 7, 8, 9, 10, 14, 17, 18]);
   const ENCOUNTER_TILES = new Set([1, 12, 15]);
 
-  // Legenda de caracteres para montar mapas legíveis 20x15
   const CHAR_TO_TILE = {
-    '.': 0,  // grama
-    'g': 1,  // mato alto verde (Filhotes)
-    'p': 2,  // trilha
-    'T': 3,  // árvore
-    '~': 4,  // água
-    '#': 5,  // rocha
-    '=': 6,  // ponte
-    'H': 7,  // tenda de cura
-    'C': 8,  // terminal de cercado
-    'S': 9,  // suprimentos
-    '!': 10, // placa
-    ',': 11, // solo planalto
-    'm': 12, // mato médio dourado (Jovens)
-    '_': 13, // solo basalto
-    'L': 14, // lava
-    'v': 15, // mato vulcânico (Adultos/Alfas)
-    'P': 16, // portal de área
-    'F': 17  // fogueira
+    '.': 0,  'g': 1,  'p': 2,  'T': 3,  '~': 4,  '#': 5,
+    '=': 6,  'H': 7,  'C': 8,  'S': 9,  '!': 10, ',': 11,
+    'm': 12, '_': 13, 'L': 14, 'v': 15, 'P': 16, 'F': 17, 'B': 18
   };
 
   function parseMap(rows) {
     return rows.map((row) => Array.from(row, (ch) => CHAR_TO_TILE[ch] ?? 0));
   }
+
+  // 6 Fragmentos de Âmbar escondidos pelos mapas
+  const WORLD_FOSSILS = [
+    { id: 'fos_camp_1',    mapId: 'camp',    x: 17, y: 12 },
+    { id: 'fos_valley_1',  mapId: 'valley',  x: 2,  y: 2  },
+    { id: 'fos_valley_2',  mapId: 'valley',  x: 17, y: 2  },
+    { id: 'fos_plateau_1', mapId: 'plateau', x: 2,  y: 12 },
+    { id: 'fos_plateau_2', mapId: 'plateau', x: 17, y: 12 },
+    { id: 'fos_volcano_1', mapId: 'volcano', x: 4,  y: 4  }
+  ];
+
+  const STORY_OBJECTIVES = {
+    1: {
+      act: 'Ato 1',
+      text: 'Investigue a agitação no Vale da Samambaia ao norte e fale com a equipe de campo.'
+    },
+    2: {
+      act: 'Ato 2',
+      text: 'Os Caçadores de Âmbar avançam à cratera! Atravesse o Planalto das Cristas rumo ao vulcão.'
+    },
+    3: {
+      act: 'Ato 3',
+      text: 'Derrote o Comandante Ignis no Desfiladeiro Vulcânico e acalme o T-Rex Alfa da cratera!'
+    },
+    4: {
+      act: 'Modo Livre',
+      text: 'História concluída! Complete 100% da DinoDex, reviva fósseis com a Dra. Helena e busque variantes ✦.'
+    }
+  };
 
   const MAPS = {
     camp: {
@@ -1370,7 +1459,7 @@
         'T....p...FF...p....T',
         'T....p........p....T',
         'T....pppppppppp....T',
-        'T........pp........T',
+        'T..B.....pp........T',
         'T..~~~~..pp..~~~~..T',
         'T..~~~~..pp..~~~~..T',
         'T..................T',
@@ -1385,33 +1474,33 @@
           id: 'nurse', name: 'Enfermeira Maya', style: 'nurse', x: 4, y: 2, dir: 'down',
           action: 'heal',
           lines: [
-            'Bem-vindo ao Centro de Cura! Vou restaurar o vigor de todos os seus dinossauros.',
-            'Pronto! Sua equipe está 100% recuperada e seu progresso foi salvo automaticamente.'
+            'Bem-vindo ao Centro de Cura da Ilha Pangeia! Vou restaurar todo o vigor da sua equipe.',
+            'Pronto! Seus dinossauros estão 100% recuperados e o progresso foi salvo automaticamente.'
           ]
         },
         {
           id: 'storage', name: 'Terminal de Cercado', style: 'scout', x: 12, y: 5, dir: 'down',
           action: 'storage',
           lines: [
-            'Este terminal conecta você ao Cercado do Acampamento. Aqui você organiza sua equipe ativa de até 6 dinossauros.'
+            'Terminal do Cercado conectado! Organize sua equipe ativa de até 6 dinossauros.'
           ]
         },
         {
           id: 'merchant', name: 'Mercador Téo', style: 'merchant', x: 15, y: 2, dir: 'down',
           action: 'shop',
           lines: [
-            'Olá, explorador! Tenho Poções e esferas de Âmbar para suas expedições.'
+            'Olá, explorador! Abasteça sua mochila com Poções e esferas de Âmbar antes de subir para o norte.'
           ]
         },
         {
-          id: 'prof', name: 'Prof. Fóssil', style: 'prof', x: 9, y: 9, dir: 'up',
-          action: 'prof',
+          id: 'helena', name: 'Dra. Helena (Laboratório)', style: 'helena', x: 9, y: 9, dir: 'up',
+          action: 'helena',
           lines: []
         },
         {
           id: 'sign_camp', name: 'Placa do Acampamento', style: null, x: 7, y: 4, dir: 'down',
           lines: [
-            'NORTE: Vale da Samambaia (Filhotes Nv. 2–7). Fogo > Planta > Água > Fogo; Rocha vence Fogo!'
+            'NORTE: Vale da Samambaia (Filhotes Nv. 2–7). Dica: Fósseis dourados no chão podem ser revividos no Laboratório da Dra. Helena!'
           ]
         }
       ],
@@ -1447,46 +1536,49 @@
       ],
       npcs: [
         {
-          id: 'bia', name: 'Exploradora Bia', style: 'scout', x: 8, y: 10, dir: 'right',
+          id: 'bia', name: 'Pesquisadora Bia', style: 'scout', x: 8, y: 10, dir: 'right',
+          storyAdvanceTo: 2,
           lines: [
-            'No mato alto do Vale da Samambaia vivem principalmente Filhotes! Eles são fáceis de capturar com Âmbar.',
-            'Dica de campo: enfraqueça o HP do selvagem antes de lançar o Âmbar para aumentar muito a chance de captura!'
+            'Você veio do Acampamento da Dra. Helena? Ainda bem! Vimos batedores dos Caçadores de Âmbar atravessando para o leste.',
+            'Eles disseram que o Comandante Ignis está minerando cristais de âmbar na cratera vulcânica — isso está enfurecendo os Alfas!',
+            'Dica: no mato alto daqui há Filhotes fáceis de capturar (e raras variantes cromáticas ✦). Siga para leste até o Planalto das Cristas!'
           ]
         },
         {
-          id: 'leo', name: 'Rastreador Léo', style: 'scout', x: 11, y: 3, dir: 'left',
+          id: 'leo', name: 'Batedor Léo (Caçadores de Âmbar)', style: 'rival', x: 11, y: 3, dir: 'left',
           trainerId: 'leo',
-          trainerName: 'Rastreador Léo',
-          rewardCredits: 90,
+          trainerName: 'Batedor Léo (Caçadores de Âmbar)',
+          storyAdvanceTo: 2,
+          rewardCredits: 95,
+          rewardFragments: 1,
           team: [
-            { speciesId: 24, level: 4 }, // Compsognato Filhote
-            { speciesId: 10, level: 5 }  // Estegossauro Filhote
+            { speciesId: 24, level: 4 },
+            { speciesId: 10, level: 5 }
           ],
           lines: [
-            'Ei! Quer testar seus Filhotes em um duelo amigável de treinamento?'
+            'Alto lá! Esta área agora pertence aos Caçadores de Âmbar! O Comandante Ignis não quer pesquisadores atrapalhando a extração na cratera!'
           ],
           afterLines: [
-            'Ótima batalha! Continue para leste até o Planalto das Cristas quando seus dinos estiverem mais fortes.'
+            'Tsc... você é forte. Mas o Capitão Caio no Planalto das Cristas e o Comandante Ignis não vão facilitar!'
           ]
         },
         {
           id: 'sign_valley', name: 'Placa do Vale', style: null, x: 13, y: 11, dir: 'down',
           lines: [
-            'SUL: Acampamento Base (Centro de Cura) · LESTE: Planalto das Cristas (Dinossauros Jovens Nv. 8–13).'
+            'SUL: Acampamento Base · LESTE: Planalto das Cristas (Dinossauros Jovens Nv. 8–13).'
           ]
         }
       ],
-      // Vale da Samambaia: apenas Filhotes (Nv. 2-7)
       encounters: [
-        { speciesId: 24, minLv: 2, maxLv: 5, weight: 22 }, // Compsognato Filhote
-        { speciesId: 10, minLv: 3, maxLv: 6, weight: 16 }, // Estegossauro Filhote
-        { speciesId: 28, minLv: 3, maxLv: 6, weight: 15 }, // Ictiossauro Filhote
-        { speciesId: 14, minLv: 3, maxLv: 6, weight: 15 }, // Pteranodon Filhote
-        { speciesId: 12, minLv: 4, maxLv: 7, weight: 10 }, // Anquilossauro Filhote
-        { speciesId: 26, minLv: 4, maxLv: 7, weight: 8 },  // Paquicefalossauro Filhote
-        { speciesId: 16, minLv: 4, maxLv: 7, weight: 7 },  // Braquiossauro Filhote (raro)
-        { speciesId: 18, minLv: 5, maxLv: 7, weight: 5 },  // Espinossauro Filhote (raro)
-        { speciesId: 1,  minLv: 4, maxLv: 6, weight: 2 }   // Triceratops Filhote (muito raro)
+        { speciesId: 24, minLv: 2, maxLv: 5, weight: 22 },
+        { speciesId: 10, minLv: 3, maxLv: 6, weight: 16 },
+        { speciesId: 28, minLv: 3, maxLv: 6, weight: 15 },
+        { speciesId: 14, minLv: 3, maxLv: 6, weight: 15 },
+        { speciesId: 12, minLv: 4, maxLv: 7, weight: 10 },
+        { speciesId: 26, minLv: 4, maxLv: 7, weight: 8 },
+        { speciesId: 16, minLv: 4, maxLv: 7, weight: 7 },
+        { speciesId: 18, minLv: 5, maxLv: 7, weight: 5 },
+        { speciesId: 1,  minLv: 4, maxLv: 6, weight: 2 }
       ]
     },
 
@@ -1522,44 +1614,45 @@
           id: 'clara', name: 'Bióloga Clara', style: 'nurse', x: 7, y: 6, dir: 'down',
           action: 'heal',
           lines: [
-            'No Planalto das Cristas os dinossauros já cresceram para o estágio Jovem! Deixe-me cuidar da sua equipe aqui no acampamento avançado.',
-            'Equipe restaurada! Ao norte fica o Desfiladeiro Vulcânico, lar dos Adultos e Alfas.'
+            'O tremor na cratera ao norte ficou ainda mais forte! Os Caçadores de Âmbar estão extraindo cristais gigantes lá em cima.',
+            'Curei sua equipe aqui no acampamento avançado! Suba ao norte para o Desfiladeiro Vulcânico quando estiver pronto.'
           ]
         },
         {
-          id: 'caio', name: 'Caçador Caio', style: 'scout', x: 11, y: 4, dir: 'down',
+          id: 'caio', name: 'Capitão Caio (Caçadores de Âmbar)', style: 'rival', x: 11, y: 4, dir: 'down',
           trainerId: 'caio',
-          trainerName: 'Caçador Caio',
-          rewardCredits: 160,
+          trainerName: 'Capitão Caio (Caçadores de Âmbar)',
+          storyAdvanceTo: 3,
+          rewardCredits: 170,
+          rewardFragments: 1,
           team: [
-            { speciesId: 5, level: 9 },  // Velociraptor Jovem
-            { speciesId: 8, level: 10 }  // Plesiossauro Jovem
+            { speciesId: 5, level: 9 },
+            { speciesId: 8, level: 11 }
           ],
           lines: [
-            'Meus dinossauros já cresceram para o estágio Jovem! Vamos ver se sua equipe dá conta!'
+            'Ninguém passa para o Desfiladeiro Vulcânico! O Comandante Ignis já despertou o T-Rex Alfa da cratera com os cristais de âmbar!'
           ],
           afterLines: [
-            'Impressionante! Com essa força você pode encarar o Desfiladeiro Vulcânico ao norte.'
+            'Você derrotou meus dinos Jovens... mas o Comandante Ignis e o T-Rex Alfa lá em cima estão em outro nível!'
           ]
         },
         {
           id: 'sign_plateau', name: 'Placa do Planalto', style: null, x: 13, y: 9, dir: 'down',
           lines: [
-            'NORTE: Desfiladeiro Vulcânico (Adultos e Alfas Nv. 14+ e Líder Ignis) · OESTE: Vale da Samambaia.'
+            'NORTE: Desfiladeiro Vulcânico (Adultos e Alfas Nv. 14+ · Comandante Ignis) · OESTE: Vale da Samambaia.'
           ]
         }
       ],
-      // Planalto das Cristas: estágios Jovens / transição (Nv. 8-13)
       encounters: [
-        { speciesId: 2,  minLv: 8, maxLv: 12, weight: 16 }, // Triceratops Jovem
-        { speciesId: 5,  minLv: 8, maxLv: 12, weight: 16 }, // Velociraptor Jovem
-        { speciesId: 8,  minLv: 8, maxLv: 12, weight: 16 }, // Plesiossauro Jovem
-        { speciesId: 19, minLv: 9, maxLv: 13, weight: 12 }, // Espinossauro Jovem
-        { speciesId: 22, minLv: 9, maxLv: 13, weight: 10 }, // T-Rex Jovem
-        { speciesId: 21, minLv: 8, maxLv: 10, weight: 8 },  // T-Rex Filhote (raro p/ criar desde filhote)
-        { speciesId: 12, minLv: 8, maxLv: 11, weight: 8 },  // Anquilossauro Filhote
-        { speciesId: 14, minLv: 8, maxLv: 11, weight: 7 },  // Pteranodon Filhote
-        { speciesId: 26, minLv: 8, maxLv: 11, weight: 7 }   // Paquicefalossauro Filhote
+        { speciesId: 2,  minLv: 8, maxLv: 12, weight: 16 },
+        { speciesId: 5,  minLv: 8, maxLv: 12, weight: 16 },
+        { speciesId: 8,  minLv: 8, maxLv: 12, weight: 16 },
+        { speciesId: 19, minLv: 9, maxLv: 13, weight: 12 },
+        { speciesId: 22, minLv: 9, maxLv: 13, weight: 10 },
+        { speciesId: 21, minLv: 8, maxLv: 10, weight: 8 },
+        { speciesId: 12, minLv: 8, maxLv: 11, weight: 8 },
+        { speciesId: 14, minLv: 8, maxLv: 11, weight: 7 },
+        { speciesId: 26, minLv: 8, maxLv: 11, weight: 7 }
       ]
     },
 
@@ -1590,42 +1683,42 @@
       ],
       npcs: [
         {
-          id: 'ignis', name: 'Líder Ignis', style: 'leader', x: 9, y: 2, dir: 'down',
+          id: 'ignis', name: 'Comandante Ignis', style: 'leader', x: 9, y: 2, dir: 'down',
           trainerId: 'ignis',
           isBoss: true,
-          trainerName: 'Líder de Expedição Ignis',
+          trainerName: 'Comandante Ignis',
           rewardCredits: 500,
+          rewardFragments: 2,
           team: [
-            { speciesId: 15, level: 15 }, // Pteranodon Adulto
-            { speciesId: 13, level: 16 }, // Anquilossauro Adulto
-            { speciesId: 23, level: 18 }  // T-Rex Alfa
+            { speciesId: 15, level: 15 },
+            { speciesId: 13, level: 16 },
+            { speciesId: 23, level: 18 }
           ],
           lines: [
-            'Sou Ignis, Líder da Expedição Vulcânica! Apenas exploradores que dominaram o crescimento de sua equipe resistem ao calor daqui.',
-            'Prepare-se para enfrentar meus dinossauros Adultos e meu T-Rex Alfa!'
+            'Então a Dra. Helena mandou você até a cratera? Os cristais de âmbar deste vulcão pertencem aos Caçadores de Âmbar!',
+            'Se quiser acalmar o T-Rex Alfa e encerrar nossa extração, terá que vencer toda a minha equipe de Alfas!'
           ],
           afterLines: [
-            'Você provou ser um verdadeiro Mestre da Expedição! Quer uma revanche contra meus Alfas?'
+            'Você acalmou o T-Rex Alfa e provou seu valor como Mestre da Ilha Pangeia. Aceita uma revanche amistosa?'
           ]
         },
         {
           id: 'sign_volcano', name: 'Placa Vulcânica', style: null, x: 14, y: 10, dir: 'down',
           lines: [
-            'PERIGO: Dinossauros Adultos e Alfas (Nv. 14–18). Ao norte aguarda o Líder de Expedição Ignis.'
+            'CRATERA VULCÂNICA: Dinossauros Adultos e Alfas (Nv. 14–18). Ao norte aguarda o Comandante Ignis.'
           ]
         }
       ],
-      // Desfiladeiro Vulcânico: Adultos e Alfas (Nv. 14-18)
       encounters: [
-        { speciesId: 15, minLv: 14, maxLv: 17, weight: 16 }, // Pteranodon Adulto
-        { speciesId: 13, minLv: 14, maxLv: 17, weight: 16 }, // Anquilossauro Adulto
-        { speciesId: 27, minLv: 14, maxLv: 17, weight: 14 }, // Paquicefalossauro Adulto
-        { speciesId: 11, minLv: 14, maxLv: 17, weight: 12 }, // Estegossauro Adulto
-        { speciesId: 25, minLv: 14, maxLv: 16, weight: 10 }, // Compsognato Adulto
-        { speciesId: 17, minLv: 15, maxLv: 18, weight: 10 }, // Braquiossauro Adulto
-        { speciesId: 6,  minLv: 15, maxLv: 17, weight: 8 },  // Velociraptor Adulto
-        { speciesId: 20, minLv: 15, maxLv: 18, weight: 7 },  // Espinossauro Alfa
-        { speciesId: 23, minLv: 16, maxLv: 18, weight: 7 }   // T-Rex Alfa
+        { speciesId: 15, minLv: 14, maxLv: 17, weight: 16 },
+        { speciesId: 13, minLv: 14, maxLv: 17, weight: 16 },
+        { speciesId: 27, minLv: 14, maxLv: 17, weight: 14 },
+        { speciesId: 11, minLv: 14, maxLv: 17, weight: 12 },
+        { speciesId: 25, minLv: 14, maxLv: 16, weight: 10 },
+        { speciesId: 17, minLv: 15, maxLv: 18, weight: 10 },
+        { speciesId: 6,  minLv: 15, maxLv: 17, weight: 8 },
+        { speciesId: 20, minLv: 15, maxLv: 18, weight: 7 },
+        { speciesId: 23, minLv: 16, maxLv: 18, weight: 7 }
       ]
     }
   };
@@ -1656,7 +1749,7 @@
     return unique.map((id) => ({ id, pp: MOVES[id].pp, maxPp: MOVES[id].pp }));
   }
 
-  function createDinoInstance(speciesId, level) {
+  function createDinoInstance(speciesId, level, variant = null) {
     const stats = calcStats(speciesId, level);
     return {
       uid: `d_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -1668,6 +1761,7 @@
       atk: stats.atk,
       def: stats.def,
       spd: stats.spd,
+      variant: variant || null, // null | 'albino' | 'melanico'
       moves: buildMovesFor(speciesId, level)
     };
   }
@@ -1687,13 +1781,22 @@
     }
   }
 
+  function formatDinoDisplayName(dino) {
+    const sp = SPECIES_MAP[dino.speciesId];
+    return dino.variant ? `${sp.name} ✦` : sp.name;
+  }
+
   function createFreshState() {
     return {
-      version: 1,
+      version: 2,
       started: false,
       mapId: 'camp',
       player: { x: 9, y: 6, dir: 'down' },
       credits: 150,
+      fragments: 0,
+      collectedFossils: [],
+      storyAct: 1, // 1, 2, 3, 4 (Modo Livre)
+      storyCompleted: false,
       badgeIgnis: false,
       defeatedTrainers: [],
       steps: 0,
@@ -1707,6 +1810,7 @@
       },
       dexSeen: [],
       dexCaught: [],
+      dexVariants: {}, // { [speciesId]: ['albino', 'melanico'] }
       savedAt: null
     };
   }
@@ -1717,9 +1821,24 @@
     if (!state.dexSeen.includes(speciesId)) state.dexSeen.push(speciesId);
   }
 
-  function markCaught(speciesId) {
+  function markCaught(speciesId, variant = null) {
     markSeen(speciesId);
     if (!state.dexCaught.includes(speciesId)) state.dexCaught.push(speciesId);
+    if (variant) {
+      if (!state.dexVariants) state.dexVariants = {};
+      if (!state.dexVariants[speciesId]) state.dexVariants[speciesId] = [];
+      if (!state.dexVariants[speciesId].includes(variant)) {
+        state.dexVariants[speciesId].push(variant);
+      }
+    }
+  }
+
+  function advanceStoryAct(targetAct) {
+    if (targetAct > state.storyAct) {
+      state.storyAct = targetAct;
+      updateTopHud();
+      saveGame(true);
+    }
   }
 
   function saveGame(silent = false) {
@@ -1733,12 +1852,31 @@
     }
   }
 
+  function migrateLoadedState(parsed) {
+    const base = createFreshState();
+    const merged = {
+      ...base,
+      ...parsed,
+      bag: { ...base.bag, ...(parsed.bag || {}) },
+      dexVariants: parsed.dexVariants || {},
+      collectedFossils: Array.isArray(parsed.collectedFossils) ? parsed.collectedFossils : [],
+      fragments: typeof parsed.fragments === 'number' ? parsed.fragments : 0,
+      storyAct: typeof parsed.storyAct === 'number' ? parsed.storyAct : (parsed.badgeIgnis ? 4 : 1),
+      storyCompleted: Boolean(parsed.storyCompleted || parsed.badgeIgnis),
+      started: true
+    };
+    for (const d of [...merged.party, ...merged.storage]) {
+      if (typeof d.variant === 'undefined') d.variant = null;
+    }
+    return merged;
+  }
+
   function loadRawSave() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return validateSaveData(parsed) ? parsed : null;
+      return validateSaveData(parsed) ? migrateLoadedState(parsed) : null;
     } catch {
       return null;
     }
@@ -1756,15 +1894,14 @@
   }
 
   /* ========================================================================
-     7. MOTOR DE EXPLORAÇÃO, DIÁLOGOS E BATALHA POR TURNOS
+     7. MOTOR DE EXPLORAÇÃO, DIÁLOGOS, FÓSSEIS E BATALHA POR TURNOS
      ======================================================================== */
 
-  let mode = 'TITLE'; // TITLE | STARTER | EXPLORE | DIALOGUE | TRANSITION | BATTLE
+  let mode = 'TITLE'; // TITLE | STARTER | EXPLORE | DIALOGUE | TRANSITION | BATTLE | VICTORY
   let animTick = 0;
   let lastFrameTime = 0;
   let toastTimer = null;
 
-  // Movimento suave tile-a-tile
   const moveState = {
     moving: false,
     fromX: 9, fromY: 6,
@@ -1774,7 +1911,6 @@
     heldDirs: []
   };
 
-  // Diálogo ativo
   const dialogueState = {
     speaker: '',
     lines: [],
@@ -1782,14 +1918,12 @@
     onComplete: null
   };
 
-  // Transição de batalha
   const transitionState = {
     timer: 0,
     duration: 0.65,
     pendingBattle: null
   };
 
-  // Estado da batalha
   let battle = null;
 
   function showToast(msg) {
@@ -1797,16 +1931,20 @@
     el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
   }
 
   function updateTopHud() {
-    const areaEl = document.getElementById('hud-area');
-    const creditsEl = document.getElementById('hud-credits');
-    const badgeEl = document.getElementById('hud-badge');
-    areaEl.textContent = MAPS[state.mapId]?.name || 'DinoDex';
-    creditsEl.textContent = `${state.credits} CR`;
-    badgeEl.classList.toggle('hidden', !state.badgeIgnis);
+    document.getElementById('hud-area').textContent = MAPS[state.mapId]?.name || 'DinoDex';
+    document.getElementById('hud-credits').textContent = `${state.credits} CR`;
+    document.getElementById('hud-fragments').textContent = `◆ ${state.fragments} Frag.`;
+    document.getElementById('hud-badge').classList.toggle('hidden', !state.badgeIgnis);
+
+    const obj = state.started
+      ? (STORY_OBJECTIVES[state.storyAct] || STORY_OBJECTIVES[1])
+      : { act: 'Ato 1', text: 'Escolha seu primeiro filhote com a Dra. Helena na Ilha Pangeia.' };
+    document.getElementById('objective-act').textContent = obj.act;
+    document.getElementById('objective-text').textContent = obj.text;
   }
 
   function startDialogue(speaker, lines, onComplete = null) {
@@ -1853,6 +1991,19 @@
     showToast('Equipe curada e jogo salvo!');
   }
 
+  function getActiveMapFossils() {
+    return WORLD_FOSSILS.filter((f) => f.mapId === state.mapId && !state.collectedFossils.includes(f.id));
+  }
+
+  function collectFossil(fossil) {
+    state.collectedFossils.push(fossil.id);
+    state.fragments += 1;
+    Sound.fossil();
+    updateTopHud();
+    saveGame(true);
+    showToast(`◆ Fragmento de Âmbar encontrado! (${state.fragments}/${FOSSIL_COST})`);
+  }
+
   function interactFacing() {
     const map = MAPS[state.mapId];
     const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -1860,12 +2011,26 @@
     const tx = state.player.x + dx;
     const ty = state.player.y + dy;
 
+    // Verifica fóssil à frente
+    const fossil = getActiveMapFossils().find((f) => f.x === tx && f.y === ty);
+    if (fossil) {
+      collectFossil(fossil);
+      return;
+    }
+
+    // Verifica Laboratório (tile 18) à frente
+    if (map.grid[ty] && map.grid[ty][tx] === 18) {
+      openLabModal();
+      return;
+    }
+
     const npc = map.npcs.find((n) => n.x === tx && n.y === ty);
     if (!npc) return;
 
-    // Vira NPC para o jogador
     const opposite = { up: 'down', down: 'up', left: 'right', right: 'left' };
     if (npc.style) npc.dir = opposite[state.player.dir];
+
+    if (npc.storyAdvanceTo) advanceStoryAct(npc.storyAdvanceTo);
 
     if (npc.action === 'heal') {
       startDialogue(npc.name, npc.lines, () => healFullParty());
@@ -1876,7 +2041,6 @@
       return;
     }
     if (npc.action === 'shop') {
-      // Proteção contra soft-lock: entrega Âmbar de emergência se o jogador zerar esferas e créditos
       if (state.bag.amber === 0 && state.bag.amberGold === 0 && state.credits < ITEMS.amber.price) {
         state.bag.amber += 3;
         saveGame(true);
@@ -1889,16 +2053,15 @@
       }
       return;
     }
-    if (npc.action === 'prof') {
+    if (npc.action === 'helena') {
       const speciesCaught = new Set(state.dexCaught.map((id) => SPECIES_MAP[id].speciesKey)).size;
       const lines = [
-        `Excelente expedição! Você já catalogou ${state.dexCaught.length}/29 estágios (${speciesCaught}/12 espécies).`,
-        'Lembre-se: Filhotes vivem no Vale da Samambaia, Jovens no Planalto das Cristas e Adultos/Alfas no Desfiladeiro Vulcânico.',
-        state.badgeIgnis
-          ? 'Parabéns pela Insígnia Ignis! Agora tente completar todo o DinoDex evoluindo seus dinossauros!'
-          : 'Seu objetivo principal é fortalecer sua equipe e desafiar o Líder Ignis no Desfiladeiro Vulcânico!'
+        `Ótimo trabalho na Ilha Pangeia! Sua DinoDex já registra ${state.dexCaught.length}/${SPECIES_LIST.length} estágios (${speciesCaught}/${TOTAL_SPECIES_COUNT} espécies).`,
+        state.fragments >= FOSSIL_COST
+          ? `Você possui ${state.fragments} Fragmentos de Âmbar! Vamos abrir meu Laboratório para reviver um dinossauro pré-histórico raro!`
+          : `Você tem ${state.fragments}/${FOSSIL_COST} Fragmentos de Âmbar. Procure cristais brilhantes pelo mapa ou derrote Caçadores de Âmbar para reviver fósseis aqui!`
       ];
-      startDialogue(npc.name, lines);
+      startDialogue(npc.name, lines, () => openLabModal());
       return;
     }
     if (npc.trainerId) {
@@ -1912,6 +2075,8 @@
             trainerName: npc.trainerName,
             isBoss: Boolean(npc.isBoss),
             rewardCredits: npc.rewardCredits,
+            rewardFragments: npc.rewardFragments || 0,
+            storyAdvanceTo: npc.storyAdvanceTo || null,
             enemyTeam: npc.team.map((t) => createDinoInstance(t.speciesId, t.level))
           });
         }
@@ -1951,15 +2116,23 @@
     moveState.moving = false;
     state.steps += 1;
 
+    // Coleta fóssil ao pisar sobre ele
+    const fossil = getActiveMapFossils().find((f) => f.x === state.player.x && f.y === state.player.y);
+    if (fossil) {
+      collectFossil(fossil);
+    }
+
     const map = MAPS[state.mapId];
 
-    // Verifica portal/transição entre áreas
+    // Transição entre áreas + avanço de Ato
     const warp = map.warps.find((w) => w.x === state.player.x && w.y === state.player.y);
     if (warp) {
       state.mapId = warp.targetMap;
       state.player.x = warp.tx;
       state.player.y = warp.ty;
       moveState.heldDirs = [];
+      if (state.mapId === 'plateau' && state.storyAct < 2) advanceStoryAct(2);
+      if (state.mapId === 'volcano' && state.storyAct < 3) advanceStoryAct(3);
       updateTopHud();
       Sound.ui();
       showToast(`Área: ${MAPS[state.mapId].name}`);
@@ -1967,7 +2140,7 @@
       return;
     }
 
-    // Verifica mato alto para encontro aleatório
+    // Encontro aleatório no mato alto
     const tile = map.grid[state.player.y][state.player.x];
     if (ENCOUNTER_TILES.has(tile) && map.encounters.length > 0) {
       Sound.stepGrass();
@@ -1988,13 +2161,14 @@
     let pick = table[0];
     for (const entry of table) {
       r -= entry.weight;
-      if (r <= 0) {
-        pick = entry;
-        break;
-      }
+      if (r <= 0) { pick = entry; break; }
     }
     const level = pick.minLv + Math.floor(Math.random() * (pick.maxLv - pick.minLv + 1));
-    return createDinoInstance(pick.speciesId, level);
+    let variant = null;
+    if (Math.random() < CHROMATIC_RATE) {
+      variant = Math.random() < 0.5 ? 'albino' : 'melanico';
+    }
+    return createDinoInstance(pick.speciesId, level, variant);
   }
 
   function triggerBattle(config) {
@@ -2011,50 +2185,54 @@
   }
 
   function beginBattle(config) {
-    const leadIdx = firstAlivePartyIndex();
-    if (leadIdx < 0) {
-      healFullParty();
-    }
+    if (firstAlivePartyIndex() < 0) healFullParty();
     const activeIdx = Math.max(0, firstAlivePartyIndex());
     const enemy = config.enemyTeam[0];
     markSeen(enemy.speciesId);
 
     battle = {
-      kind: config.kind, // 'wild' | 'trainer'
+      kind: config.kind,
       trainerId: config.trainerId || null,
       trainerName: config.trainerName || '',
       isBoss: Boolean(config.isBoss),
       rewardCredits: config.rewardCredits || 0,
+      rewardFragments: config.rewardFragments || 0,
+      storyAdvanceTo: config.storyAdvanceTo || null,
       theme: MAPS[state.mapId].theme,
       playerIndex: activeIdx,
       enemyTeam: config.enemyTeam,
       enemyIndex: 0,
-      phase: 'MESSAGE', // MESSAGE | MENU | ANIMATING | EVOLVE | END
-      submenu: 'root',  // root | moves | bag | party
+      phase: 'MESSAGE',
+      submenu: 'root',
       focusIndex: 0,
       forcedSwitch: false,
       queue: [],
       message: '',
-      // Estados visuais no canvas
-      playerHpVis: state.party[activeIdx].hp,
-      enemyHpVis: enemy.hp,
-      playerXpVis: state.party[activeIdx].xp,
       shakeTimer: 0,
-      flashTarget: null, // 'player' | 'enemy'
+      flashTarget: null,
       flashTimer: 0,
       lungeTarget: null,
       lungeTimer: 0,
-      captureAnim: null, // { t, stage, wobbles, success }
-      evolveAnim: null   // { t, oldId, newId, dino }
+      sparkleTimer: enemy.variant ? 1.8 : 0,
+      captureAnim: null,
+      evolveAnim: null
     };
 
     mode = 'BATTLE';
     document.getElementById('battle-ui').classList.remove('hidden');
 
+    if (enemy.variant) Sound.chromatic();
+
     const enemySp = SPECIES_MAP[enemy.speciesId];
-    const intro = battle.kind === 'trainer'
-      ? `${battle.trainerName} enviou ${enemySp.name} (Nv.${enemy.level})!`
-      : `Um ${enemySp.name} selvagem (Nv.${enemy.level}) saltou do mato!`;
+    let intro;
+    if (battle.kind === 'trainer') {
+      intro = `${battle.trainerName} enviou ${enemySp.name} (Nv.${enemy.level})!`;
+    } else if (enemy.variant) {
+      const vLabel = VARIANT_META[enemy.variant].label;
+      intro = `✦ RARO! Um ${enemySp.name} ${vLabel} (Nv.${enemy.level}) brilhou no mato!`;
+    } else {
+      intro = `Um ${enemySp.name} selvagem (Nv.${enemy.level}) saltou do mato!`;
+    }
 
     enqueueBattleSteps([
       { text: intro },
@@ -2063,17 +2241,9 @@
     runNextBattleStep();
   }
 
-  function getActivePlayerDino() {
-    return state.party[battle.playerIndex];
-  }
-
-  function getActiveEnemyDino() {
-    return battle.enemyTeam[battle.enemyIndex];
-  }
-
-  function enqueueBattleSteps(steps) {
-    battle.queue.push(...steps);
-  }
+  function getActivePlayerDino() { return state.party[battle.playerIndex]; }
+  function getActiveEnemyDino() { return battle.enemyTeam[battle.enemyIndex]; }
+  function enqueueBattleSteps(steps) { battle.queue.push(...steps); }
 
   function runNextBattleStep() {
     if (!battle) return;
@@ -2087,7 +2257,6 @@
       if (step.autoNext && battle) runNextBattleStep();
       return;
     }
-    if (step.effect) step.effect();
     battle.phase = 'MESSAGE';
     battle.message = step.text;
     renderBattleUi();
@@ -2100,16 +2269,11 @@
     battle.forcedSwitch = forced;
     battle.focusIndex = 0;
     const active = getActivePlayerDino();
-    const sp = SPECIES_MAP[active.speciesId];
-    if (sub === 'root') {
-      battle.message = `O que ${sp.name} fará?`;
-    } else if (sub === 'moves') {
-      battle.message = 'Escolha um golpe:';
-    } else if (sub === 'bag') {
-      battle.message = 'Escolha um item da mochila:';
-    } else if (sub === 'party') {
-      battle.message = forced ? 'Escolha o próximo dinossauro:' : 'Trocar dinossauro ativo:';
-    }
+    const displayName = formatDinoDisplayName(active);
+    if (sub === 'root') battle.message = `O que ${displayName} fará?`;
+    else if (sub === 'moves') battle.message = 'Escolha um golpe:';
+    else if (sub === 'bag') battle.message = 'Escolha um item da mochila:';
+    else if (sub === 'party') battle.message = forced ? 'Escolha o próximo dinossauro:' : 'Trocar dinossauro ativo:';
     renderBattleUi();
   }
 
@@ -2121,8 +2285,7 @@
     const stab = atkSp.type === move.type ? 1.15 : 1.0;
     const base = (((2 * attacker.level) / 5 + 2) * move.power * (attacker.atk / Math.max(1, defender.def))) / 18 + 2;
     const variance = 0.88 + Math.random() * 0.16;
-    const dmg = Math.max(1, Math.round(base * mult * stab * variance));
-    return { dmg, mult };
+    return { dmg: Math.max(1, Math.round(base * mult * stab * variance)), mult };
   }
 
   function executePlayerMove(moveIdx) {
@@ -2135,10 +2298,7 @@
     }
 
     const enemyMoves = eDino.moves.filter((m) => m.pp > 0);
-    const eMoveSlot = enemyMoves.length
-      ? enemyMoves[Math.floor(Math.random() * enemyMoves.length)]
-      : eDino.moves[0];
-
+    const eMoveSlot = enemyMoves.length ? enemyMoves[Math.floor(Math.random() * enemyMoves.length)] : eDino.moves[0];
     const playerFirst = pDino.spd >= eDino.spd;
     const steps = [];
 
@@ -2151,7 +2311,7 @@
           }
           slot.pp = Math.max(0, slot.pp - 1);
           const move = MOVES[slot.id];
-          const atkName = SPECIES_MAP[attacker.speciesId].name;
+          const atkName = formatDinoDisplayName(attacker);
           const { dmg, mult } = calcDamage(attacker, defender, slot.id);
           defender.hp = Math.max(0, defender.hp - dmg);
 
@@ -2163,16 +2323,12 @@
           Sound.hit(mult > 1);
 
           let effText = '';
-          if (mult > 1) effText = ' Foi super efetivo!';
-          else if (mult < 1) effText = ' Não foi muito efetivo...';
+          if (mult > 1) effText = ' Super efetivo!';
+          else if (mult < 1) effText = ' Pouco efetivo...';
 
           const subSteps = [{ text: `${atkName} usou ${move.name}! (-${dmg} HP)${effText}` }];
           if (defender.hp <= 0) {
-            if (isPlayer) {
-              subSteps.push({ action: () => handleEnemyFaint() });
-            } else {
-              subSteps.push({ action: () => handlePlayerFaint() });
-            }
+            subSteps.push({ action: () => (isPlayer ? handleEnemyFaint() : handlePlayerFaint()) });
           }
           battle.queue.unshift(...subSteps);
           runNextBattleStep();
@@ -2195,65 +2351,58 @@
 
   function handleEnemyFaint() {
     const enemy = getActiveEnemyDino();
-    const eSp = SPECIES_MAP[enemy.speciesId];
     const pDino = getActivePlayerDino();
     const xpGain = Math.round((enemy.level * 14) * (battle.kind === 'trainer' ? 1.35 : 1.0));
     const creditGain = battle.kind === 'wild' ? Math.max(15, enemy.level * 6) : 0;
+    const foundFrag = battle.kind === 'wild' && Math.random() < 0.15;
 
-    const steps = [{ text: `${eSp.name} inimigo foi derrotado!` }];
+    const steps = [{ text: `${formatDinoDisplayName(enemy)} adversário foi derrotado!` }];
 
-    // Ganho de XP, nível, novos golpes e evolução
     steps.push({
       action: () => {
         pDino.xp += xpGain;
-        const gainMsgs = [`${SPECIES_MAP[pDino.speciesId].name} ganhou ${xpGain} XP!`];
+        const gainMsgs = [`${formatDinoDisplayName(pDino)} ganhou ${xpGain} XP!`];
         if (creditGain > 0) {
           state.credits += creditGain;
-          updateTopHud();
           gainMsgs.push(`Você coletou ${creditGain} CR em fósseis.`);
         }
+        if (foundFrag) {
+          state.fragments += 1;
+          gainMsgs.push(`◆ Você encontrou 1 Fragmento de Âmbar após a batalha!`);
+        }
+        updateTopHud();
 
         const levelSteps = gainMsgs.map((t) => ({ text: t }));
 
-        // Processa subida de nível e eventual evolução
         while (pDino.xp >= xpForNextLevel(pDino.level) && pDino.level < 30) {
           pDino.xp -= xpForNextLevel(pDino.level);
           pDino.level += 1;
           recalcDino(pDino, true);
           Sound.victory();
-          levelSteps.push({ text: `${SPECIES_MAP[pDino.speciesId].name} subiu para o nível ${pDino.level}!` });
+          levelSteps.push({ text: `${formatDinoDisplayName(pDino)} subiu para o nível ${pDino.level}!` });
 
-          // Novos golpes da forma atual
           const curSp = SPECIES_MAP[pDino.speciesId];
           for (const entry of curSp.learnset) {
             if (entry.lv === pDino.level && !pDino.moves.some((m) => m.id === entry.move)) {
               const mv = MOVES[entry.move];
-              if (pDino.moves.length < 4) {
-                pDino.moves.push({ id: mv.id, pp: mv.pp, maxPp: mv.pp });
-              } else {
-                pDino.moves[0] = { id: mv.id, pp: mv.pp, maxPp: mv.pp };
-              }
+              if (pDino.moves.length < 4) pDino.moves.push({ id: mv.id, pp: mv.pp, maxPp: mv.pp });
+              else pDino.moves[0] = { id: mv.id, pp: mv.pp, maxPp: mv.pp };
               levelSteps.push({ text: `${curSp.name} aprendeu ${mv.name}!` });
             }
           }
 
-          // Crescimento / evolução natural da mesma espécie
           if (curSp.evolveTo && pDino.level >= curSp.evolveLevel) {
             const oldId = pDino.speciesId;
             const newId = curSp.evolveTo;
-            levelSteps.push({
-              action: () => triggerEvolutionInBattle(pDino, oldId, newId)
-            });
+            levelSteps.push({ action: () => triggerEvolutionInBattle(pDino, oldId, newId) });
           }
         }
 
-        // Verifica próximo inimigo ou fim da batalha
         levelSteps.push({
           action: () => {
             if (battle.enemyIndex + 1 < battle.enemyTeam.length) {
               battle.enemyIndex += 1;
               const nextE = getActiveEnemyDino();
-              battle.enemyHpVis = nextE.hp;
               markSeen(nextE.speciesId);
               battle.queue.unshift(
                 { text: `${battle.trainerName} enviou ${SPECIES_MAP[nextE.speciesId].name} (Nv.${nextE.level})!` },
@@ -2288,8 +2437,7 @@
       if (!battle) return;
       dino.speciesId = newId;
       recalcDino(dino, true);
-      markCaught(newId);
-      // Aprende golpes iniciais do novo estágio se ainda não possui
+      markCaught(newId, dino.variant);
       for (const entry of newSp.learnset) {
         if (entry.lv <= dino.level && !dino.moves.some((m) => m.id === entry.move)) {
           const mv = MOVES[entry.move];
@@ -2298,10 +2446,7 @@
         }
       }
       battle.evolveAnim = null;
-      battle.playerHpVis = dino.hp;
-      battle.queue.unshift({
-        text: `Incrível! ${oldSp.name} cresceu e se tornou ${newSp.name}!`
-      });
+      battle.queue.unshift({ text: `Incrível! ${oldSp.name} cresceu e se tornou ${newSp.name}!` });
       runNextBattleStep();
     }, 1800);
   }
@@ -2309,20 +2454,35 @@
   function concludeBattleVictory() {
     Sound.victory();
     const msgs = [];
+    let showStoryFinale = false;
+
     if (battle.kind === 'trainer') {
-      if (!state.defeatedTrainers.includes(battle.trainerId)) {
-        state.defeatedTrainers.push(battle.trainerId);
-      }
+      const firstTime = !state.defeatedTrainers.includes(battle.trainerId);
+      if (firstTime) state.defeatedTrainers.push(battle.trainerId);
+      if (battle.storyAdvanceTo) advanceStoryAct(battle.storyAdvanceTo);
       state.credits += battle.rewardCredits;
       msgs.push(`Você venceu ${battle.trainerName} e ganhou ${battle.rewardCredits} CR!`);
-      if (battle.isBoss && !state.badgeIgnis) {
+      if (firstTime && battle.rewardFragments > 0) {
+        state.fragments += battle.rewardFragments;
+        msgs.push(`Você recuperou ◆ ${battle.rewardFragments} Fragmento(s) de Âmbar dos Caçadores!`);
+      }
+      if (battle.isBoss && !state.storyCompleted) {
         state.badgeIgnis = true;
+        state.storyCompleted = true;
+        state.storyAct = 4;
         state.bag.amberGold += 3;
-        msgs.push('Você conquistou a Insígnia Ignis e recebeu 3 Âmbares Dourados!');
+        showStoryFinale = true;
+        msgs.push('O T-Rex Alfa da cratera se acalmou! Você conquistou a Insígnia Ignis e 3 Âmbares Dourados!');
       }
       updateTopHud();
     }
-    msgs.push({ action: () => endBattle(true) });
+
+    msgs.push({
+      action: () => {
+        endBattle(true);
+        if (showStoryFinale) openVictoryOverlay();
+      }
+    });
     battle.queue = msgs.map((m) => (typeof m === 'string' ? { text: m } : m));
     runNextBattleStep();
   }
@@ -2332,14 +2492,14 @@
     const nextIdx = firstAlivePartyIndex();
     if (nextIdx >= 0) {
       battle.queue = [
-        { text: `${SPECIES_MAP[fallen.speciesId].name} ficou sem forças!` },
+        { text: `${formatDinoDisplayName(fallen)} ficou sem forças!` },
         { action: () => openBattleMenu('party', true) }
       ];
       runNextBattleStep();
     } else {
       battle.queue = [
-        { text: `${SPECIES_MAP[fallen.speciesId].name} desmaiou! Toda a sua equipe foi derrotada.` },
-        { text: 'A equipe de resgate levou você de volta ao Centro de Cura no Acampamento Base.' },
+        { text: `${formatDinoDisplayName(fallen)} desmaiou! Toda a sua equipe foi derrotada.` },
+        { text: 'A equipe da Dra. Helena levou você de volta ao Centro de Cura no Acampamento Base.' },
         {
           action: () => {
             state.mapId = 'camp';
@@ -2369,10 +2529,9 @@
       state.bag[itemId] -= 1;
       const before = dino.hp;
       dino.hp = Math.min(dino.maxHp, dino.hp + item.power);
-      const healed = dino.hp - before;
       Sound.heal();
       battle.queue = [
-        { text: `Você usou ${item.short}! ${SPECIES_MAP[dino.speciesId].name} recuperou ${healed} HP.` },
+        { text: `Você usou ${item.short}! ${formatDinoDisplayName(dino)} recuperou ${dino.hp - before} HP.` },
         { action: () => enemyCounterTurn() }
       ];
       runNextBattleStep();
@@ -2392,14 +2551,13 @@
       const enemy = getActiveEnemyDino();
       const sp = SPECIES_MAP[enemy.speciesId];
       const hpFactor = (3 * enemy.maxHp - 2 * enemy.hp) / (3 * enemy.maxHp);
-      const chance = Math.min(0.95, Math.max(0.15, sp.catchRate * item.power * (0.45 + hpFactor * 0.95)));
+      const chance = Math.min(0.96, Math.max(0.16, sp.catchRate * item.power * (0.46 + hpFactor * 0.95)));
       const success = Math.random() < chance;
-      const wobbles = success ? 3 : Math.max(1, Math.floor(Math.random() * 3));
 
       Sound.throwSphere();
       battle.phase = 'ANIMATING';
-      battle.captureAnim = { t: 0, wobbles, success, itemId };
-      battle.message = `Você lançou ${item.short} em ${sp.name}!`;
+      battle.captureAnim = { t: 0, success, itemId };
+      battle.message = `Você lançou ${item.short} em ${formatDinoDisplayName(enemy)}!`;
       renderBattleUi();
 
       setTimeout(() => {
@@ -2407,17 +2565,17 @@
         battle.captureAnim = null;
         if (success) {
           Sound.capture();
-          markCaught(enemy.speciesId);
+          markCaught(enemy.speciesId, enemy.variant);
           let destMsg;
           if (state.party.length < 6) {
             state.party.push(enemy);
-            destMsg = `${sp.name} entrou para sua equipe ativa!`;
+            destMsg = `${formatDinoDisplayName(enemy)} entrou para sua equipe ativa!`;
           } else {
             state.storage.push(enemy);
-            destMsg = `Equipe cheia! ${sp.name} foi enviado ao Cercado do Acampamento.`;
+            destMsg = `Equipe cheia! ${formatDinoDisplayName(enemy)} foi enviado ao Cercado do Acampamento.`;
           }
           battle.queue = [
-            { text: `Captura bem-sucedida! ${sp.name} foi registrado no DinoDex.` },
+            { text: `Captura bem-sucedida! ${formatDinoDisplayName(enemy)} foi registrado na DinoDex.` },
             { text: destMsg },
             { action: () => endBattle(true) }
           ];
@@ -2425,7 +2583,7 @@
         } else {
           Sound.back();
           battle.queue = [
-            { text: `Ah! ${sp.name} se libertou do ${item.short}!` },
+            { text: `Ah! ${formatDinoDisplayName(enemy)} se libertou do ${item.short}!` },
             { action: () => enemyCounterTurn() }
           ];
           runNextBattleStep();
@@ -2453,15 +2611,13 @@
     Sound.hit(mult > 1);
 
     let effText = '';
-    if (mult > 1) effText = ' Foi super efetivo!';
-    else if (mult < 1) effText = ' Não foi muito efetivo...';
+    if (mult > 1) effText = ' Super efetivo!';
+    else if (mult < 1) effText = ' Pouco efetivo...';
 
-    const steps = [{ text: `${SPECIES_MAP[enemy.speciesId].name} atacou com ${move.name}! (-${dmg} HP)${effText}` }];
-    if (pDino.hp <= 0) {
-      steps.push({ action: () => handlePlayerFaint() });
-    } else {
-      steps.push({ action: () => openBattleMenu('root') });
-    }
+    const steps = [{ text: `${formatDinoDisplayName(enemy)} atacou com ${move.name}! (-${dmg} HP)${effText}` }];
+    if (pDino.hp <= 0) steps.push({ action: () => handlePlayerFaint() });
+    else steps.push({ action: () => openBattleMenu('root') });
+
     battle.queue = steps;
     runNextBattleStep();
   }
@@ -2473,17 +2629,12 @@
 
     const wasForced = battle.forcedSwitch;
     battle.playerIndex = index;
-    battle.playerHpVis = target.hp;
-    battle.playerXpVis = target.xp;
     battle.forcedSwitch = false;
     Sound.ui();
 
-    const steps = [{ text: `Vai, ${SPECIES_MAP[target.speciesId].name}!` }];
-    if (!wasForced) {
-      steps.push({ action: () => enemyCounterTurn() });
-    } else {
-      steps.push({ action: () => openBattleMenu('root') });
-    }
+    const steps = [{ text: `Vai, ${formatDinoDisplayName(target)}!` }];
+    if (!wasForced) steps.push({ action: () => enemyCounterTurn() });
+    else steps.push({ action: () => openBattleMenu('root') });
     battle.queue = steps;
     runNextBattleStep();
   }
@@ -2491,7 +2642,7 @@
   function tryRunFromBattle() {
     if (battle.kind === 'trainer') {
       battle.queue = [
-        { text: 'Não é possível fugir de uma batalha contra outro explorador!' },
+        { text: 'Não é possível fugir de uma batalha contra os Caçadores de Âmbar!' },
         { action: () => openBattleMenu('root') }
       ];
       runNextBattleStep();
@@ -2514,7 +2665,7 @@
   }
 
   /* ========================================================================
-     8. RENDERIZAÇÃO NO CANVAS (EXPLORAÇÃO, TRANSIÇÃO E BATALHA)
+     8. RENDERIZAÇÃO GBA NO CANVAS (480×360) E UI DOM DE BATALHA
      ======================================================================== */
 
   const canvas = document.getElementById('game-canvas');
@@ -2525,7 +2676,7 @@
     animTick += dt;
     ctx.imageSmoothingEnabled = false;
 
-    if (mode === 'EXPLORE' || mode === 'DIALOGUE' || mode === 'TITLE' || mode === 'STARTER') {
+    if (mode === 'EXPLORE' || mode === 'DIALOGUE' || mode === 'TITLE' || mode === 'STARTER' || mode === 'VICTORY') {
       renderOverworld();
     } else if (mode === 'TRANSITION') {
       renderOverworld();
@@ -2537,9 +2688,8 @@
 
   function renderOverworld() {
     const map = MAPS[state.mapId] || MAPS.camp;
-    const waterFrame = Math.floor(animTick * 2.5) % 2;
+    const animFrame = Math.floor(animTick * 2.5) % 2;
 
-    // Posição interpolada do jogador
     const px = moveState.moving
       ? moveState.fromX + (moveState.toX - moveState.fromX) * moveState.progress
       : state.player.x;
@@ -2547,21 +2697,24 @@
       ? moveState.fromY + (moveState.toY - moveState.fromY) * moveState.progress
       : state.player.y;
 
-    // Mapa 20x15 encaixa perfeitamente nos 320x240px!
     for (let y = 0; y < map.grid.length; y++) {
       for (let x = 0; x < map.grid[y].length; x++) {
         const tileId = map.grid[y][x];
         const frame = (tileId === 4 || tileId === 14 || tileId === 16 || tileId === 17 || tileId === 8 || tileId === 1 || tileId === 12 || tileId === 15)
-          ? waterFrame
-          : 0;
+          ? animFrame : 0;
         ctx.drawImage(getTileCanvas(tileId, frame), x * TILE_SIZE, y * TILE_SIZE);
       }
     }
 
-    // Desenha NPCs e jogador ordenados por Y
+    // Desenha Fragmentos de Âmbar / Fósseis ativos no mapa
+    for (const fossil of getActiveMapFossils()) {
+      drawFossilPickup(ctx, fossil.x, fossil.y, animTick);
+    }
+
+    // Personagens ordenados por Y
     const actors = map.npcs
       .filter((n) => n.style)
-      .map((n) => ({ x: n.x * TILE_SIZE, y: n.y * TILE_SIZE, style: n.style, dir: n.dir, step: 0, name: n.name, isBoss: n.isBoss }));
+      .map((n) => ({ x: n.x * TILE_SIZE, y: n.y * TILE_SIZE, style: n.style, dir: n.dir, step: 0, isBoss: n.isBoss }));
 
     actors.push({
       x: px * TILE_SIZE,
@@ -2575,27 +2728,32 @@
     for (const a of actors) {
       drawCharacter(ctx, a.x, a.y, a.style, a.dir, a.step);
       if (a.isBoss) {
-        // Coroa/indicador sobre Líder Ignis
         ctx.fillStyle = '#F6CE62';
-        ctx.fillRect(Math.round(a.x) + 6, Math.round(a.y) - 4, 4, 2);
+        ctx.fillRect(Math.round(a.x) + 8, Math.round(a.y) - 5, 8, 3);
       }
     }
 
-    // Dica discreta quando há algo interativo à frente
+    // Dica nítida de interação à frente
     if (mode === 'EXPLORE') {
       const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
       const [dx, dy] = offsets[state.player.dir] || [0, 1];
-      const targetNpc = map.npcs.find((n) => n.x === state.player.x + dx && n.y === state.player.y + dy);
-      if (targetNpc) {
-        const bx = Math.min(CANVAS_W - 76, Math.max(4, Math.round(px * TILE_SIZE) - 24));
-        const by = Math.max(4, Math.round(py * TILE_SIZE) - 14);
-        ctx.fillStyle = 'rgba(20, 25, 28, 0.88)';
-        ctx.fillRect(bx, by, 72, 12);
+      const fx = state.player.x + dx;
+      const fy = state.player.y + dy;
+      const hasNpc = map.npcs.some((n) => n.x === fx && n.y === fy);
+      const hasFossil = getActiveMapFossils().some((f) => f.x === fx && f.y === fy);
+      const hasLab = map.grid[fy] && map.grid[fy][fx] === 18;
+      if (hasNpc || hasFossil || hasLab) {
+        const label = hasFossil ? 'A: Pegar' : hasLab ? 'A: Lab' : 'A: Falar';
+        const bx = Math.min(CANVAS_W - 88, Math.max(6, Math.round(px * TILE_SIZE) - 26));
+        const by = Math.max(6, Math.round(py * TILE_SIZE) - 20);
+        ctx.fillStyle = 'rgba(20, 25, 28, 0.92)';
+        ctx.fillRect(bx, by, 82, 18);
         ctx.strokeStyle = '#E6A832';
-        ctx.strokeRect(bx + 0.5, by + 0.5, 71, 11);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx + 1, by + 1, 80, 16);
         ctx.fillStyle = '#F6CE62';
-        ctx.font = 'bold 8px monospace';
-        ctx.fillText('A: Falar', bx + 14, by + 9);
+        ctx.font = 'bold 11px monospace';
+        ctx.fillText(label, bx + 12, by + 13);
       }
     }
   }
@@ -2604,7 +2762,6 @@
     transitionState.timer += dt;
     const t = transitionState.timer / transitionState.duration;
 
-    // Efeito clássico de flash + persianas horizontais
     if (t < 0.35) {
       if (Math.floor(t * 20) % 2 === 0) {
         ctx.fillStyle = 'rgba(255, 248, 220, 0.72)';
@@ -2612,7 +2769,7 @@
       }
     } else {
       const p = Math.min(1, (t - 0.35) / 0.65);
-      const bands = 8;
+      const bands = 10;
       const bandH = CANVAS_H / bands;
       ctx.fillStyle = '#121618';
       for (let i = 0; i < bands; i++) {
@@ -2629,150 +2786,167 @@
     }
   }
 
-  function drawBattleHudCard(x, y, w, h, dino, hpVis, showXp) {
-    const sp = SPECIES_MAP[dino.speciesId];
-    // Moldura estilo pergaminho
-    ctx.fillStyle = '#F2E8CF';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#121618';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-
-    // Nome da espécie sem corte + nível
-    ctx.fillStyle = '#171D1F';
-    ctx.font = 'bold 7px monospace';
-    ctx.fillText(sp.speciesName, x + 5, y + 9);
-    const lvText = `Nv.${dino.level}`;
-    ctx.fillText(lvText, x + w - (lvText.length * 4.5) - 5, y + 9);
-
-    // Badges de Tipo e Estágio de crescimento + HP numérico
-    ctx.fillStyle = TYPES[sp.type].color;
-    ctx.fillRect(x + 5, y + 12, 31, 8);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 6px monospace';
-    ctx.fillText(TYPES[sp.type].label.toUpperCase(), x + 7, y + 18);
-
-    ctx.fillStyle = '#2E3739';
-    ctx.fillRect(x + 38, y + 12, 34, 8);
-    ctx.fillStyle = '#F6CE62';
-    ctx.fillText(sp.stageLabel.toUpperCase(), x + 40, y + 18);
-
-    ctx.fillStyle = '#2E3739';
-    ctx.font = 'bold 7px monospace';
-    const hpText = `${Math.ceil(hpVis)}/${dino.maxHp}`;
-    ctx.fillText(hpText, x + w - (hpText.length * 4.5) - 5, y + 18);
-
-    // Barra de HP larga e nítida
-    const barX = x + 5;
-    const barY = y + 23;
-    const barW = w - 10;
-    const ratio = Math.max(0, Math.min(1, hpVis / dino.maxHp));
-    ctx.fillStyle = '#1E2428';
-    ctx.fillRect(barX, barY, barW, 6);
-    ctx.fillStyle = ratio > 0.5 ? '#48B56A' : ratio > 0.22 ? '#E6A832' : '#D94E34';
-    ctx.fillRect(barX + 1, barY + 1, Math.round((barW - 2) * ratio), 4);
-
-    // Barra de XP (jogador)
-    if (showXp) {
-      const nextXp = xpForNextLevel(dino.level);
-      const xpRatio = Math.max(0, Math.min(1, battle.playerXpVis / nextXp));
-      ctx.fillStyle = '#1E2428';
-      ctx.fillRect(x + 5, y + h - 6, w - 10, 3);
-      ctx.fillStyle = '#3B97C9';
-      ctx.fillRect(x + 5, y + h - 6, Math.round((w - 10) * xpRatio), 3);
+  // Cenário de batalha detalhado estilo GBA (nuvens, montanhas/vulcão, textura e plataformas)
+  function drawBattleBackground(theme) {
+    if (theme === 'volcano') {
+      // Céu rubro vulcânico + nuvens de cinza + vulcão fumegante ao fundo
+      ctx.fillStyle = '#3B1A19'; ctx.fillRect(0, 0, CANVAS_W, 52);
+      ctx.fillStyle = '#6B2A20'; ctx.fillRect(0, 52, CANVAS_W, 54);
+      ctx.fillStyle = '#A8482A'; ctx.fillRect(0, 106, CANVAS_W, 38);
+      // Nuvens de cinza
+      ctx.fillStyle = '#573634';
+      ctx.fillRect(36, 22, 68, 12); ctx.fillRect(48, 14, 40, 10);
+      ctx.fillRect(280, 18, 86, 12); ctx.fillRect(298, 10, 48, 10);
+      // Silhueta do vulcão ao fundo + brilho na cratera
+      ctx.fillStyle = '#2B1F22';
+      ctx.beginPath();
+      ctx.moveTo(140, 144); ctx.lineTo(220, 54); ctx.lineTo(268, 54); ctx.lineTo(352, 144);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FF9C38';
+      ctx.fillRect(224, 52, 40, 6);
+      ctx.fillStyle = '#FFE46B';
+      ctx.fillRect(234, 48 + Math.round(Math.sin(animTick * 5) * 2), 20, 5);
+      // Fumaça animada
+      ctx.fillStyle = 'rgba(90, 74, 78, 0.7)';
+      const sy = Math.round(Math.sin(animTick * 2) * 3);
+      ctx.fillRect(230, 30 + sy, 28, 10);
+      ctx.fillRect(242, 18 + sy, 34, 10);
+      // Solo de basalto com fissuras de lava
+      ctx.fillStyle = '#363238'; ctx.fillRect(0, 144, CANVAS_W, 216);
+      ctx.fillStyle = '#272329';
+      for (let x = 16; x < CANVAS_W; x += 64) ctx.fillRect(x, 168, 36, 6);
+      ctx.fillStyle = '#E05B24';
+      ctx.fillRect(48, 212, 42, 3);
+      ctx.fillRect(340, 182, 54, 3);
+    } else if (theme === 'plateau') {
+      // Pôr do sol dourado + nuvens + mesas rochosas
+      ctx.fillStyle = '#BD7E4F'; ctx.fillRect(0, 0, CANVAS_W, 50);
+      ctx.fillStyle = '#E0AA6E'; ctx.fillRect(0, 50, CANVAS_W, 52);
+      ctx.fillStyle = '#F2D69B'; ctx.fillRect(0, 102, CANVAS_W, 42);
+      ctx.fillStyle = '#FFF2CF';
+      ctx.fillRect(54, 24, 72, 12); ctx.fillRect(72, 16, 38, 10);
+      ctx.fillRect(310, 32, 82, 12); ctx.fillRect(330, 22, 44, 10);
+      // Mesas/cânions ao fundo
+      ctx.fillStyle = '#996D4B';
+      ctx.fillRect(18, 94, 110, 50); ctx.fillRect(190, 82, 140, 62); ctx.fillRect(370, 98, 96, 46);
+      ctx.fillStyle = '#B88860';
+      ctx.fillRect(18, 94, 110, 8); ctx.fillRect(190, 82, 140, 8);
+      // Solo ocre texturizado
+      ctx.fillStyle = '#9E855C'; ctx.fillRect(0, 144, CANVAS_W, 216);
+      ctx.fillStyle = '#856E48';
+      for (let x = 20; x < CANVAS_W; x += 56) {
+        ctx.fillRect(x, 166, 26, 5);
+        ctx.fillRect(x + 22, 204, 18, 4);
+      }
+    } else {
+      // Vale da Samambaia: céu claro + nuvens + montanhas jurássicas + grama texturizada
+      ctx.fillStyle = '#62B3D1'; ctx.fillRect(0, 0, CANVAS_W, 52);
+      ctx.fillStyle = '#98D9DF'; ctx.fillRect(0, 52, CANVAS_W, 50);
+      ctx.fillStyle = '#CCEBD1'; ctx.fillRect(0, 102, CANVAS_W, 42);
+      // Nuvens pixeladas
+      ctx.fillStyle = '#F5FAFC';
+      ctx.fillRect(42, 20, 76, 12); ctx.fillRect(58, 12, 44, 10);
+      ctx.fillRect(290, 28, 92, 12); ctx.fillRect(314, 18, 46, 12);
+      // Montanhas distantes e copa de floresta
+      ctx.fillStyle = '#4B8C68';
+      ctx.beginPath();
+      ctx.moveTo(0, 144); ctx.lineTo(76, 86); ctx.lineTo(164, 144);
+      ctx.lineTo(256, 78); ctx.lineTo(356, 144); ctx.lineTo(432, 92); ctx.lineTo(480, 144);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#336E45';
+      for (let x = 0; x < CANVAS_W; x += 28) ctx.fillRect(x, 130, 22, 16);
+      // Solo de grama texturizada
+      ctx.fillStyle = '#53994B'; ctx.fillRect(0, 144, CANVAS_W, 216);
+      ctx.fillStyle = '#42823D';
+      for (let x = 14; x < CANVAS_W; x += 48) {
+        ctx.fillRect(x, 166, 24, 4);
+        ctx.fillRect(x + 20, 202, 20, 4);
+        ctx.fillRect(x + 6, 238, 28, 4);
+      }
     }
+
+    // Plataformas elípticas sombreadas sob os dinossauros
+    const drawPlatform = (cx, cy, rx, ry) => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 4, rx + 4, ry + 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = theme === 'volcano' ? '#524A52' : theme === 'plateau' ? '#C7AE7E' : '#7EC96D';
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.62, ry * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    };
+
+    drawPlatform(352, 152, 74, 18);
+    drawPlatform(128, 232, 82, 20);
   }
 
   function renderBattleScene(dt) {
     const pDino = getActivePlayerDino();
     const eDino = getActiveEnemyDino();
 
-    // Suavização das barras de HP e XP
-    battle.playerHpVis += (pDino.hp - battle.playerHpVis) * Math.min(1, dt * 8);
-    battle.enemyHpVis += (eDino.hp - battle.enemyHpVis) * Math.min(1, dt * 8);
-    battle.playerXpVis += (pDino.xp - battle.playerXpVis) * Math.min(1, dt * 6);
-    if (Math.abs(battle.playerHpVis - pDino.hp) < 0.2) battle.playerHpVis = pDino.hp;
-    if (Math.abs(battle.enemyHpVis - eDino.hp) < 0.2) battle.enemyHpVis = eDino.hp;
-
     if (battle.shakeTimer > 0) battle.shakeTimer = Math.max(0, battle.shakeTimer - dt);
     if (battle.flashTimer > 0) battle.flashTimer = Math.max(0, battle.flashTimer - dt);
     if (battle.lungeTimer > 0) battle.lungeTimer = Math.max(0, battle.lungeTimer - dt);
+    if (battle.sparkleTimer > 0) battle.sparkleTimer = Math.max(0, battle.sparkleTimer - dt);
 
     ctx.save();
     if (battle.shakeTimer > 0) {
-      ctx.translate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
+      ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
     }
 
-    // Céu e terreno temáticos (faixa superior 0..162 px acima do menu de batalha)
-    const skyColors = {
-      valley:  ['#8BC9A3', '#C9E8C4', '#4F8F4A'],
-      plateau: ['#D6B17C', '#EFE0BA', '#8C7452'],
-      volcano: ['#4D2420', '#8C3B24', '#383438']
-    }[battle.theme] || ['#8BC9A3', '#C9E8C4', '#4F8F4A'];
+    drawBattleBackground(battle.theme);
 
-    ctx.fillStyle = skyColors[0];
-    ctx.fillRect(0, 0, CANVAS_W, 56);
-    ctx.fillStyle = skyColors[1];
-    ctx.fillRect(0, 56, CANVAS_W, 44);
-    ctx.fillStyle = skyColors[2];
-    ctx.fillRect(0, 100, CANVAS_W, 140);
-
-    // Plataformas elípticas dos dinossauros
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-    ctx.beginPath();
-    ctx.ellipse(236, 98, 44, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(84, 150, 48, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Dinossauro Inimigo (frente)
-    const eBob = Math.sin(animTick * 4) * 1.5;
-    const eLunge = battle.lungeTarget === 'enemy' && battle.lungeTimer > 0 ? -10 : 0;
-    const eHiddenByFlash = battle.flashTarget === 'enemy' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
-    const eSprite = getDinoSprite(eDino.speciesId, 'front');
+    // Dinossauro Inimigo (32x32 escalado 3.5x = 112x112 nítido!)
+    const eBob = Math.sin(animTick * 4) * 2;
+    const eLunge = battle.lungeTarget === 'enemy' && battle.lungeTimer > 0 ? -16 : 0;
+    const eHidden = battle.flashTarget === 'enemy' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
+    const eSprite = getDinoSprite(eDino.speciesId, 'front', eDino.variant);
 
     if (battle.captureAnim) {
       battle.captureAnim.t += dt;
       const ct = battle.captureAnim.t;
       if (ct < 0.45) {
-        // Esfera voando em arco até o alvo
-        ctx.drawImage(eSprite, 200, 32 + eBob, 72, 72);
+        ctx.drawImage(eSprite, 296, 46 + eBob, 112, 112);
         const p = ct / 0.45;
-        const sx = 90 + (236 - 90) * p;
-        const sy = 136 - Math.sin(p * Math.PI) * 76 + (74 - 136) * p;
+        const sx = 136 + (352 - 136) * p;
+        const sy = 212 - Math.sin(p * Math.PI) * 116 + (136 - 212) * p;
         drawAmberSphere(ctx, sx, sy, battle.captureAnim.itemId === 'amberGold');
       } else {
-        // Esfera no chão balançando
-        const wobbleAngle = Math.sin((ct - 0.45) * 18) * 3;
-        drawAmberSphere(ctx, 236 + wobbleAngle, 86, battle.captureAnim.itemId === 'amberGold');
+        const wobble = Math.sin((ct - 0.45) * 18) * 5;
+        drawAmberSphere(ctx, 352 + wobble, 138, battle.captureAnim.itemId === 'amberGold');
       }
-    } else if (!eHiddenByFlash && eDino.hp > 0) {
-      ctx.drawImage(eSprite, 200 + eLunge, 30 + eBob, 72, 72);
+    } else if (!eHidden && eDino.hp > 0) {
+      ctx.drawImage(eSprite, 296 + eLunge, 46 + eBob, 112, 112);
+      // Brilho visual cromático (✦) na entrada da batalha
+      if (battle.sparkleTimer > 0) {
+        for (let i = 0; i < 6; i++) {
+          const angle = animTick * 5 + (i * Math.PI) / 3;
+          const sx = Math.round(352 + Math.cos(angle) * 54);
+          const sy = Math.round(102 + Math.sin(angle) * 44);
+          ctx.fillStyle = i % 2 === 0 ? '#FFE875' : '#FFFFFF';
+          ctx.fillRect(sx - 4, sy - 1, 9, 3);
+          ctx.fillRect(sx - 1, sy - 4, 3, 9);
+        }
+      }
     }
 
-    // Dinossauro do Jogador (costas) ou animação de Evolução
-    const pBob = Math.sin(animTick * 4 + 1.4) * 1.5;
-    const pLunge = battle.lungeTarget === 'player' && battle.lungeTimer > 0 ? 10 : 0;
-    const pHiddenByFlash = battle.flashTarget === 'player' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
+    // Dinossauro do Jogador (costas 32x32 -> 118x118) ou cena de Evolução
+    const pBob = Math.sin(animTick * 4 + 1.4) * 2;
+    const pLunge = battle.lungeTarget === 'player' && battle.lungeTimer > 0 ? 16 : 0;
+    const pHidden = battle.flashTarget === 'player' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
 
     if (battle.evolveAnim) {
       battle.evolveAnim.t += dt;
       const showNew = Math.floor(battle.evolveAnim.t * 10) % 2 === 0;
-      const evoSprite = getDinoSprite(showNew ? battle.evolveAnim.newId : battle.evolveAnim.oldId, 'back');
+      const evoSprite = getDinoSprite(showNew ? battle.evolveAnim.newId : battle.evolveAnim.oldId, 'back', pDino.variant);
       ctx.fillStyle = 'rgba(246, 206, 98, 0.45)';
       ctx.beginPath();
-      ctx.arc(84, 122, 34 + Math.sin(battle.evolveAnim.t * 16) * 5, 0, Math.PI * 2);
+      ctx.arc(128, 184, 52 + Math.sin(battle.evolveAnim.t * 16) * 8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.drawImage(evoSprite, 48, 86, 72, 72);
-    } else if (!pHiddenByFlash && pDino.hp > 0) {
-      const pSprite = getDinoSprite(pDino.speciesId, 'back');
-      ctx.drawImage(pSprite, 48 + pLunge, 84 + pBob, 72, 72);
+      ctx.drawImage(evoSprite, 68, 124, 118, 118);
+    } else if (!pHidden && pDino.hp > 0) {
+      const pSprite = getDinoSprite(pDino.speciesId, 'back', pDino.variant);
+      ctx.drawImage(pSprite, 68 + pLunge, 124 + pBob, 118, 118);
     }
-
-    // HUD Cards (inimigo no topo esquerdo, jogador à direita média)
-    drawBattleHudCard(6, 6, 148, 34, eDino, battle.enemyHpVis, false);
-    drawBattleHudCard(166, 114, 148, 40, pDino, battle.playerHpVis, true);
 
     ctx.restore();
   }
@@ -2781,24 +2955,66 @@
     const x = Math.round(cx);
     const y = Math.round(cy);
     ctx.fillStyle = '#121618';
-    ctx.fillRect(x - 6, y - 6, 12, 12);
+    ctx.fillRect(x - 9, y - 9, 18, 18);
     ctx.fillStyle = isGold ? '#FFE066' : '#E6A832';
-    ctx.fillRect(x - 5, y - 5, 10, 5);
+    ctx.fillRect(x - 7, y - 7, 14, 7);
     ctx.fillStyle = '#F2E8CF';
-    ctx.fillRect(x - 5, y + 1, 10, 4);
+    ctx.fillRect(x - 7, y + 1, 14, 6);
     ctx.fillStyle = '#2F6E49';
-    ctx.fillRect(x - 5, y, 10, 1);
+    ctx.fillRect(x - 7, y - 1, 14, 2);
     ctx.fillStyle = '#D94E34';
-    ctx.fillRect(x - 1, y - 1, 2, 2);
+    ctx.fillRect(x - 2, y - 2, 4, 4);
   }
 
-  /* ---- UI DOM de Batalha ---- */
+  /* ---- Atualiza Cards GBA de Status & Menus DOM de Batalha ---- */
+
+  function updateBattleHudCards() {
+    if (!battle) return;
+    const fillCard = (prefix, dino, showXp) => {
+      const sp = SPECIES_MAP[dino.speciesId];
+      const nameEl = document.getElementById(`bhud-${prefix}-name`);
+      const lvEl = document.getElementById(`bhud-${prefix}-lv`);
+      const typeEl = document.getElementById(`bhud-${prefix}-type`);
+      const stageEl = document.getElementById(`bhud-${prefix}-stage`);
+      const varEl = document.getElementById(`bhud-${prefix}-variant`);
+      const hpBar = document.getElementById(`bhud-${prefix}-hp-bar`);
+      const hpText = document.getElementById(`bhud-${prefix}-hp-text`);
+
+      nameEl.textContent = dino.variant ? `${sp.speciesName} ✦` : sp.speciesName;
+      lvEl.textContent = `Nv.${dino.level}`;
+      typeEl.textContent = TYPES[sp.type].label;
+      typeEl.className = `type-badge type-${sp.type}`;
+      stageEl.textContent = sp.stageLabel;
+
+      if (dino.variant && VARIANT_META[dino.variant]) {
+        varEl.textContent = `✦ ${VARIANT_META[dino.variant].label}`;
+        varEl.className = `variant-badge ${VARIANT_META[dino.variant].badgeClass}`;
+      } else {
+        varEl.className = 'variant-badge hidden';
+      }
+
+      const pct = Math.max(0, Math.min(100, Math.round((dino.hp / dino.maxHp) * 100)));
+      hpBar.style.width = `${pct}%`;
+      hpBar.className = `bhud-hp-fill${pct > 50 ? '' : pct > 22 ? ' mid' : ' low'}`;
+      hpText.textContent = `${dino.hp}/${dino.maxHp}`;
+
+      if (showXp) {
+        const xpNext = xpForNextLevel(dino.level);
+        const xpPct = Math.max(0, Math.min(100, Math.round((dino.xp / xpNext) * 100)));
+        document.getElementById('bhud-player-xp-bar').style.width = `${xpPct}%`;
+      }
+    };
+
+    fillCard('enemy', getActiveEnemyDino(), false);
+    fillCard('player', getActivePlayerDino(), true);
+  }
 
   function renderBattleUi() {
     if (!battle) return;
+    updateBattleHudCards();
+
     document.getElementById('battle-log').textContent = battle.message;
-    const arrow = document.getElementById('battle-continue-arrow');
-    arrow.classList.toggle('hidden', battle.phase !== 'MESSAGE');
+    document.getElementById('battle-continue-arrow').classList.toggle('hidden', battle.phase !== 'MESSAGE');
 
     const rootEl = document.getElementById('battle-menu-root');
     const movesEl = document.getElementById('battle-menu-moves');
@@ -2814,8 +3030,7 @@
 
     if (battle.submenu === 'root') {
       rootEl.classList.remove('hidden');
-      const btns = [...rootEl.querySelectorAll('.battle-btn')];
-      btns.forEach((b, i) => b.classList.toggle('focused', i === battle.focusIndex));
+      [...rootEl.querySelectorAll('.battle-btn')].forEach((b, i) => b.classList.toggle('focused', i === battle.focusIndex));
     } else if (battle.submenu === 'moves') {
       movesEl.classList.remove('hidden');
       const grid = document.getElementById('battle-moves-grid');
@@ -2826,7 +3041,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `battle-btn${idx === battle.focusIndex ? ' focused' : ''}`;
-        btn.style.borderLeft = `5px solid ${TYPES[mv.type].color}`;
+        btn.style.borderLeft = `6px solid ${TYPES[mv.type].color}`;
         btn.disabled = slot.pp <= 0;
         btn.innerHTML = `<span>${mv.name}</span><span class="battle-move-meta">${TYPES[mv.type].label} · P${mv.power} · PP ${slot.pp}/${slot.maxPp}</span>`;
         btn.addEventListener('click', () => executePlayerMove(idx));
@@ -2836,8 +3051,7 @@
       bagEl.classList.remove('hidden');
       const grid = document.getElementById('battle-bag-grid');
       grid.innerHTML = '';
-      const keys = ['amber', 'amberGold', 'potion', 'superPotion'];
-      keys.forEach((id, idx) => {
+      ['amber', 'amberGold', 'potion', 'superPotion'].forEach((id, idx) => {
         const item = ITEMS[id];
         const qty = state.bag[id] || 0;
         const btn = document.createElement('button');
@@ -2854,12 +3068,11 @@
       list.innerHTML = '';
       document.getElementById('battle-party-back').classList.toggle('hidden', battle.forcedSwitch);
       state.party.forEach((d, idx) => {
-        const sp = SPECIES_MAP[d.speciesId];
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `battle-party-item${idx === battle.focusIndex ? ' focused' : ''}`;
         btn.disabled = d.hp <= 0 || idx === battle.playerIndex;
-        btn.innerHTML = `<span>${sp.name} Nv.${d.level}${idx === battle.playerIndex ? ' (Ativo)' : ''}</span><span>HP ${d.hp}/${d.maxHp}</span>`;
+        btn.innerHTML = `<span>${formatDinoDisplayName(d)} Nv.${d.level}${idx === battle.playerIndex ? ' (Ativo)' : ''}</span><span>HP ${d.hp}/${d.maxHp}</span>`;
         btn.addEventListener('click', () => switchBattleDino(idx));
         list.appendChild(btn);
       });
@@ -2867,22 +3080,20 @@
   }
 
   /* ========================================================================
-     9. TELAS DE TÍTULO, ESCOLHA DO INICIAL E MODAIS (DINODEX, EQUIPE, LOJA, SAVE)
+     9. TELAS DE TÍTULO, INICIAL, VITÓRIA DO ATO 3 E MODAIS
      ======================================================================== */
 
   let selectedStarterId = STARTER_IDS[0];
 
   function setupTitleScreen() {
-    // Desenha T-Rex Alfa ou Triceratops na tela título
     const tc = document.getElementById('title-dino-canvas');
     const tctx = tc.getContext('2d');
     tctx.imageSmoothingEnabled = false;
-    tctx.clearRect(0, 0, 48, 48);
-    tctx.drawImage(getDinoSprite(23, 'front'), 0, 0, 48, 48);
+    tctx.clearRect(0, 0, 64, 64);
+    tctx.drawImage(getDinoSprite(23, 'front'), 0, 0, 64, 64);
 
     const saved = loadRawSave();
-    const btnCont = document.getElementById('btn-continue');
-    btnCont.classList.toggle('hidden', !saved);
+    document.getElementById('btn-continue').classList.toggle('hidden', !saved);
     document.getElementById('title-overlay').classList.remove('hidden');
     mode = 'TITLE';
   }
@@ -2926,6 +3137,7 @@
   function confirmStarterSelection() {
     state = createFreshState();
     state.started = true;
+    state.storyAct = 1;
     const starter = createDinoInstance(selectedStarterId, 5);
     state.party.push(starter);
     markCaught(selectedStarterId);
@@ -2933,10 +3145,24 @@
     updateTopHud();
     saveGame(true);
     Sound.capture();
-    startDialogue('Prof. Fóssil', [
-      `Ótima escolha! ${SPECIES_MAP[selectedStarterId].name} será seu parceiro de expedição.`,
-      'Explore o Vale da Samambaia ao norte para capturar Filhotes com Âmbar e evolua sua equipe até enfrentar o Líder Ignis!'
+    startDialogue('Dra. Helena', [
+      `Excelente escolha! ${SPECIES_MAP[selectedStarterId].name} será seu companheiro na Ilha Pangeia.`,
+      'Algo estranho deixou os dinossauros do norte muito agitados. Siga para o Vale da Samambaia e investigue com nossa equipe!',
+      'Ah, se encontrar Fragmentos de Âmbar brilhando pelo chão, traga 3 deles ao meu Laboratório para revivermos fósseis raros!'
     ]);
+  }
+
+  function openVictoryOverlay() {
+    mode = 'VICTORY';
+    const speciesCount = new Set(state.dexCaught.map((id) => SPECIES_MAP[id].speciesKey)).size;
+    const variantCount = Object.values(state.dexVariants || {}).reduce((acc, arr) => acc + arr.length, 0);
+    document.getElementById('victory-stats').innerHTML = `
+      DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length} estágios (${speciesCount}/${TOTAL_SPECIES_COUNT} espécies)<br>
+      Equipe ativa: ${state.party.length}/6 · Cercado: ${state.storage.length}<br>
+      Fragmentos de Âmbar: ◆ ${state.fragments} · Variantes ✦ capturadas: ${variantCount}
+    `;
+    document.getElementById('victory-overlay').classList.remove('hidden');
+    Sound.evolve();
   }
 
   /* ---- Modal DinoDex ---- */
@@ -2951,21 +3177,35 @@
     const list = document.getElementById('dinodex-list');
     const summary = document.getElementById('dinodex-summary');
     const speciesCount = new Set(state.dexCaught.map((id) => SPECIES_MAP[id].speciesKey)).size;
-    summary.textContent = `${state.dexCaught.length}/${SPECIES_LIST.length} estágios capturados · ${speciesCount}/12 espécies`;
+    const variantTotal = Object.values(state.dexVariants || {}).reduce((acc, arr) => acc + arr.length, 0);
+    summary.textContent = `${state.dexCaught.length}/${SPECIES_LIST.length} estágios · ${speciesCount}/${TOTAL_SPECIES_COUNT} espécies · ${variantTotal} cromáticos ✦`;
 
     list.innerHTML = '';
-    const filtered = SPECIES_LIST.filter((s) => currentDexFilter === 'all' || s.type === currentDexFilter);
+    const filtered = SPECIES_LIST.filter((s) => {
+      if (currentDexFilter === 'all') return true;
+      if (currentDexFilter === 'variant') return (state.dexVariants?.[s.id]?.length || 0) > 0;
+      return s.type === currentDexFilter;
+    });
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<p>Nenhuma variante cromática ✦ capturada ainda. Continue explorando o mato alto (chance rara de 1 em 32)!</p>';
+      return;
+    }
+
     filtered.forEach((sp) => {
       const seen = state.dexSeen.includes(sp.id);
       const caught = state.dexCaught.includes(sp.id);
+      const variants = state.dexVariants?.[sp.id] || [];
+      const previewVariant = (currentDexFilter === 'variant' && variants[0]) ? variants[0] : (variants[0] && caught ? variants[0] : null);
       const nextSp = sp.evolveTo ? SPECIES_MAP[sp.evolveTo] : null;
       const evoNote = nextSp ? `Cresce no Nv.${sp.evolveLevel} → ${nextSp.name}` : 'Estágio final de crescimento';
+      const variantBadges = variants.map((v) => `<span class="variant-badge ${VARIANT_META[v].badgeClass}">✦ ${VARIANT_META[v].label}</span>`).join('');
 
       const card = document.createElement('article');
       card.className = `dex-card${seen ? '' : ' unseen'}`;
       card.innerHTML = `
         <div class="dex-sprite-wrap">
-          <img src="${getDinoIconUrl(sp.id)}" alt="${seen ? sp.name : 'Espécie não encontrada'}">
+          <img src="${getDinoIconUrl(sp.id, previewVariant)}" alt="${seen ? sp.name : 'Espécie não encontrada'}">
         </div>
         <div class="dex-info">
           <div class="dex-name-row">
@@ -2975,13 +3215,74 @@
           <div class="dex-meta">
             <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
             <span class="stage-badge">${sp.stageLabel}</span>
+            ${variantBadges}
           </div>
           <p class="dex-desc">${seen ? sp.desc : `Habitat: ${sp.habitat}`}</p>
-          <p class="dex-desc"><strong>${seen ? evoNote : 'Explore o mato alto para avistar.'}</strong></p>
+          <p class="dex-desc"><strong>${seen ? evoNote : 'Explore o mato alto ou o Laboratório de Fósseis.'}</strong></p>
         </div>
       `;
       list.appendChild(card);
     });
+  }
+
+  /* ---- Modal Laboratório da Dra. Helena (Fósseis / Fragmentos de Âmbar) ---- */
+  function openLabModal() {
+    renderLabModal();
+    document.getElementById('modal-lab').showModal();
+  }
+
+  function renderLabModal() {
+    document.getElementById('lab-fragments').textContent =
+      `Fragmentos de Âmbar: ◆ ${state.fragments} (${FOSSIL_COST} fragmentos revivem 1 dinossauro pré-histórico raro)`;
+    const list = document.getElementById('lab-list');
+    list.innerHTML = '';
+
+    LAB_RECIPES.forEach((rec) => {
+      const sp = SPECIES_MAP[rec.speciesId];
+      const row = document.createElement('div');
+      row.className = 'shop-row';
+      row.innerHTML = `
+        <div class="shop-row-left">
+          <img src="${getDinoIconUrl(sp.id)}" alt="${sp.name}">
+          <div>
+            <h3>${sp.name} <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span></h3>
+            <p><strong>${rec.tag}:</strong> ${rec.note}</p>
+          </div>
+        </div>
+        <button class="retro-btn retro-btn-amber" type="button" ${state.fragments < FOSSIL_COST ? 'disabled' : ''}>
+          Reviver (◆ ${FOSSIL_COST})
+        </button>
+      `;
+      row.querySelector('button').addEventListener('click', () => reviveFossil(sp.id));
+      list.appendChild(row);
+    });
+  }
+
+  function reviveFossil(speciesId) {
+    if (state.fragments < FOSSIL_COST) return;
+    state.fragments -= FOSSIL_COST;
+    const variant = Math.random() < CHROMATIC_RATE ? (Math.random() < 0.5 ? 'albino' : 'melanico') : null;
+    const revived = createDinoInstance(speciesId, 6, variant);
+    markCaught(speciesId, variant);
+
+    let dest;
+    if (state.party.length < 6) {
+      state.party.push(revived);
+      dest = 'entrou para sua equipe ativa!';
+    } else {
+      state.storage.push(revived);
+      dest = 'foi enviado ao Cercado do Acampamento!';
+    }
+
+    Sound.evolve();
+    updateTopHud();
+    saveGame(true);
+    renderLabModal();
+    document.getElementById('modal-lab').close();
+    startDialogue('Dra. Helena', [
+      `Extração concluída! ${formatDinoDisplayName(revived)} (Nv.6) foi revivido do âmbar ancestral e ${dest}`,
+      'Ele já foi catalogado na sua DinoDex. Cuide bem dele para vê-lo crescer até o estágio Alfa!'
+    ]);
   }
 
   /* ---- Modal Equipe & Cercado ---- */
@@ -3004,7 +3305,7 @@
 
     const canTransfer = state.mapId === 'camp';
     document.getElementById('party-subtitle').textContent = canTransfer
-      ? 'No Acampamento Base: você pode mover dinossauros livremente entre Equipe e Cercado.'
+      ? 'No Acampamento Base: mova dinossauros livremente entre Equipe e Cercado.'
       : 'Equipe ativa (máx. 6). Volte ao Acampamento Base para retirar dinos do Cercado.';
 
     const body = document.getElementById('party-content');
@@ -3023,16 +3324,18 @@
         const hpClass = hpPct > 50 ? '' : hpPct > 22 ? ' mid' : ' low';
         const xpNext = xpForNextLevel(d.level);
         const xpPct = Math.min(100, Math.round((d.xp / xpNext) * 100));
+        const varHtml = d.variant ? `<span class="variant-badge ${VARIANT_META[d.variant].badgeClass}">✦ ${VARIANT_META[d.variant].label}</span>` : '';
 
         const card = document.createElement('article');
         card.className = `party-card${idx === 0 ? ' lead' : ''}`;
         card.innerHTML = `
           <div class="party-top">
-            <img src="${getDinoIconUrl(d.speciesId)}" alt="${sp.name}">
+            <img src="${getDinoIconUrl(d.speciesId, d.variant)}" alt="${sp.name}">
             <div>
-              <strong>${sp.name}</strong> ${idx === 0 ? '(Líder)' : ''}<br>
+              <strong>${formatDinoDisplayName(d)}</strong> ${idx === 0 ? '(Líder)' : ''}<br>
               <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
               <span class="stage-badge">${sp.stageLabel} · Nv.${d.level}</span>
+              ${varHtml}
             </div>
           </div>
           <div class="party-bars">
@@ -3099,15 +3402,17 @@
       }
       state.storage.forEach((d, idx) => {
         const sp = SPECIES_MAP[d.speciesId];
+        const varHtml = d.variant ? `<span class="variant-badge ${VARIANT_META[d.variant].badgeClass}">✦ ${VARIANT_META[d.variant].label}</span>` : '';
         const card = document.createElement('article');
         card.className = 'party-card';
         card.innerHTML = `
           <div class="party-top">
-            <img src="${getDinoIconUrl(d.speciesId)}" alt="${sp.name}">
+            <img src="${getDinoIconUrl(d.speciesId, d.variant)}" alt="${sp.name}">
             <div>
-              <strong>${sp.name}</strong><br>
+              <strong>${formatDinoDisplayName(d)}</strong><br>
               <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
               <span class="stage-badge">${sp.stageLabel} · Nv.${d.level}</span>
+              ${varHtml}
             </div>
           </div>
           <div class="party-card-actions"></div>
@@ -3174,9 +3479,11 @@
   function openSaveModal() {
     const summary = document.getElementById('save-summary');
     const savedAt = state.savedAt ? new Date(state.savedAt).toLocaleString('pt-BR') : 'Ainda não salvo';
+    const obj = STORY_OBJECTIVES[state.storyAct] || STORY_OBJECTIVES[1];
     summary.innerHTML = `
       <strong>Área atual:</strong> ${MAPS[state.mapId].name}<br>
-      <strong>Equipe ativa:</strong> ${state.party.length}/6 · <strong>Cercado:</strong> ${state.storage.length}<br>
+      <strong>História:</strong> ${obj.act} — ${obj.text}<br>
+      <strong>Equipe ativa:</strong> ${state.party.length}/6 · <strong>Cercado:</strong> ${state.storage.length} · <strong>Fragmentos:</strong> ◆ ${state.fragments}<br>
       <strong>DinoDex:</strong> ${state.dexCaught.length}/${SPECIES_LIST.length} estágios capturados<br>
       <strong>Insígnia Ignis:</strong> ${state.badgeIgnis ? 'Conquistada ★' : 'Pendente'}<br>
       <strong>Último save:</strong> ${savedAt}
@@ -3211,11 +3518,12 @@
           document.getElementById('save-feedback').textContent = 'Arquivo JSON inválido para DinoDex.';
           return;
         }
-        state = { ...createFreshState(), ...parsed, started: true };
+        state = migrateLoadedState(parsed);
         saveGame(true);
         updateTopHud();
         document.getElementById('title-overlay').classList.add('hidden');
         document.getElementById('starter-overlay').classList.add('hidden');
+        document.getElementById('victory-overlay').classList.add('hidden');
         document.getElementById('battle-ui').classList.add('hidden');
         battle = null;
         mode = 'EXPLORE';
@@ -3241,7 +3549,7 @@
     if (mode === 'TITLE') {
       const saved = loadRawSave();
       if (saved) {
-        state = { ...createFreshState(), ...saved, started: true };
+        state = saved;
         document.getElementById('title-overlay').classList.add('hidden');
         mode = 'EXPLORE';
         updateTopHud();
@@ -3253,6 +3561,12 @@
     }
     if (mode === 'STARTER') {
       confirmStarterSelection();
+      return;
+    }
+    if (mode === 'VICTORY') {
+      document.getElementById('victory-overlay').classList.add('hidden');
+      mode = 'EXPLORE';
+      Sound.ui();
       return;
     }
     if (mode === 'DIALOGUE') {
@@ -3272,13 +3586,11 @@
       if (battle.phase === 'MENU') {
         Sound.ui();
         if (battle.submenu === 'root') {
-          const actions = ['fight', 'bag', 'party', 'run'];
-          triggerRootBattleAction(actions[battle.focusIndex]);
+          triggerRootBattleAction(['fight', 'bag', 'party', 'run'][battle.focusIndex]);
         } else if (battle.submenu === 'moves') {
           executePlayerMove(battle.focusIndex);
         } else if (battle.submenu === 'bag') {
-          const keys = ['amber', 'amberGold', 'potion', 'superPotion'];
-          useBagItemInBattle(keys[battle.focusIndex]);
+          useBagItemInBattle(['amber', 'amberGold', 'potion', 'superPotion'][battle.focusIndex]);
         } else if (battle.submenu === 'party') {
           switchBattleDino(battle.focusIndex);
         }
@@ -3291,6 +3603,11 @@
     if (openDialog) {
       openDialog.close();
       Sound.back();
+      return;
+    }
+    if (mode === 'VICTORY') {
+      document.getElementById('victory-overlay').classList.add('hidden');
+      mode = 'EXPLORE';
       return;
     }
     if (mode === 'DIALOGUE') {
@@ -3344,9 +3661,7 @@
       handleMenuDirection(dir);
       return;
     }
-    if (!moveState.heldDirs.includes(dir)) {
-      moveState.heldDirs.unshift(dir);
-    }
+    if (!moveState.heldDirs.includes(dir)) moveState.heldDirs.unshift(dir);
   }
 
   function releaseHeldDir(dir) {
@@ -3362,31 +3677,25 @@
 
   window.addEventListener('keydown', (e) => {
     if (isAnyDialogOpen()) {
-      if (e.code === 'Escape' || e.code === 'KeyX') {
-        handleActionB();
-      }
+      if (e.code === 'Escape' || e.code === 'KeyX') handleActionB();
       return;
     }
-
     const dir = KEY_TO_DIR[e.code];
     if (dir) {
       e.preventDefault();
       if (!e.repeat || mode === 'EXPLORE') pushHeldDir(dir);
       return;
     }
-
     if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') {
       e.preventDefault();
       handleActionA();
       return;
     }
-
     if (e.code === 'Escape' || e.code === 'KeyX') {
       e.preventDefault();
       handleActionB();
       return;
     }
-
     if (mode === 'EXPLORE') {
       if (e.code === 'KeyE') openPartyModal('party');
       if (e.code === 'KeyP') openDinoDexModal();
@@ -3398,12 +3707,11 @@
     if (dir) releaseHeldDir(dir);
   });
 
-  // Liga eventos dos botões DOM
   function bindUiEvents() {
     document.getElementById('btn-continue').addEventListener('click', () => {
       const saved = loadRawSave();
       if (!saved) return;
-      state = { ...createFreshState(), ...saved, started: true };
+      state = saved;
       document.getElementById('title-overlay').classList.add('hidden');
       mode = 'EXPLORE';
       updateTopHud();
@@ -3416,9 +3724,13 @@
     });
 
     document.getElementById('btn-confirm-starter').addEventListener('click', confirmStarterSelection);
+    document.getElementById('btn-victory-continue').addEventListener('click', () => {
+      document.getElementById('victory-overlay').classList.add('hidden');
+      mode = 'EXPLORE';
+      Sound.ui();
+    });
     document.getElementById('dialogue-box').addEventListener('click', advanceDialogue);
 
-    // Batalha: cliques no log e botões
     document.querySelector('.battle-message-box').addEventListener('click', () => {
       if (battle && battle.phase === 'MESSAGE') {
         Sound.ui();
@@ -3442,14 +3754,12 @@
       });
     });
 
-    // Barra superior e atalhos do gamepad
     document.getElementById('btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('btn-dex').addEventListener('click', openDinoDexModal);
     document.getElementById('pad-btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('pad-btn-dex').addEventListener('click', openDinoDexModal);
     document.getElementById('btn-save').addEventListener('click', openSaveModal);
 
-    // Som Mute/Unmute
     const muteBtn = document.getElementById('btn-mute');
     muteBtn.addEventListener('click', () => {
       const nextMuted = !Sound.isMuted();
@@ -3459,7 +3769,6 @@
       muteBtn.setAttribute('aria-pressed', String(nextMuted));
     });
 
-    // Alternar Gamepad virtual em desktop ou mobile
     const padEl = document.getElementById('gamepad');
     const togglePadBtn = document.getElementById('btn-toggle-pad');
     togglePadBtn.addEventListener('click', () => {
@@ -3475,18 +3784,10 @@
       }
     });
 
-    // D-Pad e botões A/B (Pointer Events para resposta imediata no toque e mouse)
     document.querySelectorAll('.dpad-btn').forEach((btn) => {
       const dir = btn.dataset.dir;
-      const start = (e) => {
-        e.preventDefault();
-        btn.classList.add('active');
-        pushHeldDir(dir);
-      };
-      const end = () => {
-        btn.classList.remove('active');
-        releaseHeldDir(dir);
-      };
+      const start = (e) => { e.preventDefault(); btn.classList.add('active'); pushHeldDir(dir); };
+      const end = () => { btn.classList.remove('active'); releaseHeldDir(dir); };
       btn.addEventListener('pointerdown', start);
       btn.addEventListener('pointerup', end);
       btn.addEventListener('pointerleave', end);
@@ -3507,12 +3808,10 @@
       btn.addEventListener('pointercancel', release);
     });
 
-    // Fechar modais
     document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
       btn.addEventListener('click', () => btn.closest('dialog').close());
     });
 
-    // Filtros DinoDex
     document.querySelectorAll('[data-dex-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         currentDexFilter = btn.dataset.dexFilter;
@@ -3521,7 +3820,6 @@
       });
     });
 
-    // Abas Equipe / Cercado
     document.querySelectorAll('[data-party-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         currentPartyTab = btn.dataset.partyTab;
@@ -3529,7 +3827,6 @@
       });
     });
 
-    // Save / Exportar / Importar / Novo Jogo
     document.getElementById('btn-save-now').addEventListener('click', () => {
       saveGame(false);
       document.getElementById('save-feedback').textContent = 'Progresso salvo em dinodex_save_v1!';
@@ -3553,6 +3850,7 @@
       battle = null;
       document.getElementById('battle-ui').classList.add('hidden');
       document.getElementById('dialogue-box').classList.add('hidden');
+      document.getElementById('victory-overlay').classList.add('hidden');
       document.getElementById('modal-save').close();
       openStarterScreen();
     });
@@ -3566,13 +3864,10 @@
     const dt = lastFrameTime ? Math.min(0.05, (timestamp - lastFrameTime) / 1000) : 0.016;
     lastFrameTime = timestamp;
 
-    // Atualiza movimentação contínua no mapa
     if (mode === 'EXPLORE') {
       if (moveState.moving) {
-        moveState.progress += dt * 6.5; // ~150ms por tile
-        if (moveState.progress >= 1) {
-          finishStep();
-        }
+        moveState.progress += dt * 6.5;
+        if (moveState.progress >= 1) finishStep();
       }
       if (!moveState.moving && moveState.heldDirs.length > 0 && !isAnyDialogOpen()) {
         tryStartMove(moveState.heldDirs[0]);

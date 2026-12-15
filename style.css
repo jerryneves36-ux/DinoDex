@@ -1,5 +1,5 @@
 /* ==========================================================================
-   DinoDex — Estilo Portátil Retrô Pré-Histórico (Mobile-First)
+   DinoDex — Estilo Portátil Retrô GBA Pré-Histórico (Desktop Amplo + Mobile-First)
    ========================================================================== */
 
 :root {
@@ -13,7 +13,7 @@
   --jungle-bright: #459867;
   --parchment: #F2E8CF;
   --parchment-dim: #D8CAA6;
-  --ink: #171D1F;
+  --ink: #151B1D;
   --magma: #D94E34;
   --magma-deep: #962E1B;
   --marine: #2C7DA0;
@@ -62,26 +62,27 @@ label.file-btn:focus-within {
 }
 
 /* ==========================================================================
-   Estrutura Principal do Console Portátil
+   Estrutura Principal do Console Portátil (Desktop até 1080px, Mobile 100%)
    ========================================================================== */
 
 .console-shell {
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  max-width: 980px;
+  width: 100%;
+  max-width: 1080px;
   margin: 0 auto;
   background: var(--bg-shell);
   border-inline: 2px solid var(--border-dark);
 }
 
-/* Barra superior */
+/* Barra superior — garante todos os botões inteiros sem cortar na borda direita */
 .console-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
   background: var(--bg-basalt);
   border-bottom: 2px solid var(--border-dark);
   flex-shrink: 0;
@@ -91,36 +92,43 @@ label.file-btn:focus-within {
 .bar-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
 .brand-mark {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background:
     radial-gradient(circle at 35% 32%, var(--amber-bright) 0 22%, var(--amber) 24% 58%, var(--amber-deep) 60% 100%);
   border: 2px solid var(--border-dark);
-  box-shadow: inset 0 -4px 0 var(--jungle);
+  box-shadow: inset 0 -5px 0 var(--jungle);
   flex-shrink: 0;
 }
 
 .brand-info {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .brand-title {
   margin: 0;
   font-family: var(--font-retro);
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
   color: var(--amber-bright);
-  line-height: 1.1;
+  line-height: 1;
 }
 
 .status-pills {
@@ -132,9 +140,9 @@ label.file-btn:focus-within {
 
 .pill {
   font-family: var(--font-retro);
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 2px 7px;
   border-radius: 3px;
   border: 1px solid var(--border-dark);
   white-space: nowrap;
@@ -150,6 +158,11 @@ label.file-btn:focus-within {
   color: var(--amber-bright);
 }
 
+.pill-fragments {
+  background: #473218;
+  color: #FFD97D;
+}
+
 .pill-badge {
   background: var(--magma);
   color: #FFF4E6;
@@ -160,6 +173,7 @@ label.file-btn:focus-within {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .hud-btn {
@@ -170,8 +184,9 @@ label.file-btn:focus-within {
   border: 2px solid var(--border-dark);
   border-radius: 4px;
   font-family: var(--font-retro);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
 }
 
@@ -195,8 +210,43 @@ label.file-btn:focus-within {
   color: #F4B8AE;
 }
 
+/* Barra discreta e legível de Objetivo Atual */
+.objective-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #171D20;
+  border-bottom: 2px solid var(--border-dark);
+  flex-shrink: 0;
+  min-height: 32px;
+}
+
+.objective-act {
+  font-family: var(--font-retro);
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--amber);
+  color: var(--ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.objective-text {
+  font-family: var(--font-retro);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--parchment);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ==========================================================================
-   Palco da Tela Pixel Art
+   Palco da Tela Pixel Art — 100% preenchido sem faixas pretas (proporção 4:3)
    ========================================================================== */
 
 .screen-stage {
@@ -205,31 +255,32 @@ label.file-btn:focus-within {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
+  padding: 8px 10px;
   background: #232A2F;
 }
 
 .screen-bezel {
-  width: 100%;
-  height: 100%;
-  max-width: 780px;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  height: 100%;
+  max-height: 100%;
+  width: min(100%, calc((100dvh - 140px) * 1.3333));
   background: var(--bg-bezel);
   border: 3px solid var(--border-dark);
-  border-radius: 10px 10px 22px 10px;
-  padding: 10px 10px 6px;
+  border-radius: 10px 10px 20px 10px;
+  padding: 8px 8px 5px;
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.06);
 }
 
 .viewport-wrap {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #0F1417;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: calc(100% - 20px);
+  margin: auto 0;
+  background: #131B16;
   border: 2px solid #090C0E;
   border-radius: 4px;
   overflow: hidden;
@@ -239,7 +290,7 @@ label.file-btn:focus-within {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: fill;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   background: #131B16;
@@ -249,12 +300,13 @@ label.file-btn:focus-within {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-top: 6px;
+  padding-top: 5px;
   font-family: var(--font-retro);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 800;
   letter-spacing: 0.08em;
   color: #8A9A9E;
+  flex-shrink: 0;
 }
 
 .power-led {
@@ -266,25 +318,25 @@ label.file-btn:focus-within {
 }
 
 /* ==========================================================================
-   Overlays dentro da Tela (Título, Inicial, Diálogo, Batalha, Toast)
+   Overlays dentro da Tela (Título, Inicial, Vitória, Diálogo, Toast)
    ========================================================================== */
 
 .toast {
   position: absolute;
-  top: 8px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 30;
-  padding: 5px 12px;
-  background: rgba(20, 25, 28, 0.94);
+  padding: 6px 14px;
+  background: rgba(20, 25, 28, 0.96);
   color: var(--amber-bright);
   border: 2px solid var(--amber);
   border-radius: 4px;
   font-family: var(--font-retro);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.9rem;
+  font-weight: 800;
   white-space: nowrap;
-  max-width: 92%;
+  max-width: 94%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -302,11 +354,12 @@ label.file-btn:focus-within {
 }
 
 /* Tela de título */
-.title-card {
+.title-card,
+.victory-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 500px;
   text-align: center;
-  padding: 18px 16px;
+  padding: 18px 18px;
   background: var(--parchment);
   color: var(--ink);
   border: 4px solid var(--border-dark);
@@ -315,17 +368,17 @@ label.file-btn:focus-within {
 }
 
 .title-sprite {
-  width: 72px;
-  height: 72px;
+  width: 88px;
+  height: 88px;
   image-rendering: pixelated;
   display: block;
   margin: 0 auto 6px;
 }
 
 .title-logo {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-family: var(--font-retro);
-  font-size: clamp(1.5rem, 4vw, 2.1rem);
+  font-size: clamp(1.8rem, 4.5vw, 2.5rem);
   font-weight: 900;
   letter-spacing: 0.08em;
   color: var(--jungle);
@@ -334,9 +387,9 @@ label.file-btn:focus-within {
 
 .title-sub {
   margin: 0 0 14px;
-  font-size: 0.88rem;
-  line-height: 1.4;
-  color: #2E3739;
+  font-size: 0.96rem;
+  line-height: 1.45;
+  color: #263033;
 }
 
 .title-actions {
@@ -349,50 +402,89 @@ label.file-btn:focus-within {
 .title-keys {
   margin: 0;
   font-family: var(--font-retro);
-  font-size: 0.72rem;
-  color: #4E585B;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #465053;
+}
+
+/* Tela de Conquista do Ato 3 */
+.victory-crest {
+  font-size: 2.2rem;
+  color: var(--magma);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.victory-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-retro);
+  font-size: 1.5rem;
+  color: var(--jungle);
+}
+
+.victory-card p {
+  margin: 0 0 10px;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.victory-stats {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  background: #FAF4E3;
+  border: 2px solid #96896E;
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.victory-next {
+  font-size: 0.86rem;
+  color: #2E3739;
 }
 
 /* Escolha de Inicial */
 .starter-card {
   width: 100%;
-  max-width: 560px;
+  max-width: 640px;
   background: var(--parchment);
   color: var(--ink);
   border: 4px solid var(--border-dark);
   box-shadow: inset 0 0 0 3px var(--jungle);
   border-radius: 6px;
-  padding: 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .starter-head h2 {
-  margin: 0 0 3px;
+  margin: 0 0 4px;
   font-family: var(--font-retro);
-  font-size: 1rem;
+  font-size: 1.15rem;
   color: var(--ink);
 }
 
 .starter-head p {
   margin: 0;
-  font-size: 0.8rem;
-  color: #3D474A;
+  font-size: 0.9rem;
+  color: #364043;
 }
 
 .starter-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .starter-option {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 8px 6px;
+  gap: 6px;
+  padding: 10px 8px;
   background: #FAF4E3;
   border: 3px solid #96896E;
   border-radius: 5px;
@@ -407,22 +499,23 @@ label.file-btn:focus-within {
 }
 
 .starter-option img {
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   image-rendering: pixelated;
 }
 
 .starter-name {
   font-family: var(--font-retro);
-  font-size: 0.76rem;
-  font-weight: 800;
+  font-size: 0.88rem;
+  font-weight: 900;
   line-height: 1.2;
 }
 
 .starter-stats {
   font-family: var(--font-retro);
-  font-size: 0.66rem;
-  color: #465053;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #3D474A;
 }
 
 .starter-footer {
@@ -432,13 +525,13 @@ label.file-btn:focus-within {
 
 /* Botões Retrô */
 .retro-btn {
-  min-height: 42px;
-  padding: 8px 14px;
+  min-height: 44px;
+  padding: 9px 16px;
   border: 3px solid var(--border-dark);
   border-radius: 4px;
   font-family: var(--font-retro);
-  font-size: 0.85rem;
-  font-weight: 800;
+  font-size: 0.95rem;
+  font-weight: 900;
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
 }
 
@@ -467,19 +560,19 @@ label.file-btn:focus-within {
   color: #FFFFFF;
 }
 
-/* Diálogo estilo RPG */
+/* Diálogo estilo RPG (>= 16px bem legível) */
 .dialogue-box {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
   z-index: 25;
-  padding: 10px 12px;
+  padding: 12px 14px;
   background: var(--parchment);
   color: var(--ink);
-  border: 3px solid var(--border-dark);
-  box-shadow: inset 0 0 0 2px #8C7A6B;
-  border-radius: 4px;
+  border: 4px solid var(--border-dark);
+  box-shadow: inset 0 0 0 2px #8C7A6B, 0 6px 16px rgba(0, 0, 0, 0.45);
+  border-radius: 5px;
   cursor: pointer;
 }
 
@@ -487,35 +580,37 @@ label.file-btn:focus-within {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 .dialogue-speaker {
   font-family: var(--font-retro);
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: 900;
   color: var(--jungle);
 }
 
 .dialogue-hint {
   font-family: var(--font-retro);
-  font-size: 0.68rem;
-  color: #5C6669;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #525C5F;
 }
 
 .dialogue-text {
   margin: 0;
   font-family: var(--font-retro);
-  font-size: 0.84rem;
-  line-height: 1.35;
-  padding-right: 18px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.38;
+  padding-right: 22px;
 }
 
 .dialogue-next {
   position: absolute;
-  right: 10px;
-  bottom: 7px;
-  font-size: 0.8rem;
+  right: 12px;
+  bottom: 9px;
+  font-size: 0.95rem;
   color: var(--magma);
   animation: blink-arrow 0.8s steps(2, start) infinite;
 }
@@ -525,66 +620,182 @@ label.file-btn:focus-within {
 }
 
 /* ==========================================================================
-   Interface de Batalha por Turnos (Faixa inferior sobre o palco)
+   Interface de Batalha por Turnos (Estilo GBA — Fontes >= 16px nítidas)
    ========================================================================== */
 
 .battle-ui {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: 22;
-  padding: 6px;
   pointer-events: none;
 }
 
-.battle-panel {
-  pointer-events: auto;
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: 6px;
-  background: var(--parchment);
+/* Cards de Status estilo GBA sobre a arena */
+.battle-hud-card {
+  position: absolute;
+  width: min(46%, 320px);
+  padding: 8px 10px;
+  background: rgba(242, 232, 207, 0.97);
   color: var(--ink);
   border: 3px solid var(--border-dark);
-  box-shadow: inset 0 0 0 2px #8C7A6B;
-  border-radius: 4px;
-  padding: 7px;
+  box-shadow: inset 0 0 0 2px #A09172, 3px 3px 0 rgba(0, 0, 0, 0.35);
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.battle-hud-enemy {
+  top: 10px;
+  left: 10px;
+}
+
+.battle-hud-player {
+  bottom: 27%;
+  right: 10px;
+}
+
+.bhud-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.bhud-name {
+  font-family: var(--font-retro);
+  font-size: clamp(0.95rem, 1.9vw, 1.12rem);
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bhud-lv {
+  font-family: var(--font-retro);
+  font-size: clamp(0.9rem, 1.7vw, 1.05rem);
+  font-weight: 900;
+  color: #364043;
+  flex-shrink: 0;
+}
+
+.bhud-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.bhud-hp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bhud-hp-label {
+  font-family: var(--font-retro);
+  font-size: clamp(0.82rem, 1.5vw, 0.95rem);
+  font-weight: 900;
+  color: var(--magma-deep);
+}
+
+.bhud-bar-track {
+  flex: 1;
+  height: 12px;
+  background: #1E2428;
+  border: 2px solid var(--border-dark);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bhud-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: #48B56A;
+  transition: width 0.25s ease-out, background-color 0.25s ease;
+}
+
+.bhud-hp-fill.mid { background: #E6A832; }
+.bhud-hp-fill.low { background: #D94E34; }
+
+.bhud-hp-num {
+  font-family: var(--font-retro);
+  font-size: clamp(0.86rem, 1.6vw, 1rem);
+  font-weight: 900;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.bhud-xp-track {
+  height: 6px;
+  background: #1E2428;
+  border: 1px solid var(--border-dark);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.bhud-xp-fill {
+  height: 100%;
+  width: 0%;
+  background: #3B97C9;
+  transition: width 0.3s ease-out;
+}
+
+/* Painel inferior de batalha */
+.battle-panel {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 8px;
+  background: var(--parchment);
+  color: var(--ink);
+  border: 4px solid var(--border-dark);
+  box-shadow: inset 0 0 0 2px #8C7A6B, 0 4px 12px rgba(0, 0, 0, 0.4);
+  border-radius: 5px;
+  padding: 8px;
 }
 
 .battle-message-box {
   position: relative;
   background: #FAF4E3;
   border: 2px solid #96896E;
-  border-radius: 3px;
-  padding: 8px 10px;
+  border-radius: 4px;
+  padding: 10px 12px;
   display: flex;
   align-items: center;
-  min-height: 76px;
+  min-height: 92px;
+  cursor: pointer;
 }
 
 #battle-log {
   margin: 0;
   font-family: var(--font-retro);
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.3;
-  padding-right: 14px;
+  font-size: clamp(1rem, 1.9vw, 1.12rem);
+  font-weight: 800;
+  line-height: 1.35;
+  padding-right: 18px;
 }
 
 .battle-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  gap: 6px;
 }
 
 .battle-btn {
-  min-height: 36px;
-  padding: 6px 8px;
-  border: 2px solid var(--border-dark);
-  border-radius: 3px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 3px solid var(--border-dark);
+  border-radius: 4px;
   font-family: var(--font-retro);
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-size: clamp(1rem, 1.8vw, 1.1rem);
+  font-weight: 900;
   color: var(--ink);
   background: #FFF9EB;
   text-align: left;
@@ -600,32 +811,39 @@ label.file-btn:focus-within {
 }
 
 .battle-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: not-allowed;
 }
 
-.battle-btn-fight { border-left: 5px solid var(--magma); }
-.battle-btn-bag { border-left: 5px solid var(--amber); }
-.battle-btn-party { border-left: 5px solid var(--jungle); }
-.battle-btn-run { border-left: 5px solid var(--marine); }
+.battle-btn-fight { border-left: 6px solid var(--magma); }
+.battle-btn-bag { border-left: 6px solid var(--amber); }
+.battle-btn-party { border-left: 6px solid var(--jungle); }
+.battle-btn-run { border-left: 6px solid var(--marine); }
 
 .battle-subpanel {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+}
+
+.battle-moves-grid .battle-btn,
+.battle-bag-grid .battle-btn {
+  font-size: clamp(0.86rem, 1.5vw, 0.96rem);
+  padding: 5px 8px;
+  min-height: 40px;
 }
 
 .battle-move-meta {
-  font-size: 0.65rem;
-  font-weight: 700;
-  color: #465053;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #3D474A;
 }
 
 .battle-party-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 108px;
+  max-height: 112px;
   overflow-y: auto;
 }
 
@@ -634,13 +852,13 @@ label.file-btn:focus-within {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 4px 6px;
+  padding: 6px 8px;
   background: #FFF9EB;
   border: 2px solid var(--border-dark);
   border-radius: 3px;
   font-family: var(--font-retro);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 800;
   color: var(--ink);
   text-align: left;
 }
@@ -651,18 +869,18 @@ label.file-btn:focus-within {
 
 .battle-back-btn {
   align-self: flex-end;
-  padding: 4px 10px;
+  padding: 5px 12px;
   background: var(--parchment-dim);
   color: var(--ink);
   border: 2px solid var(--border-dark);
   border-radius: 3px;
   font-family: var(--font-retro);
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.82rem;
+  font-weight: 900;
 }
 
 /* ==========================================================================
-   Controles Virtuais (Game Boy Mobile-First)
+   Controles Virtuais (Game Boy Mobile-First >= 48px)
    ========================================================================== */
 
 .gamepad {
@@ -687,7 +905,6 @@ label.file-btn:focus-within {
   }
 }
 
-/* D-Pad com áreas de toque >= 48px */
 .dpad {
   display: grid;
   grid-template-columns: repeat(3, 50px);
@@ -739,15 +956,15 @@ label.file-btn:focus-within {
 }
 
 .pill-pad-btn {
-  min-width: 68px;
-  min-height: 36px;
+  min-width: 72px;
+  min-height: 38px;
   padding: 6px 10px;
   background: #1B2125;
   color: var(--parchment-dim);
   border: 2px solid var(--border-dark);
   border-radius: 999px;
   font-family: var(--font-retro);
-  font-size: 0.7rem;
+  font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.06em;
 }
@@ -774,14 +991,14 @@ label.file-btn:focus-within {
 }
 
 .action-btn span {
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   line-height: 1;
 }
 
 .action-btn small {
-  font-size: 0.58rem;
+  font-size: 0.62rem;
   margin-top: 2px;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .action-a {
@@ -808,16 +1025,17 @@ label.file-btn:focus-within {
 }
 
 /* ==========================================================================
-   Badges de Tipo Elemental e Estágio
+   Badges de Tipo Elemental, Estágio e Variantes Cromáticas (✦)
    ========================================================================== */
 
 .type-badge {
   display: inline-block;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 3px;
   font-family: var(--font-retro);
-  font-size: 0.66rem;
-  font-weight: 800;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
   color: #FFFFFF;
   border: 1px solid rgba(0, 0, 0, 0.35);
 }
@@ -829,22 +1047,43 @@ label.file-btn:focus-within {
 
 .stage-badge {
   display: inline-block;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 3px;
   font-family: var(--font-retro);
-  font-size: 0.65rem;
-  font-weight: 800;
-  background: #2E3739;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  background: #242C30;
   color: var(--amber-bright);
 }
 
+.variant-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-family: var(--font-retro);
+  font-size: 0.76rem;
+  font-weight: 900;
+  border: 1px solid var(--border-dark);
+}
+
+.variant-albino {
+  background: #FFF7D6;
+  color: #8A5A00;
+}
+
+.variant-melanico {
+  background: #1B1824;
+  color: #FFD266;
+}
+
 /* ==========================================================================
-   Modais Nativos (<dialog>) — DinoDex, Equipe, Suprimentos, Save
+   Modais Nativos (<dialog>) — DinoDex, Equipe, Laboratório, Suprimentos, Save
    ========================================================================== */
 
 .retro-dialog {
-  width: min(680px, calc(100vw - 20px));
-  max-height: min(86dvh, 720px);
+  width: min(740px, calc(100vw - 20px));
+  max-height: min(88dvh, 740px);
   padding: 0;
   border: 4px solid var(--border-dark);
   border-radius: 8px;
@@ -860,7 +1099,7 @@ label.file-btn:focus-within {
 }
 
 .retro-dialog::backdrop {
-  background: rgba(10, 14, 16, 0.72);
+  background: rgba(10, 14, 16, 0.74);
 }
 
 .dialog-header {
@@ -877,19 +1116,19 @@ label.file-btn:focus-within {
 .dialog-header h2 {
   margin: 0;
   font-family: var(--font-retro);
-  font-size: 1rem;
+  font-size: 1.08rem;
   color: var(--amber-bright);
 }
 
 .dialog-subtitle {
-  margin: 3px 0 0;
-  font-size: 0.78rem;
+  margin: 4px 0 0;
+  font-size: 0.84rem;
   color: var(--parchment-dim);
 }
 
 .dialog-close {
-  min-width: 38px;
-  min-height: 38px;
+  min-width: 40px;
+  min-height: 40px;
   background: #364148;
   color: var(--parchment);
   border: 2px solid var(--border-dark);
@@ -909,14 +1148,14 @@ label.file-btn:focus-within {
 
 .filter-chip,
 .tab-btn {
-  min-height: 34px;
-  padding: 5px 10px;
+  min-height: 36px;
+  padding: 5px 11px;
   background: #FAF4E3;
   color: var(--ink);
   border: 2px solid var(--border-dark);
   border-radius: 4px;
   font-family: var(--font-retro);
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   font-weight: 800;
 }
 
@@ -935,7 +1174,7 @@ label.file-btn:focus-within {
 /* DinoDex Cards */
 .dinodex-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
   gap: 10px;
 }
 
@@ -949,13 +1188,13 @@ label.file-btn:focus-within {
 }
 
 .dex-card.unseen {
-  opacity: 0.65;
+  opacity: 0.68;
   background: #E8DEC2;
 }
 
 .dex-sprite-wrap {
-  width: 58px;
-  height: 58px;
+  width: 68px;
+  height: 68px;
   flex-shrink: 0;
   background: #ECE2C6;
   border: 2px solid #96896E;
@@ -966,8 +1205,8 @@ label.file-btn:focus-within {
 }
 
 .dex-sprite-wrap img {
-  width: 48px;
-  height: 48px;
+  width: 60px;
+  height: 60px;
   image-rendering: pixelated;
 }
 
@@ -992,8 +1231,8 @@ label.file-btn:focus-within {
 
 .dex-name {
   font-family: var(--font-retro);
-  font-size: 0.82rem;
-  font-weight: 800;
+  font-size: 0.88rem;
+  font-weight: 900;
 }
 
 .dex-meta {
@@ -1004,15 +1243,15 @@ label.file-btn:focus-within {
 
 .dex-desc {
   margin: 0;
-  font-size: 0.74rem;
-  color: #3D474A;
-  line-height: 1.3;
+  font-size: 0.78rem;
+  color: #364043;
+  line-height: 1.32;
 }
 
 /* Equipe & Cercado */
 .party-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 10px;
 }
 
@@ -1037,8 +1276,8 @@ label.file-btn:focus-within {
 }
 
 .party-top img {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   image-rendering: pixelated;
   background: #ECE2C6;
   border: 2px solid #96896E;
@@ -1050,11 +1289,12 @@ label.file-btn:focus-within {
   flex-direction: column;
   gap: 4px;
   font-family: var(--font-retro);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .bar-track {
-  height: 8px;
+  height: 9px;
   background: #232A2F;
   border: 1px solid var(--border-dark);
   border-radius: 2px;
@@ -1081,14 +1321,14 @@ label.file-btn:focus-within {
 }
 
 .mini-btn {
-  min-height: 32px;
-  padding: 4px 8px;
+  min-height: 34px;
+  padding: 4px 10px;
   background: var(--parchment-dim);
   color: var(--ink);
   border: 2px solid var(--border-dark);
   border-radius: 3px;
   font-family: var(--font-retro);
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   font-weight: 800;
 }
 
@@ -1097,34 +1337,49 @@ label.file-btn:focus-within {
   color: #FFFFFF;
 }
 
-/* Loja / Suprimentos */
+/* Loja & Laboratório */
 .shop-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .shop-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px;
+  gap: 12px;
+  padding: 10px 12px;
   background: #FAF4E3;
   border: 2px solid var(--border-dark);
   border-radius: 5px;
 }
 
+.shop-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shop-row-left img {
+  width: 56px;
+  height: 56px;
+  image-rendering: pixelated;
+  background: #ECE2C6;
+  border: 2px solid #96896E;
+  border-radius: 4px;
+}
+
 .shop-row h3 {
-  margin: 0 0 2px;
+  margin: 0 0 3px;
   font-family: var(--font-retro);
-  font-size: 0.86rem;
+  font-size: 0.92rem;
 }
 
 .shop-row p {
   margin: 0;
-  font-size: 0.76rem;
-  color: #3D474A;
+  font-size: 0.8rem;
+  color: #364043;
 }
 
 /* Save & Backup */
@@ -1135,13 +1390,13 @@ label.file-btn:focus-within {
 }
 
 .save-summary {
-  padding: 10px;
+  padding: 10px 12px;
   background: #FAF4E3;
   border: 2px solid #96896E;
   border-radius: 4px;
   font-family: var(--font-retro);
-  font-size: 0.8rem;
-  line-height: 1.5;
+  font-size: 0.86rem;
+  line-height: 1.55;
 }
 
 .save-actions {
@@ -1167,7 +1422,7 @@ label.file-btn:focus-within {
 }
 
 .danger-zone {
-  padding: 10px;
+  padding: 10px 12px;
   border: 2px dashed var(--magma);
   border-radius: 5px;
   background: #FBECE8;
@@ -1178,7 +1433,7 @@ label.file-btn:focus-within {
 
 .danger-zone p {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   font-weight: 700;
 }
 
@@ -1187,7 +1442,7 @@ label.file-btn:focus-within {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   font-weight: 700;
 }
 
@@ -1195,28 +1450,44 @@ label.file-btn:focus-within {
   margin: 0;
   min-height: 1.2em;
   font-family: var(--font-retro);
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 800;
   color: var(--jungle);
 }
 
 /* ==========================================================================
-   Responsividade Mobile (< 640px)
+   Responsividade Mobile (< 680px) — Zero faixas pretas e controles >= 48px
    ========================================================================== */
 
-@media (max-width: 640px) {
+@media (max-width: 680px) {
   .console-shell {
     border-inline: none;
   }
 
   .console-bar {
     padding: max(6px, env(safe-area-inset-top)) 8px 6px;
+    gap: 6px;
+  }
+
+  .bar-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .hud-btn {
     min-height: 34px;
     padding: 4px 8px;
-    font-size: 0.72rem;
+    font-size: 0.76rem;
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .objective-bar {
+    padding: 5px 8px;
+  }
+
+  .objective-text {
+    font-size: 0.78rem;
   }
 
   .screen-stage {
@@ -1224,8 +1495,14 @@ label.file-btn:focus-within {
   }
 
   .screen-bezel {
+    width: 100%;
+    height: auto;
     padding: 6px 6px 4px;
     border-radius: 8px;
+  }
+
+  .viewport-wrap {
+    max-height: none;
   }
 
   .starter-grid {
@@ -1239,13 +1516,58 @@ label.file-btn:focus-within {
     gap: 10px;
   }
 
+  .battle-hud-card {
+    width: 58%;
+    padding: 5px 7px;
+    gap: 2px;
+  }
+
+  .battle-hud-player {
+    bottom: 39%;
+  }
+
+  .bhud-name {
+    font-size: 0.84rem;
+  }
+
+  .bhud-lv,
+  .bhud-hp-num {
+    font-size: 0.78rem;
+  }
+
+  .type-badge,
+  .stage-badge,
+  .variant-badge {
+    font-size: 0.66rem;
+    padding: 1px 5px;
+  }
+
   .battle-panel {
     grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 6px;
+    left: 4px;
+    right: 4px;
+    bottom: 4px;
   }
 
   .battle-message-box {
-    min-height: 52px;
+    min-height: 44px;
     padding: 6px 8px;
+  }
+
+  #battle-log {
+    font-size: 0.88rem;
+  }
+
+  .battle-btn {
+    min-height: 36px;
+    font-size: 0.88rem;
+    padding: 5px 8px;
+  }
+
+  .dialogue-text {
+    font-size: 0.92rem;
   }
 
   .dpad {

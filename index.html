@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1E2428">
-  <meta name="description" content="DinoDex — RPG 2D clássico em pixel art de exploração, batalhas por turnos, captura com Âmbar e crescimento de dinossauros.">
+  <meta name="description" content="DinoDex — RPG 2D clássico em pixel art de exploração, história em 3 atos, fósseis, variantes cromáticas e crescimento de dinossauros.">
   <title>DinoDex — RPG Pré-Histórico</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -18,39 +18,48 @@
       <div class="bar-left">
         <span class="brand-mark" aria-hidden="true"></span>
         <div class="brand-info">
-          <h1 class="brand-title">DinoDex</h1>
-          <div class="status-pills">
+          <div class="brand-row">
+            <h1 class="brand-title">DinoDex</h1>
             <span id="hud-area" class="pill pill-area">Acampamento Base</span>
+          </div>
+          <div class="status-pills">
             <span id="hud-credits" class="pill pill-credits" title="Créditos de Expedição">150 CR</span>
-            <span id="hud-badge" class="pill pill-badge hidden" title="Insígnia Vulcânica conquistada">Insígnia Ignis</span>
+            <span id="hud-fragments" class="pill pill-fragments" title="Fragmentos de Âmbar para o Laboratório da Dra. Helena">◆ 0 Frag.</span>
+            <span id="hud-badge" class="pill pill-badge hidden" title="Insígnia Vulcânica conquistada">★ Insígnia Ignis</span>
           </div>
         </div>
       </div>
 
       <nav class="bar-actions" aria-label="Menu do jogo">
         <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (E)">Equipe</button>
-        <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (D)">DinoDex</button>
+        <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (P)">DinoDex</button>
         <button id="btn-save" class="hud-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">Save</button>
         <button id="btn-toggle-pad" class="hud-btn" type="button" aria-pressed="false" title="Mostrar ou ocultar controles na tela">Gamepad</button>
         <button id="btn-mute" class="hud-btn hud-btn-sound" type="button" aria-pressed="false" title="Mutar ou ativar som 8-bit">Som: ON</button>
       </nav>
     </header>
 
-    <!-- Moldura da tela principal -->
+    <!-- Rastreador discreto de Objetivo Atual -->
+    <div id="objective-bar" class="objective-bar" aria-live="polite">
+      <span id="objective-act" class="objective-act">Ato 1</span>
+      <span id="objective-text" class="objective-text">Escolha seu primeiro filhote com a Dra. Helena na Ilha Pangeia.</span>
+    </div>
+
+    <!-- Moldura da tela principal (proporção exata 4:3, zero faixas pretas) -->
     <main class="screen-stage">
       <div class="screen-bezel">
         <div class="viewport-wrap">
-          <canvas id="game-canvas" width="320" height="240" aria-label="Tela do jogo DinoDex"></canvas>
+          <canvas id="game-canvas" width="480" height="360" aria-label="Tela do jogo DinoDex"></canvas>
 
-          <!-- Aviso rápido (auto-save, nova área, captura) -->
+          <!-- Aviso rápido (auto-save, nova área, fóssil, captura) -->
           <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
           <!-- Tela de Título -->
           <section id="title-overlay" class="screen-overlay title-screen" aria-label="Tela inicial">
             <div class="title-card">
-              <canvas id="title-dino-canvas" width="48" height="48" class="title-sprite" aria-hidden="true"></canvas>
+              <canvas id="title-dino-canvas" width="64" height="64" class="title-sprite" aria-hidden="true"></canvas>
               <h2 class="title-logo">DINODEX</h2>
-              <p class="title-sub">Explore ilhas pré-históricas, capture com Âmbar e evolua filhotes até dinossauros Alfa.</p>
+              <p class="title-sub">Explore a Ilha Pangeia, reviva fósseis raros, busque variantes cromáticas ✦ e enfrente o Comandante Ignis.</p>
               <div class="title-actions">
                 <button id="btn-continue" class="retro-btn retro-btn-primary hidden" type="button">Continuar Expedição</button>
                 <button id="btn-new-game" class="retro-btn retro-btn-amber" type="button">Nova Expedição</button>
@@ -59,12 +68,12 @@
             </div>
           </section>
 
-          <!-- Seleção de Dinossauro Inicial -->
+          <!-- Seleção de Dinossauro Inicial (Dra. Helena) -->
           <section id="starter-overlay" class="screen-overlay starter-screen hidden" aria-label="Escolha seu dinossauro inicial">
             <div class="starter-card">
               <div class="starter-head">
-                <h2>Prof. Fóssil: Escolha seu primeiro Filhote</h2>
-                <p>Todo filhote cresce em combate até atingir a forma Adulta ou Alfa.</p>
+                <h2>Dra. Helena: Bem-vindo à Ilha Pangeia!</h2>
+                <p>Os dinossauros do norte ficaram agitados. Escolha seu primeiro Filhote para investigar o mistério:</p>
               </div>
               <div id="starter-grid" class="starter-grid" role="radiogroup" aria-label="Dinossauros iniciais"></div>
               <div class="starter-footer">
@@ -73,18 +82,70 @@
             </div>
           </section>
 
+          <!-- Tela de Conquista do Ato 3 (História Principal Concluída) -->
+          <section id="victory-overlay" class="screen-overlay victory-screen hidden" aria-label="História principal concluída">
+            <div class="victory-card">
+              <div class="victory-crest" aria-hidden="true">★</div>
+              <h2>Ilha Pangeia Salva!</h2>
+              <p>Você derrotou o <strong>Comandante Ignis</strong> e acalmou o <strong>T-Rex Alfa</strong> da cratera vulcânica! Os dinossauros voltaram a viver em paz.</p>
+              <div id="victory-stats" class="victory-stats"></div>
+              <p class="victory-next"><strong>Modo Livre liberado:</strong> explore livremente, reviva fósseis no Laboratório da Dra. Helena e complete 100% da DinoDex!</p>
+              <button id="btn-victory-continue" class="retro-btn retro-btn-primary" type="button">Continuar no Modo Livre</button>
+            </div>
+          </section>
+
           <!-- Caixa de Diálogo RPG (Exploração) -->
           <section id="dialogue-box" class="dialogue-box hidden" aria-live="polite" aria-label="Diálogo">
             <div class="dialogue-header">
-              <span id="dialogue-speaker" class="dialogue-speaker">Prof. Fóssil</span>
+              <span id="dialogue-speaker" class="dialogue-speaker">Dra. Helena</span>
               <span class="dialogue-hint">A / Enter</span>
             </div>
             <p id="dialogue-text" class="dialogue-text"></p>
             <span class="dialogue-next" aria-hidden="true">▼</span>
           </section>
 
-          <!-- Interface de Batalha por Turnos -->
+          <!-- Interface de Batalha por Turnos (Cards GBA nítidos + Menu 2x2 >= 16px) -->
           <section id="battle-ui" class="battle-ui hidden" aria-label="Batalha por turnos">
+            <!-- Card de Status Inimigo (canto superior esquerdo) -->
+            <div id="battle-hud-enemy" class="battle-hud-card battle-hud-enemy" aria-label="Status do dinossauro adversário">
+              <div class="bhud-top">
+                <span id="bhud-enemy-name" class="bhud-name">Triceratops</span>
+                <span id="bhud-enemy-lv" class="bhud-lv">Nv.5</span>
+              </div>
+              <div class="bhud-badges">
+                <span id="bhud-enemy-type" class="type-badge type-planta">Planta</span>
+                <span id="bhud-enemy-stage" class="stage-badge">Filhote</span>
+                <span id="bhud-enemy-variant" class="variant-badge hidden">✦ Albino</span>
+              </div>
+              <div class="bhud-hp-row">
+                <span class="bhud-hp-label">HP</span>
+                <div class="bhud-bar-track"><div id="bhud-enemy-hp-bar" class="bhud-hp-fill"></div></div>
+                <span id="bhud-enemy-hp-text" class="bhud-hp-num">28/28</span>
+              </div>
+            </div>
+
+            <!-- Card de Status do Jogador (canto médio-inferior direito) -->
+            <div id="battle-hud-player" class="battle-hud-card battle-hud-player" aria-label="Status do seu dinossauro ativo">
+              <div class="bhud-top">
+                <span id="bhud-player-name" class="bhud-name">Triceratops</span>
+                <span id="bhud-player-lv" class="bhud-lv">Nv.5</span>
+              </div>
+              <div class="bhud-badges">
+                <span id="bhud-player-type" class="type-badge type-planta">Planta</span>
+                <span id="bhud-player-stage" class="stage-badge">Filhote</span>
+                <span id="bhud-player-variant" class="variant-badge hidden">✦ Albino</span>
+              </div>
+              <div class="bhud-hp-row">
+                <span class="bhud-hp-label">HP</span>
+                <div class="bhud-bar-track"><div id="bhud-player-hp-bar" class="bhud-hp-fill"></div></div>
+                <span id="bhud-player-hp-text" class="bhud-hp-num">28/28</span>
+              </div>
+              <div class="bhud-xp-track" title="Experiência para o próximo nível">
+                <div id="bhud-player-xp-bar" class="bhud-xp-fill"></div>
+              </div>
+            </div>
+
+            <!-- Faixa inferior de diálogo + ações -->
             <div class="battle-panel">
               <div class="battle-message-box" role="status" aria-live="polite">
                 <p id="battle-log">Um dinossauro selvagem apareceu!</p>
@@ -122,7 +183,7 @@
 
         <div class="bezel-caption" aria-hidden="true">
           <span class="power-led"></span>
-          <span>DINODEX POCKET · EXPEDIÇÃO CRETÁCEA</span>
+          <span>DINODEX POCKET · ILHA PANGEIA</span>
         </div>
       </div>
     </main>
@@ -160,7 +221,7 @@
     <div class="dialog-header">
       <div>
         <h2 id="dinodex-title">DinoDex — Catálogo Pré-Histórico</h2>
-        <p id="dinodex-summary" class="dialog-subtitle">0/29 estágios capturados · 0/12 espécies</p>
+        <p id="dinodex-summary" class="dialog-subtitle">0/31 estágios capturados · 0/13 espécies</p>
       </div>
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar DinoDex">✕</button>
     </div>
@@ -170,6 +231,7 @@
       <button class="filter-chip" data-dex-filter="fogo" type="button">Fogo</button>
       <button class="filter-chip" data-dex-filter="agua" type="button">Água</button>
       <button class="filter-chip" data-dex-filter="rocha" type="button">Rocha</button>
+      <button class="filter-chip" data-dex-filter="variant" type="button">✦ Cromáticos</button>
     </div>
     <div id="dinodex-list" class="dialog-body dinodex-list"></div>
   </dialog>
@@ -188,6 +250,18 @@
       <button id="tab-storage-box" class="tab-btn" data-party-tab="storage" type="button" role="tab" aria-selected="false">Cercado (0)</button>
     </div>
     <div id="party-content" class="dialog-body"></div>
+  </dialog>
+
+  <!-- Modal Laboratório da Dra. Helena (Reviver Fósseis / Fragmentos de Âmbar) -->
+  <dialog id="modal-lab" class="retro-dialog" aria-labelledby="lab-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="lab-title">Laboratório da Dra. Helena — Fósseis</h2>
+        <p id="lab-fragments" class="dialog-subtitle">Fragmentos de Âmbar: 0 (3 fragmentos = 1 dinossauro raro)</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Laboratório">✕</button>
+    </div>
+    <div id="lab-list" class="dialog-body shop-list"></div>
   </dialog>
 
   <!-- Modal Posto de Suprimentos -->
