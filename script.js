@@ -832,6 +832,40 @@
 
   const STAGE_INDEX = { filhote: 0, jovem: 1, adulto: 2, alfa: 2 };
   const SPECIES_SCALE = { compsognato: 0.88, braquiossauro: 0.94, trex: 1, anquilossauro: 0.98 };
+
+  // Escala proporcional realista no overworld em relação ao personagem humano (1.0x = 48px)
+  const DINO_WORLD_SCALES = {
+    1: 0.82,  2: 1.28,  3: 1.78, // Triceratops (Filhote → Jovem → Alfa)
+    4: 0.78,  5: 1.12,  6: 1.28, // Velociraptor (Filhote → Jovem → Adulto)
+    7: 0.82,  8: 1.28,  9: 1.78, // Plesiossauro (Filhote → Jovem → Alfa)
+    10: 0.82, 11: 1.72,          // Estegossauro (Filhote → Adulto)
+    12: 0.84, 13: 1.70,          // Anquilossauro (Filhote → Adulto)
+    14: 0.78, 15: 1.32,          // Pteranodon (Filhote → Adulto)
+    16: 1.08, 17: 2.42,          // Braquiossauro (Filhote → Gigante Adulto)
+    18: 0.84, 19: 1.38, 20: 1.95,// Espinossauro (Filhote → Jovem → Alfa)
+    21: 0.85, 22: 1.40, 23: 2.00,// T-Rex (Filhote → Jovem → Alfa)
+    24: 0.70, 25: 0.84,          // Compsognato (Filhote → Adulto)
+    26: 0.78, 27: 1.24,          // Paquicefalossauro (Filhote → Adulto)
+    28: 0.80, 29: 1.30,          // Ictiossauro (Filhote → Adulto)
+    30: 0.85, 31: 1.85           // Quetzalcoatlus (Filhote → Adulto)
+  };
+
+  function getDinoVisualScale(speciesId) {
+    return DINO_WORLD_SCALES[speciesId] || 1.0;
+  }
+
+  // Fator de escala na tela de batalha para manter presença realista sem cortar o palco
+  function getDinoBattleScale(speciesId) {
+    const ws = getDinoVisualScale(speciesId);
+    return Math.max(0.76, Math.min(1.36, 0.56 + ws * 0.34));
+  }
+
+  // Raio da hitbox nos pés/base (em tiles) para colisão e início de batalha ao encostar
+  function getDinoFootRadius(speciesId) {
+    const ws = getDinoVisualScale(speciesId);
+    return Math.max(0.36, Math.min(0.68, 0.24 + ws * 0.19));
+  }
+
   const tipOf = (b, t, f) => [b[0] + (t[0] - b[0]) * f, b[1] + (t[1] - b[1]) * f];
 
   function defDinoFams(p, pal) {
@@ -1363,13 +1397,9 @@
     return cv;
   }
 
-  // Sprite de mapa 48×48 (dinossauro acompanhante)
+  // Sprite de mapa em alta nitidez 64×64 (reutiliza o sprite frontal para escalar até 2.5x sem perda)
   function getDinoMapSprite(speciesId, variant = null) {
-    const key = `${speciesId}_map_${variant || 'normal'}_48`;
-    if (spriteCache.has(key)) return spriteCache.get(key);
-    const cv = renderDinoCanvas(speciesId, 'front', variant, 48);
-    spriteCache.set(key, cv);
-    return cv;
+    return getDinoSprite(speciesId, 'front', variant);
   }
 
   function getDinoIconUrl(speciesId, variant = null) {
@@ -1615,6 +1645,12 @@
       patches: ['#C09C66', '#AC8852', '#C6A66E'],
       blades: ['#9C7A47', '#D2B67E', '#8A6A3C', '#DEC48E'],
       bladeN: 34, patchN: 10, pebble: true, flowers: false
+    },
+    sand: {
+      seed: 465, base: '#D6BE88',
+      patches: ['#DFCA96', '#C6AD76', '#E8D5A6'],
+      blades: ['#B09662', '#EFE0B8', '#998256', '#C2A874'],
+      bladeN: 24, patchN: 10, pebble: true, flowers: false
     }
   };
 
@@ -1764,6 +1800,35 @@
     c.fillRect((12 + sh + v * 5) % 30, 6 + v * 7, 2, 1);
   }
 
+  // Vau raso atravessável em rios com fundo de cascalho, pedras e marolas suaves
+  function paintShallowWater(c, v, frame) {
+    const rng = mulberry32(820 + v * 37);
+    for (let y = 0; y < 32; y += 4) {
+      c.fillStyle = mixHex('#4FA3B8', '#6EC2CE', (y / 32) * 0.55);
+      c.fillRect(0, y, 32, 4);
+    }
+    // Fundo arenoso/pedras submersas visíveis na transparência
+    c.fillStyle = 'rgba(214, 190, 136, 0.36)';
+    for (let i = 0; i < 6; i++) {
+      wrapRect(c, (rng() * 28) | 0, (rng() * 28) | 0, 5 + ((rng() * 5) | 0), 3 + ((rng() * 4) | 0));
+    }
+    // Pedrinhas de travessia
+    for (let i = 0; i < 3; i++) {
+      const px = 4 + ((rng() * 22) | 0);
+      const py = 5 + ((rng() * 20) | 0);
+      c.fillStyle = '#7E7368';
+      c.fillRect(px, py, 5, 3);
+      c.fillStyle = '#B5A898';
+      c.fillRect(px + 1, py, 3, 1);
+    }
+    // Marolas claras
+    const sh = frame ? 6 : 0;
+    c.fillStyle = '#CBEFF5';
+    for (let i = 0; i < 4; i++) {
+      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 4 + i * 7, 6, 1);
+    }
+  }
+
   function paintLava(c, v, frame) {
     const rng = mulberry32(900 + v * 17);
     c.fillStyle = '#B42E14';
@@ -1850,7 +1915,7 @@
     c.fillRect(14, 15 + (frame ? 1 : 0), 4, 4);
   }
 
-  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 26, 27]);
+  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 26, 27, 30]);
   const tileCache = new Map();
 
   function getGroundTile(id, frame = 0, v = 0) {
@@ -1880,6 +1945,8 @@
       case 26: paintStoneBridge(c, v, f); break;
       case 27: paintTall(c, v, f, TALL_TONES[27]); break;
       case 28: paintSoil(c, SOIL_THEMES.sanctuary, v); break;
+      case 29: paintSoil(c, SOIL_THEMES.sand, v); break;
+      case 30: paintShallowWater(c, v, f); break;
       default: paintSoil(c, SOIL_THEMES.grass, v);
     }
     tileCache.set(key, cv);
@@ -1931,6 +1998,157 @@
     cc.fillStyle = 'rgba(0, 0, 0, 0.26)';
     cc.beginPath(); cc.ellipse(16, 42, 13, 3.2, 0, 0, Math.PI * 2); cc.fill();
     cc.globalCompositeOperation = 'source-over';
+    tileCache.set(key, cv);
+    return cv;
+  }
+
+  // Sprites 16-bit variados de flora e natureza (pinheiros, palmeiras, samambaias gigantes, troncos, rochas e juncos)
+  function getNaturePropSprite(kind, v = 0, theme = 'valley') {
+    const key = `nat_${kind}_${theme}_${v}`;
+    if (tileCache.has(key)) return tileCache.get(key);
+
+    if (kind === 'tree_leaf') return getTreeSprite(v, theme);
+
+    if (kind === 'tree_pine') {
+      const p = createPainter(32, 46, { cx: 16, gy: 44, seed: 80 + v, grain: true });
+      p.defFam('bark', '#583A22', { hi: '#7A5233', sh: '#332012' });
+      const dark = theme === 'swamp' ? '#163D36' : '#143D28';
+      const mid  = theme === 'swamp' ? '#24594E' : '#215E3C';
+      const lit  = theme === 'swamp' ? '#3E8272' : '#3E8C58';
+      p.defFam('pineD', dark, { hi: mid, sh: '#0B2418' });
+      p.defFam('pineM', mid,  { hi: lit, sh: dark });
+      p.defFam('pineL', lit,  { hi: '#78C988', sh: mid });
+      p.capsule(16, 43, 3.4, 16, 31, 2.5, 'bark');
+      p.poly([[16, 3], [26, 17], [6, 17]], 'pineL');
+      p.poly([[16, 10], [28, 25], [4, 25]], 'pineM');
+      p.poly([[16, 18], [30, 34], [2, 34]], 'pineD');
+      p.poly([[16, 4], [22, 15], [10, 15]], 'pineL');
+      p.outline(ci('#102619'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(0,0,0,0.26)';
+      cc.beginPath(); cc.ellipse(16, 44, 12, 3, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    if (kind === 'tree_palm') {
+      const p = createPainter(36, 48, { cx: 18, gy: 46, seed: 120 + v, grain: true });
+      p.defFam('trunk', '#8C6239', { hi: '#B48454', sh: '#5A3B1E' });
+      p.defFam('frond', theme === 'canyon' ? '#4C7A3A' : '#358C4A', { hi: '#7CC96B', sh: '#1E522B' });
+      p.defFam('coco', '#5C3A1E', { hi: '#825530', sh: '#331E0D' });
+      const bend = v % 2 === 0 ? 2.5 : -2.5;
+      p.capsule(18, 44, 3.2, 18 + bend, 29, 2.6, 'trunk');
+      p.capsule(18 + bend, 29, 2.6, 18, 16, 2.1, 'trunk');
+      // Folhas arqueadas
+      p.capsule(18, 16, 2.4, 5, 22, 1.4, 'frond');
+      p.capsule(18, 16, 2.4, 31, 22, 1.4, 'frond');
+      p.capsule(18, 15, 2.4, 7, 10, 1.4, 'frond');
+      p.capsule(18, 15, 2.4, 29, 10, 1.4, 'frond');
+      p.capsule(18, 14, 2.2, 18, 4, 1.3, 'frond');
+      p.ellipse(16, 17, 2.1, 2.1, 'coco');
+      p.ellipse(20, 17, 2.1, 2.1, 'coco');
+      p.outline(ci('#152E18'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(0,0,0,0.24)';
+      cc.beginPath(); cc.ellipse(18, 46, 11, 3, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    if (kind === 'tree_fern') {
+      const p = createPainter(34, 36, { cx: 17, gy: 34, seed: 160 + v, grain: true });
+      p.defFam('stem', '#4E3824', { hi: '#735436', sh: '#2B1E12' });
+      p.defFam('fernD', '#1F5C30', { hi: '#348546', sh: '#11361B' });
+      p.defFam('fernL', '#4CA855', { hi: '#8CE07A', sh: '#296E36' });
+      p.capsule(17, 33, 3.0, 17, 21, 2.4, 'stem');
+      p.capsule(17, 21, 2.6, 5, 19, 1.4, 'fernD');
+      p.capsule(17, 21, 2.6, 29, 19, 1.4, 'fernD');
+      p.capsule(17, 20, 2.6, 7, 11, 1.5, 'fernL');
+      p.capsule(17, 20, 2.6, 27, 11, 1.5, 'fernL');
+      p.capsule(17, 19, 2.6, 17, 6, 1.5, 'fernL');
+      p.ellipse(17, 19, 4.2, 3.2, 'fernL');
+      p.outline(ci('#102E16'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(0,0,0,0.24)';
+      cc.beginPath(); cc.ellipse(17, 34, 12, 3, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    if (kind === 'fallen_log') {
+      const cv = makeOffscreen(32, 32);
+      const c = cv.getContext('2d');
+      c.fillStyle = 'rgba(0,0,0,0.25)';
+      c.fillRect(3, 22, 26, 5);
+      c.fillStyle = '#3B2312';
+      c.fillRect(3, 14, 26, 10);
+      c.fillStyle = '#6E4526';
+      c.fillRect(4, 15, 24, 8);
+      c.fillStyle = '#8F5E38';
+      c.fillRect(4, 15, 24, 3);
+      c.fillStyle = '#B8895A';
+      c.fillRect(25, 16, 3, 6);
+      // Musgo e broto no tronco caído
+      c.fillStyle = '#3E8C4A';
+      c.fillRect(8, 14, 7, 3);
+      c.fillRect(18, 15, 4, 2);
+      c.fillStyle = '#7CD474';
+      c.fillRect(9, 13, 4, 2);
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    if (kind === 'boulder' || kind === 'river_rock') {
+      const p = createPainter(32, 32, { cx: 16, gy: 28, seed: 210 + v, grain: true });
+      const base = theme === 'volcano' ? '#4A464D' : theme === 'canyon' ? '#A37146' : '#7D7A74';
+      const hi   = theme === 'volcano' ? '#706B75' : theme === 'canyon' ? '#CC9866' : '#ADA9A0';
+      const sh   = theme === 'volcano' ? '#2B282E' : theme === 'canyon' ? '#6B4729' : '#4E4C47';
+      p.defFam('rock', base, { hi, sh });
+      p.ellipse(16, 21, 10.5, 7.5, 'rock');
+      p.ellipse(12, 18, 6.2, 5.2, 'rock');
+      p.ellipse(21, 22, 6, 4.5, 'rock');
+      p.outline(ci('#1A1D1F'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      if (kind === 'river_rock') {
+        cc.fillStyle = 'rgba(215, 246, 255, 0.55)';
+        cc.beginPath(); cc.ellipse(16, 27, 13, 3.8, 0, 0, Math.PI * 2); cc.fill();
+      } else {
+        cc.fillStyle = 'rgba(0,0,0,0.26)';
+        cc.beginPath(); cc.ellipse(16, 28, 12, 3.2, 0, 0, Math.PI * 2); cc.fill();
+      }
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Juncos e taboas de pântano/margem
+    const cv = makeOffscreen(32, 36);
+    const c = cv.getContext('2d');
+    const stalks = [7, 12, 16, 21, 25];
+    stalks.forEach((sx, idx) => {
+      const h = 14 + ((idx * 5 + v * 3) % 10);
+      c.fillStyle = '#1D4735';
+      c.fillRect(sx, 34 - h, 2, h);
+      c.fillStyle = '#4B8F6B';
+      c.fillRect(sx, 34 - h, 1, h - 2);
+      if (idx % 2 === 0) {
+        c.fillStyle = '#7C4B26';
+        c.fillRect(sx - 1, 32 - h, 4, 5);
+        c.fillStyle = '#A66A3A';
+        c.fillRect(sx, 32 - h, 1, 4);
+      }
+    });
     tileCache.set(key, cv);
     return cv;
   }
@@ -2107,946 +2325,617 @@
   })();
 
   /* ========================================================================
-     5. MUNDO EXPANDIDO (7 BIOMAS INTERCONECTADOS), 6 CAPÍTULOS, DIÁRIOS E MISSÕES
+     5. MUNDO ABERTO INFINITO POR CHUNKS (16x16), BIOMAS ORGÂNICOS E DINOSSAUROS VIVOS
      ======================================================================== */
 
+  const CHUNK_SIZE = 16;
   const SOLID_TILES = new Set([3, 4, 5, 7, 8, 9, 10, 14, 17, 18, 20, 22, 23]);
-  const ENCOUNTER_TILES = new Set([1, 12, 15, 21, 25, 27]);
 
-  const CHAR_TO_TILE = {
-    '.': 0,  'g': 1,  'p': 2,  'T': 3,  '~': 4,  '#': 5,
-    '=': 6,  'H': 7,  'C': 8,  'S': 9,  '!': 10, ',': 11,
-    'm': 12, '_': 13, 'L': 14, 'v': 15, 'P': 16, 'F': 17, 'B': 18,
-    's': 19, 'w': 20, 'j': 21, 'A': 22, 'R': 23, 'f': 24, 'd': 25,
-    'b': 26, 'a': 27, 'q': 28
+  const BIOME_DEFS = {
+    camp:    { id: 'camp',    name: 'Acampamento Base',    theme: 'camp',    battleTheme: 'valley'  },
+    meadow:  { id: 'meadow',  name: 'Pradaria Verdejante', theme: 'valley',  battleTheme: 'valley'  },
+    forest:  { id: 'forest',  name: 'Bosque Jurássico',    theme: 'forest',  battleTheme: 'forest'  },
+    swamp:   { id: 'swamp',   name: 'Pântano Nebuloso',    theme: 'swamp',   battleTheme: 'swamp'   },
+    canyon:  { id: 'canyon',  name: 'Cânion de Âmbar',     theme: 'canyon',  battleTheme: 'canyon'  },
+    volcano: { id: 'volcano', name: 'Terras Vulcânicas',   theme: 'volcano', battleTheme: 'volcano' }
   };
 
-  function parseMap(rows) {
-    const w = rows[0].length;
-    return rows.map((row, idx) => {
-      if (row.length !== w) throw new Error(`Linha ${idx} com largura ${row.length} != ${w}`);
-      return Array.from(row, (ch) => CHAR_TO_TILE[ch] ?? 0);
-    });
+  // Estruturas fixas e interativas do Acampamento Base centrado em (0, 0)
+  const CAMP_STRUCTURES = [
+    { x: -3, y: -3, tile: 7,  action: 'heal',     label: 'A: Curar',    name: 'Centro de Cura' },
+    { x: 0,  y: -3, tile: 18, action: 'lab',      label: 'A: Fósseis',  name: 'Bancada de Reviver Fósseis' },
+    { x: 3,  y: -3, tile: 9,  action: 'shop',     label: 'A: Loja',     name: 'Loja de Suprimentos' },
+    { x: 0,  y: 0,  tile: 17, action: 'campfire', label: 'A: Fogueira', name: 'Fogueira Central' },
+    { x: -4, y: 1,  tile: 8,  action: 'storage',  label: 'A: Cercado',  name: 'Terminal do Cercado' },
+    { x: 4,  y: 1,  tile: 10, action: 'sign',     label: 'A: Placa',    name: 'Placa do Acampamento' }
+  ];
+
+  // Equipe de apoio do Acampamento Base (serviços rápidos sem diálogos longos)
+  const CAMP_NPCS = [
+    { id: 'camp_nurse',    name: 'Centro de Cura',             x: -3, y: -2, dir: 'down', style: 'nurse',    action: 'heal', label: 'A: Curar' },
+    { id: 'camp_fossil',   name: 'Bancada de Fósseis',         x: 0,  y: -2, dir: 'down', style: 'helena',   action: 'lab',  label: 'A: Fósseis' },
+    { id: 'camp_merchant', name: 'Loja de Suprimentos',        x: 3,  y: -2, dir: 'down', style: 'merchant', action: 'shop', label: 'A: Loja' }
+  ];
+
+  const CAMP_STRUCT_MAP = new Map(CAMP_STRUCTURES.map((s) => [`${s.x},${s.y}`, s]));
+
+  // Ruído 2D determinístico baseado na seed do mundo
+  function hashInt2(x, y, seed) {
+    let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 1442695041);
+    h = (h ^ (h >>> 13)) >>> 0;
+    h = Math.imul(h, 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
-  // 12 Fragmentos de Âmbar / Fósseis espalhados pelos 7 mapas
-  const WORLD_FOSSILS = [
-    { id: 'fos_camp_1',      mapId: 'camp',      x: 28, y: 20 },
-    { id: 'fos_valley_1',    mapId: 'valley',    x: 4,  y: 23 },
-    { id: 'fos_valley_2',    mapId: 'valley',    x: 31, y: 4  },
-    { id: 'fos_swamp_1',     mapId: 'swamp',     x: 4,  y: 23 },
-    { id: 'fos_swamp_2',     mapId: 'swamp',     x: 31, y: 23 },
-    { id: 'fos_canyon_1',    mapId: 'canyon',    x: 31, y: 22 },
-    { id: 'fos_canyon_2',    mapId: 'canyon',    x: 15, y: 4  },
-    { id: 'fos_forest_1',    mapId: 'forest',    x: 4,  y: 4  },
-    { id: 'fos_forest_2',    mapId: 'forest',    x: 31, y: 5  },
-    { id: 'fos_volcano_1',   mapId: 'volcano',   x: 5,  y: 15 },
-    { id: 'fos_volcano_2',   mapId: 'volcano',   x: 30, y: 5  },
-    { id: 'fos_sanctuary_1', mapId: 'sanctuary', x: 7,  y: 8  }
-  ];
+  function valueNoise2D(x, y, seed) {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const xf = x - xi;
+    const yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf);
+    const v = yf * yf * (3 - 2 * yf);
+    const a = hashInt2(xi, yi, seed);
+    const b = hashInt2(xi + 1, yi, seed);
+    const c = hashInt2(xi, yi + 1, seed);
+    const d = hashInt2(xi + 1, yi + 1, seed);
+    return lerp(lerp(a, b, u), lerp(c, d, u), v);
+  }
 
-  // 7 Diários de Expedição com lore da Ilha Pangeia
-  const WORLD_JOURNALS = [
-    {
-      id: 'j1', mapId: 'camp', x: 11, y: 15,
-      title: 'Diário #1 — Chegada à Ilha Pangeia',
-      area: 'Acampamento Base',
-      pages: [
-        'Diário #1 (Dra. Helena): "Estabelecemos o Acampamento Base ao sul da Ilha Pangeia. Aqui os filhotes vivem sem medo entre lagoas cristalinas."',
-        '"Nos últimos dias, porém, tremores vindos da cratera norte agitaram as manadas. Precisamos enviar alguém de confiança pelo Vale da Samambaia."'
-      ]
-    },
-    {
-      id: 'j2', mapId: 'valley', x: 5, y: 5,
-      title: 'Diário #2 — Crescimento Natural',
-      area: 'Vale da Samambaia',
-      pages: [
-        'Diário #2 (Equipe de Campo): "Os dinossauros desta ilha não sofrem mutações bruscas: cada Filhote amadurece para Jovem e depois Adulto ou Alfa."',
-        '"Vimos homens de uniforme rubro — os Caçadores de Âmbar — rumando para leste, em direção ao Pântano Nebuloso."'
-      ]
-    },
-    {
-      id: 'j3', mapId: 'swamp', x: 5, y: 5,
-      title: 'Diário #3 — Águas que Guardam a Ilha',
-      area: 'Pântano Nebuloso',
-      pages: [
-        'Diário #3 (Guardião Silva): "O Pântano Nebuloso filtra as águas termais que descem do Cânion. Plesiossauros e Espinossauros nidificam entre os juncos."',
-        '"Somente exploradores aprovados recebem a Autorização de Trilha para subir às escarpas do Cânion de Âmbar."'
-      ]
-    },
-    {
-      id: 'j4', mapId: 'canyon', x: 5, y: 5,
-      title: 'Diário #4 — Veios de Âmbar Ancestral',
-      area: 'Cânion de Âmbar',
-      pages: [
-        'Diário #4 (Arqueóloga Sofia): "As colunas esculpidas no Cânion provam que antigos exploradores reverenciavam um Guardião colossal na cratera."',
-        '"Os cristais de âmbar daqui amplificam a energia vital dos dinossauros — por isso o Comandante Ignis os cobiça."'
-      ]
-    },
-    {
-      id: 'j5', mapId: 'forest', x: 26, y: 22,
-      title: 'Diário #5 — Ordem Interceptada de Ignis',
-      area: 'Floresta Jurássica Densa',
-      pages: [
-        'Diário #5 (Documento dos Caçadores): "Tenentes Vex e Lira: mantenham a base na Floresta Densa e guardem o espécime alado confiscado do laboratório."',
-        '"Ninguém deve alcançar o Desfiladeiro Vulcânico antes de concluirmos a extração no coração da cratera!"'
-      ]
-    },
-    {
-      id: 'j6', mapId: 'volcano', x: 28, y: 15,
-      title: 'Diário #6 — Fúria Sob o Basalto',
-      area: 'Desfiladeiro Vulcânico',
-      pages: [
-        'Diário #6 (Médico Marco): "As perfuratrizes de Ignis romperam o selo térmico do Desfiladeiro. Apenas dinossauros Adultos e Alfas suportam este calor."',
-        '"O jovem explorador Leo subiu sozinho tentando deter Ignis, mas quer testar sua força contra nosso campeão antes do topo."'
-      ]
-    },
-    {
-      id: 'j7', mapId: 'sanctuary', x: 26, y: 8,
-      title: 'Diário #7 — O Pacto do Santuário',
-      area: 'Santuário da Cratera',
-      pages: [
-        'Diário #7 (Inscrição Ancestral): "No centro da caldeira repousa o T-Rex Alfa Guardião, protetor do equilíbrio de toda a Ilha Pangeia."',
-        '"Quando sua fúria é aplacada em combate honrado, espécies lendárias e variantes cromáticas ✦ despertam por todo o Santuário."'
-      ]
+  function fbm2D(x, y, seed, octaves = 3) {
+    let sum = 0;
+    let amp = 0.5;
+    let freq = 1;
+    let norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      sum += valueNoise2D(x * freq, y * freq, seed + i * 197) * amp;
+      norm += amp;
+      amp *= 0.5;
+      freq *= 2.02;
     }
-  ];
+    return sum / norm;
+  }
 
-  // 6 Capítulos da Campanha Principal + Pós-Jogo (7)
-  const CHAPTERS = [
-    {
-      num: 1,
-      act: 'Cap. 1',
-      title: 'Capítulo 1 — O Despertar da Ilha',
-      goal: 'Explore o Vale da Samambaia ao norte e derrote o Batedor Dário dos Caçadores de Âmbar.',
-      summary: 'Receba seu primeiro filhote da Dra. Helena, investigue a agitação no Vale da Samambaia e libere a passagem leste.'
-    },
-    {
-      num: 2,
-      act: 'Cap. 2',
-      title: 'Capítulo 2 — A Névoa do Pântano',
-      goal: 'Atravesse o Pântano Nebuloso a leste do Vale e vença o Guardião Silva ao norte.',
-      summary: 'Ajude os pesquisadores entre os juncos nebulosos e conquiste a Autorização de Trilha com o Guardião Silva.'
-    },
-    {
-      num: 3,
-      act: 'Cap. 3',
-      title: 'Capítulo 3 — Os Segredos do Cânion',
-      goal: 'No Cânion de Âmbar, vença o Rival Leo e derrote o Guardião Rocha no anfiteatro.',
-      summary: 'Enfrente o Rival Leo entre as ruínas de cristal, colete fósseis e obtenha o Selo Litológico com o Guardião Rocha.'
-    },
-    {
-      num: 4,
-      act: 'Cap. 4',
-      title: 'Capítulo 4 — Infiltração na Floresta Jurássica',
-      goal: 'Na Floresta Densa, derrote os Tenentes Lira e Vex e resgate o filhote raro na clareira norte.',
-      summary: 'Infiltre-se na base avançada dos Caçadores de Âmbar, derrote os dois Tenentes e salve o Quetzalcoatlus Filhote.'
-    },
-    {
-      num: 5,
-      act: 'Cap. 5',
-      title: 'Capítulo 5 — O Cerco ao Desfiladeiro',
-      goal: 'Vença a revanche contra o Rival Leo e derrote o Comandante Ignis no Desfiladeiro Vulcânico.',
-      summary: 'Supere a equipe evoluída do Rival Leo e desmonte a operação do Comandante Ignis na borda da cratera.'
-    },
-    {
-      num: 6,
-      act: 'Cap. 6',
-      title: 'Capítulo 6 — O Guardião da Cratera',
-      goal: 'Entre no Santuário da Cratera ao norte e acalme o T-Rex Alfa Guardião!',
-      summary: 'Enfrente o lendário T-Rex Alfa Guardião no altar ancestral para restaurar a paz na Ilha Pangeia.'
-    },
-    {
-      num: 7,
-      act: 'Pós-Jogo',
-      title: 'Pós-Jogo — Mestre da Ilha Pangeia',
-      goal: 'Modo livre! Complete 100% da DinoDex, conclua as 4 missões secundárias e cace variantes ✦ no Santuário.',
-      summary: 'Encontros raros de alto nível ativos no Santuário da Cratera, revanches liberadas e caça a variantes cromáticas.'
+  function isInCampBounds(tx, ty) {
+    return Math.abs(tx) <= 6 && Math.abs(ty) <= 5;
+  }
+
+  function getWorldSeed() {
+    return (state && typeof state.worldSeed === 'number') ? state.worldSeed : 133742;
+  }
+
+  function getBiomeAt(tx, ty) {
+    if (isInCampBounds(tx, ty)) return 'camp';
+    const seed = getWorldSeed();
+    const dist = Math.hypot(tx, ty);
+    const moisture = fbm2D(tx * 0.018, ty * 0.018, seed + 101, 3);
+    const heat = fbm2D(tx * 0.016, ty * 0.016, seed + 307, 3);
+
+    if (dist < 17) {
+      return moisture > 0.67 ? 'forest' : 'meadow';
     }
-  ];
+    if (dist >= 50 && heat > 0.54) return 'volcano';
+    if (dist >= 26 && heat > 0.56) return 'canyon';
+    if (dist >= 20 && moisture > 0.61) return 'swamp';
+    if (moisture > 0.48) return 'forest';
+    return 'meadow';
+  }
 
-  // 4 Missões Secundárias Opcionais
-  const SIDE_QUESTS = [
-    {
-      id: 'q_gentle_giant',
-      title: 'Gigante Gentil',
-      giver: 'Colecionador Artur (Acampamento Base)',
-      desc: 'Registre na DinoDex um Estegossauro (#10/#11) ou um Braquiossauro (#16/#17) e mostre ao Artur.',
-      rewardText: '2 Âmbares Dourados + 150 CR'
-    },
-    {
-      id: 'q_amber_samples',
-      title: 'Amostras Brilhantes',
-      giver: 'Botânica Íris (Vale da Samambaia)',
-      desc: 'Entregue 2 Fragmentos de Âmbar para a pesquisa botânica da Íris no Vale da Samambaia.',
-      rewardText: '3 Âmbares Dourados + 2 Super Poções + 200 CR'
-    },
-    {
-      id: 'q_swamp_alpha',
-      title: 'Predador das Águas',
-      giver: 'Pescador Bento (Pântano Nebuloso)',
-      desc: 'Acalme em batalha o Espinossauro Selvagem Agitado na margem nordeste do Pântano Nebuloso.',
-      rewardText: '2 Fragmentos de Âmbar + 220 CR'
-    },
-    {
-      id: 'q_lost_diaries',
-      title: 'Memórias de Pangeia',
-      giver: 'Arqueóloga Sofia (Cânion de Âmbar)',
-      desc: 'Encontre e leia pelo menos 4 Diários de Expedição espalhados pelos biomas da ilha.',
-      rewardText: '3 Fragmentos de Âmbar + 2 Âmbares Dourados + 250 CR'
+  function getBiomeDefAt(tx, ty) {
+    return BIOME_DEFS[getBiomeAt(tx, ty)] || BIOME_DEFS.meadow;
+  }
+
+  // Gera deterministicamente o terreno, colisão e objeto natural de qualquer coordenada (tx, ty)
+  function sampleWorldTile(tx, ty) {
+    const seed = getWorldSeed();
+    const biome = getBiomeAt(tx, ty);
+    const dist = Math.hypot(tx, ty);
+
+    // 1. Acampamento Base seguro centrado em (0, 0)
+    if (isInCampBounds(tx, ty)) {
+      const struct = CAMP_STRUCT_MAP.get(`${tx},${ty}`);
+      const onPath = Math.abs(tx) <= 1 || Math.abs(ty - 2) <= 0 || (Math.abs(tx) <= 4 && ty === -1);
+      const isBorder = Math.abs(tx) === 6 || Math.abs(ty) === 5;
+      const gateOpen = Math.abs(tx) <= 1 || Math.abs(ty - 2) <= 1;
+      if (struct) {
+        return { ground: 2, biome: 'camp', solid: true, prop: { kind: 'struct', tile: struct.tile, tx, ty, action: struct.action }, water: false, shallow: false };
+      }
+      if (isBorder && !gateOpen) {
+        const treeKind = (Math.abs(tx + ty) % 3 === 0) ? 'tree_pine' : 'tree_leaf';
+        return { ground: 0, biome: 'camp', solid: true, prop: { kind: treeKind, tx, ty, v: Math.abs(tx * 3 + ty) % 3, theme: 'valley' }, water: false, shallow: false };
+      }
+      return { ground: onPath ? 2 : 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
     }
-  ];
 
-  const MAPS = {
-    // 1. ACAMPAMENTO BASE (32x24)
-    camp: {
-      id: 'camp',
-      name: 'Acampamento Base',
-      theme: 'valley',
-      spawn: { x: 15, y: 11, dir: 'down' },
-      grid: parseMap([
-        'TTTTTTTTTTTTTTTppTTTTTTTTTTTTTTT',
-        'T..............pp..............T',
-        'T..TTTT........pp........TTTT..T',
-        'T..T..T........pp........T..T..T',
-        'T.....H........pp........S.....T',
-        'T...ppppp......pp......ppppp...T',
-        'T...p...p......pp......p...p...T',
-        'T...ppppp...!..pp..C...ppppp...T',
-        'T.....p........pp........p.....T',
-        'T.....pppppppppppppppppppp.....T',
-        'T.....p..................p.....T',
-        'T.....p..................p.....T',
-        'T.....p.......FFFF.......p.....T',
-        'T.....p..................p.....T',
-        'T.....pppppppppppppppppppp.....T',
-        'T.......B......pp..............T',
-        'T....pppppppppppppppppp........T',
-        'T....p.........pp.....p........T',
-        'T..~~~~~~......pp...~~~~~~.....T',
-        'T..~~~~~~......pp...~~~~~~.....T',
-        'T..~~~~~~......pp...~~~~~~.....T',
-        'T..............pp..............T',
-        'T..............................T',
-        'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'
-      ]),
-      warps: [
-        { x: 15, y: 0, targetMap: 'valley', tx: 17, ty: 26 },
-        { x: 16, y: 0, targetMap: 'valley', tx: 18, ty: 26 }
-      ],
-      npcs: [
-        {
-          id: 'nurse', name: 'Enfermeira Maya', style: 'nurse', x: 7, y: 5, dir: 'down',
-          action: 'heal',
-          lines: [
-            'Bem-vindo ao Centro de Cura da Ilha Pangeia! Vou restaurar o HP e o PP de toda a sua equipe.',
-            'Pronto! Seus dinossauros estão 100% recuperados e o jogo foi salvo automaticamente.'
-          ]
-        },
-        {
-          id: 'merchant', name: 'Mercador Téo', style: 'merchant', x: 24, y: 5, dir: 'down',
-          action: 'shop',
-          lines: [
-            'A jornada pela ilha ficou longa! Leve Poções e esferas de Âmbar extras antes de avançar pelos biomas.'
-          ]
-        },
-        {
-          id: 'storage', name: 'Operador do Cercado', style: 'scout', x: 19, y: 8, dir: 'down',
-          action: 'storage',
-          lines: [
-            'Conectando ao Cercado Central! Organize sua equipe ativa de até 6 dinossauros.'
-          ]
-        },
-        {
-          id: 'helena', name: 'Dra. Helena (Laboratório)', style: 'helena', x: 15, y: 15, dir: 'up',
-          action: 'helena',
-          lines: []
-        },
-        {
-          id: 'artur', name: 'Colecionador Artur', style: 'merchant', x: 23, y: 15, dir: 'left',
-          questId: 'q_gentle_giant',
-          lines: []
-        },
-        {
-          id: 'sign_camp', name: 'Placa Central', style: null, x: 12, y: 7, dir: 'down',
-          lines: [
-            'NORTE: Vale da Samambaia (Cap. 1). Abra o botão JORNADA no topo para acompanhar os 6 capítulos, missões e diários!'
-          ]
+    // Faixa de transição segura imediatamente ao redor do acampamento (sem rios nem obstáculos bloqueando as saídas)
+    if (dist < 8.8 && (Math.abs(tx) <= 1 || Math.abs(ty - 2) <= 1)) {
+      return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false };
+    }
+
+    const theme = BIOME_DEFS[biome].theme;
+    const rMain = hashInt2(tx, ty, seed + 419);
+    const rSub  = hashInt2(tx, ty, seed + 577);
+
+    // 2. Rios contínuos e lagos orgânicos (fora da zona de proteção do acampamento)
+    if (dist >= 9.5) {
+      const riverBand = Math.abs(fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3) - 0.5) * 2;
+      const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
+      const isRiverCore = riverBand < 0.088;
+      const isRiverBank = riverBand < 0.148;
+      const isLakeCore  = biome !== 'canyon' && biome !== 'volcano' && lakeNoise > 0.775;
+      const isLakeBank  = biome !== 'canyon' && biome !== 'volcano' && lakeNoise > 0.735;
+
+      if (isRiverCore || isLakeCore) {
+        if (biome === 'volcano') {
+          const bridgeN = fbm2D(tx * 0.095, ty * 0.095, seed + 887, 2);
+          if (isRiverCore && bridgeN > 0.58) {
+            return { ground: 26, biome, solid: false, prop: null, water: false, shallow: false };
+          }
+          return { ground: 14, biome, solid: true, prop: null, water: false, shallow: false };
         }
-      ],
-      encounters: []
+        // Trechos rasos (vaus) e pontes naturais para travessia confortável
+        const fordNoise = fbm2D(tx * 0.09, ty * 0.09, seed + 809, 2);
+        if (isRiverCore && fordNoise > 0.67) {
+          return { ground: 6, biome, solid: false, prop: null, water: false, shallow: false };
+        }
+        if (isRiverCore && fordNoise > 0.53) {
+          return { ground: 30, biome, solid: false, prop: null, water: true, shallow: true };
+        }
+        const waterGround = biome === 'swamp' ? 20 : 4;
+        const prop = rMain < 0.085 ? { kind: 'river_rock', tx, ty, v: (rSub * 3) | 0, theme } : null;
+        return { ground: waterGround, biome, solid: true, prop, water: true, shallow: false };
+      }
+
+      if ((isRiverBank || isLakeBank) && biome !== 'volcano') {
+        const bankGround = biome === 'swamp' ? 19 : 29; // Areia/cascalho na margem
+        let prop = null;
+        let solid = false;
+        if (rMain < 0.09) {
+          prop = { kind: 'reeds', tx, ty, v: (rSub * 3) | 0, theme };
+        } else if (rMain < 0.125) {
+          prop = { kind: 'boulder', tx, ty, v: (rSub * 3) | 0, theme };
+          solid = true;
+        }
+        return { ground: bankGround, biome, solid, prop, water: false, shallow: false };
+      }
+    }
+
+    // 3. Terreno base por bioma
+    let ground = 0;
+    if (biome === 'forest') ground = 24;
+    else if (biome === 'swamp') ground = 19;
+    else if (biome === 'canyon') ground = 11;
+    else if (biome === 'volcano') ground = 13;
+
+    // 4. Paredões rochosos orgânicos em Cânion e Terras Vulcânicas
+    if ((biome === 'canyon' || biome === 'volcano') && dist >= 14) {
+      const cliffN = fbm2D(tx * 0.072, ty * 0.072, seed + 619, 2);
+      if (cliffN > 0.745) {
+        return { ground: 5, biome, solid: true, prop: null, water: false, shallow: false };
+      }
+    }
+
+    // 5. Cristais de âmbar mineráveis no chão (mais comuns no Cânion e Terras Vulcânicas)
+    const amberChance = biome === 'canyon' ? 0.020 : biome === 'volcano' ? 0.012 : 0.0035;
+    if (dist >= 12 && hashInt2(tx, ty, seed + 919) < amberChance) {
+      const key = `${tx},${ty}`;
+      const mined = state.minedAmber && state.minedAmber.includes(key);
+      if (!mined) {
+        return { ground, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key }, amberKey: key, water: false, shallow: false };
+      }
+    }
+
+    // 6. Natureza variada (árvores frondosas, pinheiros, palmeiras, samambaias gigantes, troncos, pedras e juncos)
+    const cluster = fbm2D(tx * 0.11, ty * 0.11, seed + 223, 2);
+    const v = (rSub * 3) | 0;
+
+    if (biome === 'meadow') {
+      if (cluster > 0.59 && rMain < 0.22) {
+        const kind = rSub < 0.55 ? 'tree_leaf' : rSub < 0.80 ? 'tree_pine' : 'tree_fern';
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (rMain > 0.965) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.945) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (cluster < 0.42 && rMain < 0.34) ground = 1; // Relva alta
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+    }
+
+    if (biome === 'forest') {
+      if (cluster > 0.52 && rMain < 0.28) {
+        const kind = rSub < 0.36 ? 'tree_leaf' : rSub < 0.66 ? 'tree_pine' : rSub < 0.84 ? 'tree_fern' : 'tree_palm';
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (rMain > 0.955) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.935) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain < 0.26) ground = 25;
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+    }
+
+    if (biome === 'swamp') {
+      if (cluster > 0.56 && rMain < 0.20) {
+        const kind = rSub < 0.58 ? 'tree_leaf' : 'tree_fern';
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (rMain > 0.90 && rMain <= 0.965) {
+        return { ground, biome, solid: false, prop: { kind: 'reeds', tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (rMain > 0.965) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain < 0.24) ground = 21;
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+    }
+
+    if (biome === 'canyon') {
+      if (rMain < 0.055) {
+        const kind = rSub < 0.65 ? 'boulder' : 'tree_palm';
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (rMain > 0.975) {
+        return { ground, biome, solid: true, prop: { kind: 'struct', tile: 23, tx, ty }, water: false, shallow: false };
+      }
+      if (rMain < 0.22) ground = 12;
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+    }
+
+    // volcano
+    if (rMain < 0.075) {
+      return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+    }
+    if (rMain < 0.19) ground = 15;
+    return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+  }
+
+  // Tabelas de fauna por faixa de distância do Acampamento Base (0, 0) e bioma
+  const WILD_POOLS = {
+    near: {
+      meadow:  [1, 4, 10, 24, 26, 14, 16],
+      forest:  [1, 10, 12, 16, 24, 26, 4],
+      swamp:   [7, 18, 28, 12, 24],
+      canyon:  [4, 12, 14, 21, 26, 30],
+      volcano: [4, 21, 12, 26, 30]
     },
-
-    // 2. VALE DA SAMAMBAIA (36x28)
-    valley: {
-      id: 'valley',
-      name: 'Vale da Samambaia',
-      theme: 'valley',
-      spawn: { x: 17, y: 25, dir: 'up' },
-      grid: parseMap([
-        'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
-        'T..................................T',
-        'T..ggggggg.......pp.......ggggggg..T',
-        'T..ggggggg.......pp.......ggggggg..T',
-        'T..ggggggg.......pp.......ggggggg..T',
-        'T..ggg...........pp...........ggg..T',
-        'T........pppppppppppppppp..........T',
-        'T........p..............p..........T',
-        'T..gggg..p...gggggggg...p....gggg..T',
-        'T..gggg..p...gggggggg...p....gggg..T',
-        'T..~~~~==p===~~~~~~~~===p====~~~~..T',
-        'T..~~~~==p===~~~~~~~~===p====~~~~..T',
-        'T........p..............p..........T',
-        'T........ppppppppppppppppppppppppppP',
-        'T........p.......pp..............ppP',
-        'T..gggg..p.......pp.....ggggggg....T',
-        'T..gggg..p.......pp.....ggggggg....T',
-        'T........p.......pp.....ggggggg....T',
-        'T...pppppp.......pp................T',
-        'T...p............pp....gggggg......T',
-        'T...p...gggggg...pp....gggggg......T',
-        'T...p...gggggg...pp....gggggg......T',
-        'T.......gggggg...pp................T',
-        'T................pp...!............T',
-        'T...gggggg.......pp.......gggggg...T',
-        'T...gggggg.......pp.......gggggg...T',
-        'T................pp................T',
-        'TTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTT'
-      ]),
-      warps: [
-        { x: 17, y: 27, targetMap: 'camp', tx: 15, ty: 1 },
-        { x: 18, y: 27, targetMap: 'camp', tx: 16, ty: 1 },
-        {
-          x: 35, y: 13, targetMap: 'swamp', tx: 1, ty: 13,
-          reqChapter: 2,
-          blockSpeaker: 'Guarda-Florestal',
-          blockText: 'A trilha leste para o Pântano Nebuloso está bloqueada pelos Caçadores de Âmbar! Derrote o Batedor Dário logo aqui na estrada primeiro.'
-        },
-        {
-          x: 35, y: 14, targetMap: 'swamp', tx: 1, ty: 14,
-          reqChapter: 2,
-          blockSpeaker: 'Guarda-Florestal',
-          blockText: 'A trilha leste para o Pântano Nebuloso está bloqueada pelos Caçadores de Âmbar! Derrote o Batedor Dário logo aqui na estrada primeiro.'
-        }
-      ],
-      npcs: [
-        {
-          id: 'bia', name: 'Pesquisadora Bia', style: 'scout', x: 16, y: 22, dir: 'right',
-          lines: [
-            'Que bom que a Dra. Helena enviou você! Os Caçadores de Âmbar montaram bloqueio na saída leste do Vale.',
-            'Capture alguns Filhotes no capim alto para reforçar sua equipe e vença o Batedor Dário na trilha leste!'
-          ]
-        },
-        {
-          id: 'iris', name: 'Botânica Íris', style: 'helena', x: 7, y: 17, dir: 'down',
-          questId: 'q_amber_samples',
-          lines: []
-        },
-        {
-          id: 'rui', name: 'Explorador Rui', style: 'scout', x: 9, y: 7, dir: 'down',
-          trainerId: 'rui',
-          trainerName: 'Explorador Rui',
-          rewardCredits: 80,
-          team: [
-            { speciesId: 24, level: 3 },
-            { speciesId: 28, level: 4 }
-          ],
-          lines: ['Vamos aquecer seus filhotes com uma batalha amistosa antes de enfrentar os Caçadores!'],
-          afterLines: ['Boa sorte contra o Batedor Dário na saída leste para o Pântano Nebuloso!']
-        },
-        {
-          id: 'dario', name: 'Batedor Dário (Caçadores de Âmbar)', style: 'rival', x: 31, y: 13, dir: 'left',
-          trainerId: 'dario',
-          trainerName: 'Batedor Dário (Caçadores de Âmbar)',
-          advanceChapterTo: 2,
-          rewardCredits: 110,
-          rewardFragments: 1,
-          team: [
-            { speciesId: 14, level: 5 },
-            { speciesId: 10, level: 6 }
-          ],
-          lines: [
-            'Parado aí, ajudante da Dra. Helena! Os Caçadores de Âmbar fecharam a rota para o Pântano Nebuloso!',
-            'Se quiser passar para leste, vai ter que derrotar meus dinossauros!'
-          ],
-          afterLines: [
-            'Argh! Pode passar para o Pântano Nebuloso a leste... mas nossos Tenentes e o Comandante Ignis já dominam o norte!'
-          ]
-        },
-        {
-          id: 'sign_valley', name: 'Placa do Vale', style: null, x: 22, y: 23, dir: 'down',
-          lines: ['SUL: Acampamento Base · LESTE: Pântano Nebuloso (Cap. 2 — Dinossauros de Água e Planta).']
-        }
-      ],
-      encounters: [
-        { speciesId: 24, minLv: 2, maxLv: 5, weight: 22 },
-        { speciesId: 10, minLv: 3, maxLv: 6, weight: 16 },
-        { speciesId: 28, minLv: 3, maxLv: 6, weight: 15 },
-        { speciesId: 14, minLv: 3, maxLv: 6, weight: 15 },
-        { speciesId: 12, minLv: 4, maxLv: 6, weight: 10 },
-        { speciesId: 26, minLv: 4, maxLv: 6, weight: 8 },
-        { speciesId: 16, minLv: 4, maxLv: 6, weight: 7 },
-        { speciesId: 1,  minLv: 4, maxLv: 6, weight: 4 },
-        { speciesId: 4,  minLv: 4, maxLv: 6, weight: 3 }
-      ]
+    mid: {
+      meadow:  [2, 5, 6, 15, 25, 27, 16],
+      forest:  [2, 5, 11, 13, 15, 27, 16],
+      swamp:   [8, 19, 29, 13, 15],
+      canyon:  [5, 6, 13, 15, 22, 27, 30],
+      volcano: [6, 22, 19, 13, 30]
     },
-
-    // 3. PÂNTANO NEBULOSO (36x28 — Cap. 2)
-    swamp: {
-      id: 'swamp',
-      name: 'Pântano Nebuloso',
-      theme: 'swamp',
-      spawn: { x: 2, y: 14, dir: 'right' },
-      grid: parseMap([
-        'TTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTT',
-        'TssssssssssssssssppssssssssssssssssT',
-        'TssjjjjjjssssssssppssssssssjjjjjjssT',
-        'TssjjjjjjssppppppppppppppssjjjjjjssT',
-        'TssjjjjjjssppssssssssssppssjjjjjjssT',
-        'TssssssssssppsswwwwwwssppssssssssssT',
-        'Tsswwwwww==ppsswwwwwwssppsssssjjjssT',
-        'Tsswwwwww==ppsssssssssspppppppjjjssT',
-        'TsswwwwwwssppsssssssssssssssspjjjssT',
-        'TssssssssssppppppppppssssssssppssssT',
-        'TssjjjjjjsssssssssppsssssssssppssssT',
-        'Tssjjjjjjsswwww===pp===wwwwssppssssT',
-        'Tssjjjjjjsswwww===pp===wwwwssppssssT',
-        'PppppppppppsssssssppsssssssssppssssT',
-        'PppppppppppsssssssppsssssssssppssssT',
-        'TssssssssppppppppppppssssssssppssssT',
-        'TssjjjjssppssssssssssppssssssppssssT',
-        'TssjjjjssppsjjjjjjjjsppssssssppssssT',
-        'TssjjjjssppsjjjjjjjjsppppppppppssssT',
-        'TssssssssppsjjjjjjjjsssssssssssssssT',
-        'Tsswwwwssppssssssssssss!sssssjjjjssT',
-        'TsswwwwssppppppppppppppssssssjjjjssT',
-        'TssssssssssssssssssssppssssssjjjjssT',
-        'TssssssssjjjjjjssssssppssssssssssssT',
-        'TssssssssjjjjjjssssssppssssssssssssT',
-        'TssssssssssssssssssssssssssssssssssT',
-        'TssssssssssssssssssssssssssssssssssT',
-        'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'
-      ]),
-      warps: [
-        { x: 0, y: 13, targetMap: 'valley', tx: 34, ty: 13 },
-        { x: 0, y: 14, targetMap: 'valley', tx: 34, ty: 14 },
-        {
-          x: 17, y: 0, targetMap: 'canyon', tx: 17, ty: 26,
-          reqChapter: 3,
-          blockSpeaker: 'Guardião Silva',
-          blockText: 'Alto lá, jovem explorador! As escarpas do Cânion de Âmbar são perigosas. Vença meu teste aqui no altar norte do Pântano para receber a Autorização de Trilha!'
-        },
-        {
-          x: 18, y: 0, targetMap: 'canyon', tx: 18, ty: 26,
-          reqChapter: 3,
-          blockSpeaker: 'Guardião Silva',
-          blockText: 'Alto lá, jovem explorador! As escarpas do Cânion de Âmbar são perigosas. Vença meu teste aqui no altar norte do Pântano para receber a Autorização de Trilha!'
-        }
-      ],
-      npcs: [
-        {
-          id: 'otavio', name: 'Pesquisador Otávio', style: 'nurse', x: 9, y: 15, dir: 'up',
-          action: 'heal',
-          lines: [
-            'Que neblina densa! Os sensores hidrotermais mostram que a extração de âmbar ao norte está aquecendo as águas do Pântano.',
-            'Restaurei o vigor da sua equipe! Suba as passarelas e fale com o Guardião Silva para obter a Autorização de Trilha.'
-          ]
-        },
-        {
-          id: 'mara', name: 'Batedora Mara (Caçadores de Âmbar)', style: 'rival', x: 18, y: 10, dir: 'down',
-          trainerId: 'mara',
-          trainerName: 'Batedora Mara (Caçadores de Âmbar)',
-          rewardCredits: 130,
-          team: [
-            { speciesId: 28, level: 6 },
-            { speciesId: 14, level: 7 }
-          ],
-          lines: ['Essa lama toda atrasou nossa patrulha! Não vou deixar você chegar ao Cânion antes de nós!'],
-          afterLines: ['Droga! O Guardião Silva logo ao norte também não nos deixou subir sem a tal Autorização...']
-        },
-        {
-          id: 'bento', name: 'Pescador Bento', style: 'merchant', x: 24, y: 20, dir: 'up',
-          questId: 'q_swamp_alpha',
-          lines: []
-        },
-        {
-          id: 'swamp_wild_alpha', name: 'Espinossauro Agitado', style: null, dinoSpeciesId: 19, x: 29, y: 8, dir: 'left',
-          wildQuestTarget: 'q_swamp_alpha',
-          lines: ['GRAAAWWR! O Espinossauro Jovem agitado pelas vibrações da cratera avança sobre você!']
-        },
-        {
-          id: 'silva', name: 'Guardião Silva', style: 'guardian', x: 17, y: 2, dir: 'down',
-          trainerId: 'silva',
-          isBoss: true,
-          trainerName: 'Guardião Silva',
-          advanceChapterTo: 3,
-          rewardCredits: 240,
-          rewardFragments: 1,
-          team: [
-            { speciesId: 28, level: 7 },
-            { speciesId: 16, level: 8 },
-            { speciesId: 8,  level: 9 }
-          ],
-          lines: [
-            'Sou Silva, Guardião do Pântano Nebuloso. Protejo a passagem para o Cânion de Âmbar.',
-            'Mostre-me que você e seus dinossauros têm harmonia suficiente para enfrentar os perigos das terras altas!'
-          ],
-          afterLines: [
-            'Bela demonstração! Entreguei a você a Autorização de Trilha. Siga ao norte para o Cânion de Âmbar!'
-          ]
-        },
-        {
-          id: 'sign_swamp', name: 'Placa do Pântano', style: null, x: 23, y: 20, dir: 'down',
-          lines: ['OESTE: Vale da Samambaia · NORTE: Cânion de Âmbar (Requer Autorização de Trilha do Guardião Silva).']
-        }
-      ],
-      encounters: [
-        { speciesId: 7,  minLv: 5, maxLv: 7, weight: 18 },
-        { speciesId: 28, minLv: 5, maxLv: 8, weight: 20 },
-        { speciesId: 24, minLv: 5, maxLv: 8, weight: 16 },
-        { speciesId: 16, minLv: 6, maxLv: 8, weight: 14 },
-        { speciesId: 18, minLv: 6, maxLv: 8, weight: 12 },
-        { speciesId: 1,  minLv: 5, maxLv: 7, weight: 10 },
-        { speciesId: 8,  minLv: 8, maxLv: 9, weight: 10 }
-      ]
-    },
-
-    // 4. CÂNION DE ÂMBAR (36x28 — Cap. 3)
-    canyon: {
-      id: 'canyon',
-      name: 'Cânion de Âmbar',
-      theme: 'canyon',
-      spawn: { x: 17, y: 25, dir: 'up' },
-      grid: parseMap([
-        '####################################',
-        '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#',
-        '#,,A,,,mmmmmm,,,,RR,,,,mmmmmm,,,A,,#',
-        '#,,,,,,mmmmmm,,,,,,,,,,mmmmmm,,,,,,#',
-        '#,,R,,,mmmmmm,,pppppp,,mmmmmm,,,R,,#',
-        '#,,,,,,,,,,,,,,p,,,,p,,,,,,,,,,,,,,#',
-        '#,,,,,pppppppppp,,,,pppppppppp,,,,,#',
-        '#,,,,,p,,,,,,,,,,,,,,,,,,,,,,p,,,,,#',
-        '#,,A,,p,,,R,,,,,,pp,,,,,,R,,,p,,A,,#',
-        '#,,,,,p,,,,,,,,,,pp,,,,,,,,,,p,,,,,#',
-        '#,,,,,p,,,mmmm,,,pp,,,mmmm,,,p,,,,,#',
-        '#,,,,,p,,,mmmm,,,pp,,,mmmm,,,p,,,,,#',
-        '#,,,,,pppppppppppppppppppppppp,,,,,#',
-        '#,,,,,,,,,,,,,,,,pp,,,,,,,,,,,,,,,pP',
-        '#,,,###,,,A,,,,,,pp,,,,,,A,,,###pppP',
-        '#,,,###,,,,,,,,,,pp,,,,,,,,,,###,,,#',
-        '#,,,,,,,,,mmmm,,,pp,,,mmmm,,,,,,,,,#',
-        '#,,R,,,,,,mmmm,,,pp,,,mmmm,,,,,,R,,#',
-        '#,,,,,,,,,mmmm,,,pp,,,mmmm,,,,,,,,,#',
-        '#,,,,,,,,,,,,,,,,pp,,,,,,,,,,,,,,,,#',
-        '#,,,,pppppppppppppppppppppp,,,,,,,,#',
-        '#,,,,p,,,,,,,,,,,pp,,,,,,,p,,,A,,,,#',
-        '#,,,,p,,,mmmm,,,,pp,,,!,,,p,,,,,,,,#',
-        '#,,,,p,,,mmmm,,,,pp,,,,,,,p,,,,,,,,#',
-        '#,,,,,,,,mmmm,,,,pp,,,,,,,,,,,,,,,,#',
-        '#,,,,,,,,,,,,,,,,pp,,,,,,,,,,,,,,,,#',
-        '#,,,,,,,,,,,,,,,,pp,,,,,,,,,,,,,,,,#',
-        '#################pp#################'
-      ]),
-      warps: [
-        { x: 17, y: 27, targetMap: 'swamp', tx: 17, ty: 1 },
-        { x: 18, y: 27, targetMap: 'swamp', tx: 18, ty: 1 },
-        {
-          x: 35, y: 13, targetMap: 'forest', tx: 1, ty: 13,
-          reqChapter: 4,
-          blockSpeaker: 'Sentinela do Cânion',
-          blockText: 'A passagem leste leva à Floresta Jurássica Densa! Antes de avançar, vença o Rival Leo na trilha central e conquiste o Selo Litológico com o Guardião Rocha ao norte.'
-        },
-        {
-          x: 35, y: 14, targetMap: 'forest', tx: 1, ty: 14,
-          reqChapter: 4,
-          blockSpeaker: 'Sentinela do Cânion',
-          blockText: 'A passagem leste leva à Floresta Jurássica Densa! Antes de avançar, vença o Rival Leo na trilha central e conquiste o Selo Litológico com o Guardião Rocha ao norte.'
-        }
-      ],
-      npcs: [
-        {
-          id: 'lia', name: 'Enfermeira Lia', style: 'nurse', x: 13, y: 20, dir: 'down',
-          action: 'heal',
-          lines: [
-            'Bem-vindo ao acampamento do Cânion de Âmbar! Aqui o ar seco exige bastante hidratação dos dinossauros.',
-            'Equipe 100% curada e progresso salvo!'
-          ]
-        },
-        {
-          id: 'sofia', name: 'Arqueóloga Sofia', style: 'helena', x: 8, y: 9, dir: 'right',
-          questId: 'q_lost_diaries',
-          lines: []
-        },
-        {
-          id: 'leo_canyon', name: 'Rival Leo', style: 'leo', x: 17, y: 15, dir: 'down',
-          trainerId: 'leo_canyon',
-          trainerName: 'Rival Leo',
-          rewardCredits: 210,
-          rewardFragments: 1,
-          team: [
-            { speciesId: 26, level: 9 },
-            { speciesId: 8,  level: 9 },
-            { speciesId: 5,  level: 10 }
-          ],
-          lines: [
-            'Ei! Então a Dra. Helena também recrutou você? Sou o Leo — vim na frente rastreando os Caçadores de Âmbar!',
-            'Meus filhotes já evoluíram para o estágio Jovem. Vamos ver quem está mais preparado para desafiar o Guardião Rocha!'
-          ],
-          afterLines: [
-            'Uau, sua equipe cresceu rápido! Vou treinar pesado para a nossa revanche lá perto do vulcão. Agora vença o Guardião Rocha ao norte!'
-          ]
-        },
-        {
-          id: 'rocha', name: 'Guardião Rocha', style: 'guardian', x: 27, y: 6, dir: 'left',
-          trainerId: 'rocha',
-          isBoss: true,
-          trainerName: 'Guardião Rocha',
-          requiresTrainer: 'leo_canyon',
-          requiresMsg: 'Vejo que o jovem Leo espera por você na trilha central do Cânion. Meça forças com ele primeiro e depois venha buscar o Selo Litológico!',
-          advanceChapterTo: 4,
-          rewardCredits: 300,
-          rewardFragments: 1,
-          team: [
-            { speciesId: 27, level: 11 },
-            { speciesId: 11, level: 11 },
-            { speciesId: 13, level: 12 }
-          ],
-          lines: [
-            'Sou o Guardião Rocha, protetor das ruínas e dos cristais ancestrais deste cânion!',
-            'Os Caçadores de Âmbar montaram uma base secreta na Floresta Densa a leste. Prove que tem firmeza de rocha para detê-los!'
-          ],
-          afterLines: [
-            'Firme como granito! Receba o Selo Litológico. A trilha leste para a Floresta Jurássica Densa está aberta!'
-          ]
-        },
-        {
-          id: 'sign_canyon', name: 'Placa do Cânion', style: null, x: 22, y: 22, dir: 'down',
-          lines: ['SUL: Pântano Nebuloso · NORTE: Anfiteatro do Guardião Rocha · LESTE: Floresta Jurássica Densa (Cap. 4).']
-        }
-      ],
-      encounters: [
-        { speciesId: 10, minLv: 8,  maxLv: 10, weight: 18 },
-        { speciesId: 12, minLv: 8,  maxLv: 11, weight: 18 },
-        { speciesId: 26, minLv: 8,  maxLv: 11, weight: 18 },
-        { speciesId: 14, minLv: 8,  maxLv: 10, weight: 14 },
-        { speciesId: 2,  minLv: 9,  maxLv: 11, weight: 10 },
-        { speciesId: 5,  minLv: 9,  maxLv: 11, weight: 10 },
-        { speciesId: 11, minLv: 11, maxLv: 12, weight: 6 },
-        { speciesId: 27, minLv: 11, maxLv: 12, weight: 6 }
-      ]
-    },
-
-    // 5. FLORESTA JURÁSSICA DENSA (36x28 — Cap. 4)
-    forest: {
-      id: 'forest',
-      name: 'Floresta Jurássica Densa',
-      theme: 'forest',
-      spawn: { x: 2, y: 14, dir: 'right' },
-      grid: parseMap([
-        'TTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTT',
-        'TffffffffffffffffppffffffffffffffffT',
-        'TfddddTTfffffffffppfffffffffTTddddfT',
-        'TfddddTTfffppppppppppppppfffTTddddfT',
-        'TfddddfffffpffffffffffffpfffffddddfT',
-        'TfffffffffppffffffffffffppfffffffffT',
-        'TffTTTTfffppffffffffffffppfffTTTTffT',
-        'TffTTTTfffppppppppppppppppfffTTTTffT',
-        'TfffffffffffffffppppfffffffffffffffT',
-        'TffddddddfffffffppppfffffffddddddffT',
-        'TffddddddffffffffppffffffffddddddffT',
-        'TffddddddfffTTTffppffTTTfffddddddffT',
-        'TfffffffffffTTTffppffTTTfffffffffffT',
-        'PppppppppppppppppppffffffffffffffffT',
-        'PppppppppppppppppppfffdddddddffffffT',
-        'TffffffpfffffffffppfffdddddddffffffT',
-        'TffffffpfffffffffppfffdddddddffffffT',
-        'TffffffppppppppppppffffffffffffffffT',
-        'TffddddddffffffffppffffffffddddddffT',
-        'TffddddddffffffffppffffffffddddddffT',
-        'Tffddddddffffffffppfff!ffffddddddffT',
-        'TffffffffffffffffppffffffffffffffffT',
-        'TffffTTTffffffffppppffffffffTTTffffT',
-        'TffffTTTfffddddffffffffddddfTTTffffT',
-        'TffffffffffddddffffffffddddffffffffT',
-        'TffffffffffffffffffffffffffffffffffT',
-        'TffffffffffffffffffffffffffffffffffT',
-        'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'
-      ]),
-      warps: [
-        { x: 0, y: 13, targetMap: 'canyon', tx: 34, ty: 13 },
-        { x: 0, y: 14, targetMap: 'canyon', tx: 34, ty: 14 },
-        {
-          x: 17, y: 0, targetMap: 'volcano', tx: 17, ty: 26,
-          reqChapter: 5,
-          blockSpeaker: 'Alerta de Expedição',
-          blockText: 'Você não pode deixar a Floresta ainda! Derrote os Tenentes Lira e Vex e resgate o filhote raro roubado na clareira norte!'
-        },
-        {
-          x: 18, y: 0, targetMap: 'volcano', tx: 18, ty: 26,
-          reqChapter: 5,
-          blockSpeaker: 'Alerta de Expedição',
-          blockText: 'Você não pode deixar a Floresta ainda! Derrote os Tenentes Lira e Vex e resgate o filhote raro roubado na clareira norte!'
-        }
-      ],
-      npcs: [
-        {
-          id: 'clara', name: 'Bióloga Clara', style: 'nurse', x: 7, y: 16, dir: 'up',
-          action: 'heal',
-          lines: [
-            'Ainda bem que você chegou! Os Tenentes Lira e Vex montaram guarda na clareira norte com o filhote ancestral roubado do laboratório!',
-            'Curei todos os seus dinossauros. Derrote os dois Tenentes e resgate o filhote antes de subir ao Desfiladeiro!'
-          ]
-        },
-        {
-          id: 'lira', name: 'Tenente Lira (Caçadores de Âmbar)', style: 'rival', x: 15, y: 7, dir: 'down',
-          trainerId: 'lira',
-          trainerName: 'Tenente Lira (Caçadores de Âmbar)',
-          rewardCredits: 260,
-          rewardFragments: 1,
-          team: [
-            { speciesId: 25, level: 12 },
-            { speciesId: 19, level: 13 },
-            { speciesId: 15, level: 13 }
-          ],
-          lines: [
-            'Intruso na Base da Floresta! Eu sou a Tenente Lira — minhas asas rápidas vão cortar seu avanço aqui mesmo!'
-          ],
-          afterLines: [
-            'Como perdeu minha formação aérea?! Vex, não deixe que toquem na cápsula de âmbar!'
-          ]
-        },
-        {
-          id: 'vex', name: 'Tenente Vex (Caçadores de Âmbar)', style: 'rival', x: 20, y: 7, dir: 'down',
-          trainerId: 'vex',
-          trainerName: 'Tenente Vex (Caçadores de Âmbar)',
-          rewardCredits: 280,
-          rewardFragments: 1,
-          team: [
-            { speciesId: 2,  level: 12 },
-            { speciesId: 22, level: 13 },
-            { speciesId: 13, level: 14 }
-          ],
-          lines: [
-            'Sou o Tenente Vex! Este filhote raro será entregue ao Comandante Ignis na cratera. Prepare-se para ser esmagado!'
-          ],
-          afterLines: [
-            'Impossível... recuar para o Desfiladeiro Vulcânico! O Comandante Ignis dará um fim em você!'
-          ]
-        },
-        {
-          id: 'stolen_pod', name: 'Cápsula do Filhote Roubado', style: null, dinoSpeciesId: 30, x: 17, y: 4, dir: 'down',
-          action: 'rescue_pod',
-          lines: []
-        },
-        {
-          id: 'sign_forest', name: 'Placa da Floresta', style: null, x: 22, y: 20, dir: 'down',
-          lines: ['OESTE: Cânion de Âmbar · CLAREIRA NORTE: Base Avançada dos Caçadores e passagem para o Desfiladeiro Vulcânico.']
-        }
-      ],
-      encounters: [
-        { speciesId: 2,  minLv: 11, maxLv: 13, weight: 16 },
-        { speciesId: 5,  minLv: 11, maxLv: 13, weight: 16 },
-        { speciesId: 8,  minLv: 11, maxLv: 13, weight: 16 },
-        { speciesId: 19, minLv: 11, maxLv: 14, weight: 14 },
-        { speciesId: 22, minLv: 11, maxLv: 14, weight: 12 },
-        { speciesId: 25, minLv: 11, maxLv: 14, weight: 12 },
-        { speciesId: 16, minLv: 10, maxLv: 12, weight: 8 },
-        { speciesId: 21, minLv: 10, maxLv: 12, weight: 6 }
-      ]
-    },
-
-    // 6. DESFILADEIRO VULCÂNICO (36x28 — Cap. 5)
-    volcano: {
-      id: 'volcano',
-      name: 'Desfiladeiro Vulcânico',
-      theme: 'volcano',
-      spawn: { x: 17, y: 25, dir: 'up' },
-      grid: parseMap([
-        '#################pp#################',
-        '#LLLLL___________pp___________LLLLL#',
-        '#LLLL________pppppppppp________LLLL#',
-        '#LLL___vvvv__p________p__vvvv___LLL#',
-        '#LL____vvvv__p________p__vvvv____LL#',
-        '#L_____vvvv__pppppppppp__vvvv_____L#',
-        '#_________________pp_______________#',
-        '#LLLLLLLLLLLLbbb__pp__bbbLLLLLLLLLL#',
-        '#LLLLLLLLLLLLbbb__pp__bbbLLLLLLLLLL#',
-        '#____________p____pp____p__________#',
-        '#___vvvvvv___pppppppppppp___vvvv___#',
-        '#___vvvvvv________pp________vvvv___#',
-        '#___vvvvvv________pp________vvvv___#',
-        '#_________________pp_______________#',
-        '#____pppppppppppppppppppppppp______#',
-        '#____p____________pp________p______#',
-        '#____p___LLLLL____pp___LLLL_p______#',
-        '#____p___LLLLL____pp___LLLL_p______#',
-        '#________LLLLL____pp___LLLL________#',
-        '#_________________pp_______________#',
-        '#___vvvvvv________pp___!___vvvvvv__#',
-        '#___vvvvvv________pp_______vvvvvv__#',
-        '#___vvvvvv___pppppppppp____vvvvvv__#',
-        '#____________p________p____________#',
-        '#____________p________p____________#',
-        '#_________________pp_______________#',
-        '#_________________pp_______________#',
-        '#################pp#################'
-      ]),
-      warps: [
-        { x: 17, y: 27, targetMap: 'forest', tx: 17, ty: 1 },
-        { x: 18, y: 27, targetMap: 'forest', tx: 18, ty: 1 },
-        {
-          x: 17, y: 0, targetMap: 'sanctuary', tx: 16, ty: 24,
-          reqChapter: 6,
-          blockSpeaker: 'Comandante Ignis',
-          blockText: 'O portão para o Santuário da Cratera está sob controle dos Caçadores de Âmbar! Vença o Rival Leo e derrote o Comandante Ignis primeiro!'
-        },
-        {
-          x: 18, y: 0, targetMap: 'sanctuary', tx: 17, ty: 24,
-          reqChapter: 6,
-          blockSpeaker: 'Comandante Ignis',
-          blockText: 'O portão para o Santuário da Cratera está sob controle dos Caçadores de Âmbar! Vença o Rival Leo e derrote o Comandante Ignis primeiro!'
-        }
-      ],
-      npcs: [
-        {
-          id: 'marco', name: 'Médico Marco', style: 'nurse', x: 13, y: 23, dir: 'right',
-          action: 'heal',
-          lines: [
-            'Este é o último abrigo antes da cratera! Tanto o Rival Leo quanto o Comandante Ignis estão logo adiante.',
-            'Pronto! Sua equipe está 100% restaurada para as batalhas decisivas.'
-          ]
-        },
-        {
-          id: 'leo_volcano', name: 'Rival Leo (Revanche)', style: 'leo', x: 17, y: 14, dir: 'down',
-          trainerId: 'leo_volcano',
-          trainerName: 'Rival Leo',
-          rewardCredits: 360,
-          rewardFragments: 1,
-          team: [
-            { speciesId: 27, level: 15 },
-            { speciesId: 9,  level: 15 },
-            { speciesId: 6,  level: 16 }
-          ],
-          lines: [
-            'Sabia que você chegaria até aqui! Meus companheiros atingiram a forma Adulta treinando nas encostas de basalto.',
-            'Quem vencer agora terá a honra de enfrentar o Comandante Ignis e salvar o Santuário da Cratera!'
-          ],
-          afterLines: [
-            'Que batalha memorável! Você merece liderar o ataque final. Vá em frente e detenha o Comandante Ignis!'
-          ]
-        },
-        {
-          id: 'ignis', name: 'Comandante Ignis', style: 'leader', x: 17, y: 3, dir: 'down',
-          trainerId: 'ignis',
-          isBoss: true,
-          trainerName: 'Comandante Ignis',
-          requiresTrainer: 'leo_volcano',
-          requiresMsg: ' O jovem Leo está esperando por você na passarela central do Desfiladeiro! Resolva seu duelo com ele antes de me desafiar.',
-          advanceChapterTo: 6,
-          grantBadgeIgnis: true,
-          rewardCredits: 550,
-          rewardFragments: 2,
-          team: [
-            { speciesId: 15, level: 16 },
-            { speciesId: 13, level: 16 },
-            { speciesId: 20, level: 17 },
-            { speciesId: 6,  level: 18 }
-          ],
-          lines: [
-            'Sou o Comandante Ignis! Com a energia dos cristais da cratera, os Caçadores de Âmbar comandarão todos os Alfas da Ilha Pangeia!',
-            'Mas o T-Rex Alfa Guardião no Santuário logo atrás de mim perdeu o controle... Vença minha elite se acha que pode acalmá-lo!'
-          ],
-          afterLines: [
-            'Você superou toda a minha equipe... Desliguei nossas perfuratrizes! Entre no Santuário ao norte e acalme o T-Rex Alfa Guardião!'
-          ]
-        },
-        {
-          id: 'sign_volcano', name: 'Placa Vulcânica', style: null, x: 23, y: 20, dir: 'down',
-          lines: ['SUL: Floresta Jurássica Densa · NORTE: Comandante Ignis e entrada para o Santuário da Cratera (Cap. 6).']
-        }
-      ],
-      encounters: [
-        { speciesId: 15, minLv: 14, maxLv: 17, weight: 16 },
-        { speciesId: 13, minLv: 14, maxLv: 17, weight: 16 },
-        { speciesId: 27, minLv: 14, maxLv: 17, weight: 15 },
-        { speciesId: 11, minLv: 14, maxLv: 17, weight: 14 },
-        { speciesId: 25, minLv: 14, maxLv: 16, weight: 12 },
-        { speciesId: 17, minLv: 15, maxLv: 17, weight: 10 },
-        { speciesId: 6,  minLv: 15, maxLv: 17, weight: 9 },
-        { speciesId: 9,  minLv: 15, maxLv: 17, weight: 8 }
-      ]
-    },
-
-    // 7. SANTUÁRIO DA CRATERA (34x26 — Cap. 6 & Pós-Jogo)
-    sanctuary: {
-      id: 'sanctuary',
-      name: 'Santuário da Cratera',
-      theme: 'sanctuary',
-      spawn: { x: 16, y: 23, dir: 'up' },
-      grid: parseMap([
-        '##################################',
-        '#qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq#',
-        '#qqAqqqRqqqqqqppppppqqqqqqRqqqAqq#',
-        '#qqqqqqqqqqqqqpqqqqpqqqqqqqqqqqqq#',
-        '#qqaaaaqqqAqqqpqqqqpqqqAqqqaaaaqq#',
-        '#qqaaaaqqqqqqqppppppqqqqqqqaaaaqq#',
-        '#qqaaaaqqqqqqqqqppqqqqqqqqqaaaaqq#',
-        '#qqqqqqqq~~~~qqqppqqq~~~~qqqqqqqq#',
-        '#qqqqqqqq~~~~qqqppqqq~~~~qqqqqqqq#',
-        '#qqRqqqqq~~~~===pp===~~~~qqqqqRqq#',
-        '#qqqqqqqqqqqqqqqppqqqqqqqqqqqqqqq#',
-        '#qqqqaaaaqqqqqqqppqqqqqqqaaaaqqqq#',
-        '#qqqqaaaaqqqAqqqppqqqAqqqaaaaqqqq#',
-        '#qqqqaaaaqqqqqqqppqqqqqqqaaaaqqqq#',
-        '#qqqqqqqqqqqqppppppppqqqqqqqqqqqq#',
-        '#qq~~~~qqqqqqpqqqqqqpqqqqqq~~~~qq#',
-        '#qq~~~~qqqqqqpqqqqqqpqqqqqq~~~~qq#',
-        '#qq~~~~qqqqqqppppppppqqqqqq~~~~qq#',
-        '#qqqqqqqqqqqqqqqppqqqqqqqqqqqqqqq#',
-        '#qqaaaaqqqRqqqqqppqqqqqRqqqaaaaqq#',
-        '#qqaaaaqqqqqqqqqppqqqqqqqqqaaaaqq#',
-        '#qqaaaaqqqqqqqqqppqq!qqqqqqaaaaqq#',
-        '#qqqqqqqqqqqqqqqppqqqqqqqqqqqqqqq#',
-        '#qqAqqqqqqqqqqqqppqqqqqqqqqqqqAqq#',
-        '#qqqqqqqqqqqqqqqppqqqqqqqqqqqqqqq#',
-        '################pp################'
-      ]),
-      warps: [
-        { x: 16, y: 25, targetMap: 'volcano', tx: 17, ty: 1 },
-        { x: 17, y: 25, targetMap: 'volcano', tx: 18, ty: 1 }
-      ],
-      npcs: [
-        {
-          id: 'helena_sanctuary', name: 'Dra. Helena', style: 'helena', x: 14, y: 21, dir: 'right',
-          action: 'heal',
-          lines: [
-            'Conseguimos chegar ao lendário Santuário da Cratera! Olhe como o âmbar puro mantém uma flora pré-histórica intacta aqui dentro.',
-            'Restaurei toda a sua equipe! Suba ao altar central e acalme o T-Rex Alfa Guardião para salvar a Ilha Pangeia!'
-          ]
-        },
-        {
-          id: 'guardian_trex', name: 'T-Rex Alfa Guardião', style: null, dinoSpeciesId: 23, isBoss: true, x: 16, y: 5, dir: 'down',
-          action: 'guardian_trex',
-          lines: []
-        },
-        {
-          id: 'sign_sanctuary', name: 'Monólito do Santuário', style: null, x: 20, y: 21, dir: 'down',
-          lines: ['SANTUÁRIO DA CRATERA: Lar do T-Rex Alfa Guardião e refúgio das espécies Alfas e variantes cromáticas ✦ mais raras da ilha.']
-        }
-      ],
-      // Encontros de nível alto (especialmente recompensadores no Pós-Jogo!)
-      encounters: [
-        { speciesId: 3,  minLv: 17, maxLv: 20, weight: 14 },
-        { speciesId: 6,  minLv: 17, maxLv: 20, weight: 14 },
-        { speciesId: 9,  minLv: 17, maxLv: 20, weight: 14 },
-        { speciesId: 17, minLv: 17, maxLv: 21, weight: 13 },
-        { speciesId: 20, minLv: 18, maxLv: 21, weight: 13 },
-        { speciesId: 23, minLv: 18, maxLv: 22, weight: 12 },
-        { speciesId: 30, minLv: 14, maxLv: 17, weight: 10 },
-        { speciesId: 31, minLv: 19, maxLv: 22, weight: 10 }
-      ]
+    far: {
+      meadow:  [3, 6, 11, 17, 15, 27],
+      forest:  [3, 11, 13, 17, 23, 31],
+      swamp:   [9, 20, 29, 13, 17],
+      canyon:  [3, 13, 23, 31, 6, 27],
+      volcano: [23, 20, 13, 31, 6]
     }
   };
+
+  function worldToChunk(tx, ty) {
+    return {
+      cx: Math.floor(tx / CHUNK_SIZE),
+      cy: Math.floor(ty / CHUNK_SIZE)
+    };
+  }
+
+  function chunkKey(cx, cy) {
+    return `${cx},${cy}`;
+  }
+
+  const chunkCache = new Map();
+  let encounterCooldown = 0;
+
+  function clearWorldChunks() {
+    chunkCache.clear();
+  }
+
+  function isTileSolidWorld(tx, ty) {
+    const { cx, cy } = worldToChunk(tx, ty);
+    const ch = chunkCache.get(chunkKey(cx, cy));
+    if (ch) {
+      const lx = tx - cx * CHUNK_SIZE;
+      const ly = ty - cy * CHUNK_SIZE;
+      return ch.solid[ly][lx];
+    }
+    return sampleWorldTile(tx, ty).solid;
+  }
+
+  function getWorldTileData(tx, ty) {
+    const { cx, cy } = worldToChunk(tx, ty);
+    const ch = chunkCache.get(chunkKey(cx, cy));
+    if (ch) {
+      const lx = tx - cx * CHUNK_SIZE;
+      const ly = ty - cy * CHUNK_SIZE;
+      return ch.cells[ly][lx];
+    }
+    return sampleWorldTile(tx, ty);
+  }
+
+  function removeAmberNodeAt(tx, ty) {
+    const key = `${tx},${ty}`;
+    if (!state.minedAmber.includes(key)) state.minedAmber.push(key);
+    const { cx, cy } = worldToChunk(tx, ty);
+    const ch = chunkCache.get(chunkKey(cx, cy));
+    if (ch) {
+      const lx = tx - cx * CHUNK_SIZE;
+      const ly = ty - cy * CHUNK_SIZE;
+      ch.solid[ly][lx] = false;
+      ch.cells[ly][lx].solid = false;
+      ch.cells[ly][lx].prop = null;
+      ch.cells[ly][lx].amberKey = null;
+      ch.props = ch.props.filter((p) => !(p.kind === 'amber_node' && p.tx === tx && p.ty === ty));
+    }
+  }
+
+  // Pré-renderiza o terreno e decoração do solo de um chunk 16x16 (2 quadros animados)
+  function bakeChunkCanvas(chunk, frame) {
+    const pxW = CHUNK_SIZE * TILE_SIZE;
+    const cv = makeOffscreen(pxW, pxW);
+    const c = cv.getContext('2d');
+    const ox = chunk.cx * CHUNK_SIZE;
+    const oy = chunk.cy * CHUNK_SIZE;
+
+    for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+      for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+        const cell = chunk.cells[ly][lx];
+        const tx = ox + lx;
+        const ty = oy + ly;
+        const v = Math.abs((tx * 17 + ty * 31) % 3);
+        c.drawImage(getGroundTile(cell.ground, frame, v), lx * TILE_SIZE, ly * TILE_SIZE);
+
+        // Decoração orgânica do solo (flores, pedrinhas, raízes, folhas, rachaduras)
+        if (!cell.solid && !cell.water && cell.ground !== 2 && cell.ground !== 6 && cell.ground !== 26) {
+          const r = hashInt2(tx, ty, 4441);
+          if (r < 0.24) {
+            const theme = BIOME_DEFS[cell.biome].theme;
+            const kind = theme === 'swamp'
+              ? (r < 0.12 ? 'root' : 'shroom')
+              : theme === 'forest'
+                ? (r < 0.12 ? 'leaf' : 'shroom')
+                : theme === 'canyon'
+                  ? (r < 0.15 ? 'pebble' : 'bones')
+                  : theme === 'volcano'
+                    ? (r < 0.15 ? 'crack' : 'pebble')
+                    : (r < 0.12 ? 'flower' : r < 0.19 ? 'tuft' : 'pebble');
+            paintDecor(c, kind, lx * TILE_SIZE, ly * TILE_SIZE, theme, hashInt2(tx, ty, 5557));
+          }
+        }
+      }
+    }
+    return cv;
+  }
+
+  // Gera 2 a 4 dinossauros vivos no chunk escalados conforme a distância de (0, 0)
+  function spawnChunkDinos(chunk) {
+    const dinos = [];
+    const seed = getWorldSeed();
+    const ox = chunk.cx * CHUNK_SIZE;
+    const oy = chunk.cy * CHUNK_SIZE;
+    const centerDist = Math.hypot(ox + CHUNK_SIZE / 2, oy + CHUNK_SIZE / 2);
+    const rng = mulberry32(((chunk.cx * 73856093) ^ (chunk.cy * 19349663) ^ seed) >>> 0);
+    const targetCount = centerDist < 12 ? 2 : (2 + ((rng() * 3) | 0)); // 2 a 4 por chunk
+
+    let attempts = 0;
+    while (dinos.length < targetCount && attempts < 28) {
+      attempts += 1;
+      const lx = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
+      const ly = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
+      const tx = ox + lx;
+      const ty = oy + ly;
+      const dist = Math.hypot(tx, ty);
+      if (dist < 9.2) continue; // Nunca nasce dentro do Acampamento Base
+
+      const cell = chunk.cells[ly][lx];
+      if (cell.biome === 'camp') continue;
+
+      const tier = dist < 28 ? 'near' : dist < 62 ? 'mid' : 'far';
+      const pool = WILD_POOLS[tier][cell.biome] || WILD_POOLS[tier].meadow;
+      const speciesId = pool[(rng() * pool.length) | 0];
+      const sp = SPECIES_MAP[speciesId];
+      const isFlyer = FLYING.has(sp.speciesKey);
+      const isAqua  = AQUATIC.has(sp.speciesKey);
+
+      if (!isFlyer) {
+        if (isAqua && !cell.water && cell.biome !== 'swamp' && cell.ground !== 29) {
+          if (cell.solid) continue;
+        } else if (cell.solid && !(isAqua && cell.water)) {
+          continue;
+        }
+      }
+      if (dinos.some((d) => Math.hypot(d.x - tx, d.y - ty) < 3.4)) continue;
+
+      let minLv = 3;
+      let maxLv = 6;
+      if (tier === 'near') {
+        minLv = 3 + Math.floor(dist / 8);
+        maxLv = minLv + 3;
+      } else if (tier === 'mid') {
+        minLv = 9 + Math.floor((dist - 28) / 5);
+        maxLv = minLv + 4;
+      } else {
+        minLv = Math.min(30, 18 + Math.floor((dist - 62) / 6));
+        maxLv = Math.min(36, minLv + 5);
+      }
+      const level = minLv + ((rng() * (maxLv - minLv + 1)) | 0);
+
+      // Chance cromática ligeiramente maior em regiões distantes
+      const chromRate = dist >= 62 ? CHROMATIC_RATE * 1.6 : CHROMATIC_RATE;
+      let variant = null;
+      if (rng() < chromRate) {
+        variant = rng() < 0.5 ? 'albino' : 'melanico';
+      }
+
+      dinos.push({
+        id: `${chunk.cx}_${chunk.cy}_${dinos.length}_${speciesId}`,
+        speciesId,
+        level,
+        variant,
+        x: tx + 0.5,
+        y: ty + 0.5,
+        homeX: tx + 0.5,
+        homeY: ty + 0.5,
+        vx: 0,
+        vy: 0,
+        faceRight: rng() < 0.5,
+        aiState: 'idle',
+        aiTimer: 0.8 + rng() * 2.5,
+        phase: rng() * Math.PI * 2,
+        scale: getDinoVisualScale(speciesId),
+        footRadius: getDinoFootRadius(speciesId)
+      });
+    }
+    return dinos;
+  }
+
+  function buildChunk(cx, cy) {
+    const ox = cx * CHUNK_SIZE;
+    const oy = cy * CHUNK_SIZE;
+    const cells = [];
+    const solid = [];
+    const props = [];
+
+    for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+      const rowC = [];
+      const rowS = [];
+      for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+        const tx = ox + lx;
+        const ty = oy + ly;
+        const cell = sampleWorldTile(tx, ty);
+        rowC.push(cell);
+        rowS.push(cell.solid);
+        if (cell.prop) props.push(cell.prop);
+      }
+      cells.push(rowC);
+      solid.push(rowS);
+    }
+
+    const chunk = { cx, cy, cells, solid, props, canvases: null, dinos: [] };
+    chunk.canvases = [bakeChunkCanvas(chunk, 0), bakeChunkCanvas(chunk, 1)];
+    chunk.dinos = spawnChunkDinos(chunk);
+    return chunk;
+  }
+
+  function getChunk(cx, cy) {
+    const key = chunkKey(cx, cy);
+    let ch = chunkCache.get(key);
+    if (!ch) {
+      ch = buildChunk(cx, cy);
+      chunkCache.set(key, ch);
+    }
+    return ch;
+  }
+
+  // Mantém apenas os 3x3 chunks ativos ao redor da câmera para memória baixa e 60 FPS constantes
+  function ensureActiveChunks(camCx, camCy) {
+    const active = [];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        active.push(getChunk(camCx + dx, camCy + dy));
+      }
+    }
+    for (const [key, ch] of chunkCache.entries()) {
+      if (Math.abs(ch.cx - camCx) > 1 || Math.abs(ch.cy - camCy) > 1) {
+        chunkCache.delete(key);
+      }
+    }
+    return active;
+  }
+
+  function getActiveWildDinos() {
+    const list = [];
+    for (const ch of chunkCache.values()) {
+      for (const d of ch.dinos) list.push(d);
+    }
+    return list;
+  }
+
+  function removeWildDinoById(dinoId) {
+    if (!dinoId) return;
+    for (const ch of chunkCache.values()) {
+      const idx = ch.dinos.findIndex((d) => d.id === dinoId);
+      if (idx >= 0) {
+        ch.dinos.splice(idx, 1);
+        return;
+      }
+    }
+  }
+
+  // IA de movimento, pastagem e colisão suave para os dinossauros vivos no mapa
+  function updateWildDinos(dt, playerX, playerY) {
+    if (encounterCooldown > 0) encounterCooldown = Math.max(0, encounterCooldown - dt);
+    if (mode !== 'EXPLORE' || !state.started) return;
+
+    for (const ch of chunkCache.values()) {
+      for (const d of ch.dinos) {
+        const sp = SPECIES_MAP[d.speciesId];
+        const isFlyer = FLYING.has(sp.speciesKey);
+        const isAqua  = AQUATIC.has(sp.speciesKey);
+
+        d.aiTimer -= dt;
+        if (d.aiTimer <= 0) {
+          if (d.aiState === 'idle') {
+            d.aiState = 'walk';
+            d.aiTimer = 1.1 + Math.random() * 2.1;
+            const toHomeDist = Math.hypot(d.homeX - d.x, d.homeY - d.y);
+            const angle = toHomeDist > 8.5
+              ? Math.atan2(d.homeY - d.y, d.homeX - d.x) + (Math.random() - 0.5) * 0.9
+              : Math.random() * Math.PI * 2;
+            const baseSpeed = isFlyer ? 1.85 : d.scale > 1.7 ? 0.85 : d.scale < 0.9 ? 1.55 : 1.2;
+            d.vx = Math.cos(angle) * baseSpeed;
+            d.vy = Math.sin(angle) * baseSpeed;
+            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          } else {
+            d.aiState = 'idle';
+            d.aiTimer = 1.4 + Math.random() * 2.8;
+            d.vx = 0;
+            d.vy = 0;
+          }
+        }
+
+        if (d.aiState === 'walk') {
+          const nx = d.x + d.vx * dt;
+          const ny = d.y + d.vy * dt;
+          const distCamp = Math.hypot(nx, ny);
+          const ntx = Math.floor(nx);
+          const nty = Math.floor(ny);
+          const tile = getWorldTileData(ntx, nty);
+          const blockedByCamp = distCamp < 8.2;
+          const blockedByTerrain = !isFlyer && (
+            isAqua ? (tile.solid && !tile.water) : tile.solid
+          );
+
+          if (blockedByCamp || blockedByTerrain) {
+            d.vx = -d.vx;
+            d.vy = -d.vy;
+            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            d.aiTimer = Math.min(d.aiTimer, 0.5);
+          } else {
+            d.x = nx;
+            d.y = ny;
+          }
+        }
+
+        // Verifica colisão da base/pés com o jogador para iniciar batalha ao encostar
+        if (encounterCooldown <= 0 && !isAnyDialogOpen()) {
+          const distToPlayer = Math.hypot(d.x - (playerX + 0.5), d.y - (playerY + 0.5));
+          if (distToPlayer < d.footRadius + 0.34) {
+            startWildDinoEncounter(d);
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  function startWildDinoEncounter(worldDino) {
+    if (mode !== 'EXPLORE') return;
+    moveState.heldDirs = [];
+    const wildInst = createDinoInstance(worldDino.speciesId, worldDino.level, worldDino.variant);
+    const biomeDef = getBiomeDefAt(Math.floor(worldDino.x), Math.floor(worldDino.y));
+    triggerBattle({
+      kind: 'wild',
+      worldDinoId: worldDino.id,
+      theme: biomeDef.battleTheme,
+      enemyTeam: [wildInst]
+    });
+  }
 
   /* ========================================================================
      6. INSTÂNCIAS DE DINOSSAUROS, ESTADO GLOBAL E SAVE (dinodex_save_v1)
@@ -3111,25 +3000,20 @@
     return dino.variant ? `${sp.name} ✦` : sp.name;
   }
 
+  function generateWorldSeed() {
+    return (Math.floor(Math.random() * 2147483000) + 1000) >>> 0;
+  }
+
   function createFreshState() {
     return {
-      version: 3,
-      worldVersion: 3,
+      version: 4,
+      worldVersion: 4,
+      worldSeed: generateWorldSeed(),
       started: false,
-      mapId: 'camp',
-      player: { x: 15, y: 11, dir: 'down' },
+      player: { x: 0, y: 2, dir: 'down' },
       credits: 150,
       fragments: 0,
-      collectedFossils: [],
-      journalsRead: [],
-      sideQuests: {}, // { [questId]: 'active' | 'done' }
-      swampAlphaCalmed: false,
-      podRescued: false,
-      guardianCalmed: false,
-      storyAct: 1, // Capítulos 1..6 e 7 = Pós-Jogo
-      storyCompleted: false,
-      badgeIgnis: false,
-      defeatedTrainers: [],
+      minedAmber: [],
       steps: 0,
       party: [],
       storage: [],
@@ -3164,14 +3048,6 @@
     }
   }
 
-  function advanceStoryAct(targetChapter) {
-    if (targetChapter > state.storyAct) {
-      state.storyAct = targetChapter;
-      updateTopHud();
-      saveGame(true);
-    }
-  }
-
   function saveGame(silent = false) {
     if (!state.started) return;
     state.savedAt = new Date().toISOString();
@@ -3183,49 +3059,34 @@
     }
   }
 
-  // Retrocompatibilidade total com saves v1/v2 de mapas antigos (incluindo 'plateau' -> 'canyon')
+  // Retrocompatibilidade com saves anteriores (v1/v2/v3): preserva equipe, DinoDex, mochila e fragmentos
   function migrateLoadedState(parsed) {
     const base = createFreshState();
-    const mappedMapId = parsed.mapId === 'plateau' ? 'canyon' : (MAPS[parsed.mapId] ? parsed.mapId : 'camp');
-    const isLegacyWorld = !parsed.worldVersion || parsed.worldVersion < 3;
-    const mapDef = MAPS[mappedMapId];
+    const isSandboxSave = parsed.worldVersion >= 4 && typeof parsed.worldSeed === 'number';
+    const worldSeed = typeof parsed.worldSeed === 'number' ? (parsed.worldSeed >>> 0) : base.worldSeed;
 
-    let chapter = typeof parsed.storyAct === 'number' ? parsed.storyAct : 1;
-    if (isLegacyWorld) {
-      if (parsed.storyCompleted || parsed.badgeIgnis) chapter = 6; // permite jogar o novo Santuário da Cratera!
-      else if (parsed.storyAct === 3) chapter = 5;
-      else if (parsed.storyAct === 2) chapter = 2;
-    }
-
-    let playerPos = parsed.player;
-    const outOfBounds = !playerPos ||
-      playerPos.y < 0 || playerPos.y >= mapDef.grid.length ||
-      playerPos.x < 0 || playerPos.x >= mapDef.grid[0].length ||
-      SOLID_TILES.has(mapDef.grid[playerPos.y][playerPos.x]);
-
-    if (isLegacyWorld || outOfBounds) {
-      playerPos = { ...mapDef.spawn };
-    }
+    let playerPos = isSandboxSave && parsed.player && typeof parsed.player.x === 'number' && typeof parsed.player.y === 'number'
+      ? { x: Math.round(parsed.player.x), y: Math.round(parsed.player.y), dir: parsed.player.dir || 'down' }
+      : { x: 0, y: 2, dir: 'down' };
 
     const merged = {
       ...base,
-      ...parsed,
-      version: 3,
-      worldVersion: 3,
-      mapId: mappedMapId,
+      version: 4,
+      worldVersion: 4,
+      worldSeed,
+      started: true,
       player: playerPos,
-      bag: { ...base.bag, ...(parsed.bag || {}) },
-      dexVariants: parsed.dexVariants || {},
-      collectedFossils: Array.isArray(parsed.collectedFossils) ? parsed.collectedFossils : [],
-      journalsRead: Array.isArray(parsed.journalsRead) ? parsed.journalsRead : [],
-      sideQuests: parsed.sideQuests && typeof parsed.sideQuests === 'object' ? parsed.sideQuests : {},
-      swampAlphaCalmed: Boolean(parsed.swampAlphaCalmed),
-      podRescued: Boolean(parsed.podRescued),
-      guardianCalmed: Boolean(parsed.guardianCalmed),
+      credits: typeof parsed.credits === 'number' ? parsed.credits : base.credits,
       fragments: typeof parsed.fragments === 'number' ? parsed.fragments : 0,
-      storyAct: chapter,
-      storyCompleted: Boolean(parsed.guardianCalmed),
-      started: true
+      minedAmber: Array.isArray(parsed.minedAmber) ? parsed.minedAmber : [],
+      steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
+      party: Array.isArray(parsed.party) ? parsed.party : [],
+      storage: Array.isArray(parsed.storage) ? parsed.storage : [],
+      bag: { ...base.bag, ...(parsed.bag || {}) },
+      dexSeen: Array.isArray(parsed.dexSeen) ? parsed.dexSeen : [],
+      dexCaught: Array.isArray(parsed.dexCaught) ? parsed.dexCaught : [],
+      dexVariants: parsed.dexVariants || {},
+      savedAt: parsed.savedAt || null
     };
     for (const d of [...merged.party, ...merged.storage]) {
       if (typeof d.variant === 'undefined') d.variant = null;
@@ -3246,7 +3107,6 @@
 
   function validateSaveData(data) {
     if (!data || typeof data !== 'object') return false;
-    if (!MAPS[data.mapId] && data.mapId !== 'plateau') return false;
     if (!Array.isArray(data.party) || data.party.length === 0) return false;
     if (!data.player || typeof data.player.x !== 'number' || typeof data.player.y !== 'number') return false;
     for (const d of data.party) {
@@ -3296,30 +3156,43 @@
     toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
   }
 
-  function getChapterInfo() {
-    return CHAPTERS.find((c) => c.num === state.storyAct) || CHAPTERS[0];
+  function updateTopHud() {
+    const biomeDef = getBiomeDefAt(state.player.x, state.player.y);
+    const creditsEl = document.getElementById('hud-credits');
+    const biomeEl = document.getElementById('hud-biome');
+    const coordsEl = document.getElementById('hud-coords');
+    const fragEl = document.getElementById('hud-fragments');
+    const dexEl = document.getElementById('hud-dex-progress');
+
+    if (creditsEl) creditsEl.textContent = `${state.credits} CR`;
+    if (biomeEl) biomeEl.textContent = biomeDef.name;
+    if (coordsEl) coordsEl.textContent = `X: ${state.player.x}, Y: ${state.player.y}`;
+    if (fragEl) fragEl.textContent = `◆ ${state.fragments} Âmbar`;
+    if (dexEl) dexEl.textContent = `Dex ${state.dexCaught.length}/${SPECIES_LIST.length}`;
   }
 
-  function updateTopHud() {
-    document.getElementById('hud-area').textContent = MAPS[state.mapId]?.name || 'DinoDex';
-    document.getElementById('hud-credits').textContent = `${state.credits} CR`;
-    document.getElementById('hud-fragments').textContent = `◆ ${state.fragments} Frag.`;
-    document.getElementById('hud-badge').classList.toggle('hidden', !state.badgeIgnis);
-
-    const ch = state.started
-      ? getChapterInfo()
-      : { act: 'Cap. 1', goal: 'Escolha seu primeiro filhote com a Dra. Helena na Ilha Pangeia.' };
-    document.getElementById('objective-act').textContent = ch.act;
-    document.getElementById('objective-text').textContent = ch.goal;
-
-    const doneQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'done').length;
-    const activeQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'active').length;
-    const sidePill = document.getElementById('objective-side-pill');
-    if (sidePill) {
-      sidePill.textContent = activeQuests > 0
-        ? `${activeQuests} ativa · ${doneQuests}/${SIDE_QUESTS.length} Missões`
-        : `${doneQuests}/${SIDE_QUESTS.length} Missões`;
+  function returnToCamp() {
+    if (!state.started) return;
+    if (mode !== 'EXPLORE' && mode !== 'DIALOGUE') {
+      showToast('Termine a batalha antes de voltar ao Acampamento.');
+      return;
     }
+    if (mode === 'DIALOGUE') {
+      mode = 'EXPLORE';
+      renderDialogueBox();
+    }
+    moveState.moving = false;
+    moveState.heldDirs = [];
+    state.player.x = 0;
+    state.player.y = 2;
+    state.player.dir = 'down';
+    companion.reset('world', 0, 2);
+    camera.snap = true;
+    encounterCooldown = 1.2;
+    Sound.ui();
+    updateTopHud();
+    showToast('Retornou ao Acampamento Base (0, 0)');
+    saveGame(true);
   }
 
   function startDialogue(speaker, lines, onComplete = null) {
@@ -3366,312 +3239,77 @@
     showToast('Equipe curada e jogo salvo!');
   }
 
-  function getActiveMapFossils() {
-    return WORLD_FOSSILS.filter((f) => f.mapId === state.mapId && !state.collectedFossils.includes(f.id));
-  }
-
-  function getMapJournals() {
-    return WORLD_JOURNALS.filter((j) => j.mapId === state.mapId);
-  }
-
-  function getVisibleMapNpcs(map) {
-    return map.npcs.filter((n) => {
-      if (n.wildQuestTarget === 'q_swamp_alpha' && state.swampAlphaCalmed) return false;
-      if (n.action === 'rescue_pod' && state.podRescued) return false;
-      if (n.action === 'guardian_trex' && state.guardianCalmed) return false;
-      return true;
-    });
-  }
-
-  function collectFossil(fossil) {
-    state.collectedFossils.push(fossil.id);
+  function mineAmberAt(tx, ty) {
+    removeAmberNodeAt(tx, ty);
     state.fragments += 1;
     Sound.fossil();
     updateTopHud();
+    showToast(`Cristal minerado! ◆ +1 Fragmento de Âmbar (${state.fragments} no total)`);
     saveGame(true);
-    showToast(`◆ Fragmento de Âmbar encontrado! (${state.fragments}/${FOSSIL_COST})`);
   }
 
-  function readJournal(journal) {
-    const isNew = !state.journalsRead.includes(journal.id);
-    if (isNew) {
-      state.journalsRead.push(journal.id);
-      state.credits += 40;
-      Sound.fossil();
-      updateTopHud();
-      saveGame(true);
-    } else {
-      Sound.ui();
-    }
-    const extra = isNew
-      ? [`[Registrado no Caderno de Jornada! +40 CR · Diários lidos: ${state.journalsRead.length}/${WORLD_JOURNALS.length}]`]
-      : [];
-    startDialogue(journal.title, [...journal.pages, ...extra]);
-  }
-
-  // Lógica das 4 Missões Secundárias Opcionais
-  function handleSideQuestNpc(npc) {
-    const qid = npc.questId;
-    const status = state.sideQuests[qid] || 'available';
-
-    if (qid === 'q_gentle_giant') {
-      const hasGiant = [10, 11, 16, 17].some((id) => state.dexCaught.includes(id));
-      if (status === 'done') {
-        startDialogue(npc.name, ['Que alegria ver herbívoros majestosos catalogados na sua DinoDex! Cuide bem deles.']);
-      } else if (hasGiant) {
-        state.sideQuests[qid] = 'done';
-        state.bag.amberGold += 2;
-        state.credits += 150;
-        Sound.victory();
-        updateTopHud();
-        saveGame(true);
-        startDialogue(npc.name, [
-          'Incrível! Você registrou um grande herbívoro pré-histórico na sua DinoDex!',
-          'Missão "Gigante Gentil" concluída! Receba 2 Âmbares Dourados e 150 CR como agradecimento.'
-        ]);
-      } else {
-        state.sideQuests[qid] = 'active';
-        updateTopHud();
-        saveGame(true);
-        startDialogue(npc.name, [
-          'Sou fascinado pelos gigantes pacíficos da Ilha Pangeia! Quero estudar um Estegossauro ou um Braquiossauro.',
-          'Missão Secundária ativada: capture um Estegossauro ou Braquiossauro no Vale/Pântano e volte para me mostrar!'
-        ]);
-      }
+  function triggerCampAction(action) {
+    if (action === 'heal') {
+      healFullParty();
       return;
     }
-
-    if (qid === 'q_amber_samples') {
-      if (status === 'done') {
-        startDialogue(npc.name, ['As inclusões vegetais naqueles fragmentos revelaram pólens de milhões de anos! Muito obrigada!']);
-      } else if (status === 'active' && state.fragments >= 2) {
-        state.fragments -= 2;
-        state.sideQuests[qid] = 'done';
-        state.bag.amberGold += 3;
-        state.bag.superPotion += 2;
-        state.credits += 200;
-        Sound.victory();
-        updateTopHud();
-        saveGame(true);
-        startDialogue(npc.name, [
-          'Perfeito! Esses 2 Fragmentos de Âmbar contêm esporos de samambaias extintas!',
-          'Missão "Amostras Brilhantes" concluída! Receba 3 Âmbares Dourados, 2 Super Poções e 200 CR!'
-        ]);
-      } else {
-        state.sideQuests[qid] = 'active';
-        updateTopHud();
-        saveGame(true);
-        startDialogue(npc.name, [
-          'Estou pesquisando sementes fossilizadas em cristais de resina! Preciso de 2 Fragmentos de Âmbar.',
-          `Você tem ◆ ${state.fragments}/2 no momento. Quando tiver 2 fragmentos sobrando, traga para mim!`
-        ]);
-      }
+    if (action === 'lab') {
+      openLabModal();
       return;
     }
-
-    if (qid === 'q_swamp_alpha') {
-      if (status === 'done') {
-        startDialogue(npc.name, ['As águas do Pântano voltaram à calmaria! Os cardumes até retornaram às pontes.']);
-      } else if (state.swampAlphaCalmed) {
-        state.sideQuests[qid] = 'done';
-        state.fragments += 2;
-        state.credits += 220;
-        Sound.victory();
-        updateTopHud();
-        saveGame(true);
-        startDialogue(npc.name, [
-          'Você acalmou aquele Espinossauro furioso na margem nordeste! Você salvou nosso posto de pesca!',
-          'Missão "Predador das Águas" concluída! Receba ◆ 2 Fragmentos de Âmbar e 220 CR!'
-        ]);
-      } else {
-        state.sideQuests[qid] = 'active';
-        updateTopHud();
-        saveGame(true);
-        startDialogue(npc.name, [
-          'Socorro, explorador! Um Espinossauro agitado bloqueou o pesqueiro a nordeste daqui (perto dos juncos superiores)!',
-          'Missão Secundária ativada: enfrente o Espinossauro Agitado a nordeste e volte para receber sua recompensa!'
-        ]);
-      }
+    if (action === 'shop') {
+      openShopModal();
       return;
     }
-
-    if (qid === 'q_lost_diaries') {
-      if (status === 'done') {
-        startDialogue(npc.name, [`Graças a você recuperamos a memória das expedições antigas (${state.journalsRead.length}/${WORLD_JOURNALS.length} diários lidos)!`]);
-      } else if (state.journalsRead.length >= 4) {
-        state.sideQuests[qid] = 'done';
-        state.fragments += 3;
-        state.bag.amberGold += 2;
-        state.credits += 250;
-        Sound.victory();
-        updateTopHud();
-        saveGame(true);
-        startDialogue(npc.name, [
-          `Maravilha! Você já catalogou ${state.journalsRead.length} Diários de Expedição pela Ilha Pangeia!`,
-          'Missão "Memórias de Pangeia" concluída! Receba ◆ 3 Fragmentos de Âmbar, 2 Âmbares Dourados e 250 CR!'
-        ]);
-      } else {
-        state.sideQuests[qid] = 'active';
-        updateTopHud();
-        saveGame(true);
-        startDialogue(npc.name, [
-          'Antigos pesquisadores deixaram Diários de Expedição em pedestais pelos 7 biomas da ilha.',
-          `Missão Secundária ativada: encontre e leia pelo menos 4 Diários (você leu ${state.journalsRead.length}/4) e volte aqui!`
-        ]);
-      }
+    if (action === 'storage') {
+      openPartyModal('storage');
+      return;
+    }
+    if (action === 'campfire') {
+      healFullParty();
+      showToast('Descansou na fogueira do Acampamento Base!');
+      return;
+    }
+    if (action === 'sign') {
+      startDialogue('Placa do Acampamento (0, 0)', [
+        'Explore livremente em qualquer direção! Filhotes vivem perto do Acampamento, Jovens na distância média e Adultos/Alfas poderosos nas regiões distantes. Minere cristais de âmbar e reviva fósseis raros na Bancada!'
+      ]);
     }
   }
 
   function interactFacing() {
-    const map = MAPS[state.mapId];
+    if (mode !== 'EXPLORE' || moveState.moving) return;
     const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
     const [dx, dy] = offsets[state.player.dir] || [0, 1];
-    const tx = state.player.x + dx;
-    const ty = state.player.y + dy;
+    const fx = state.player.x + dx;
+    const fy = state.player.y + dy;
 
-    const fossil = getActiveMapFossils().find((f) => f.x === tx && f.y === ty);
-    if (fossil) {
-      collectFossil(fossil);
-      return;
-    }
-
-    const journal = getMapJournals().find((j) => j.x === tx && j.y === ty);
-    if (journal) {
-      readJournal(journal);
+    // 1. NPCs de serviço do Acampamento Base
+    const npc = CAMP_NPCS.find((n) => n.x === fx && n.y === fy);
+    if (npc) {
+      triggerCampAction(npc.action);
       return;
     }
 
-    if (map.grid[ty] && map.grid[ty][tx] === 18) {
-      openLabModal();
+    // 2. Estruturas interativas do Acampamento Base
+    const struct = CAMP_STRUCT_MAP.get(`${fx},${fy}`);
+    if (struct) {
+      triggerCampAction(struct.action);
       return;
     }
 
-    const npc = getVisibleMapNpcs(map).find((n) => n.x === tx && n.y === ty);
-    if (!npc) return;
-
-    const opposite = { up: 'down', down: 'up', left: 'right', right: 'left' };
-    if (npc.style) npc.dir = opposite[state.player.dir];
-
-    if (npc.questId) {
-      handleSideQuestNpc(npc);
+    // 3. Cristal de âmbar minerável à frente
+    const cell = getWorldTileData(fx, fy);
+    if (cell && cell.amberKey) {
+      mineAmberAt(fx, fy);
       return;
     }
 
-    if (npc.wildQuestTarget === 'q_swamp_alpha') {
-      if (!state.sideQuests.q_swamp_alpha) state.sideQuests.q_swamp_alpha = 'active';
-      startDialogue(npc.name, npc.lines, () => {
-        triggerBattle({
-          kind: 'wild',
-          onWinFlag: 'swampAlpha',
-          enemyTeam: [createDinoInstance(19, 10)]
-        });
-      });
-      return;
+    // 4. Dinossauro selvagem à frente (permite iniciar batalha com A/Enter)
+    const wild = getActiveWildDinos().find((d) => Math.hypot(d.x - (fx + 0.5), d.y - (fy + 0.5)) < d.footRadius + 0.65);
+    if (wild) {
+      startWildDinoEncounter(wild);
     }
-
-    if (npc.action === 'rescue_pod') {
-      const defeatedBoth = state.defeatedTrainers.includes('lira') && state.defeatedTrainers.includes('vex');
-      if (!defeatedBoth) {
-        startDialogue('Cápsula Trancada', [
-          'A cápsula de contenção está protegida pelos códigos dos Tenentes Lira e Vex! Derrote ambos logo abaixo primeiro.'
-        ]);
-        return;
-      }
-      state.podRescued = true;
-      state.fragments += 1;
-      const rescued = createDinoInstance(30, 10);
-      markCaught(30);
-      const dest = state.party.length < 6
-        ? (state.party.push(rescued), 'se juntou à sua equipe ativa!')
-        : (state.storage.push(rescued), 'foi enviado em segurança ao Cercado do Acampamento!');
-      advanceStoryAct(5);
-      Sound.evolve();
-      updateTopHud();
-      saveGame(true);
-      startDialogue('Resgate Concluído!', [
-        `Você abriu a cápsula e libertou o raro Quetzalcoatlus Filhote (Nv.10)! Ele ${dest}`,
-        'Você também recuperou ◆ 1 Fragmento de Âmbar! O caminho norte para o Desfiladeiro Vulcânico (Capítulo 5) está liberado!'
-      ]);
-      return;
-    }
-
-    if (npc.action === 'guardian_trex') {
-      startDialogue('T-Rex Alfa Guardião', [
-        'ROOOAAAR!! O colossal T-Rex Alfa Guardião do Santuário ergue a cabeça, ainda agitado pelos tremores recentes da cratera!',
-        'Vença-o em um combate honrado para acalmar seu espírito ancestral e restaurar a paz na Ilha Pangeia!'
-      ], () => {
-        triggerBattle({
-          kind: 'trainer',
-          trainerId: 'guardian_trex',
-          trainerName: 'Guardião Ancestral do Santuário',
-          isFinalGuardian: true,
-          rewardCredits: 600,
-          rewardFragments: 2,
-          enemyTeam: [createDinoInstance(23, 20)]
-        });
-      });
-      return;
-    }
-
-    if (npc.action === 'heal') {
-      startDialogue(npc.name, npc.lines, () => healFullParty());
-      return;
-    }
-    if (npc.action === 'storage') {
-      startDialogue(npc.name, npc.lines, () => openPartyModal('storage'));
-      return;
-    }
-    if (npc.action === 'shop') {
-      if (state.bag.amber === 0 && state.bag.amberGold === 0 && state.credits < ITEMS.amber.price) {
-        state.bag.amber += 3;
-        saveGame(true);
-        startDialogue(npc.name, [
-          'Você ficou sem Âmbar e sem créditos! Pegue 3 Âmbares de emergência por conta do Acampamento.',
-          'Volte sempre que quiser comprar suprimentos!'
-        ], () => openShopModal());
-      } else {
-        startDialogue(npc.name, npc.lines, () => openShopModal());
-      }
-      return;
-    }
-    if (npc.action === 'helena') {
-      const speciesCaught = new Set(state.dexCaught.map((id) => SPECIES_MAP[id].speciesKey)).size;
-      const ch = getChapterInfo();
-      const lines = [
-        `Progresso na Ilha Pangeia: ${ch.title}. DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length} estágios (${speciesCaught}/${TOTAL_SPECIES_COUNT} espécies).`,
-        state.fragments >= FOSSIL_COST
-          ? `Você trouxe ◆ ${state.fragments} Fragmentos de Âmbar! Vamos abrir o Laboratório para reviver um fóssil raro!`
-          : `Você possui ◆ ${state.fragments}/${FOSSIL_COST} Fragmentos de Âmbar. Colete cristais pelos 7 mapas ou conclua missões secundárias para reviver fósseis!`
-      ];
-      startDialogue(npc.name, lines, () => openLabModal());
-      return;
-    }
-    if (npc.trainerId) {
-      if (npc.requiresTrainer && !state.defeatedTrainers.includes(npc.requiresTrainer)) {
-        startDialogue(npc.name, [npc.requiresMsg]);
-        return;
-      }
-      const alreadyWon = state.defeatedTrainers.includes(npc.trainerId);
-      const intro = alreadyWon ? npc.afterLines : npc.lines;
-      startDialogue(npc.name, intro, () => {
-        if (!alreadyWon || (npc.isBoss && state.storyCompleted)) {
-          triggerBattle({
-            kind: 'trainer',
-            trainerId: npc.trainerId,
-            trainerName: npc.trainerName,
-            isBoss: Boolean(npc.isBoss),
-            grantBadgeIgnis: Boolean(npc.grantBadgeIgnis),
-            rewardCredits: npc.rewardCredits,
-            rewardFragments: npc.rewardFragments || 0,
-            advanceChapterTo: npc.advanceChapterTo || null,
-            enemyTeam: npc.team.map((t) => createDinoInstance(t.speciesId, t.level))
-          });
-        }
-      });
-      return;
-    }
-
-    startDialogue(npc.name, npc.lines);
   }
 
   function tryStartMove(dir) {
@@ -3681,22 +3319,15 @@
     const [dx, dy] = offsets[dir];
     const nx = state.player.x + dx;
     const ny = state.player.y + dy;
-    const map = MAPS[state.mapId];
 
-    if (ny < 0 || ny >= map.grid.length || nx < 0 || nx >= map.grid[0].length) return;
-    const tile = map.grid[ny][nx];
-    if (SOLID_TILES.has(tile)) return;
-    if (getVisibleMapNpcs(map).some((n) => n.x === nx && n.y === ny)) return;
-    if (getMapJournals().some((j) => j.x === nx && j.y === ny)) return;
-
-    // Verifica bloqueio narrativo antes de pisar no portal
-    const blockedWarp = map.warps.find((w) => w.x === nx && w.y === ny && w.reqChapter && state.storyAct < w.reqChapter);
-    if (blockedWarp) {
-      moveState.heldDirs = [];
-      Sound.back();
-      startDialogue(blockedWarp.blockSpeaker || 'Passagem Bloqueada', [blockedWarp.blockText]);
+    if (CAMP_NPCS.some((n) => n.x === nx && n.y === ny)) return;
+    const nextCell = getWorldTileData(nx, ny);
+    if (nextCell && nextCell.amberKey) {
+      // Encostar no cristal de âmbar minera automaticamente com praticidade
+      mineAmberAt(nx, ny);
       return;
     }
+    if (isTileSolidWorld(nx, ny)) return;
 
     moveState.moving = true;
     moveState.fromX = state.player.x;
@@ -3708,6 +3339,8 @@
     companion.begin(moveState.fromX, moveState.fromY);
   }
 
+  let lastBiomeId = 'camp';
+
   function finishStep() {
     state.player.x = moveState.toX;
     state.player.y = moveState.toY;
@@ -3715,51 +3348,20 @@
     state.steps += 1;
     companion.end();
 
-    const fossil = getActiveMapFossils().find((f) => f.x === state.player.x && f.y === state.player.y);
-    if (fossil) collectFossil(fossil);
-
-    const map = MAPS[state.mapId];
-    const warp = map.warps.find((w) => w.x === state.player.x && w.y === state.player.y);
-    if (warp) {
-      state.mapId = warp.targetMap;
-      state.player.x = warp.tx;
-      state.player.y = warp.ty;
-      moveState.heldDirs = [];
-      companion.reset(state.mapId, state.player.x, state.player.y);
-      camera.snap = true;
-      updateTopHud();
-      Sound.ui();
-      showToast(`Área: ${MAPS[state.mapId].name}`);
-      saveGame(true);
-      return;
-    }
-
-    const tile = map.grid[state.player.y][state.player.x];
-    if (ENCOUNTER_TILES.has(tile) && map.encounters.length > 0) {
-      Sound.stepGrass();
-      if (Math.random() < 0.22) {
-        const bonusChromatic = state.mapId === 'sanctuary' ? CHROMATIC_RATE * 2 : CHROMATIC_RATE;
-        const wild = rollWildEncounter(map.encounters, bonusChromatic);
-        moveState.heldDirs = [];
-        triggerBattle({ kind: 'wild', enemyTeam: [wild] });
+    const cell = getWorldTileData(state.player.x, state.player.y);
+    if (cell) {
+      if (cell.shallow || cell.ground === 1 || cell.ground === 12 || cell.ground === 15 || cell.ground === 21 || cell.ground === 25) {
+        Sound.stepGrass();
+      }
+      if (cell.biome !== lastBiomeId) {
+        lastBiomeId = cell.biome;
+        const bDef = BIOME_DEFS[cell.biome];
+        if (bDef) showToast(`Bioma: ${bDef.name}`);
       }
     }
-  }
 
-  function rollWildEncounter(table, chromaticChance = CHROMATIC_RATE) {
-    const total = table.reduce((acc, e) => acc + e.weight, 0);
-    let r = Math.random() * total;
-    let pick = table[0];
-    for (const entry of table) {
-      r -= entry.weight;
-      if (r <= 0) { pick = entry; break; }
-    }
-    const level = pick.minLv + Math.floor(Math.random() * (pick.maxLv - pick.minLv + 1));
-    let variant = null;
-    if (Math.random() < chromaticChance) {
-      variant = Math.random() < 0.5 ? 'albino' : 'melanico';
-    }
-    return createDinoInstance(pick.speciesId, level, variant);
+    updateTopHud();
+    if (state.steps % 30 === 0) saveGame(true);
   }
 
   function triggerBattle(config) {
@@ -3781,18 +3383,12 @@
     const enemy = config.enemyTeam[0];
     markSeen(enemy.speciesId);
 
+    const biomeDef = getBiomeDefAt(state.player.x, state.player.y);
+
     battle = {
-      kind: config.kind,
-      trainerId: config.trainerId || null,
-      trainerName: config.trainerName || '',
-      isBoss: Boolean(config.isBoss),
-      grantBadgeIgnis: Boolean(config.grantBadgeIgnis),
-      isFinalGuardian: Boolean(config.isFinalGuardian),
-      onWinFlag: config.onWinFlag || null,
-      rewardCredits: config.rewardCredits || 0,
-      rewardFragments: config.rewardFragments || 0,
-      advanceChapterTo: config.advanceChapterTo || null,
-      theme: MAPS[state.mapId].theme,
+      kind: config.kind || 'wild',
+      worldDinoId: config.worldDinoId || null,
+      theme: config.theme || biomeDef.battleTheme,
       playerIndex: activeIdx,
       enemyTeam: config.enemyTeam,
       enemyIndex: 0,
@@ -3825,17 +3421,9 @@
     if (enemy.variant) Sound.chromatic();
 
     const enemySp = SPECIES_MAP[enemy.speciesId];
-    let intro;
-    if (battle.isFinalGuardian) {
-      intro = `O lendário ${enemySp.name} Guardião (Nv.${enemy.level}) rugiu no altar do Santuário!`;
-    } else if (battle.kind === 'trainer') {
-      intro = `${battle.trainerName} enviou ${enemySp.name} (Nv.${enemy.level})!`;
-    } else if (enemy.variant) {
-      const vLabel = VARIANT_META[enemy.variant].label;
-      intro = `✦ RARO! Um ${enemySp.name} ${vLabel} (Nv.${enemy.level}) brilhou no mato!`;
-    } else {
-      intro = `Um ${enemySp.name} selvagem (Nv.${enemy.level}) saltou do mato!`;
-    }
+    const intro = enemy.variant
+      ? `✦ RARO! Um ${enemySp.name} ${VARIANT_META[enemy.variant].label} (Nv.${enemy.level}) surgiu na sua frente!`
+      : `Um ${enemySp.name} selvagem (Nv.${enemy.level}) surgiu na sua frente!`;
 
     enqueueBattleSteps([
       { text: intro },
@@ -4055,47 +3643,16 @@
 
   function concludeBattleVictory() {
     Sound.victory();
-    const msgs = [];
-    let showStoryFinale = false;
+    if (battle.worldDinoId) removeWildDinoById(battle.worldDinoId);
+    const enemy = getActiveEnemyDino();
+    const bonusCr = enemy ? Math.max(15, Math.round(enemy.level * 4)) : 20;
+    state.credits += bonusCr;
+    updateTopHud();
 
-    if (battle.onWinFlag === 'swampAlpha' && !state.swampAlphaCalmed) {
-      state.swampAlphaCalmed = true;
-      msgs.push('O Espinossauro Agitado se acalmou e mergulhou nas águas profundas! Volte ao Pescador Bento.');
-    }
-
-    if (battle.kind === 'trainer') {
-      const firstTime = !state.defeatedTrainers.includes(battle.trainerId);
-      if (firstTime) state.defeatedTrainers.push(battle.trainerId);
-      if (battle.advanceChapterTo) advanceStoryAct(battle.advanceChapterTo);
-      state.credits += battle.rewardCredits;
-      msgs.push(`Você venceu ${battle.trainerName} e ganhou ${battle.rewardCredits} CR!`);
-      if (firstTime && battle.rewardFragments > 0) {
-        state.fragments += battle.rewardFragments;
-        msgs.push(`Você recebeu ◆ ${battle.rewardFragments} Fragmento(s) de Âmbar!`);
-      }
-      if (battle.grantBadgeIgnis && !state.badgeIgnis) {
-        state.badgeIgnis = true;
-        state.bag.amberGold += 2;
-        msgs.push('Você conquistou a Insígnia Ignis (+2 Âmbares Dourados)! O portão norte para o Santuário da Cratera foi aberto!');
-      }
-      if (battle.isFinalGuardian && !state.guardianCalmed) {
-        state.guardianCalmed = true;
-        state.storyCompleted = true;
-        state.storyAct = 7;
-        state.bag.amberGold += 3;
-        showStoryFinale = true;
-        msgs.push('O T-Rex Alfa Guardião inclinou a cabeça em respeito! A paz retornou à Ilha Pangeia (+3 Âmbares Dourados)!');
-      }
-      updateTopHud();
-    }
-
-    msgs.push({
-      action: () => {
-        endBattle(true);
-        if (showStoryFinale) openVictoryOverlay();
-      }
-    });
-    battle.queue = msgs.map((m) => (typeof m === 'string' ? { text: m } : m));
+    battle.queue = [
+      { text: `Vitória! Você recebeu +${bonusCr} CR pela pesquisa de campo.` },
+      { action: () => endBattle(true) }
+    ];
     runNextBattleStep();
   }
 
@@ -4111,14 +3668,13 @@
     } else {
       battle.queue = [
         { text: `${formatDinoDisplayName(fallen)} desmaiou! Toda a sua equipe foi derrotada.` },
-        { text: 'A equipe da Dra. Helena levou você de volta ao Centro de Cura no Acampamento Base.' },
+        { text: 'Você retornou em segurança ao Centro de Cura do Acampamento Base (0, 0).' },
         {
           action: () => {
-            state.mapId = 'camp';
-            state.player.x = 7;
-            state.player.y = 6;
-            state.player.dir = 'up';
-            companion.reset('camp', 7, 6);
+            state.player.x = 0;
+            state.player.y = 2;
+            state.player.dir = 'down';
+            companion.reset('world', 0, 2);
             camera.snap = true;
             healFullParty();
             updateTopHud();
@@ -4179,6 +3735,7 @@
         battle.captureAnim = null;
         if (success) {
           Sound.capture();
+          if (battle.worldDinoId) removeWildDinoById(battle.worldDinoId);
           markCaught(enemy.speciesId, enemy.variant);
           let destMsg;
           if (state.party.length < 6) {
@@ -4188,15 +3745,9 @@
             state.storage.push(enemy);
             destMsg = `Equipe cheia! ${formatDinoDisplayName(enemy)} foi enviado ao Cercado do Acampamento.`;
           }
-          const extraSteps = [];
-          if (battle.onWinFlag === 'swampAlpha' && !state.swampAlphaCalmed) {
-            state.swampAlphaCalmed = true;
-            extraSteps.push({ text: 'As águas do Pântano voltaram à calmaria! Fale com o Pescador Bento para receber sua recompensa.' });
-          }
           battle.queue = [
             { text: `Captura bem-sucedida! ${formatDinoDisplayName(enemy)} foi registrado na DinoDex.` },
             { text: destMsg },
-            ...extraSteps,
             { action: () => endBattle(true) }
           ];
           runNextBattleStep();
@@ -4259,15 +3810,8 @@
   }
 
   function tryRunFromBattle() {
-    if (battle.kind === 'trainer') {
-      battle.queue = [
-        { text: 'Não é possível fugir de um duelo oficial de expedição!' },
-        { action: () => openBattleMenu('root') }
-      ];
-      runNextBattleStep();
-      return;
-    }
     Sound.back();
+    encounterCooldown = 2.4;
     battle.queue = [
       { text: 'Você escapou em segurança para a trilha!' },
       { action: () => endBattle(true) }
@@ -4278,6 +3822,7 @@
   function endBattle(shouldSave) {
     battle = null;
     mode = 'EXPLORE';
+    encounterCooldown = Math.max(encounterCooldown, 1.4);
     document.getElementById('battle-ui').classList.add('hidden');
     if (shouldSave) saveGame(false);
     updateTopHud();
@@ -4850,38 +4395,8 @@
 
   function syncCompanion() {
     const far = Math.abs(companion.x - state.player.x) + Math.abs(companion.y - state.player.y) > 2;
-    if (companion.mapId !== state.mapId || (far && !moveState.moving)) {
-      companion.reset(state.mapId, state.player.x, state.player.y);
-    }
-  }
-
-  function drawFossilGlow(tx, ty) {
-    const x = tx * TILE_SIZE;
-    const y = ty * TILE_SIZE;
-    const bob = Math.round(Math.sin(animTick * 4 + tx) * 2);
-    pixelEllipse(ctx, x + 16, y + 28, 12, 4, 'rgba(246, 206, 98, 0.30)');
-    ctx.drawImage(getFossilSprite(), x, y - 6 + bob);
-    const tw = Math.floor(animTick * 3 + tx) % 3;
-    ctx.fillStyle = '#FFF6C2';
-    const sx = [x + 6, x + 24, x + 14][tw];
-    const sy = [y + 4, y + 10, y + 1][tw];
-    ctx.fillRect(sx, sy, 2, 2);
-    ctx.fillRect(sx - 1, sy, 4, 1);
-    ctx.fillRect(sx, sy - 1, 1, 4);
-  }
-
-  function drawJournalPedestal(journal) {
-    const x = journal.x * TILE_SIZE;
-    const y = journal.y * TILE_SIZE;
-    const alreadyRead = state.journalsRead.includes(journal.id);
-    pixelEllipse(ctx, x + 16, y + 29, 12, 4, alreadyRead ? 'rgba(90, 190, 120, 0.25)' : 'rgba(246, 206, 98, 0.34)');
-    ctx.drawImage(getJournalSprite(), x, y - 2);
-    if (!alreadyRead) {
-      const bob = Math.round(Math.sin(animTick * 5 + journal.x) * 2);
-      ctx.fillStyle = '#FFF4B8';
-      ctx.fillRect(x + 14, y - 6 + bob, 4, 4);
-      ctx.fillStyle = '#E6A832';
-      ctx.fillRect(x + 15, y - 5 + bob, 2, 2);
+    if (companion.mapId !== 'world' || (far && !moveState.moving)) {
+      companion.reset('world', state.player.x, state.player.y);
     }
   }
 
@@ -4889,7 +4404,7 @@
     animTick += dt;
     ctx.imageSmoothingEnabled = false;
 
-    if (mode === 'EXPLORE' || mode === 'DIALOGUE' || mode === 'TITLE' || mode === 'STARTER' || mode === 'VICTORY') {
+    if (mode === 'EXPLORE' || mode === 'DIALOGUE' || mode === 'TITLE' || mode === 'STARTER') {
       renderOverworld(dt);
     } else if (mode === 'TRANSITION') {
       renderOverworld(dt);
@@ -4899,8 +4414,55 @@
     }
   }
 
+  // Desenha um dinossauro no overworld com escala realista em relação ao humano (1.0x = 48px) e brilho ✦ se cromático
+  function drawWorldDino(speciesId, variant, footPxX, footPxY, faceRight, scale, phase, walking) {
+    const sprite = getDinoMapSprite(speciesId, variant);
+    const sp = SPECIES_MAP[speciesId];
+    const flyer = FLYING.has(sp.speciesKey);
+    const drawSize = Math.round(48 * scale);
+    const bob = flyer
+      ? Math.round(Math.sin(animTick * 4.5 + phase) * 3) - Math.round(8 * scale)
+      : (walking ? Math.round(Math.abs(Math.sin(animTick * 9 + phase)) * -3) : Math.round(Math.sin(animTick * 2.6 + phase) * 0.9));
+
+    const dx = Math.round(footPxX - drawSize / 2);
+    const dy = Math.round(footPxY - drawSize * 0.89 + bob);
+
+    if (faceRight) {
+      ctx.save();
+      ctx.translate(dx + drawSize, dy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height, 0, 0, drawSize, drawSize);
+      ctx.restore();
+    } else {
+      ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height, dx, dy, drawSize, drawSize);
+    }
+
+    // Brilho ✦ visível ao redor de variantes Albinas e Melânicas no mapa
+    if (variant) {
+      const tw = animTick * 3.8 + phase;
+      const radX = drawSize * 0.34;
+      const radY = drawSize * 0.28;
+      const cx = footPxX;
+      const cy = footPxY - drawSize * 0.45 + bob;
+      for (let i = 0; i < 3; i++) {
+        const a = tw + i * 2.094;
+        const sx = Math.round(cx + Math.cos(a) * radX);
+        const sy = Math.round(cy + Math.sin(a) * radY);
+        ctx.fillStyle = variant === 'albino' ? '#FFF8D6' : '#FFD452';
+        ctx.fillRect(sx - 3, sy, 7, 1);
+        ctx.fillRect(sx, sy - 3, 1, 7);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(sx, sy, 1, 1);
+      }
+      ctx.fillStyle = '#141a1c';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText('✦', Math.round(cx - 4), Math.round(dy + 6));
+      ctx.fillStyle = variant === 'albino' ? '#FFF5C0' : '#FFE066';
+      ctx.fillText('✦', Math.round(cx - 5), Math.round(dy + 5));
+    }
+  }
+
   function renderOverworld(dt = 0) {
-    const map = MAPS[state.mapId] || MAPS.camp;
     const frame = Math.floor(animTick * 2.5) % 2;
 
     const px = moveState.moving
@@ -4910,13 +4472,9 @@
       ? moveState.fromY + (moveState.toY - moveState.fromY) * moveState.progress
       : state.player.y;
 
-    // Câmera suave centrada no jogador e limitada às bordas do mapa
-    const mapPxW = map.grid[0].length * TILE_SIZE;
-    const mapPxH = map.grid.length * TILE_SIZE;
-    const maxCamX = Math.max(0, mapPxW - viewW);
-    const maxCamY = Math.max(0, mapPxH - viewH);
-    const targetX = Math.max(0, Math.min(maxCamX, px * TILE_SIZE + 16 - viewW / 2));
-    const targetY = Math.max(0, Math.min(maxCamY, py * TILE_SIZE + 16 - viewH / 2));
+    // Câmera suave centrada no jogador sem limites (mundo aberto infinito)
+    const targetX = px * TILE_SIZE + 16 - viewW / 2;
+    const targetY = py * TILE_SIZE + 16 - viewH / 2;
 
     if (camera.snap || dt <= 0) {
       camera.x = targetX;
@@ -4930,92 +4488,97 @@
 
     const camX = Math.round(camera.x);
     const camY = Math.round(camera.y);
-    const layer = getMapLayers(map.id)[frame];
-    const sw = Math.min(viewW, layer.width - camX);
-    const sh = Math.min(viewH, layer.height - camY);
+    const camCenterTx = Math.floor((camX + viewW / 2) / TILE_SIZE);
+    const camCenterTy = Math.floor((camY + viewH / 2) / TILE_SIZE);
+    const { cx: camCx, cy: camCy } = worldToChunk(camCenterTx, camCenterTy);
+
+    // Garante exatamente os 3x3 chunks ativos ao redor da câmera
+    const activeChunks = ensureActiveChunks(camCx, camCy);
+
+    // Atualiza IA dos dinossauros vivos nos chunks ativos
+    updateWildDinos(dt, px, py);
 
     ctx.fillStyle = '#131B16';
     ctx.fillRect(0, 0, viewW, viewH);
-    ctx.drawImage(layer, camX, camY, sw, sh, 0, 0, sw, sh);
 
     ctx.save();
     ctx.translate(-camX, -camY);
 
-    for (const fossil of getActiveMapFossils()) drawFossilGlow(fossil.x, fossil.y);
-    drawWaterWaves(map, camX, camY);
+    // 1. Terreno pré-renderizado dos 3x3 chunks ativos
+    const chunkPx = CHUNK_SIZE * TILE_SIZE;
+    for (const ch of activeChunks) {
+      const wx = ch.cx * chunkPx;
+      const wy = ch.cy * chunkPx;
+      if (wx + chunkPx < camX || wx > camX + viewW || wy + chunkPx < camY || wy > camY + viewH) continue;
+      ctx.drawImage(ch.canvases[frame], wx, wy);
+    }
 
     const actors = [];
 
-    // Árvores, cristais e pilares entram no Y-sorting: jogador e dinossauro passam por trás das copas
-    for (const p of getMapProps(map).props) {
-      const sx = p.x * TILE_SIZE;
-      const sy = p.y * TILE_SIZE;
-      if (sx < camX - 40 || sx > camX + viewW + 8 || sy < camY - 8 || sy > camY + viewH + 60) continue;
-      actors.push({
-        y: sy,
-        draw: () => {
-          if (p.t === 3) {
-            const spr = getTreeSprite(p.v, map.theme);
-            const sway = Math.round(Math.sin(animTick * 1.4 + p.x * 0.9 + p.y * 0.5));
-            ctx.drawImage(spr, 0, 0, 32, 30, sx + sway, sy - 10, 32, 30);
-            ctx.drawImage(spr, 0, 30, 32, 14, sx, sy + 20, 32, 14);
-          } else {
-            ctx.drawImage(getObjectTile(p.t, frame), sx, sy);
-          }
-        }
-      });
-    }
-
-    for (const j of getMapJournals()) {
-      actors.push({
-        y: j.y * TILE_SIZE,
-        draw: () => drawJournalPedestal(j)
-      });
-    }
-
-    const visibleNpcs = getVisibleMapNpcs(map);
-    for (const n of visibleNpcs) {
-      if (n.style) {
+    // 2. Props naturais e estruturas (árvores, pinheiros, palmeiras, samambaias, troncos, pedras, cristais de âmbar)
+    for (const ch of activeChunks) {
+      for (const p of ch.props) {
+        const sx = p.tx * TILE_SIZE;
+        const sy = p.ty * TILE_SIZE;
+        if (sx < camX - 48 || sx > camX + viewW + 48 || sy < camY - 64 || sy > camY + viewH + 64) continue;
         actors.push({
-          y: n.y * TILE_SIZE,
-          shadow: [n.x * TILE_SIZE + 16, n.y * TILE_SIZE + 31, 13, 4],
-          draw: () => ctx.drawImage(getCharacterSprite(n.style, n.dir || 'down', 0), n.x * TILE_SIZE - 8, n.y * TILE_SIZE - 13),
-          boss: n.isBoss,
-          bx: n.x * TILE_SIZE,
-          by: n.y * TILE_SIZE
-        });
-      } else if (n.dinoSpeciesId) {
-        actors.push({
-          y: n.y * TILE_SIZE,
-          boss: n.isBoss,
-          bx: n.x * TILE_SIZE,
-          by: n.y * TILE_SIZE - (n.action === 'guardian_trex' ? 14 : 0),
+          y: sy + 30,
           draw: () => {
-            const wx = n.x * TILE_SIZE;
-            const wy = n.y * TILE_SIZE;
-            const bob = Math.round(Math.sin(animTick * 4 + n.x) * 2);
-            if (n.action === 'rescue_pod') {
-              pixelEllipse(ctx, wx + 16, wy + 28, 16, 6, 'rgba(72, 210, 235, 0.30)');
-              ctx.fillStyle = '#39464E';
-              ctx.fillRect(wx + 2, wy + 24, 28, 6);
-              ctx.drawImage(getDinoMapSprite(n.dinoSpeciesId), wx - 8, wy - 16 + bob);
-              ctx.fillStyle = 'rgba(110, 230, 255, 0.22)';
-              ctx.fillRect(wx + 2, wy - 10, 28, 34);
-              ctx.strokeStyle = '#7AF0FF';
-              ctx.lineWidth = 2;
-              ctx.strokeRect(wx + 2, wy - 10, 28, 34);
-            } else if (n.action === 'guardian_trex') {
-              pixelEllipse(ctx, wx + 16, wy + 26, 26, 9, 'rgba(246, 206, 98, 0.34)');
-              ctx.drawImage(getDinoSprite(n.dinoSpeciesId, 'front'), wx - 16, wy - 32 + bob);
+            if (p.kind === 'struct') {
+              ctx.drawImage(getObjectTile(p.tile, frame), sx, sy - 2);
+            } else if (p.kind === 'amber_node') {
+              const glow = 0.22 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.1;
+              pixelEllipse(ctx, sx + 16, sy + 27, 15, 5, `rgba(246, 206, 98, ${glow.toFixed(2)})`);
+              ctx.drawImage(getObjectTile(22, frame), sx, sy - 2);
+            } else if (p.kind === 'tree_leaf' || p.kind === 'tree_pine' || p.kind === 'tree_palm' || p.kind === 'tree_fern') {
+              const spr = getNaturePropSprite(p.kind, p.v, p.theme);
+              const sway = Math.round(Math.sin(animTick * 1.4 + p.tx * 0.9 + p.ty * 0.5));
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + 2;
+              const split = Math.round(spr.height * 0.68);
+              ctx.drawImage(spr, 0, 0, spr.width, split, sx + ox + sway, sy + oy, spr.width, split);
+              ctx.drawImage(spr, 0, split, spr.width, spr.height - split, sx + ox, sy + oy + split, spr.width, spr.height - split);
             } else {
-              pixelEllipse(ctx, wx + 16, wy + 27, 17, 6, 'rgba(220, 80, 50, 0.32)');
-              ctx.drawImage(getDinoMapSprite(n.dinoSpeciesId), wx - 8, wy - 14 + bob);
+              const spr = getNaturePropSprite(p.kind, p.v, p.theme);
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + 2;
+              ctx.drawImage(spr, sx + ox, sy + oy);
             }
           }
         });
       }
     }
 
+    // 3. NPCs de serviço do Acampamento Base
+    for (const n of CAMP_NPCS) {
+      const nx = n.x * TILE_SIZE;
+      const ny = n.y * TILE_SIZE;
+      if (nx < camX - 48 || nx > camX + viewW + 48 || ny < camY - 48 || ny > camY + viewH + 48) continue;
+      actors.push({
+        y: ny + 30,
+        shadow: [nx + 16, ny + 31, 13, 4],
+        draw: () => ctx.drawImage(getCharacterSprite(n.style, n.dir || 'down', 0), nx - 8, ny - 13)
+      });
+    }
+
+    // 4. Dinossauros vivos andando, pastando e patrulhando os chunks ativos (com escala realista)
+    for (const ch of activeChunks) {
+      for (const d of ch.dinos) {
+        const fx = d.x * TILE_SIZE;
+        const fy = d.y * TILE_SIZE + 12;
+        if (fx < camX - 140 || fx > camX + viewW + 140 || fy < camY - 140 || fy > camY + viewH + 140) continue;
+        const isFlyer = FLYING.has(SPECIES_MAP[d.speciesId].speciesKey);
+        const shRx = Math.round((isFlyer ? 10 : 15) * d.scale);
+        const shRy = Math.max(3, Math.round((isFlyer ? 3 : 5) * d.scale));
+        actors.push({
+          y: fy,
+          shadow: [fx, fy, shRx, shRy],
+          draw: () => drawWorldDino(d.speciesId, d.variant, fx, fy, d.faceRight, d.scale, d.phase, d.aiState === 'walk')
+        });
+      }
+    }
+
+    // 5. Dinossauro acompanhante do jogador (escala realista proporcional)
     if (state.started && state.party.length > 0) {
       syncCompanion();
       const lead = state.party[0];
@@ -5025,64 +4588,44 @@
         cx = companion.fromX + (companion.toX - companion.fromX) * moveState.progress;
         cy = companion.fromY + (companion.toY - companion.fromY) * moveState.progress;
       }
-      const sprite = getDinoMapSprite(lead.speciesId, lead.variant);
-      const flyer = FLYING.has(SPECIES_MAP[lead.speciesId].speciesKey);
-      const hover = flyer ? Math.round(Math.sin(animTick * 5) * 2) - 6 : Math.round(Math.sin(animTick * 4) * 0.8);
+      const compScale = getDinoVisualScale(lead.speciesId);
+      const isFlyer = FLYING.has(SPECIES_MAP[lead.speciesId].speciesKey);
+      const footX = cx * TILE_SIZE + 16;
+      const footY = cy * TILE_SIZE + 30;
       actors.push({
-        y: cy * TILE_SIZE - 1,
-        shadow: [cx * TILE_SIZE + 16, cy * TILE_SIZE + 32, flyer ? 9 : 15, flyer ? 3 : 5],
-        draw: () => {
-          const dx = Math.round(cx * TILE_SIZE) - 8;
-          const dy = Math.round(cy * TILE_SIZE) - 11 + hover;
-          if (companion.faceRight) {
-            ctx.save();
-            ctx.translate(dx + 48, dy);
-            ctx.scale(-1, 1);
-            ctx.drawImage(sprite, 0, 0);
-            ctx.restore();
-          } else {
-            ctx.drawImage(sprite, dx, dy);
-          }
-        }
+        y: footY - 1,
+        shadow: [footX, footY, Math.round((isFlyer ? 9 : 14) * compScale), Math.max(3, Math.round((isFlyer ? 3 : 4.5) * compScale))],
+        draw: () => drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving)
       });
     }
 
+    // 6. Personagem Jogador (referência 1.0x = 48px)
     const walkFrame = moveState.moving ? 1 + (moveState.stepCount & 1) : 0;
     actors.push({
-      y: py * TILE_SIZE,
+      y: py * TILE_SIZE + 30,
       shadow: [Math.round(px * TILE_SIZE) + 16, Math.round(py * TILE_SIZE) + 31, 13, 4],
       draw: () => ctx.drawImage(getCharacterSprite('player', state.player.dir, walkFrame), Math.round(px * TILE_SIZE) - 8, Math.round(py * TILE_SIZE) - 13)
     });
 
+    // Y-sorting para profundidade 2.5D (dinossauros gigantes se destacam acima das copas)
     actors.sort((a, b) => a.y - b.y);
-    // sombras suaves no chão (antes dos sprites, para nunca cobrir copas ou personagens)
     for (const a of actors) {
       if (!a.shadow) continue;
       const [sx, sy, rx, ry] = a.shadow;
-      pixelEllipse(ctx, sx, sy, rx, ry, 'rgba(0, 0, 0, 0.10)');
-      pixelEllipse(ctx, sx, sy, Math.round(rx * 0.68), Math.max(1, Math.round(ry * 0.68)), 'rgba(0, 0, 0, 0.12)');
+      pixelEllipse(ctx, sx, sy, rx, ry, 'rgba(0, 0, 0, 0.11)');
+      pixelEllipse(ctx, sx, sy, Math.round(rx * 0.68), Math.max(1, Math.round(ry * 0.68)), 'rgba(0, 0, 0, 0.13)');
     }
-    for (const a of actors) {
-      a.draw();
-      if (a.boss) {
-        const bob = Math.round(Math.sin(animTick * 4) * 2);
-        ctx.fillStyle = '#141a1c';
-        ctx.fillRect(a.bx + 10, a.by - 22 + bob, 12, 8);
-        ctx.fillStyle = '#F6CE62';
-        ctx.fillRect(a.bx + 11, a.by - 21 + bob, 10, 6);
-        ctx.fillStyle = '#D94E34';
-        ctx.fillRect(a.bx + 15, a.by - 19 + bob, 2, 2);
-      }
-    }
+    for (const a of actors) a.draw();
 
     ctx.restore();
 
-    // Atmosfera e iluminação em coordenadas de tela
-    if (THEME_TINT[map.theme]) {
-      ctx.fillStyle = THEME_TINT[map.theme];
+    // Atmosfera e partículas suaves do bioma atual
+    const currentTheme = getBiomeDefAt(state.player.x, state.player.y).theme;
+    if (THEME_TINT[currentTheme]) {
+      ctx.fillStyle = THEME_TINT[currentTheme];
       ctx.fillRect(0, 0, viewW, viewH);
     }
-    updateDrawParticles(dt, map.theme);
+    updateDrawParticles(dt, currentTheme);
     ctx.drawImage(getVignette(), 0, 0);
 
     // Dica contextual de interação à frente
@@ -5091,22 +4634,17 @@
       const [dx, dy] = offsets[state.player.dir] || [0, 1];
       const fx = state.player.x + dx;
       const fy = state.player.y + dy;
-      const facingNpc = visibleNpcs.find((n) => n.x === fx && n.y === fy);
-      const hasFossil = getActiveMapFossils().some((f) => f.x === fx && f.y === fy);
-      const hasJournal = getMapJournals().some((j) => j.x === fx && j.y === fy);
-      const hasLab = map.grid[fy] && map.grid[fy][fx] === 18;
-      if (facingNpc || hasFossil || hasJournal || hasLab) {
-        let label = 'A: Falar';
-        if (hasFossil) label = 'A: Pegar';
-        else if (hasJournal) label = 'A: Diário';
-        else if (hasLab) label = 'A: Lab';
-        else if (facingNpc?.action === 'rescue_pod') label = 'A: Salvar';
-        else if (facingNpc?.dinoSpeciesId) label = 'A: Desafiar';
+      const npc = CAMP_NPCS.find((n) => n.x === fx && n.y === fy);
+      const struct = CAMP_STRUCT_MAP.get(`${fx},${fy}`);
+      const cell = getWorldTileData(fx, fy);
+      const hasAmber = Boolean(cell && cell.amberKey);
 
+      if (npc || struct || hasAmber) {
+        const label = hasAmber ? 'A: Minerar' : (npc ? npc.label : struct.label);
         const screenPx = Math.round(px * TILE_SIZE - camX);
         const screenPy = Math.round(py * TILE_SIZE - camY);
-        const bw = 122;
-        const bx = Math.min(viewW - bw - 6, Math.max(6, screenPx - 42));
+        const bw = 128;
+        const bx = Math.min(viewW - bw - 6, Math.max(6, screenPx - 44));
         const by = Math.max(6, screenPy - 36);
         ctx.fillStyle = 'rgba(20, 25, 28, 0.94)';
         ctx.fillRect(bx, by, bw, 26);
@@ -5643,8 +5181,8 @@
     drawBattleBackdropMotion(battle.theme);
 
     const spriteScale = battleSpriteScale();
-    const eDrawSize = Math.round(128 * spriteScale);
-    const pDrawSize = Math.round(192 * spriteScale);
+    const eDrawSize = Math.round(146 * spriteScale * getDinoBattleScale(eDino.speciesId));
+    const pDrawSize = Math.round(202 * spriteScale * getDinoBattleScale(pDino.speciesId));
 
     const introE = Math.min(1, battle.introT / 0.55);
     const easeIn = 1 - Math.pow(1 - introE, 3);
@@ -5743,25 +5281,21 @@
 
   /* ---- Pré-carga progressiva em fatias curtas (< 7ms) para 60 FPS imediatos ---- */
   function preloadGraphics() {
-    getMapLayers(state.mapId || 'camp');
+    ensureActiveChunks(0, 0);
     getDinoSprite(23, 'front');
     STARTER_IDS.forEach((id) => getDinoIconUrl(id));
     getVignette();
 
     const jobs = [];
-    Object.keys(MAPS).forEach((id) => jobs.push(() => getMapLayers(id)));
-    ['valley', 'swamp', 'canyon', 'forest', 'volcano', 'sanctuary'].forEach((t) => jobs.push(() => getBattleBg(t)));
-    Object.keys(CHAR_STYLES).forEach((s) => {
+    ['valley', 'swamp', 'canyon', 'forest', 'volcano'].forEach((t) => jobs.push(() => getBattleBg(t)));
+    ['player', 'helena', 'nurse', 'merchant'].forEach((s) => {
       ['down', 'up', 'left', 'right'].forEach((d) => [0, 1, 2].forEach((f) => jobs.push(() => getCharacterSprite(s, d, f))));
     });
     SPECIES_LIST.forEach((sp) => {
       jobs.push(() => getDinoSprite(sp.id, 'front'));
       jobs.push(() => getDinoSprite(sp.id, 'back'));
-      jobs.push(() => getDinoMapSprite(sp.id));
     });
     [0, 1, 2].forEach((i) => jobs.push(() => getCloud(i)));
-    jobs.push(() => getFossilSprite());
-    jobs.push(() => getJournalSprite());
 
     const step = () => {
       const t0 = performance.now();
@@ -5942,155 +5476,19 @@
   function confirmStarterSelection() {
     state = createFreshState();
     state.started = true;
-    state.storyAct = 1;
+    clearWorldChunks();
     const starter = createDinoInstance(selectedStarterId, 5);
     state.party.push(starter);
     markCaught(selectedStarterId);
-    companion.reset(state.mapId, state.player.x, state.player.y);
+    companion.reset('world', state.player.x, state.player.y);
     camera.snap = true;
     document.getElementById('starter-overlay').classList.add('hidden');
+    mode = 'EXPLORE';
     updateTopHud();
     saveGame(true);
     Sound.capture();
-    startDialogue('Dra. Helena', [
-      `Excelente escolha! ${SPECIES_MAP[selectedStarterId].name} será seu parceiro pelos 7 biomas da Ilha Pangeia.`,
-      'Capítulo 1 — O Despertar da Ilha: os dinossauros ficaram agitados e os Caçadores de Âmbar fecharam a saída do Vale da Samambaia.',
-      'Explore os Diários de Expedição em pedestais, ajude pesquisadores em missões secundárias e siga ao norte para enfrentar o Batedor Dário!'
-    ]);
+    showToast(`${SPECIES_MAP[selectedStarterId].name} entrou para sua equipe! Explore livremente!`);
   }
-
-  function openVictoryOverlay() {
-    mode = 'VICTORY';
-    const speciesCount = new Set(state.dexCaught.map((id) => SPECIES_MAP[id].speciesKey)).size;
-    const variantCount = Object.values(state.dexVariants || {}).reduce((acc, arr) => acc + arr.length, 0);
-    const doneQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'done').length;
-    document.getElementById('victory-stats').innerHTML = `
-      Campanha: 6/6 Capítulos Concluídos ★<br>
-      DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length} estágios (${speciesCount}/${TOTAL_SPECIES_COUNT} espécies)<br>
-      Missões Secundárias: ${doneQuests}/${SIDE_QUESTS.length} · Diários de Expedição: ${state.journalsRead.length}/${WORLD_JOURNALS.length}<br>
-      Fragmentos de Âmbar: ◆ ${state.fragments} · Variantes ✦ capturadas: ${variantCount}
-    `;
-    document.getElementById('victory-overlay').classList.remove('hidden');
-    Sound.evolve();
-  }
-
-  /* ---- Modal Caderno de Jornada (6 Capítulos, 4 Missões Secundárias, 7 Diários) ---- */
-  let currentJournalTab = 'chapters';
-
-  function openJournalModal(tab = currentJournalTab) {
-    currentJournalTab = tab;
-    renderJournalModal();
-    document.getElementById('modal-journal').showModal();
-  }
-
-  function getSideQuestProgressNote(qid) {
-    if (qid === 'q_gentle_giant') {
-      const ok = [10, 11, 16, 17].some((id) => state.dexCaught.includes(id));
-      return ok ? 'Progresso: Herbívoro gigante registrado! Fale com Artur no Acampamento Base.' : 'Progresso: Capture um Estegossauro ou Braquiossauro.';
-    }
-    if (qid === 'q_amber_samples') {
-      return `Progresso: ◆ ${Math.min(2, state.fragments)}/2 Fragmentos de Âmbar na mochila.`;
-    }
-    if (qid === 'q_swamp_alpha') {
-      return state.swampAlphaCalmed
-        ? 'Progresso: Espinossauro Agitado acalmado! Fale com o Pescador Bento no Pântano.'
-        : 'Progresso: Enfrente o Espinossauro Agitado na margem nordeste do Pântano Nebuloso.';
-    }
-    if (qid === 'q_lost_diaries') {
-      return `Progresso: ${Math.min(4, state.journalsRead.length)}/4 Diários de Expedição lidos (total: ${state.journalsRead.length}/${WORLD_JOURNALS.length}).`;
-    }
-    return '';
-  }
-
-  function renderJournalModal() {
-    document.querySelectorAll('[data-journal-tab]').forEach((btn) => {
-      const active = btn.dataset.journalTab === currentJournalTab;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', String(active));
-    });
-
-    const doneQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'done').length;
-    const chapProgress = state.storyCompleted ? '6/6 concluídos (Pós-Jogo)' : `Cap. ${Math.min(6, state.storyAct)}/6`;
-    document.getElementById('journal-subtitle').textContent =
-      `${chapProgress} · ${doneQuests}/${SIDE_QUESTS.length} missões · ${state.journalsRead.length}/${WORLD_JOURNALS.length} diários`;
-
-    const container = document.getElementById('journal-content');
-    container.innerHTML = '';
-
-    if (currentJournalTab === 'chapters') {
-      CHAPTERS.forEach((ch) => {
-        if (ch.num === 7 && !state.storyCompleted) return;
-        const isDone = state.storyCompleted ? ch.num <= 6 : ch.num < state.storyAct;
-        const isCurrent = !isDone && ch.num === state.storyAct;
-        const statusLabel = isDone ? 'Concluído ★' : isCurrent ? 'Atual' : 'Bloqueado';
-        const statusClass = isDone ? 'j-done' : isCurrent ? 'j-active' : 'j-locked';
-
-        const card = document.createElement('article');
-        card.className = `journal-card${isCurrent ? ' active-step' : ''}${(!isDone && !isCurrent) ? ' locked' : ''}`;
-        card.innerHTML = `
-          <div class="journal-card-head">
-            <h3>${ch.title}</h3>
-            <span class="j-status ${statusClass}">${statusLabel}</span>
-          </div>
-          <p>${ch.summary}</p>
-          ${(isCurrent || (ch.num === 7 && state.storyCompleted)) ? `<p><strong>Objetivo:</strong> ${ch.goal}</p>` : ''}
-        `;
-        container.appendChild(card);
-      });
-      return;
-    }
-
-    if (currentJournalTab === 'quests') {
-      SIDE_QUESTS.forEach((q) => {
-        const st = state.sideQuests?.[q.id] || 'available';
-        const statusLabel = st === 'done' ? 'Concluída ★' : st === 'active' ? 'Em Andamento' : 'Disponível';
-        const statusClass = st === 'done' ? 'j-done' : st === 'active' ? 'j-active' : 'j-locked';
-
-        const card = document.createElement('article');
-        card.className = `journal-card${st === 'active' ? ' active-step' : ''}`;
-        card.innerHTML = `
-          <div class="journal-card-head">
-            <h3>${q.title}</h3>
-            <span class="j-status ${statusClass}">${statusLabel}</span>
-          </div>
-          <p><strong>NPC:</strong> ${q.giver}</p>
-          <p>${q.desc}</p>
-          ${st !== 'done' ? `<p><em>${getSideQuestProgressNote(q.id)}</em></p>` : ''}
-          <p><strong>Recompensa:</strong> ${q.rewardText}</p>
-        `;
-        container.appendChild(card);
-      });
-      return;
-    }
-
-    // Aba Diários de Expedição
-    WORLD_JOURNALS.forEach((j, idx) => {
-      const read = state.journalsRead.includes(j.id);
-      const card = document.createElement('article');
-      card.className = `journal-card${read ? '' : ' locked'}`;
-      if (read) {
-        card.innerHTML = `
-          <div class="journal-card-head">
-            <h3>${j.title}</h3>
-            <span class="j-status j-done">Lido ★ (${j.area})</span>
-          </div>
-          ${j.pages.map((pg) => `<p>${pg}</p>`).join('')}
-        `;
-      } else {
-        card.innerHTML = `
-          <div class="journal-card-head">
-            <h3>Diário #${idx + 1} — Registro Não Descoberto</h3>
-            <span class="j-status j-locked">Pendente</span>
-          </div>
-          <p>Procure o pedestal de leitura em: <strong>${j.area}</strong> (+40 CR ao encontrar).</p>
-        `;
-      }
-      container.appendChild(card);
-    });
-  }
-
-  /* ---- Modal DinoDex ---- */
-  let currentDexFilter = 'all';
 
   function openDinoDexModal() {
     renderDinoDex();
@@ -6227,10 +5625,10 @@
     tabStorage.setAttribute('aria-selected', String(currentPartyTab === 'storage'));
     tabStorage.textContent = `Cercado (${state.storage.length})`;
 
-    const canTransfer = state.mapId === 'camp';
+    const canTransfer = isInCampBounds(state.player.x, state.player.y);
     document.getElementById('party-subtitle').textContent = canTransfer
       ? 'No Acampamento Base: mova dinossauros livremente entre Equipe e Cercado.'
-      : 'Equipe ativa (máx. 6). Volte ao Acampamento Base para retirar dinos do Cercado.';
+      : 'Equipe ativa (máx. 6). Use ⌂ Acampamento para trocar dinos no Cercado.';
 
     const body = document.getElementById('party-content');
     body.innerHTML = '';
@@ -6403,15 +5801,12 @@
   function openSaveModal() {
     const summary = document.getElementById('save-summary');
     const savedAt = state.savedAt ? new Date(state.savedAt).toLocaleString('pt-BR') : 'Ainda não salvo';
-    const ch = getChapterInfo();
-    const doneQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'done').length;
+    const biomeDef = getBiomeDefAt(state.player.x, state.player.y);
     summary.innerHTML = `
-      <strong>Bioma atual:</strong> ${MAPS[state.mapId].name}<br>
-      <strong>Campanha:</strong> ${ch.title}<br>
-      <strong>Missões Secundárias:</strong> ${doneQuests}/${SIDE_QUESTS.length} · <strong>Diários:</strong> ${state.journalsRead.length}/${WORLD_JOURNALS.length}<br>
-      <strong>Equipe ativa:</strong> ${state.party.length}/6 · <strong>Cercado:</strong> ${state.storage.length} · <strong>Fragmentos:</strong> ◆ ${state.fragments}<br>
+      <strong>Bioma atual:</strong> ${biomeDef.name} (X: ${state.player.x}, Y: ${state.player.y})<br>
+      <strong>Seed do Mundo:</strong> #${state.worldSeed}<br>
+      <strong>Equipe ativa:</strong> ${state.party.length}/6 · <strong>Cercado:</strong> ${state.storage.length} · <strong>Âmbar:</strong> ◆ ${state.fragments}<br>
       <strong>DinoDex:</strong> ${state.dexCaught.length}/${SPECIES_LIST.length} estágios capturados<br>
-      <strong>Insígnia Ignis:</strong> ${state.badgeIgnis ? 'Conquistada ★' : 'Pendente'} · <strong>Santuário:</strong> ${state.guardianCalmed ? 'Em Paz ★' : 'Agitado'}<br>
       <strong>Último save:</strong> ${savedAt}
     `;
     document.getElementById('reset-confirm-row').classList.add('hidden');
@@ -6445,13 +5840,13 @@
           return;
         }
         state = migrateLoadedState(parsed);
-        companion.reset(state.mapId, state.player.x, state.player.y);
+        clearWorldChunks();
+        companion.reset('world', state.player.x, state.player.y);
         camera.snap = true;
         saveGame(true);
         updateTopHud();
         document.getElementById('title-overlay').classList.add('hidden');
         document.getElementById('starter-overlay').classList.add('hidden');
-        document.getElementById('victory-overlay').classList.add('hidden');
         document.getElementById('battle-ui').classList.add('hidden');
         battle = null;
         mode = 'EXPLORE';
@@ -6474,7 +5869,8 @@
 
   function resumeFromSaved(saved) {
     state = saved;
-    companion.reset(state.mapId, state.player.x, state.player.y);
+    clearWorldChunks();
+    companion.reset('world', state.player.x, state.player.y);
     camera.snap = true;
     document.getElementById('title-overlay').classList.add('hidden');
     mode = 'EXPLORE';
@@ -6493,12 +5889,6 @@
     }
     if (mode === 'STARTER') {
       confirmStarterSelection();
-      return;
-    }
-    if (mode === 'VICTORY') {
-      document.getElementById('victory-overlay').classList.add('hidden');
-      mode = 'EXPLORE';
-      Sound.ui();
       return;
     }
     if (mode === 'DIALOGUE') {
@@ -6535,11 +5925,6 @@
     if (openDialog) {
       openDialog.close();
       Sound.back();
-      return;
-    }
-    if (mode === 'VICTORY') {
-      document.getElementById('victory-overlay').classList.add('hidden');
-      mode = 'EXPLORE';
       return;
     }
     if (mode === 'DIALOGUE') {
@@ -6632,7 +6017,7 @@
       return;
     }
     if (mode === 'EXPLORE') {
-      if (e.code === 'KeyJ') openJournalModal('chapters');
+      if (e.code === 'KeyH') returnToCamp();
       if (e.code === 'KeyE') openPartyModal('party');
       if (e.code === 'KeyP') openDinoDexModal();
     }
@@ -6660,11 +6045,6 @@
     });
 
     document.getElementById('btn-confirm-starter').addEventListener('click', confirmStarterSelection);
-    document.getElementById('btn-victory-continue').addEventListener('click', () => {
-      document.getElementById('victory-overlay').classList.add('hidden');
-      mode = 'EXPLORE';
-      Sound.ui();
-    });
     document.getElementById('dialogue-box').addEventListener('click', advanceDialogue);
 
     document.querySelector('.battle-message-box').addEventListener('click', () => {
@@ -6690,20 +6070,12 @@
       });
     });
 
-    document.getElementById('btn-journal').addEventListener('click', () => openJournalModal('chapters'));
-    document.getElementById('objective-side-pill').addEventListener('click', () => openJournalModal('quests'));
+    document.getElementById('btn-return-camp').addEventListener('click', returnToCamp);
     document.getElementById('btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('btn-dex').addEventListener('click', openDinoDexModal);
     document.getElementById('pad-btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('pad-btn-dex').addEventListener('click', openDinoDexModal);
     document.getElementById('btn-save').addEventListener('click', openSaveModal);
-
-    document.querySelectorAll('[data-journal-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        currentJournalTab = btn.dataset.journalTab;
-        renderJournalModal();
-      });
-    });
 
     const muteBtn = document.getElementById('btn-mute');
     muteBtn.addEventListener('click', () => {
@@ -6793,12 +6165,12 @@
     document.getElementById('btn-reset-confirm').addEventListener('click', () => {
       localStorage.removeItem(SAVE_KEY);
       state = createFreshState();
-      companion.reset(state.mapId, state.player.x, state.player.y);
+      clearWorldChunks();
+      companion.reset('world', state.player.x, state.player.y);
       camera.snap = true;
       battle = null;
       document.getElementById('battle-ui').classList.add('hidden');
       document.getElementById('dialogue-box').classList.add('hidden');
-      document.getElementById('victory-overlay').classList.add('hidden');
       document.getElementById('modal-save').close();
       openStarterScreen();
     });

@@ -1,7 +1,7 @@
-# DESIGN.md — DinoDex
+# DESIGN.md — DinoDex (Mundo Aberto Infinito)
 
 ## 1. Direção Visual e Identidade (Console Portátil 16-bit)
-**Conceito:** Console portátil de expedição paleontológica (*DinoDex Pocket*), mantendo largura ampla no desktop (`max-width: 1080px`) e **preenchimento de 100% da área interna do `<canvas>`** (sem margens ou faixas escuras no desktop ou no celular) graças à câmera suave centrada no jogador com resolução dinâmica de pixels quadrados.
+**Conceito:** Console portátil de expedição paleontológica (*DinoDex Pocket*) em formato **sandbox de exploração livre em mundo aberto infinito**, mantendo largura ampla no desktop (`max-width: 1080px`) e **preenchimento de 100% da área interna do `<canvas>`** (sem margens ou faixas escuras no desktop ou no celular) com câmera suave sem limites centrada no jogador.
 
 ### Paleta Principal
 | Token | Hex | Uso |
@@ -9,44 +9,37 @@
 | `--bg-basalt` | `#1E2428` | Fundo estrutural e barra superior |
 | `--bg-shell` | `#2A3238` | Corpo do console portátil e base do gamepad |
 | `--amber` | `#E6A832` | Destaques, esferas/fragmentos de Âmbar e botão `B` |
-| `--jungle` | `#2F6E49` | Ações principais, tipo Planta e vegetação |
-| `--parchment` | `#F2E8CF` | Cards de batalha, diálogos, Caderno de Jornada e DinoDex |
-| `--magma` | `#D94E34` | Botão `A`, tipo Fogo e Insígnia Ignis |
-| `--marine` | `#2C7DA0` | Tipo Água, lagoas e laboratório |
-| `--rock` | `#8C7A6B` | Tipo Rocha e molduras internas |
+| `--jungle` | `#2F6E49` | Ações principais, tipo Planta, vegetação e botão Acampamento |
+| `--parchment` | `#F2E8CF` | Cards de batalha, diálogos, Equipe e DinoDex |
+| `--magma` | `#D94E34` | Botão `A`, tipo Fogo e Terras Vulcânicas |
+| `--marine` | `#2C7DA0` | Tipo Água, rios, lagos e Bancada de Fósseis |
+| `--rock` | `#8C7A6B` | Tipo Rocha, pedras e molduras internas |
 
-### Tipografia e Legibilidade
-- **HUD de batalha, diálogos e ações:** fonte monoespaçada retrô local (`16px–18px` no desktop, `font-weight: 800–900`), exibida em cards nítidos sobre o palco.
-- **Rastreador de Objetivo + Caderno de Jornada:** barra fixa abaixo do cabeçalho exibindo o Capítulo atual (`Cap. 1` → `Cap. 6` → `Pós-Jogo`), o próximo passo principal e pílula de atalho para as **Missões Secundárias** (`#modal-journal`).
+### HUD Limpa de Exploração
+- **Barra superior:** marca **DinoDex**, créditos (`CR`) e atalhos rápidos (**Equipe**, **DinoDex**, **Save**, **Gamepad** e **Som**).
+- **Barra discreta de exploração (`.explore-bar`):** exibe **Bioma Atual**, **Coordenadas (`X, Y`)**, **Fragmentos de Âmbar (`◆`)**, **Progresso da DinoDex (`X/31`)** e o botão rápido **`⌂ Acampamento`** (atalho `H`) sempre acessível para retornar a `(0, 0)`.
 
-## 2. Gráficos 16-bit Texturizados, Câmera e 7 Biomas
-Todo o visual é gerado por código **uma única vez** em memória (sem imagens externas, CDN ou dependências) em fatias assíncronas curtas para manter 60 FPS no celular e no desktop.
+## 2. Mundo Infinito por Chunks (`16×16`) e Biomas Orgânicos 16-bit
+Todo o visual é gerado por código em memória (sem imagens externas ou dependências), mantendo 60 FPS no celular e no desktop:
 
-- **Câmera Suave & 100% Viewport:** o buffer interno do `<canvas>` adapta sua proporção exata ao `.viewport-wrap` (mantendo pixels quadrados `image-rendering: pixelated`), enquanto a câmera segue o jogador suavemente com clamp nas bordas de mapas amplos (`32×24` a `36×28` tiles de `32×32` px).
-- **7 Mapas Interconectados com Biomas Próprios:**
-  1. **Acampamento Base (`32×24`)** — Centro de Cura, Posto de Suprimentos, Cercado, Laboratório de Fósseis da Dra. Helena e Colecionador Artur.
-  2. **Vale da Samambaia (`36×28`)** — Relva florida, rios com pontes, filhotes selvagens, Botânica Íris e Batedor Dário.
-  3. **Pântano Nebuloso (`36×28`)** — Solo úmido, água escura com vitórias-régias, juncos/taboas, névoa, Pescador Bento, Espinossauro Agitado e **Guardião Silva**.
-  4. **Cânion de Âmbar (`36×28`)** — Arenito ocre, afloramentos gigantes de cristais de âmbar, pilares de ruínas antigas, Arqueóloga Sofia, **Rival Leo** (1º duelo) e **Guardião Rocha**.
-  5. **Floresta Jurássica Densa (`36×28`)** — Solo musgoso escuro, samambaias fechadas, vagalumes, estágios Jovens, **Tenentes Lira e Vex** e cápsula do filhote raro roubado.
-  6. **Desfiladeiro Vulcânico (`36×28`)** — Basalto, rios de lava com pontes de pedra, brasas, revanche contra o **Rival Leo** e **Comandante Ignis** (equipe Adulta/Alfa).
-  7. **Santuário da Cratera (`34×26`)** — Flora ancestral esmeralda-dourada, fontes termais, **T-Rex Alfa Guardião** e encontros raros de pós-jogo com chance dobrada de variantes cromáticas `✦`.
-- **Sprites `64×64` (batalha) e `48×48` (mapa):** sombreamento em **4 tons**, crescimento visível (**Filhote → Jovem → Adulto/Alfa**), paletas **Albina** e **Melânica** e 6 cenários de batalha exclusivos por bioma.
+- **Geração Procedural Determinística (`worldSeed`):** salva em `dinodex_save_v1`, garantindo que o terreno, rios e biomas permaneçam idênticos ao retornar pelo mesmo caminho.
+- **Janela de `3×3` Chunks Ativos:** apenas os 9 chunks `16×16` ao redor da câmera ficam carregados em memória (com pré-renderização em 2 quadros animados por chunk e descarte automático dos distantes).
+- **Acampamento Base `(0, 0)`:** clareira segura no centro do mundo com **Centro de Cura**, **Bancada de Reviver Fósseis** (3 Fragmentos de Âmbar = 1 filhote raro), **Loja de Suprimentos**, fogueira e acesso ao **Cercado**.
+- **Biomas Orgânicos com Transição Suave (FBM 2D):**
+  1. **Pradaria Verdejante** — grama texturizada, flores, árvores frondosas, pinheiros esparsos, troncos caídos e pedrinhas.
+  2. **Bosque Jurássico** — solo musgoso, árvores frondosas densas, pinheiros, palmeiras, samambaias gigantes, cogumelos e vagalumes.
+  3. **Pântano Nebuloso** — solo úmido, águas escuras com vitórias-régias, ciprestes, samambaias, juncos/taboas e névoa suave.
+  4. **Cânion de Âmbar** — arenito ocre, paredões rochosos, palmeiras secas, pilares e alta densidade de **cristais de âmbar mineráveis no chão**.
+  5. **Terras Vulcânicas** — basalto, rios de lava com pontes de pedra, rochas vulcânicas, cristais de âmbar e brasas.
+- **Rios, Lagos e Travessias:** cursos d'água contínuos com margens de areia/cascalho, pedras emergindo na água, **vaus rasos atravessáveis** e **pontes naturais** de madeira ou pedra.
 
-### Polimento de Animação e Profundidade 2.5D
-- **Y-sorting:** árvores, cristais de âmbar e pilares de ruínas são desenhados como objetos ordenados por profundidade junto com NPCs, jogador e dinossauro seguidor — personagens passam *por trás* das copas. Copas balançam levemente com o vento.
-- **Sombras:** sombra suave em 2 camadas sob jogador, NPCs e seguidor (menor e fixa no chão para voadores) e sombra projetada deslocada sob cada árvore.
-- **Decoração do solo por bioma** (gerada uma única vez no mapa pré-renderizado): flores, tufos, pedrinhas, raízes, cogumelos, folhas caídas, rachaduras (com brilho de lava no vulcão), ossos/costelas fósseis e cristais no Santuário.
-- **Água viva:** ondas e cintilações animadas desenhadas só nos tiles visíveis (sem custo extra de memória).
-- **Partículas por bioma:** folhas no Vale, névoa macia em camadas no Pântano, brilhos cintilantes no Cânion, vagalumes na Floresta, brasas no Desfiladeiro e na Cratera.
-- **Batalha viva:** respiração contínua (idle) nos dois dinossauros, entrada deslizante, avanço diagonal em curva ao atacar, flash branco + tremor sincronizados com a chegada do golpe, animação de derrota (afunda e desvanece) e partículas por tipo elemental — chamas (Fogo), folhas (Planta), bolhas (Água) e estilhaços (Rocha). Cenários com parallax (nuvens, pássaros, névoa, feixes de luz, brilho do santuário) e decoração de primeiro plano.
-- **Transição de entrada:** zoom de impacto + flash retrô piscando, persianas fechando e reabrindo na arena; cards de status deslizam para dentro (respeita `prefers-reduced-motion`).
-
-## 3. Campanha em 6 Capítulos, Diários e Missões Secundárias
-1. **Cap. 1 — O Despertar da Ilha:** receber o inicial da Dra. Helena e derrotar o Batedor Dário no Vale da Samambaia.
-2. **Cap. 2 — A Névoa do Pântano:** atravessar o Pântano Nebuloso e vencer o **Guardião Silva** (*Autorização de Trilha*).
-3. **Cap. 3 — Os Segredos do Cânion:** superar o **Rival Leo** e conquistar o *Selo Litológico* com o **Guardião Rocha**.
-4. **Cap. 4 — Infiltração na Floresta Jurássica:** derrotar os **Tenentes Lira e Vex** e resgatar o **Quetzalcoatlus Filhote** roubado.
-5. **Cap. 5 — O Cerco ao Desfiladeiro:** vencer a revanche contra o **Rival Leo** e derrotar o **Comandante Ignis** (*Insígnia Ignis*).
-6. **Cap. 6 — O Guardião da Cratera & Pós-Jogo:** acalmar o **T-Rex Alfa Guardião** no Santuário da Cratera, assistir ao epílogo e desbloquear o Pós-Jogo livre.
-7. **Conteúdo de Exploração:** **7 Diários de Expedição** em pedestais, **12 Fragmentos de Âmbar** no mapa e **4 Missões Secundárias** opcionais com recompensas raras.
+## 3. Dinossauros Vivos no Mapa e Escala Proporcional Realista
+- **Ecossistema em Tempo Real:** cada chunk fora do Acampamento gera dinossauros vivos que caminham, pastam e patrulham o terreno com IA simples e desvio de obstáculos. Variantes **Albinas** e **Melânicas** exibem brilho `✦` animado no mapa.
+- **Escala Proporcional Realista (Humano = `1.0x` / `48px`):**
+  - **Filhotes e espécies pequenas** (*Compsognato*, *Velociraptor Filhote*, etc.): `0.70x` a `0.85x`.
+  - **Jovens e espécies médias** (*Velociraptor Adulto*, *Pteranodon*, *Triceratops Jovem*, etc.): `1.12x` a `1.40x`.
+  - **Adultos e Alfas robustos** (*Triceratops Alfa*, *Anquilossauro*, *Estegossauro*, *Espinossauro*, *T-Rex Alfa*): `1.70x` a `2.00x`.
+  - **Gigantes** (*Braquiossauro Adulto*): `2.42x`, com o pescoço longo destacando-se acima das copas das árvores via Y-sorting 2.5D.
+- **Hitbox na Base/Pés:** colisão e início de batalha ao encostar ajustados aos pés de cada dinossauro, evitando travamentos em árvores.
+- **Distribuição por Distância de `(0, 0)`:** **Filhotes** nas áreas próximas (`d < 28`), **Jovens/Médios** na distância média (`28 <= d < 62`) e **Adultos/Alfas/Gigantes** nas regiões distantes (`d >= 62`).
+- **Batalha por Turnos:** sprites maiores com escala proporcional à espécie/estágio, respiração contínua, avanço ao atacar, partículas elementais e captura com Âmbar para completar 100% da DinoDex (31 estágios em 13 espécies).

@@ -163,9 +163,14 @@ label.file-btn:focus-within {
   color: #FFD97D;
 }
 
-.pill-badge {
-  background: var(--magma);
-  color: #FFF4E6;
+.pill-coords {
+  background: #232E34;
+  color: #D2E3EC;
+}
+
+.pill-dex {
+  background: #1F3D4B;
+  color: #B4E6F8;
 }
 
 .bar-actions {
@@ -210,58 +215,49 @@ label.file-btn:focus-within {
   color: #F4B8AE;
 }
 
-/* Barra discreta e legível de Objetivo Atual */
-.objective-bar {
+/* Barra discreta de Exploração Livre (Bioma, Coordenadas, Âmbar, DinoDex e Acampamento) */
+.explore-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   background: #171D20;
   border-bottom: 2px solid var(--border-dark);
   flex-shrink: 0;
-  min-height: 32px;
+  min-height: 34px;
+  flex-wrap: wrap;
 }
 
-.objective-act {
+.explore-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.explore-camp-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  background: var(--jungle);
+  color: #FFFDF6;
+  border: 2px solid var(--border-dark);
+  border-radius: 4px;
   font-family: var(--font-retro);
   font-size: 0.78rem;
   font-weight: 900;
-  padding: 2px 7px;
-  border-radius: 3px;
-  background: var(--amber);
-  color: var(--ink);
   white-space: nowrap;
-  flex-shrink: 0;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
 }
 
-.objective-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: var(--font-retro);
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: var(--parchment);
-  line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.explore-camp-btn:hover {
+  background: var(--jungle-bright);
 }
 
-.objective-side-pill {
-  flex-shrink: 0;
-  padding: 2px 8px;
-  background: #2C3A42;
-  color: #FFE49C;
-  border: 1px solid var(--amber);
-  border-radius: 3px;
-  font-family: var(--font-retro);
-  font-size: 0.75rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.objective-side-pill:hover {
-  background: #3A4C56;
+.explore-camp-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
 }
 
 /* ==========================================================================
@@ -374,8 +370,7 @@ label.file-btn:focus-within {
 }
 
 /* Tela de título */
-.title-card,
-.victory-card {
+.title-card {
   width: 100%;
   max-width: 500px;
   text-align: center;
@@ -425,44 +420,6 @@ label.file-btn:focus-within {
   font-size: 0.8rem;
   font-weight: 700;
   color: #465053;
-}
-
-/* Tela de Conquista do Ato 3 */
-.victory-crest {
-  font-size: 2.2rem;
-  color: var(--magma);
-  line-height: 1;
-  margin-bottom: 4px;
-}
-
-.victory-card h2 {
-  margin: 0 0 8px;
-  font-family: var(--font-retro);
-  font-size: 1.5rem;
-  color: var(--jungle);
-}
-
-.victory-card p {
-  margin: 0 0 10px;
-  font-size: 0.92rem;
-  line-height: 1.4;
-}
-
-.victory-stats {
-  padding: 8px 10px;
-  margin-bottom: 10px;
-  background: #FAF4E3;
-  border: 2px solid #96896E;
-  border-radius: 4px;
-  font-family: var(--font-retro);
-  font-size: 0.86rem;
-  font-weight: 700;
-  line-height: 1.5;
-}
-
-.victory-next {
-  font-size: 0.86rem;
-  color: #2E3739;
 }
 
 /* Escolha de Inicial */
@@ -1475,68 +1432,6 @@ label.file-btn:focus-within {
   color: var(--jungle);
 }
 
-/* Caderno de Jornada (Capítulos, Missões Secundárias e Diários) */
-.journal-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.journal-card {
-  padding: 10px 12px;
-  background: #FAF4E3;
-  border: 2px solid var(--border-dark);
-  border-radius: 5px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.journal-card.locked {
-  opacity: 0.66;
-  background: #E8DEC2;
-}
-
-.journal-card.active-step {
-  box-shadow: inset 0 0 0 2px var(--amber);
-  background: #FFF9E8;
-}
-
-.journal-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.journal-card h3 {
-  margin: 0;
-  font-family: var(--font-retro);
-  font-size: 0.94rem;
-  font-weight: 900;
-}
-
-.journal-card p {
-  margin: 0;
-  font-size: 0.82rem;
-  color: #30393C;
-  line-height: 1.38;
-}
-
-.j-status {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 3px;
-  font-family: var(--font-retro);
-  font-size: 0.72rem;
-  font-weight: 900;
-}
-
-.j-done { background: var(--jungle); color: #FFFFFF; }
-.j-active { background: var(--amber); color: var(--ink); }
-.j-locked { background: #5A6468; color: #F2E8CF; }
-
 /* ==========================================================================
    Responsividade Mobile (< 680px) — Zero faixas pretas e controles >= 48px
    ========================================================================== */
@@ -1554,29 +1449,34 @@ label.file-btn:focus-within {
   .bar-actions {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
   }
 
   .hud-btn {
     min-height: 32px;
-    padding: 4px 6px;
-    font-size: 0.74rem;
+    padding: 4px 4px;
+    font-size: 0.7rem;
     text-align: center;
   }
 
-  .objective-bar {
+  .explore-bar {
     padding: 4px 8px;
-    gap: 6px;
+    gap: 5px;
   }
 
-  .objective-text {
-    font-size: 0.76rem;
+  .explore-stats {
+    gap: 4px;
   }
 
-  .objective-side-pill {
+  .explore-stats .pill {
     font-size: 0.68rem;
-    padding: 2px 6px;
+    padding: 2px 5px;
+  }
+
+  .explore-camp-btn {
+    font-size: 0.7rem;
+    padding: 3px 7px;
   }
 
   .screen-stage {

@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1E2428">
-  <meta name="description" content="DinoDex — RPG 2D 16-bit de exploração em 7 biomas, campanha em 6 capítulos, missões secundárias, fósseis, variantes cromáticas e crescimento de dinossauros.">
-  <title>DinoDex — RPG Pré-Histórico</title>
+  <meta name="description" content="DinoDex — Jogo sandbox 16-bit de exploração livre em mundo aberto infinito gerado proceduralmente, com biomas orgânicos, dinossauros vivos, fósseis, variantes raras e crescimento natural.">
+  <title>DinoDex — Exploração Pré-Histórica Infinita</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -20,18 +20,12 @@
         <div class="brand-info">
           <div class="brand-row">
             <h1 class="brand-title">DinoDex</h1>
-            <span id="hud-area" class="pill pill-area">Acampamento Base</span>
-          </div>
-          <div class="status-pills">
             <span id="hud-credits" class="pill pill-credits" title="Créditos de Expedição">150 CR</span>
-            <span id="hud-fragments" class="pill pill-fragments" title="Fragmentos de Âmbar para o Laboratório da Dra. Helena">◆ 0 Frag.</span>
-            <span id="hud-badge" class="pill pill-badge hidden" title="Insígnia Vulcânica conquistada">★ Insígnia Ignis</span>
           </div>
         </div>
       </div>
 
       <nav class="bar-actions" aria-label="Menu do jogo">
-        <button id="btn-journal" class="hud-btn" type="button" title="Capítulos, Missões e Diários (J)">Jornada</button>
         <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (E)">Equipe</button>
         <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (P)">DinoDex</button>
         <button id="btn-save" class="hud-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">Save</button>
@@ -40,11 +34,15 @@
       </nav>
     </header>
 
-    <!-- Rastreador discreto de Objetivo Atual + Missões Secundárias -->
-    <div id="objective-bar" class="objective-bar" aria-live="polite">
-      <span id="objective-act" class="objective-act">Cap. 1</span>
-      <span id="objective-text" class="objective-text">Escolha seu primeiro filhote com a Dra. Helena na Ilha Pangeia.</span>
-      <button id="objective-side-pill" class="objective-side-pill" type="button" title="Ver Capítulos, Missões Secundárias e Diários">0/4 Missões</button>
+    <!-- HUD discreta de Exploração Livre -->
+    <div id="explore-bar" class="explore-bar" aria-live="polite" aria-label="Status de exploração">
+      <div class="explore-stats">
+        <span id="hud-biome" class="pill pill-area" title="Bioma atual">Acampamento Base</span>
+        <span id="hud-coords" class="pill pill-coords" title="Coordenadas no mundo infinito">X: 0, Y: 0</span>
+        <span id="hud-fragments" class="pill pill-fragments" title="Fragmentos de Âmbar minerados para reviver fósseis">◆ 0 Âmbar</span>
+        <span id="hud-dex-progress" class="pill pill-dex" title="Progresso da DinoDex (estágios capturados)">Dex 0/31</span>
+      </div>
+      <button id="btn-return-camp" class="explore-camp-btn" type="button" title="Voltar imediatamente ao Acampamento Base (0, 0) [H]">⌂ Acampamento</button>
     </div>
 
     <!-- Moldura da tela principal (proporção exata 4:3, zero faixas pretas) -->
@@ -61,38 +59,26 @@
             <div class="title-card">
               <canvas id="title-dino-canvas" width="64" height="64" class="title-sprite" aria-hidden="true"></canvas>
               <h2 class="title-logo">DINODEX</h2>
-              <p class="title-sub">Explore a Ilha Pangeia, reviva fósseis raros, busque variantes cromáticas ✦ e enfrente o Comandante Ignis.</p>
+              <p class="title-sub">Explore um mundo aberto pré-histórico infinito, descubra biomas vivos, minere cristais de âmbar, capture variantes ✦ e complete 100% da DinoDex.</p>
               <div class="title-actions">
                 <button id="btn-continue" class="retro-btn retro-btn-primary hidden" type="button">Continuar Expedição</button>
                 <button id="btn-new-game" class="retro-btn retro-btn-amber" type="button">Nova Expedição</button>
               </div>
-              <p class="title-keys">Teclado: Setas/WASD mover · Enter/Z confirmar · Esc/X voltar</p>
+              <p class="title-keys">Teclado: Setas/WASD mover · Enter/Z interagir · H Acampamento · E Equipe · P DinoDex</p>
             </div>
           </section>
 
-          <!-- Seleção de Dinossauro Inicial (Dra. Helena) -->
+          <!-- Seleção de Dinossauro Inicial -->
           <section id="starter-overlay" class="screen-overlay starter-screen hidden" aria-label="Escolha seu dinossauro inicial">
             <div class="starter-card">
               <div class="starter-head">
-                <h2>Dra. Helena: Bem-vindo à Ilha Pangeia!</h2>
-                <p>Os dinossauros do norte ficaram agitados. Escolha seu primeiro Filhote para investigar o mistério:</p>
+                <h2>Acampamento Base — Escolha seu Filhote</h2>
+                <p>O mundo se estende sem limites em todas as direções. Escolha seu companheiro inicial para começar a exploração:</p>
               </div>
               <div id="starter-grid" class="starter-grid" role="radiogroup" aria-label="Dinossauros iniciais"></div>
               <div class="starter-footer">
-                <button id="btn-confirm-starter" class="retro-btn retro-btn-primary" type="button">Iniciar com este Filhote</button>
+                <button id="btn-confirm-starter" class="retro-btn retro-btn-primary" type="button">Explorar com este Filhote</button>
               </div>
-            </div>
-          </section>
-
-          <!-- Epílogo do Capítulo 6 (Campanha Principal Concluída) -->
-          <section id="victory-overlay" class="screen-overlay victory-screen hidden" aria-label="Campanha principal concluída">
-            <div class="victory-card">
-              <div class="victory-crest" aria-hidden="true">★</div>
-              <h2>Guardião da Cratera Acalmado!</h2>
-              <p>Após vencer os Guardiões, o Rival Leo e o <strong>Comandante Ignis</strong>, você acalmou o <strong>T-Rex Alfa Guardião</strong> no Santuário da Cratera e restaurou o equilíbrio da Ilha Pangeia!</p>
-              <div id="victory-stats" class="victory-stats"></div>
-              <p class="victory-next"><strong>Pós-Jogo liberado:</strong> encontros raros de nível alto despertaram no Santuário! Conclua as missões secundárias, encontre todos os Diários e complete 100% da DinoDex.</p>
-              <button id="btn-victory-continue" class="retro-btn retro-btn-primary" type="button">Explorar o Pós-Jogo</button>
             </div>
           </section>
 
@@ -185,7 +171,7 @@
 
         <div class="bezel-caption" aria-hidden="true">
           <span class="power-led"></span>
-          <span>DINODEX POCKET · ILHA PANGEIA</span>
+          <span>DINODEX POCKET · MUNDO INFINITO</span>
         </div>
       </div>
     </main>
@@ -217,23 +203,6 @@
       </div>
     </section>
   </div>
-
-  <!-- Modal Jornada (6 Capítulos, Missões Secundárias e Diários de Expedição) -->
-  <dialog id="modal-journal" class="retro-dialog" aria-labelledby="journal-title">
-    <div class="dialog-header">
-      <div>
-        <h2 id="journal-title">Caderno de Jornada — Ilha Pangeia</h2>
-        <p id="journal-subtitle" class="dialog-subtitle">Capítulo 1/6 · 0/4 missões · 0/7 diários</p>
-      </div>
-      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Jornada">✕</button>
-    </div>
-    <div class="dialog-tabs" role="tablist">
-      <button class="tab-btn active" data-journal-tab="chapters" type="button" role="tab" aria-selected="true">Capítulos (6)</button>
-      <button class="tab-btn" data-journal-tab="quests" type="button" role="tab" aria-selected="false">Missões Secundárias</button>
-      <button class="tab-btn" data-journal-tab="diaries" type="button" role="tab" aria-selected="false">Diários de Expedição</button>
-    </div>
-    <div id="journal-content" class="dialog-body journal-list"></div>
-  </dialog>
 
   <!-- Modal DinoDex -->
   <dialog id="modal-dinodex" class="retro-dialog" aria-labelledby="dinodex-title">
@@ -271,14 +240,14 @@
     <div id="party-content" class="dialog-body"></div>
   </dialog>
 
-  <!-- Modal Laboratório da Dra. Helena (Reviver Fósseis / Fragmentos de Âmbar) -->
+  <!-- Modal Bancada de Reviver Fósseis (Fragmentos de Âmbar) -->
   <dialog id="modal-lab" class="retro-dialog" aria-labelledby="lab-title">
     <div class="dialog-header">
       <div>
-        <h2 id="lab-title">Laboratório da Dra. Helena — Fósseis</h2>
-        <p id="lab-fragments" class="dialog-subtitle">Fragmentos de Âmbar: 0 (3 fragmentos = 1 dinossauro raro)</p>
+        <h2 id="lab-title">Bancada de Reviver Fósseis</h2>
+        <p id="lab-fragments" class="dialog-subtitle">Fragmentos de Âmbar: 0 (3 fragmentos = 1 filhote raro)</p>
       </div>
-      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Laboratório">✕</button>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Bancada de Fósseis">✕</button>
     </div>
     <div id="lab-list" class="dialog-body shop-list"></div>
   </dialog>
