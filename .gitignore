@@ -1,0 +1,13 @@
+# Artefatos temporários de diagnóstico e validação
+.playwright-cli/
+playwright-report/
+test-results/
+*.diag.md
+diagnostico*.md
+relatorio*.md
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

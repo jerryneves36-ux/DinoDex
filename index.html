@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1E2428">
+  <meta name="description" content="DinoDex — RPG 2D clássico em pixel art de exploração, batalhas por turnos, captura com Âmbar e crescimento de dinossauros.">
+  <title>DinoDex — RPG Pré-Histórico</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="app" class="console-shell">
+    <!-- Barra superior do console portátil -->
+    <header class="console-bar" aria-label="Status e atalhos da expedição">
+      <div class="bar-left">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-info">
+          <h1 class="brand-title">DinoDex</h1>
+          <div class="status-pills">
+            <span id="hud-area" class="pill pill-area">Acampamento Base</span>
+            <span id="hud-credits" class="pill pill-credits" title="Créditos de Expedição">150 CR</span>
+            <span id="hud-badge" class="pill pill-badge hidden" title="Insígnia Vulcânica conquistada">Insígnia Ignis</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="bar-actions" aria-label="Menu do jogo">
+        <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (E)">Equipe</button>
+        <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (D)">DinoDex</button>
+        <button id="btn-save" class="hud-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">Save</button>
+        <button id="btn-toggle-pad" class="hud-btn" type="button" aria-pressed="false" title="Mostrar ou ocultar controles na tela">Gamepad</button>
+        <button id="btn-mute" class="hud-btn hud-btn-sound" type="button" aria-pressed="false" title="Mutar ou ativar som 8-bit">Som: ON</button>
+      </nav>
+    </header>
+
+    <!-- Moldura da tela principal -->
+    <main class="screen-stage">
+      <div class="screen-bezel">
+        <div class="viewport-wrap">
+          <canvas id="game-canvas" width="320" height="240" aria-label="Tela do jogo DinoDex"></canvas>
+
+          <!-- Aviso rápido (auto-save, nova área, captura) -->
+          <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+          <!-- Tela de Título -->
+          <section id="title-overlay" class="screen-overlay title-screen" aria-label="Tela inicial">
+            <div class="title-card">
+              <canvas id="title-dino-canvas" width="48" height="48" class="title-sprite" aria-hidden="true"></canvas>
+              <h2 class="title-logo">DINODEX</h2>
+              <p class="title-sub">Explore ilhas pré-históricas, capture com Âmbar e evolua filhotes até dinossauros Alfa.</p>
+              <div class="title-actions">
+                <button id="btn-continue" class="retro-btn retro-btn-primary hidden" type="button">Continuar Expedição</button>
+                <button id="btn-new-game" class="retro-btn retro-btn-amber" type="button">Nova Expedição</button>
+              </div>
+              <p class="title-keys">Teclado: Setas/WASD mover · Enter/Z confirmar · Esc/X voltar</p>
+            </div>
+          </section>
+
+          <!-- Seleção de Dinossauro Inicial -->
+          <section id="starter-overlay" class="screen-overlay starter-screen hidden" aria-label="Escolha seu dinossauro inicial">
+            <div class="starter-card">
+              <div class="starter-head">
+                <h2>Prof. Fóssil: Escolha seu primeiro Filhote</h2>
+                <p>Todo filhote cresce em combate até atingir a forma Adulta ou Alfa.</p>
+              </div>
+              <div id="starter-grid" class="starter-grid" role="radiogroup" aria-label="Dinossauros iniciais"></div>
+              <div class="starter-footer">
+                <button id="btn-confirm-starter" class="retro-btn retro-btn-primary" type="button">Iniciar com este Filhote</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Caixa de Diálogo RPG (Exploração) -->
+          <section id="dialogue-box" class="dialogue-box hidden" aria-live="polite" aria-label="Diálogo">
+            <div class="dialogue-header">
+              <span id="dialogue-speaker" class="dialogue-speaker">Prof. Fóssil</span>
+              <span class="dialogue-hint">A / Enter</span>
+            </div>
+            <p id="dialogue-text" class="dialogue-text"></p>
+            <span class="dialogue-next" aria-hidden="true">▼</span>
+          </section>
+
+          <!-- Interface de Batalha por Turnos -->
+          <section id="battle-ui" class="battle-ui hidden" aria-label="Batalha por turnos">
+            <div class="battle-panel">
+              <div class="battle-message-box" role="status" aria-live="polite">
+                <p id="battle-log">Um dinossauro selvagem apareceu!</p>
+                <span id="battle-continue-arrow" class="dialogue-next hidden" aria-hidden="true">▼</span>
+              </div>
+
+              <!-- Menu Principal 2x2 -->
+              <div id="battle-menu-root" class="battle-grid" role="group" aria-label="Ações de batalha">
+                <button class="battle-btn battle-btn-fight" data-action="fight" type="button">Lutar</button>
+                <button class="battle-btn battle-btn-bag" data-action="bag" type="button">Mochila</button>
+                <button class="battle-btn battle-btn-party" data-action="party" type="button">Dinos</button>
+                <button class="battle-btn battle-btn-run" data-action="run" type="button">Fugir</button>
+              </div>
+
+              <!-- Submenu de Golpes -->
+              <div id="battle-menu-moves" class="battle-subpanel hidden" aria-label="Escolher golpe">
+                <div id="battle-moves-grid" class="battle-grid battle-moves-grid"></div>
+                <button class="battle-back-btn" data-back="root" type="button">Voltar (B)</button>
+              </div>
+
+              <!-- Submenu da Mochila -->
+              <div id="battle-menu-bag" class="battle-subpanel hidden" aria-label="Itens da mochila">
+                <div id="battle-bag-grid" class="battle-grid battle-bag-grid"></div>
+                <button class="battle-back-btn" data-back="root" type="button">Voltar (B)</button>
+              </div>
+
+              <!-- Submenu de Troca de Dinossauros -->
+              <div id="battle-menu-party" class="battle-subpanel hidden" aria-label="Trocar dinossauro">
+                <div id="battle-party-list" class="battle-party-list"></div>
+                <button id="battle-party-back" class="battle-back-btn" data-back="root" type="button">Voltar (B)</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="bezel-caption" aria-hidden="true">
+          <span class="power-led"></span>
+          <span>DINODEX POCKET · EXPEDIÇÃO CRETÁCEA</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Controles Virtuais Mobile-First (Estilo Game Boy) -->
+    <section id="gamepad" class="gamepad" aria-label="Controles virtuais">
+      <div class="dpad" role="group" aria-label="Direcional">
+        <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Cima">▲</button>
+        <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Esquerda">◀</button>
+        <span class="dpad-center" aria-hidden="true"></span>
+        <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Direita">▶</button>
+        <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Baixo">▼</button>
+      </div>
+
+      <div class="pad-meta" aria-label="Atalhos rápidos">
+        <button id="pad-btn-party" class="pill-pad-btn" type="button">EQUIPE</button>
+        <button id="pad-btn-dex" class="pill-pad-btn" type="button">DEX</button>
+      </div>
+
+      <div class="ab-cluster" role="group" aria-label="Botões de ação">
+        <button class="action-btn action-b" data-key="b" type="button" aria-label="Voltar ou cancelar (B)">
+          <span>B</span>
+          <small>Voltar</small>
+        </button>
+        <button class="action-btn action-a" data-key="a" type="button" aria-label="Confirmar ou interagir (A)">
+          <span>A</span>
+          <small>Ação</small>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal DinoDex -->
+  <dialog id="modal-dinodex" class="retro-dialog" aria-labelledby="dinodex-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="dinodex-title">DinoDex — Catálogo Pré-Histórico</h2>
+        <p id="dinodex-summary" class="dialog-subtitle">0/29 estágios capturados · 0/12 espécies</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar DinoDex">✕</button>
+    </div>
+    <div class="dialog-filters" role="group" aria-label="Filtrar por tipo elemental">
+      <button class="filter-chip active" data-dex-filter="all" type="button">Todos</button>
+      <button class="filter-chip" data-dex-filter="planta" type="button">Planta</button>
+      <button class="filter-chip" data-dex-filter="fogo" type="button">Fogo</button>
+      <button class="filter-chip" data-dex-filter="agua" type="button">Água</button>
+      <button class="filter-chip" data-dex-filter="rocha" type="button">Rocha</button>
+    </div>
+    <div id="dinodex-list" class="dialog-body dinodex-list"></div>
+  </dialog>
+
+  <!-- Modal Equipe & Cercado do Acampamento -->
+  <dialog id="modal-party" class="retro-dialog" aria-labelledby="party-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="party-title">Equipe de Expedição</h2>
+        <p id="party-subtitle" class="dialog-subtitle">Até 6 dinossauros ativos · Extras vão para o Cercado</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Equipe">✕</button>
+    </div>
+    <div class="dialog-tabs" role="tablist">
+      <button id="tab-active-party" class="tab-btn active" data-party-tab="party" type="button" role="tab" aria-selected="true">Equipe Ativa</button>
+      <button id="tab-storage-box" class="tab-btn" data-party-tab="storage" type="button" role="tab" aria-selected="false">Cercado (0)</button>
+    </div>
+    <div id="party-content" class="dialog-body"></div>
+  </dialog>
+
+  <!-- Modal Posto de Suprimentos -->
+  <dialog id="modal-shop" class="retro-dialog" aria-labelledby="shop-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="shop-title">Posto de Suprimentos</h2>
+        <p id="shop-credits" class="dialog-subtitle">Créditos disponíveis: 150 CR</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Suprimentos">✕</button>
+    </div>
+    <div id="shop-list" class="dialog-body shop-list"></div>
+  </dialog>
+
+  <!-- Modal Save & Backup -->
+  <dialog id="modal-save" class="retro-dialog" aria-labelledby="save-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="save-title">Diário de Save & Backup</h2>
+        <p class="dialog-subtitle">Salvamento automático em <code>dinodex_save_v1</code></p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Save">✕</button>
+    </div>
+    <div class="dialog-body save-body">
+      <div id="save-summary" class="save-summary"></div>
+
+      <div class="save-actions">
+        <button id="btn-save-now" class="retro-btn retro-btn-primary" type="button">Salvar Agora</button>
+        <button id="btn-export-save" class="retro-btn retro-btn-amber" type="button">Exportar Save (.json)</button>
+        <label class="retro-btn retro-btn-neutral file-btn">
+          Importar Save (.json)
+          <input id="input-import-save" type="file" accept=".json,application/json">
+        </label>
+      </div>
+
+      <div class="danger-zone">
+        <p>Deseja reiniciar a jornada do zero?</p>
+        <button id="btn-reset-request" class="retro-btn retro-btn-danger" type="button">Novo Jogo</button>
+        <div id="reset-confirm-row" class="reset-confirm hidden">
+          <span>Apagar progresso atual e começar novo jogo?</span>
+          <button id="btn-reset-confirm" class="retro-btn retro-btn-danger" type="button">Sim, reiniciar</button>
+          <button id="btn-reset-cancel" class="retro-btn retro-btn-neutral" type="button">Cancelar</button>
+        </div>
+      </div>
+
+      <p id="save-feedback" class="save-feedback" role="status" aria-live="polite"></p>
+    </div>
+  </dialog>
+
+  <script src="./script.js"></script>
+</body>
+</html>

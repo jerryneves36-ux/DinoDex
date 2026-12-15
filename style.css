@@ -1,0 +1,1272 @@
+/* ==========================================================================
+   DinoDex — Estilo Portátil Retrô Pré-Histórico (Mobile-First)
+   ========================================================================== */
+
+:root {
+  --bg-basalt: #1E2428;
+  --bg-shell: #2A3238;
+  --bg-bezel: #14191C;
+  --amber: #E6A832;
+  --amber-bright: #F6CE62;
+  --amber-deep: #A96B16;
+  --jungle: #2F6E49;
+  --jungle-bright: #459867;
+  --parchment: #F2E8CF;
+  --parchment-dim: #D8CAA6;
+  --ink: #171D1F;
+  --magma: #D94E34;
+  --magma-deep: #962E1B;
+  --marine: #2C7DA0;
+  --rock: #8C7A6B;
+  --border-dark: #0D1113;
+  --font-retro: "Courier New", "Lucida Console", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-basalt);
+  color: var(--parchment);
+  font-family: var(--font-ui);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+label.file-btn:focus-within {
+  outline: 3px solid var(--amber-bright);
+  outline-offset: 2px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Estrutura Principal do Console Portátil
+   ========================================================================== */
+
+.console-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 980px;
+  margin: 0 auto;
+  background: var(--bg-shell);
+  border-inline: 2px solid var(--border-dark);
+}
+
+/* Barra superior */
+.console-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+  background: var(--bg-basalt);
+  border-bottom: 2px solid var(--border-dark);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 32%, var(--amber-bright) 0 22%, var(--amber) 24% 58%, var(--amber-deep) 60% 100%);
+  border: 2px solid var(--border-dark);
+  box-shadow: inset 0 -4px 0 var(--jungle);
+  flex-shrink: 0;
+}
+
+.brand-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.brand-title {
+  margin: 0;
+  font-family: var(--font-retro);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--amber-bright);
+  line-height: 1.1;
+}
+
+.status-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  font-family: var(--font-retro);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--border-dark);
+  white-space: nowrap;
+}
+
+.pill-area {
+  background: var(--jungle);
+  color: var(--parchment);
+}
+
+.pill-credits {
+  background: #3A2F18;
+  color: var(--amber-bright);
+}
+
+.pill-badge {
+  background: var(--magma);
+  color: #FFF4E6;
+}
+
+.bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hud-btn {
+  min-height: 36px;
+  padding: 6px 10px;
+  background: #364148;
+  color: var(--parchment);
+  border: 2px solid var(--border-dark);
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.hud-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.hud-btn[aria-pressed="true"] {
+  background: var(--jungle);
+  color: #FFFFFF;
+}
+
+.hud-btn-sound {
+  background: #42371E;
+  color: var(--amber-bright);
+}
+
+.hud-btn-sound.muted {
+  background: #3F2726;
+  color: #F4B8AE;
+}
+
+/* ==========================================================================
+   Palco da Tela Pixel Art
+   ========================================================================== */
+
+.screen-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  background: #232A2F;
+}
+
+.screen-bezel {
+  width: 100%;
+  height: 100%;
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-bezel);
+  border: 3px solid var(--border-dark);
+  border-radius: 10px 10px 22px 10px;
+  padding: 10px 10px 6px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.06);
+}
+
+.viewport-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0F1417;
+  border: 2px solid #090C0E;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #131B16;
+}
+
+.bezel-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  font-family: var(--font-retro);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #8A9A9E;
+}
+
+.power-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5BD97F;
+  box-shadow: 0 0 6px #5BD97F;
+}
+
+/* ==========================================================================
+   Overlays dentro da Tela (Título, Inicial, Diálogo, Batalha, Toast)
+   ========================================================================== */
+
+.toast {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 5px 12px;
+  background: rgba(20, 25, 28, 0.94);
+  color: var(--amber-bright);
+  border: 2px solid var(--amber);
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.screen-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(15, 20, 22, 0.92);
+  overflow-y: auto;
+}
+
+/* Tela de título */
+.title-card {
+  width: 100%;
+  max-width: 440px;
+  text-align: center;
+  padding: 18px 16px;
+  background: var(--parchment);
+  color: var(--ink);
+  border: 4px solid var(--border-dark);
+  box-shadow: inset 0 0 0 3px var(--amber);
+  border-radius: 6px;
+}
+
+.title-sprite {
+  width: 72px;
+  height: 72px;
+  image-rendering: pixelated;
+  display: block;
+  margin: 0 auto 6px;
+}
+
+.title-logo {
+  margin: 0 0 6px;
+  font-family: var(--font-retro);
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--jungle);
+  text-shadow: 2px 2px 0 var(--amber);
+}
+
+.title-sub {
+  margin: 0 0 14px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: #2E3739;
+}
+
+.title-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.title-keys {
+  margin: 0;
+  font-family: var(--font-retro);
+  font-size: 0.72rem;
+  color: #4E585B;
+}
+
+/* Escolha de Inicial */
+.starter-card {
+  width: 100%;
+  max-width: 560px;
+  background: var(--parchment);
+  color: var(--ink);
+  border: 4px solid var(--border-dark);
+  box-shadow: inset 0 0 0 3px var(--jungle);
+  border-radius: 6px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.starter-head h2 {
+  margin: 0 0 3px;
+  font-family: var(--font-retro);
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.starter-head p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #3D474A;
+}
+
+.starter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.starter-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  background: #FAF4E3;
+  border: 3px solid #96896E;
+  border-radius: 5px;
+  color: var(--ink);
+  text-align: center;
+}
+
+.starter-option.selected {
+  border-color: var(--magma);
+  background: #FFF8E1;
+  box-shadow: 0 0 0 2px var(--amber);
+}
+
+.starter-option img {
+  width: 56px;
+  height: 56px;
+  image-rendering: pixelated;
+}
+
+.starter-name {
+  font-family: var(--font-retro);
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.starter-stats {
+  font-family: var(--font-retro);
+  font-size: 0.66rem;
+  color: #465053;
+}
+
+.starter-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Botões Retrô */
+.retro-btn {
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 3px solid var(--border-dark);
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.85rem;
+  font-weight: 800;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.retro-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.retro-btn-primary {
+  background: var(--jungle);
+  color: #FFFFFF;
+}
+
+.retro-btn-amber {
+  background: var(--amber);
+  color: var(--ink);
+}
+
+.retro-btn-neutral {
+  background: var(--parchment-dim);
+  color: var(--ink);
+}
+
+.retro-btn-danger {
+  background: var(--magma);
+  color: #FFFFFF;
+}
+
+/* Diálogo estilo RPG */
+.dialogue-box {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 25;
+  padding: 10px 12px;
+  background: var(--parchment);
+  color: var(--ink);
+  border: 3px solid var(--border-dark);
+  box-shadow: inset 0 0 0 2px #8C7A6B;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.dialogue-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.dialogue-speaker {
+  font-family: var(--font-retro);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--jungle);
+}
+
+.dialogue-hint {
+  font-family: var(--font-retro);
+  font-size: 0.68rem;
+  color: #5C6669;
+}
+
+.dialogue-text {
+  margin: 0;
+  font-family: var(--font-retro);
+  font-size: 0.84rem;
+  line-height: 1.35;
+  padding-right: 18px;
+}
+
+.dialogue-next {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  font-size: 0.8rem;
+  color: var(--magma);
+  animation: blink-arrow 0.8s steps(2, start) infinite;
+}
+
+@keyframes blink-arrow {
+  to { opacity: 0; }
+}
+
+/* ==========================================================================
+   Interface de Batalha por Turnos (Faixa inferior sobre o palco)
+   ========================================================================== */
+
+.battle-ui {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 22;
+  padding: 6px;
+  pointer-events: none;
+}
+
+.battle-panel {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 6px;
+  background: var(--parchment);
+  color: var(--ink);
+  border: 3px solid var(--border-dark);
+  box-shadow: inset 0 0 0 2px #8C7A6B;
+  border-radius: 4px;
+  padding: 7px;
+}
+
+.battle-message-box {
+  position: relative;
+  background: #FAF4E3;
+  border: 2px solid #96896E;
+  border-radius: 3px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  min-height: 76px;
+}
+
+#battle-log {
+  margin: 0;
+  font-family: var(--font-retro);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.3;
+  padding-right: 14px;
+}
+
+.battle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.battle-btn {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 2px solid var(--border-dark);
+  border-radius: 3px;
+  font-family: var(--font-retro);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink);
+  background: #FFF9EB;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.battle-btn.focused {
+  background: var(--amber-bright);
+  box-shadow: inset 0 0 0 2px var(--magma);
+}
+
+.battle-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.battle-btn-fight { border-left: 5px solid var(--magma); }
+.battle-btn-bag { border-left: 5px solid var(--amber); }
+.battle-btn-party { border-left: 5px solid var(--jungle); }
+.battle-btn-run { border-left: 5px solid var(--marine); }
+
+.battle-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.battle-move-meta {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #465053;
+}
+
+.battle-party-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 108px;
+  overflow-y: auto;
+}
+
+.battle-party-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  background: #FFF9EB;
+  border: 2px solid var(--border-dark);
+  border-radius: 3px;
+  font-family: var(--font-retro);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+}
+
+.battle-party-item.focused {
+  background: var(--amber-bright);
+}
+
+.battle-back-btn {
+  align-self: flex-end;
+  padding: 4px 10px;
+  background: var(--parchment-dim);
+  color: var(--ink);
+  border: 2px solid var(--border-dark);
+  border-radius: 3px;
+  font-family: var(--font-retro);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   Controles Virtuais (Game Boy Mobile-First)
+   ========================================================================== */
+
+.gamepad {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--bg-shell);
+  border-top: 2px solid var(--border-dark);
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.gamepad.visible {
+  display: flex;
+}
+
+@media (pointer: coarse), (max-width: 820px) {
+  .gamepad:not(.user-hidden) {
+    display: flex;
+  }
+}
+
+/* D-Pad com áreas de toque >= 48px */
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 50px);
+  grid-template-rows: repeat(3, 50px);
+  align-items: center;
+  justify-items: center;
+}
+
+.dpad-btn {
+  width: 50px;
+  height: 50px;
+  border: 2px solid var(--border-dark);
+  background: #1B2125;
+  color: var(--parchment);
+  font-size: 1rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 -3px 0 #0B0E10;
+  touch-action: none;
+}
+
+.dpad-up { grid-column: 2; grid-row: 1; border-radius: 6px 6px 0 0; }
+.dpad-left { grid-column: 1; grid-row: 2; border-radius: 6px 0 0 6px; }
+.dpad-center {
+  grid-column: 2;
+  grid-row: 2;
+  width: 50px;
+  height: 50px;
+  background: #1B2125;
+  border-inline: 1px solid #121619;
+}
+.dpad-right { grid-column: 3; grid-row: 2; border-radius: 0 6px 6px 0; }
+.dpad-down { grid-column: 2; grid-row: 3; border-radius: 0 0 6px 6px; }
+
+.dpad-btn.active,
+.dpad-btn:active {
+  background: var(--amber);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.pad-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.pill-pad-btn {
+  min-width: 68px;
+  min-height: 36px;
+  padding: 6px 10px;
+  background: #1B2125;
+  color: var(--parchment-dim);
+  border: 2px solid var(--border-dark);
+  border-radius: 999px;
+  font-family: var(--font-retro);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.ab-cluster {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.action-btn {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 3px solid var(--border-dark);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-retro);
+  font-weight: 900;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.35), 0 3px 0 var(--border-dark);
+  touch-action: none;
+}
+
+.action-btn span {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.action-btn small {
+  font-size: 0.58rem;
+  margin-top: 2px;
+  opacity: 0.9;
+}
+
+.action-a {
+  background: var(--magma);
+  color: #FFFFFF;
+  transform: translateY(-10px);
+}
+
+.action-b {
+  background: var(--amber);
+  color: var(--ink);
+}
+
+.action-btn.active,
+.action-btn:active {
+  filter: brightness(1.12);
+  box-shadow: none;
+  transform: translateY(1px);
+}
+
+.action-a.active,
+.action-a:active {
+  transform: translateY(-8px);
+}
+
+/* ==========================================================================
+   Badges de Tipo Elemental e Estágio
+   ========================================================================== */
+
+.type-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: var(--font-retro);
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+.type-planta { background: var(--jungle); }
+.type-fogo { background: var(--magma); }
+.type-agua { background: var(--marine); }
+.type-rocha { background: var(--rock); }
+
+.stage-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: var(--font-retro);
+  font-size: 0.65rem;
+  font-weight: 800;
+  background: #2E3739;
+  color: var(--amber-bright);
+}
+
+/* ==========================================================================
+   Modais Nativos (<dialog>) — DinoDex, Equipe, Suprimentos, Save
+   ========================================================================== */
+
+.retro-dialog {
+  width: min(680px, calc(100vw - 20px));
+  max-height: min(86dvh, 720px);
+  padding: 0;
+  border: 4px solid var(--border-dark);
+  border-radius: 8px;
+  background: var(--parchment);
+  color: var(--ink);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.retro-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.retro-dialog::backdrop {
+  background: rgba(10, 14, 16, 0.72);
+}
+
+.dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--bg-basalt);
+  color: var(--parchment);
+  border-bottom: 3px solid var(--border-dark);
+}
+
+.dialog-header h2 {
+  margin: 0;
+  font-family: var(--font-retro);
+  font-size: 1rem;
+  color: var(--amber-bright);
+}
+
+.dialog-subtitle {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: var(--parchment-dim);
+}
+
+.dialog-close {
+  min-width: 38px;
+  min-height: 38px;
+  background: #364148;
+  color: var(--parchment);
+  border: 2px solid var(--border-dark);
+  border-radius: 4px;
+  font-weight: 900;
+}
+
+.dialog-filters,
+.dialog-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--parchment-dim);
+  border-bottom: 2px solid #A89A78;
+  flex-wrap: wrap;
+}
+
+.filter-chip,
+.tab-btn {
+  min-height: 34px;
+  padding: 5px 10px;
+  background: #FAF4E3;
+  color: var(--ink);
+  border: 2px solid var(--border-dark);
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.filter-chip.active,
+.tab-btn.active {
+  background: var(--jungle);
+  color: #FFFFFF;
+}
+
+.dialog-body {
+  padding: 12px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+/* DinoDex Cards */
+.dinodex-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.dex-card {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  background: #FAF4E3;
+  border: 2px solid var(--border-dark);
+  border-radius: 5px;
+}
+
+.dex-card.unseen {
+  opacity: 0.65;
+  background: #E8DEC2;
+}
+
+.dex-sprite-wrap {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  background: #ECE2C6;
+  border: 2px solid #96896E;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dex-sprite-wrap img {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.dex-card.unseen .dex-sprite-wrap img {
+  filter: brightness(0) opacity(0.35);
+}
+
+.dex-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dex-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.dex-name {
+  font-family: var(--font-retro);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.dex-meta {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.dex-desc {
+  margin: 0;
+  font-size: 0.74rem;
+  color: #3D474A;
+  line-height: 1.3;
+}
+
+/* Equipe & Cercado */
+.party-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.party-card {
+  background: #FAF4E3;
+  border: 2px solid var(--border-dark);
+  border-radius: 5px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.party-card.lead {
+  box-shadow: inset 0 0 0 2px var(--amber);
+}
+
+.party-top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.party-top img {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  background: #ECE2C6;
+  border: 2px solid #96896E;
+  border-radius: 4px;
+}
+
+.party-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.72rem;
+}
+
+.bar-track {
+  height: 8px;
+  background: #232A2F;
+  border: 1px solid var(--border-dark);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.bar-fill-hp {
+  height: 100%;
+  background: #48B56A;
+}
+
+.bar-fill-hp.mid { background: #E6A832; }
+.bar-fill-hp.low { background: #D94E34; }
+
+.bar-fill-xp {
+  height: 100%;
+  background: #3B97C9;
+}
+
+.party-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mini-btn {
+  min-height: 32px;
+  padding: 4px 8px;
+  background: var(--parchment-dim);
+  color: var(--ink);
+  border: 2px solid var(--border-dark);
+  border-radius: 3px;
+  font-family: var(--font-retro);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.mini-btn-primary {
+  background: var(--jungle);
+  color: #FFFFFF;
+}
+
+/* Loja / Suprimentos */
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  background: #FAF4E3;
+  border: 2px solid var(--border-dark);
+  border-radius: 5px;
+}
+
+.shop-row h3 {
+  margin: 0 0 2px;
+  font-family: var(--font-retro);
+  font-size: 0.86rem;
+}
+
+.shop-row p {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #3D474A;
+}
+
+/* Save & Backup */
+.save-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.save-summary {
+  padding: 10px;
+  background: #FAF4E3;
+  border: 2px solid #96896E;
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.save-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.file-btn input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.danger-zone {
+  padding: 10px;
+  border: 2px dashed var(--magma);
+  border-radius: 5px;
+  background: #FBECE8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.danger-zone p {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.reset-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.save-feedback {
+  margin: 0;
+  min-height: 1.2em;
+  font-family: var(--font-retro);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--jungle);
+}
+
+/* ==========================================================================
+   Responsividade Mobile (< 640px)
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .console-shell {
+    border-inline: none;
+  }
+
+  .console-bar {
+    padding: max(6px, env(safe-area-inset-top)) 8px 6px;
+  }
+
+  .hud-btn {
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+  }
+
+  .screen-stage {
+    padding: 6px;
+  }
+
+  .screen-bezel {
+    padding: 6px 6px 4px;
+    border-radius: 8px;
+  }
+
+  .starter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .starter-option {
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 10px;
+  }
+
+  .battle-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .battle-message-box {
+    min-height: 52px;
+    padding: 6px 8px;
+  }
+
+  .dpad {
+    grid-template-columns: repeat(3, 48px);
+    grid-template-rows: repeat(3, 48px);
+  }
+
+  .dpad-btn,
+  .dpad-center {
+    width: 48px;
+    height: 48px;
+  }
+
+  .action-btn {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogue-next {
+    animation: none;
+  }
+}

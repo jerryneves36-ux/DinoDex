@@ -1,0 +1,26 @@
+{
+  "name": "DinoDex — RPG Pré-Histórico",
+  "short_name": "DinoDex",
+  "description": "RPG clássico 2D em pixel art de exploração, batalha por turnos, captura e evolução de dinossauros.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1E2428",
+  "theme_color": "#1E2428",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
