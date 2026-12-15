@@ -33,6 +33,15 @@ Todo o visual é gerado por código **uma única vez** em memória (sem imagens 
   7. **Santuário da Cratera (`34×26`)** — Flora ancestral esmeralda-dourada, fontes termais, **T-Rex Alfa Guardião** e encontros raros de pós-jogo com chance dobrada de variantes cromáticas `✦`.
 - **Sprites `64×64` (batalha) e `48×48` (mapa):** sombreamento em **4 tons**, crescimento visível (**Filhote → Jovem → Adulto/Alfa**), paletas **Albina** e **Melânica** e 6 cenários de batalha exclusivos por bioma.
 
+### Polimento de Animação e Profundidade 2.5D
+- **Y-sorting:** árvores, cristais de âmbar e pilares de ruínas são desenhados como objetos ordenados por profundidade junto com NPCs, jogador e dinossauro seguidor — personagens passam *por trás* das copas. Copas balançam levemente com o vento.
+- **Sombras:** sombra suave em 2 camadas sob jogador, NPCs e seguidor (menor e fixa no chão para voadores) e sombra projetada deslocada sob cada árvore.
+- **Decoração do solo por bioma** (gerada uma única vez no mapa pré-renderizado): flores, tufos, pedrinhas, raízes, cogumelos, folhas caídas, rachaduras (com brilho de lava no vulcão), ossos/costelas fósseis e cristais no Santuário.
+- **Água viva:** ondas e cintilações animadas desenhadas só nos tiles visíveis (sem custo extra de memória).
+- **Partículas por bioma:** folhas no Vale, névoa macia em camadas no Pântano, brilhos cintilantes no Cânion, vagalumes na Floresta, brasas no Desfiladeiro e na Cratera.
+- **Batalha viva:** respiração contínua (idle) nos dois dinossauros, entrada deslizante, avanço diagonal em curva ao atacar, flash branco + tremor sincronizados com a chegada do golpe, animação de derrota (afunda e desvanece) e partículas por tipo elemental — chamas (Fogo), folhas (Planta), bolhas (Água) e estilhaços (Rocha). Cenários com parallax (nuvens, pássaros, névoa, feixes de luz, brilho do santuário) e decoração de primeiro plano.
+- **Transição de entrada:** zoom de impacto + flash retrô piscando, persianas fechando e reabrindo na arena; cards de status deslizam para dentro (respeita `prefers-reduced-motion`).
+
 ## 3. Campanha em 6 Capítulos, Diários e Missões Secundárias
 1. **Cap. 1 — O Despertar da Ilha:** receber o inicial da Dra. Helena e derrotar o Batedor Dário no Vale da Samambaia.
 2. **Cap. 2 — A Névoa do Pântano:** atravessar o Pântano Nebuloso e vencer o **Guardião Silva** (*Autorização de Trilha*).

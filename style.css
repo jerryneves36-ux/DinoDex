@@ -1708,8 +1708,42 @@ label.file-btn:focus-within {
   }
 }
 
+/* Entrada animada da interface de batalha (cards deslizam e painel sobe) */
+@keyframes battle-card-in-left {
+  from { transform: translateX(-120%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes battle-card-in-right {
+  from { transform: translateX(120%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes battle-panel-in {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.battle-ui:not(.hidden) .battle-hud-enemy {
+  animation: battle-card-in-left 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) 0.25s both;
+}
+
+.battle-ui:not(.hidden) .battle-hud-player {
+  animation: battle-card-in-right 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) 0.35s both;
+}
+
+.battle-ui:not(.hidden) .battle-panel {
+  animation: battle-panel-in 0.36s ease-out 0.4s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dialogue-next {
+    animation: none;
+  }
+
+  .battle-ui:not(.hidden) .battle-hud-enemy,
+  .battle-ui:not(.hidden) .battle-hud-player,
+  .battle-ui:not(.hidden) .battle-panel {
     animation: none;
   }
 }

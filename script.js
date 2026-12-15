@@ -3282,7 +3282,7 @@
 
   const transitionState = {
     timer: 0,
-    duration: 0.65,
+    duration: 0.85,
     pendingBattle: null
   };
 
@@ -3808,6 +3808,13 @@
       lungeTarget: null,
       lungeTimer: 0,
       sparkleTimer: enemy.variant ? 1.8 : 0,
+      fx: [],
+      introT: 0,
+      pendingImpact: null,
+      faintE: 0,
+      faintP: 0,
+      faintKeyE: 0,
+      faintKeyP: activeIdx,
       captureAnim: null,
       evolveAnim: null
     };
@@ -3913,9 +3920,8 @@
 
           battle.lungeTarget = isPlayer ? 'player' : 'enemy';
           battle.lungeTimer = 0.22;
-          battle.flashTarget = isPlayer ? 'enemy' : 'player';
-          battle.flashTimer = 0.28;
-          if (mult > 1) battle.shakeTimer = 0.26;
+          spawnMoveFx(isPlayer ? 'player' : 'enemy', move.type);
+          queueImpact(isPlayer ? 'enemy' : 'player', mult > 1 ? 0.26 : 0);
           Sound.hit(mult > 1);
 
           let effText = '';
@@ -4219,9 +4225,8 @@
     pDino.hp = Math.max(0, pDino.hp - dmg);
     battle.lungeTarget = 'enemy';
     battle.lungeTimer = 0.22;
-    battle.flashTarget = 'player';
-    battle.flashTimer = 0.28;
-    if (mult > 1) battle.shakeTimer = 0.25;
+    spawnMoveFx('enemy', move.type);
+    queueImpact('player', mult > 1 ? 0.25 : 0);
     Sound.hit(mult > 1);
 
     let effText = '';
@@ -4464,6 +4469,7 @@
         c.drawImage(getGroundTile(gid, frame, v), x * TILE_SIZE, y * TILE_SIZE);
       }
     }
+    bakeDecor(c, map, rows, cols);
 
     const sides = [['top', 0, -1], ['bottom', 0, 1], ['left', -1, 0], ['right', 1, 0]];
     for (let y = 0; y < rows; y++) {
@@ -4515,14 +4521,184 @@
       }
     }
 
+    // Apenas objetos baixos (barracas, terminal, laboratório...) ficam no mapa pré-renderizado.
+    // Árvores, cristais e pilares são desenhados com Y-sorting (veja getMapProps).
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
         const t = map.grid[y][x];
-        if (t === 3) c.drawImage(getTreeSprite((hash2(x, y, 6) * 3) | 0, map.theme), x * TILE_SIZE, y * TILE_SIZE - 10);
-        else if (OBJECT_TILES.has(t)) c.drawImage(getObjectTile(t, frame), x * TILE_SIZE, y * TILE_SIZE);
+        if (DYNAMIC_TILES.has(t)) continue;
+        if (OBJECT_TILES.has(t)) c.drawImage(getObjectTile(t, frame), x * TILE_SIZE, y * TILE_SIZE);
       }
     }
     return cv;
+  }
+
+  /* ---- Decoração do solo (flores, pedrinhas, raízes, ossos...) e sombras de árvores ---- */
+  const DYNAMIC_TILES = new Set([3, 22, 23]);
+  const DECOR_BASE_TILES = new Set([0, 19, 24, 28, 11, 13]);
+
+  const DECOR_TABLE = {
+    valley:    [['flower', 0.12], ['tuft', 0.08], ['pebble', 0.06], ['bone', 0.015]],
+    swamp:     [['mushroom', 0.07], ['root', 0.06], ['tuft', 0.10], ['pebble', 0.04]],
+    canyon:    [['pebble', 0.10], ['bone', 0.05], ['tuft', 0.05], ['crack', 0.05]],
+    forest:    [['mushroom', 0.07], ['root', 0.09], ['leaves', 0.07], ['flower', 0.03]],
+    volcano:   [['pebble', 0.08], ['crack', 0.10], ['ember', 0.04], ['bone', 0.015]],
+    sanctuary: [['flower', 0.14], ['crystal', 0.05], ['tuft', 0.05], ['pebble', 0.02]]
+  };
+
+  const DECOR_FLOWERS = {
+    valley:    ['#F6E27A', '#FFFFFF', '#E88AA8', '#9CC8F2'],
+    forest:    ['#8FB8F2', '#D8A8F0', '#F6E27A'],
+    sanctuary: ['#FFE47A', '#7AF0E8', '#FFFFFF']
+  };
+
+  const DECOR_TUFT = {
+    valley:    ['#2C6733', '#7CC66D'],
+    swamp:     ['#1F382E', '#60997A'],
+    canyon:    ['#8A6A3C', '#DEC48E'],
+    forest:    ['#1B4022', '#5BA660'],
+    volcano:   ['#2A282D', '#58545D'],
+    sanctuary: ['#316641', '#9CE0A6']
+  };
+
+  const DECOR_STONE = {
+    valley: '#8A8F8C', swamp: '#5E7570', canyon: '#A8825A', forest: '#6E7A6A', volcano: '#4A474E', sanctuary: '#B0B7A8'
+  };
+
+  function paintDecor(c, kind, px, py, theme, r) {
+    const rect = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(px + x, py + y, w, h); };
+    if (kind === 'flower') {
+      const pal = DECOR_FLOWERS[theme] || DECOR_FLOWERS.valley;
+      const col = pal[(r * pal.length) | 0];
+      rect(0, 2, 1, 4, '#2F6B35');
+      rect(-1, 0, 3, 1, col);
+      rect(0, -1, 1, 3, col);
+      rect(0, 0, 1, 1, '#F6CE62');
+      if (r > 0.5) { rect(-4, 3, 1, 3, '#2F6B35'); rect(-5, 2, 3, 1, col); rect(-4, 1, 1, 3, col); }
+    } else if (kind === 'tuft') {
+      const [dark, light] = DECOR_TUFT[theme] || DECOR_TUFT.valley;
+      rect(-2, 1, 1, 3, dark); rect(0, -1, 1, 5, dark); rect(2, 0, 1, 4, dark);
+      rect(0, -1, 1, 1, light); rect(2, 0, 1, 1, light); rect(-2, 1, 1, 1, light);
+    } else if (kind === 'pebble') {
+      const col = DECOR_STONE[theme] || '#8A8F8C';
+      rect(-1, 4, 8, 1, 'rgba(0,0,0,0.24)');
+      rect(0, 1, 5, 3, mixHex(col, '#000000', 0.25));
+      rect(0, 1, 4, 2, col);
+      rect(0, 1, 2, 1, mixHex(col, '#ffffff', 0.4));
+      if (r > 0.4) { rect(6, 3, 3, 2, mixHex(col, '#000000', 0.2)); rect(6, 3, 2, 1, mixHex(col, '#ffffff', 0.3)); }
+    } else if (kind === 'bone') {
+      rect(-4, 4, 12, 1, 'rgba(0,0,0,0.22)');
+      if (r > 0.5) {
+        // fêmur
+        rect(-5, 1, 10, 2, '#EFE6C8'); rect(-6, 0, 2, 4, '#EFE6C8'); rect(4, 0, 2, 4, '#EFE6C8');
+        rect(-5, 3, 10, 1, '#BDB190');
+      } else {
+        // costelas
+        rect(-1, -2, 2, 7, '#D9CFAF');
+        for (let i = -2; i <= 2; i += 2) {
+          if (i === 0) continue;
+          rect(i * 2, -1, 1, 5, '#EFE6C8'); rect(i * 2 + (i < 0 ? 0 : -1), 3, 2, 1, '#BDB190');
+        }
+      }
+    } else if (kind === 'root') {
+      rect(0, 3, 10, 1, 'rgba(0,0,0,0.2)');
+      rect(0, 1, 4, 2, '#4A3320'); rect(4, 2, 3, 2, '#4A3320'); rect(7, 3, 3, 2, '#4A3320'); rect(3, 3, 2, 3, '#4A3320');
+      rect(0, 1, 4, 1, '#6E4C2F'); rect(4, 2, 3, 1, '#6E4C2F');
+    } else if (kind === 'mushroom') {
+      const cap = r > 0.5 ? '#D94E34' : '#8FB8F2';
+      rect(-1, 5, 6, 1, 'rgba(0,0,0,0.22)');
+      rect(1, 2, 2, 3, '#E8DDC0');
+      rect(-1, 0, 6, 2, cap); rect(0, -1, 4, 1, cap);
+      rect(0, 0, 1, 1, '#FFFFFF'); rect(3, 1, 1, 1, '#FFFFFF');
+    } else if (kind === 'leaves') {
+      rect(0, 0, 3, 2, '#C97A34'); rect(4, 2, 3, 1, '#E0A448'); rect(-2, 3, 3, 2, '#8C5A2A'); rect(6, -1, 2, 2, '#B86A2A');
+    } else if (kind === 'crack') {
+      if (theme === 'volcano') {
+        rect(0, 1, 3, 1, '#E8561E'); rect(3, 2, 3, 1, '#E8561E'); rect(5, 3, 3, 1, '#E8561E');
+        rect(0, 0, 3, 1, '#1A1214'); rect(3, 1, 3, 1, '#1A1214'); rect(5, 2, 3, 1, '#1A1214');
+      } else {
+        rect(0, 0, 3, 1, '#7A5232'); rect(3, 1, 3, 1, '#7A5232'); rect(5, 2, 3, 1, '#7A5232');
+        rect(0, 1, 3, 1, 'rgba(255,225,170,0.25)');
+      }
+    } else if (kind === 'ember') {
+      rect(0, 0, 2, 2, '#C8501E'); rect(0, 0, 1, 1, '#F0903A');
+    } else if (kind === 'crystal') {
+      rect(-1, 5, 7, 1, 'rgba(0,0,0,0.25)');
+      rect(0, 0, 2, 5, '#5CD8CC'); rect(2, 2, 2, 3, '#E8C050'); rect(0, 0, 1, 2, '#FFFFFF');
+    }
+  }
+
+  function bakeDecor(c, map, rows, cols) {
+    const table = DECOR_TABLE[map.theme] || DECOR_TABLE.valley;
+    const noDecor = new Set();
+    for (const w of map.warps) noDecor.add(`${w.x},${w.y}`);
+    noDecor.add(`${map.spawn.x},${map.spawn.y}`);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const t = map.grid[y][x];
+        if (t === 3) {
+          // sombra projetada suave e deslocada das árvores
+          c.fillStyle = 'rgba(0,0,0,0.20)';
+          c.beginPath();
+          c.ellipse(x * TILE_SIZE + 23, y * TILE_SIZE + 31, 17, 6, 0, 0, Math.PI * 2);
+          c.fill();
+          continue;
+        }
+        if (!DECOR_BASE_TILES.has(t) || noDecor.has(`${x},${y}`)) continue;
+        const roll = hash2(x, y, 41);
+        let acc = 0;
+        for (const [kind, prob] of table) {
+          acc += prob;
+          if (roll < acc) {
+            const px = x * TILE_SIZE + 6 + ((hash2(x, y, 43) * 18) | 0);
+            const py = y * TILE_SIZE + 6 + ((hash2(x, y, 47) * 16) | 0);
+            paintDecor(c, kind, px, py, map.theme, hash2(x, y, 53));
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  /* ---- Objetos altos (árvores, cristais, pilares) com Y-sorting + ondas da água ---- */
+  const mapPropsCache = new Map();
+  function getMapProps(map) {
+    let entry = mapPropsCache.get(map.id);
+    if (entry) return entry;
+    const props = [];
+    const water = [];
+    for (let y = 0; y < map.grid.length; y++) {
+      for (let x = 0; x < map.grid[0].length; x++) {
+        const t = map.grid[y][x];
+        if (DYNAMIC_TILES.has(t)) props.push({ x, y, t, v: (hash2(x, y, 6) * 3) | 0 });
+        else if (t === 4 || t === 20) water.push({ x, y, swamp: t === 20 });
+      }
+    }
+    entry = { props, water };
+    mapPropsCache.set(map.id, entry);
+    return entry;
+  }
+
+  function drawWaterWaves(map, camX, camY) {
+    const { water } = getMapProps(map);
+    const t = animTick;
+    const x0v = camX - TILE_SIZE;
+    const x1v = camX + viewW;
+    const y0v = camY - TILE_SIZE;
+    const y1v = camY + viewH;
+    for (const w of water) {
+      const wx = w.x * TILE_SIZE;
+      const wy = w.y * TILE_SIZE;
+      if (wx < x0v || wx > x1v || wy < y0v || wy > y1v) continue;
+      const ph = (t * 10 + w.x * 7 + w.y * 11) % 24;
+      ctx.fillStyle = w.swamp ? 'rgba(170, 235, 220, 0.32)' : 'rgba(255, 255, 255, 0.38)';
+      ctx.fillRect(wx + (ph | 0), wy + 7 + ((w.x * 5 + w.y) % 3) * 6, 8, 1);
+      ctx.fillRect(wx + (((ph + 12) % 24) | 0), wy + 19 + ((w.y * 3 + w.x) % 2) * 5, 6, 1);
+      if (Math.sin(t * 2.2 + w.x * 1.7 + w.y * 2.3) > 0.93) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(wx + 8 + ((w.x * 13) % 14), wy + 6 + ((w.y * 7) % 16), 2, 2);
+      }
+    }
   }
 
   function getMapLayers(mapId) {
@@ -4588,9 +4764,16 @@
         q.y += Math.sin(t * 0.9 + q.p) * 4 * dt;
         if (q.x > viewW + 30) { q.x = -30; q.y = Math.random() * viewH; }
         if (q.k === 0) {
-          ctx.globalAlpha = 0.10 + 0.06 * q.s;
+          // névoa macia: 3 faixas sobrepostas com opacidade baixa
+          const mx = Math.round(q.x);
+          const my = Math.round(q.y);
           ctx.fillStyle = '#B8ECE4';
-          ctx.fillRect(Math.round(q.x), Math.round(q.y), 26, 4);
+          ctx.globalAlpha = 0.05 + 0.03 * q.s;
+          ctx.fillRect(mx - 10, my - 2, 56, 8);
+          ctx.globalAlpha = 0.07 + 0.04 * q.s;
+          ctx.fillRect(mx, my, 36, 5);
+          ctx.globalAlpha = 0.09 + 0.04 * q.s;
+          ctx.fillRect(mx + 8, my + 1, 20, 3);
         } else {
           ctx.globalAlpha = 0.38;
           ctx.fillStyle = '#9CF0D8';
@@ -4600,9 +4783,23 @@
         q.x += (18 + q.s * 22) * dt;
         q.y += Math.sin(t * 1.3 + q.p) * 5 * dt;
         if (q.x > viewW + 4) { q.x = -4; q.y = Math.random() * viewH; }
-        ctx.globalAlpha = 0.32 + 0.32 * q.s;
-        ctx.fillStyle = q.k === 0 ? '#FFE29A' : '#E2BA78';
-        ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
+        if (q.k === 0) {
+          // brilhos cintilantes dos cristais de âmbar
+          const tw = Math.max(0, Math.sin(t * 3.4 + q.p * 3));
+          ctx.globalAlpha = 0.25 + 0.75 * tw;
+          ctx.fillStyle = '#FFF2B8';
+          const gx = Math.round(q.x);
+          const gy = Math.round(q.y);
+          ctx.fillRect(gx, gy, 2, 2);
+          if (tw > 0.6) {
+            ctx.fillRect(gx - 2, gy, 6, 1);
+            ctx.fillRect(gx, gy - 2, 1, 6);
+          }
+        } else {
+          ctx.globalAlpha = 0.32 + 0.32 * q.s;
+          ctx.fillStyle = q.k === 1 ? '#FFE29A' : '#E2BA78';
+          ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
+        }
       } else if (theme === 'forest') {
         // Vagalumes dourados e folhas sob a copa densa
         q.x += Math.sin(t * 1.5 + q.p) * 10 * dt + 6 * dt;
@@ -4614,11 +4811,12 @@
         ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
       } else if (theme === 'sanctuary') {
         // Partículas sagradas de âmbar e turquesa subindo suavemente
-        q.y -= (9 + q.s * 14) * dt;
+        q.y -= (9 + q.s * 14) * dt * (q.k === 2 ? 1.8 : 1);
         q.x += Math.sin(t * 1.4 + q.p) * 9 * dt;
         if (q.y < -4) { q.y = viewH + 4; q.x = Math.random() * viewW; }
         ctx.globalAlpha = 0.45 + 0.4 * Math.abs(Math.sin(t * 3.2 + q.p));
-        ctx.fillStyle = q.k === 0 ? '#FFE878' : q.k === 1 ? '#7AF5E6' : '#FFF8D2';
+        // k===2: brasas alaranjadas que sobem da cratera; demais: partículas sagradas
+        ctx.fillStyle = q.k === 0 ? '#FFE878' : q.k === 1 ? '#7AF5E6' : '#FF9A3C';
         ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
       } else {
         q.x += (12 + q.s * 16) * dt + Math.sin(t * 1.4 + q.p) * 8 * dt;
@@ -4744,8 +4942,29 @@
     ctx.translate(-camX, -camY);
 
     for (const fossil of getActiveMapFossils()) drawFossilGlow(fossil.x, fossil.y);
+    drawWaterWaves(map, camX, camY);
 
     const actors = [];
+
+    // Árvores, cristais e pilares entram no Y-sorting: jogador e dinossauro passam por trás das copas
+    for (const p of getMapProps(map).props) {
+      const sx = p.x * TILE_SIZE;
+      const sy = p.y * TILE_SIZE;
+      if (sx < camX - 40 || sx > camX + viewW + 8 || sy < camY - 8 || sy > camY + viewH + 60) continue;
+      actors.push({
+        y: sy,
+        draw: () => {
+          if (p.t === 3) {
+            const spr = getTreeSprite(p.v, map.theme);
+            const sway = Math.round(Math.sin(animTick * 1.4 + p.x * 0.9 + p.y * 0.5));
+            ctx.drawImage(spr, 0, 0, 32, 30, sx + sway, sy - 10, 32, 30);
+            ctx.drawImage(spr, 0, 30, 32, 14, sx, sy + 20, 32, 14);
+          } else {
+            ctx.drawImage(getObjectTile(p.t, frame), sx, sy);
+          }
+        }
+      });
+    }
 
     for (const j of getMapJournals()) {
       actors.push({
@@ -4759,6 +4978,7 @@
       if (n.style) {
         actors.push({
           y: n.y * TILE_SIZE,
+          shadow: [n.x * TILE_SIZE + 16, n.y * TILE_SIZE + 31, 13, 4],
           draw: () => ctx.drawImage(getCharacterSprite(n.style, n.dir || 'down', 0), n.x * TILE_SIZE - 8, n.y * TILE_SIZE - 13),
           boss: n.isBoss,
           bx: n.x * TILE_SIZE,
@@ -4810,6 +5030,7 @@
       const hover = flyer ? Math.round(Math.sin(animTick * 5) * 2) - 6 : Math.round(Math.sin(animTick * 4) * 0.8);
       actors.push({
         y: cy * TILE_SIZE - 1,
+        shadow: [cx * TILE_SIZE + 16, cy * TILE_SIZE + 32, flyer ? 9 : 15, flyer ? 3 : 5],
         draw: () => {
           const dx = Math.round(cx * TILE_SIZE) - 8;
           const dy = Math.round(cy * TILE_SIZE) - 11 + hover;
@@ -4829,10 +5050,18 @@
     const walkFrame = moveState.moving ? 1 + (moveState.stepCount & 1) : 0;
     actors.push({
       y: py * TILE_SIZE,
+      shadow: [Math.round(px * TILE_SIZE) + 16, Math.round(py * TILE_SIZE) + 31, 13, 4],
       draw: () => ctx.drawImage(getCharacterSprite('player', state.player.dir, walkFrame), Math.round(px * TILE_SIZE) - 8, Math.round(py * TILE_SIZE) - 13)
     });
 
     actors.sort((a, b) => a.y - b.y);
+    // sombras suaves no chão (antes dos sprites, para nunca cobrir copas ou personagens)
+    for (const a of actors) {
+      if (!a.shadow) continue;
+      const [sx, sy, rx, ry] = a.shadow;
+      pixelEllipse(ctx, sx, sy, rx, ry, 'rgba(0, 0, 0, 0.10)');
+      pixelEllipse(ctx, sx, sy, Math.round(rx * 0.68), Math.max(1, Math.round(ry * 0.68)), 'rgba(0, 0, 0, 0.12)');
+    }
     for (const a of actors) {
       a.draw();
       if (a.boss) {
@@ -4891,25 +5120,41 @@
     }
   }
 
+  /* ---- Persianas retrô: cada faixa fecha/abre com atraso escalonado ---- */
+  function drawBlinds(cover) {
+    const bands = 12;
+    const bandH = viewH / bands;
+    for (let i = 0; i < bands; i++) {
+      const k = Math.max(0, Math.min(1, cover * 1.35 - (i / bands) * 0.35));
+      if (k <= 0) continue;
+      const h = Math.ceil(bandH * k) + (k >= 1 ? 1 : 0);
+      const top = Math.round(i * bandH + bandH / 2 - h / 2);
+      ctx.fillStyle = '#121618';
+      ctx.fillRect(0, top, viewW, h);
+      if (k < 1) {
+        ctx.fillStyle = '#E6A832';
+        ctx.fillRect(0, top, viewW, 1);
+        ctx.fillRect(0, top + h - 1, viewW, 1);
+      }
+    }
+  }
+
   function renderTransitionOverlay(dt) {
     transitionState.timer += dt;
-    const t = transitionState.timer / transitionState.duration;
+    const t = Math.min(1, transitionState.timer / transitionState.duration);
 
-    if (t < 0.35) {
-      if (Math.floor(t * 20) % 2 === 0) {
-        ctx.fillStyle = 'rgba(255, 248, 220, 0.72)';
+    if (t < 0.42) {
+      // leve zoom de impacto + flash retrô piscando
+      const z = 1 + t * 0.12;
+      const sw = viewW / z;
+      const sh = viewH / z;
+      ctx.drawImage(canvas, (viewW - sw) / 2, (viewH - sh) / 2, sw, sh, 0, 0, viewW, viewH);
+      if (Math.floor(t * 14) % 2 === 0) {
+        ctx.fillStyle = 'rgba(255, 248, 220, 0.58)';
         ctx.fillRect(0, 0, viewW, viewH);
       }
     } else {
-      const p = Math.min(1, (t - 0.35) / 0.65);
-      const bands = 10;
-      const bandH = viewH / bands;
-      ctx.fillStyle = '#121618';
-      for (let i = 0; i < bands; i++) {
-        const w = viewW * p;
-        const x = i % 2 === 0 ? 0 : viewW - w;
-        ctx.fillRect(x, i * bandH, w, bandH + 1);
-      }
+      drawBlinds((t - 0.42) / 0.58);
     }
 
     if (transitionState.timer >= transitionState.duration) {
@@ -5114,8 +5359,17 @@
     c.fillStyle = 'rgba(0,0,0,0.16)';
     c.fillRect(0, viewH - 70, viewW, 70);
 
-    drawPlatform(c, enemyBase.x, enemyBase.y, 92, 22, theme, pattern);
-    drawPlatform(c, playerBase.x, playerBase.y, 108, 26, theme, pattern);
+    // textura de primeiro plano: flores, pedras, ossos, cogumelos... conforme o bioma
+    const decorKinds = (DECOR_TABLE[theme] || DECOR_TABLE.valley).map((e) => e[0]);
+    const drng = mulberry32(900 + theme.length * 17 + viewW);
+    for (let i = 0; i < 70; i++) {
+      const dx = Math.round(drng() * viewW);
+      const dy = Math.round(horizon + 16 + drng() * (viewH - horizon - 40));
+      paintDecor(c, decorKinds[(drng() * decorKinds.length) | 0], dx, dy, theme, drng());
+    }
+
+    drawPlatform(c, enemyBase.x, enemyBase.y, 100, 24, theme, pattern);
+    drawPlatform(c, playerBase.x, playerBase.y, 118, 28, theme, pattern);
     return cv;
   }
 
@@ -5151,26 +5405,205 @@
 
   function drawBattleBackdropMotion(theme) {
     const { horizon } = getBattleCoords();
+    const t = animTick;
+    const sx = viewW / 640;
     if (theme === 'volcano') {
-      const vx = Math.round(372 * (viewW / 640));
-      const pulse = 0.5 + 0.5 * Math.sin(animTick * 3);
+      const vx = Math.round(372 * sx);
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3);
       ctx.fillStyle = `rgba(255, 150, 50, ${0.18 + pulse * 0.22})`;
       ctx.fillRect(vx - 12, horizon - 150, 28, 8);
       for (let i = 0; i < 6; i++) {
-        const t = ((animTick * 14 + i * 22) % 130);
-        const a = 0.55 - t / 260;
+        const tt = ((t * 14 + i * 22) % 130);
+        const a = 0.55 - tt / 260;
         ctx.globalAlpha = Math.max(0, a);
-        pixelCircle(ctx, vx + Math.round(Math.sin(animTick + i) * 8) + i * 3 - 8, horizon - 152 - Math.round(t), 8 + Math.round(t / 10), '#5A4A50');
+        pixelCircle(ctx, vx + Math.round(Math.sin(t + i) * 8) + i * 3 - 8, horizon - 152 - Math.round(tt), 8 + Math.round(tt / 10), '#5A4A50');
       }
       ctx.globalAlpha = 1;
-    } else if (theme !== 'forest') {
-      for (let i = 0; i < 3; i++) {
-        const x = ((i * 230 + animTick * (6 + i * 2.5)) % (viewW + 160)) - 90;
-        ctx.globalAlpha = (theme === 'canyon' || theme === 'swamp') ? 0.5 : 0.9;
-        ctx.drawImage(getCloud(i), Math.round(x), 18 + i * 32);
-      }
-      ctx.globalAlpha = 1;
+      return;
     }
+
+    if (theme === 'forest') {
+      // feixes de luz que pulsam entre as copas
+      ctx.fillStyle = '#E4FFB8';
+      [110, 290, 470].forEach((rx0, i) => {
+        const rx = Math.round(rx0 * sx);
+        ctx.globalAlpha = 0.05 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.9 + i * 2));
+        ctx.beginPath();
+        ctx.moveTo(rx, 0);
+        ctx.lineTo(rx + 36, 0);
+        ctx.lineTo(rx + 84, horizon);
+        ctx.lineTo(rx + 26, horizon);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      return;
+    }
+
+    // nuvens em parallax (rápidas na frente, lentas ao fundo)
+    for (let i = 0; i < 3; i++) {
+      const x = ((i * 230 + t * (6 + i * 2.5)) % (viewW + 160)) - 90;
+      ctx.globalAlpha = (theme === 'canyon' || theme === 'swamp') ? 0.5 : 0.9;
+      ctx.drawImage(getCloud(i), Math.round(x), 18 + i * 32);
+    }
+    ctx.globalAlpha = 1;
+
+    if (theme === 'valley' || theme === 'canyon') {
+      // pássaros / pterossauros distantes batendo asas
+      ctx.fillStyle = theme === 'valley' ? '#2A4A3A' : '#5A3320';
+      for (let i = 0; i < 3; i++) {
+        const bx = Math.round(((t * (16 + i * 4) + i * 210) % (viewW + 80)) - 40);
+        const by = Math.round(58 + i * 24 + Math.sin(t * 1.6 + i) * 6);
+        if (Math.floor(t * 5 + i) % 2 === 0) {
+          ctx.fillRect(bx, by, 3, 1); ctx.fillRect(bx + 3, by - 1, 2, 1); ctx.fillRect(bx + 5, by, 3, 1);
+        } else {
+          ctx.fillRect(bx, by - 2, 2, 1); ctx.fillRect(bx + 2, by - 1, 3, 1); ctx.fillRect(bx + 5, by - 2, 2, 1);
+        }
+      }
+    } else if (theme === 'swamp') {
+      // faixas de névoa baixas deslizando sobre a água
+      ctx.fillStyle = '#CFF3EA';
+      for (let i = 0; i < 4; i++) {
+        const mx = ((t * (7 + i * 3) + i * 150) % (viewW + 260)) - 260;
+        ctx.globalAlpha = 0.07 + 0.03 * i;
+        ctx.fillRect(Math.round(mx), horizon - 8 + i * 9, 260, 6);
+      }
+      ctx.globalAlpha = 1;
+    } else if (theme === 'sanctuary') {
+      const gx = Math.round(320 * sx);
+      pixelCircle(ctx, gx, 64, Math.round(40 + Math.sin(t * 1.8) * 4), `rgba(255, 246, 180, ${0.10 + 0.05 * Math.sin(t * 1.8)})`);
+    }
+  }
+
+  /* ---- Respiração, flash branco e efeitos de golpe por tipo elemental ---- */
+  const whiteSpriteCache = new WeakMap();
+  function getWhiteSprite(spr) {
+    let w = whiteSpriteCache.get(spr);
+    if (w) return w;
+    w = makeOffscreen(spr.width, spr.height);
+    const c = w.getContext('2d');
+    c.drawImage(spr, 0, 0);
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = '#FFFFFF';
+    c.fillRect(0, 0, spr.width, spr.height);
+    whiteSpriteCache.set(spr, w);
+    return w;
+  }
+
+  function drawBattleDino(spr, cx, groundY, size, o) {
+    const breath = Math.sin(animTick * 2.4 + o.phase);
+    ctx.save();
+    ctx.translate(Math.round(cx + o.dx), Math.round(groundY + o.dy));
+    ctx.scale(1 - breath * 0.014, 1 + breath * 0.028);
+    ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
+    ctx.drawImage(o.white ? getWhiteSprite(spr) : spr, -size / 2, -size * 0.89, size, size);
+    ctx.restore();
+  }
+
+  function battleSpriteScale() {
+    return Math.min(1, Math.max(0.76, viewW / 620));
+  }
+
+  function battleAnchor(side) {
+    const { enemyBase, playerBase } = getBattleCoords();
+    const s = battleSpriteScale();
+    return side === 'enemy'
+      ? { x: enemyBase.x, y: enemyBase.y - 52 * s }
+      : { x: playerBase.x, y: playerBase.y - 70 * s };
+  }
+
+  function spawnMoveFx(fromSide, type) {
+    if (!battle) return;
+    const from = battleAnchor(fromSide);
+    const to = battleAnchor(fromSide === 'player' ? 'enemy' : 'player');
+    const parts = [];
+    const n = type === 'rocha' ? 9 : 14;
+    for (let i = 0; i < n; i++) {
+      parts.push({
+        d: i * 0.026,
+        ox: (Math.random() - 0.5) * 20,
+        oy: (Math.random() - 0.5) * 20,
+        sp: 0.85 + Math.random() * 0.35,
+        vx: (Math.random() - 0.5) * 170,
+        vy: -30 - Math.random() * 130,
+        r: Math.random()
+      });
+    }
+    battle.fx.push({ type, t: 0, from, to, parts, travel: 0.34, burst: 0.42 });
+  }
+
+  // O flash/tremor do alvo só começa quando o golpe "chega" (sincronizado com a partícula)
+  function queueImpact(targetSide, shake) {
+    if (!battle) return;
+    battle.pendingImpact = { target: targetSide, delay: 0.36, shake };
+  }
+
+  function drawFxParticle(type, x, y, p, burstLife, u) {
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    const fade = burstLife === null ? 1 : 1 - burstLife;
+    ctx.globalAlpha = Math.max(0, fade);
+    if (type === 'fogo') {
+      const s = Math.max(2, Math.round((burstLife === null ? 6 + (1 - u) * 3 : 6 * (1 - burstLife) + 2)));
+      ctx.fillStyle = p.r < 0.33 ? '#FFE98A' : p.r < 0.66 ? '#FF9A3C' : '#E8561E';
+      ctx.fillRect(rx - (s >> 1), ry - (s >> 1), s, s);
+      ctx.fillStyle = '#FFF6C2';
+      ctx.fillRect(rx - 1, ry - 1, 2, 2);
+    } else if (type === 'planta') {
+      const flip = Math.sin(animTick * 18 + p.r * 9) > 0;
+      ctx.fillStyle = p.r < 0.5 ? '#7CCB6C' : '#4FA350';
+      ctx.fillRect(rx, ry, flip ? 4 : 2, flip ? 2 : 4);
+      ctx.fillStyle = '#2F7A3A';
+      ctx.fillRect(rx + (flip ? 3 : 1), ry + (flip ? 1 : 3), 1, 1);
+    } else if (type === 'agua') {
+      const r = 2 + ((p.r * 3) | 0);
+      pixelCircle(ctx, rx, ry, r, '#2A80AB');
+      pixelCircle(ctx, rx, ry, Math.max(1, r - 1), '#9ADBF2');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(rx - 1, ry - 1, 1, 1);
+    } else {
+      // rocha: estilhaços angulosos
+      const s = 4 + ((p.r * 3) | 0);
+      ctx.fillStyle = '#5E5046';
+      ctx.fillRect(rx, ry, s, s);
+      ctx.fillStyle = '#8C7A6B';
+      ctx.fillRect(rx, ry, s - 1, s - 1);
+      ctx.fillStyle = '#C2B09C';
+      ctx.fillRect(rx, ry, s - 2, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function updateDrawBattleFx(dt) {
+    if (!battle || battle.fx.length === 0) return;
+    for (const fx of battle.fx) {
+      fx.t += dt;
+      for (const p of fx.parts) {
+        const lt = fx.t - p.d;
+        if (lt < 0) continue;
+        const travel = fx.travel * p.sp;
+        if (lt < travel) {
+          const u = lt / travel;
+          const e = u * u * (3 - 2 * u);
+          const sway = Math.sin(u * Math.PI);
+          let x = fx.from.x + (fx.to.x - fx.from.x) * e + p.ox * sway;
+          let y = fx.from.y + (fx.to.y - fx.from.y) * e + p.oy * sway;
+          if (fx.type === 'rocha') y -= sway * 46;
+          else if (fx.type === 'planta') { x += Math.sin(u * 12 + p.r * 6) * 8; y += Math.cos(u * 9 + p.r * 6) * 6; }
+          else if (fx.type === 'agua') y += Math.sin(u * 10 + p.r * 6) * 5;
+          drawFxParticle(fx.type, x, y, p, null, u);
+        } else {
+          const bt = lt - travel;
+          if (bt < fx.burst) {
+            const g = fx.type === 'rocha' ? 520 : fx.type === 'agua' ? 360 : fx.type === 'planta' ? 120 : -80;
+            const x = fx.to.x + p.vx * bt;
+            const y = fx.to.y + p.vy * bt + 0.5 * g * bt * bt;
+            drawFxParticle(fx.type, x, y, p, bt / fx.burst, 1);
+          }
+        }
+      }
+    }
+    battle.fx = battle.fx.filter((fx) => fx.t < 1.4);
   }
 
   function renderBattleScene(dt) {
@@ -5178,10 +5611,30 @@
     const eDino = getActiveEnemyDino();
     const { enemyBase, playerBase } = getBattleCoords();
 
+    battle.introT += dt;
+
+    // impacto sincronizado com a chegada da partícula do golpe
+    if (battle.pendingImpact) {
+      battle.pendingImpact.delay -= dt;
+      if (battle.pendingImpact.delay <= 0) {
+        battle.flashTarget = battle.pendingImpact.target;
+        battle.flashTimer = 0.32;
+        if (battle.pendingImpact.shake) battle.shakeTimer = battle.pendingImpact.shake;
+        battle.pendingImpact = null;
+      }
+    }
+
     if (battle.shakeTimer > 0) battle.shakeTimer = Math.max(0, battle.shakeTimer - dt);
     if (battle.flashTimer > 0) battle.flashTimer = Math.max(0, battle.flashTimer - dt);
     if (battle.lungeTimer > 0) battle.lungeTimer = Math.max(0, battle.lungeTimer - dt);
     if (battle.sparkleTimer > 0) battle.sparkleTimer = Math.max(0, battle.sparkleTimer - dt);
+
+    // animação de derrota (afundar e desvanecer) só após o golpe acertar
+    const settled = !battle.pendingImpact && battle.flashTimer <= 0;
+    if (battle.faintKeyE !== battle.enemyIndex) { battle.faintKeyE = battle.enemyIndex; battle.faintE = 0; }
+    if (battle.faintKeyP !== battle.playerIndex) { battle.faintKeyP = battle.playerIndex; battle.faintP = 0; }
+    if (eDino.hp <= 0 && settled) battle.faintE += dt;
+    if (pDino.hp <= 0 && settled) battle.faintP += dt;
 
     ctx.save();
     if (battle.shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
@@ -5189,51 +5642,61 @@
     ctx.drawImage(getBattleBg(battle.theme), 0, 0);
     drawBattleBackdropMotion(battle.theme);
 
-    const spriteScale = Math.min(1, Math.max(0.76, viewW / 620));
+    const spriteScale = battleSpriteScale();
     const eDrawSize = Math.round(128 * spriteScale);
     const pDrawSize = Math.round(192 * spriteScale);
 
-    // Adversário (64×64 ampliado)
-    const eBob = Math.round(Math.sin(animTick * 4) * 2);
-    const eLunge = battle.lungeTarget === 'enemy' && battle.lungeTimer > 0 ? -22 : 0;
-    const eHidden = battle.flashTarget === 'enemy' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
+    const introE = Math.min(1, battle.introT / 0.55);
+    const easeIn = 1 - Math.pow(1 - introE, 3);
+    const lungeCurve = (target) => (battle.lungeTarget === target && battle.lungeTimer > 0
+      ? Math.sin((1 - battle.lungeTimer / 0.22) * Math.PI)
+      : 0);
+    const hurt = (target) => battle.flashTarget === target && battle.flashTimer > 0;
+
+    // Adversário (entra deslizando da direita)
     const eSprite = getDinoSprite(eDino.speciesId, 'front', eDino.variant);
-    const ex = Math.round(enemyBase.x - eDrawSize / 2);
-    const ey = Math.round(enemyBase.y - eDrawSize * 0.89);
+    const eHurt = hurt('enemy');
+    const eL = lungeCurve('enemy');
+    const eFaintK = Math.min(1, battle.faintE / 0.5);
 
     if (battle.captureAnim) {
       battle.captureAnim.t += dt;
       const ct = battle.captureAnim.t;
       if (ct < 0.45) {
-        ctx.drawImage(eSprite, ex, ey + eBob, eDrawSize, eDrawSize);
+        drawBattleDino(eSprite, enemyBase.x, enemyBase.y, eDrawSize, { phase: 0, dx: 0, dy: 0 });
         const p = ct / 0.45;
-        const sx = playerBase.x + (enemyBase.x - playerBase.x) * p;
-        const sy = (playerBase.y - 46) + (enemyBase.y - 60 - (playerBase.y - 46)) * p - Math.sin(p * Math.PI) * 120;
-        drawAmberSphere(ctx, sx, sy, battle.captureAnim.itemId === 'amberGold');
+        const sx0 = playerBase.x + (enemyBase.x - playerBase.x) * p;
+        const sy0 = (playerBase.y - 46) + (enemyBase.y - 60 - (playerBase.y - 46)) * p - Math.sin(p * Math.PI) * 120;
+        drawAmberSphere(ctx, sx0, sy0, battle.captureAnim.itemId === 'amberGold');
       } else {
         const wobble = Math.round(Math.sin((ct - 0.45) * 18) * 6);
         drawAmberSphere(ctx, enemyBase.x + wobble, enemyBase.y - 12, battle.captureAnim.itemId === 'amberGold');
       }
-    } else if (!eHidden && eDino.hp > 0) {
-      ctx.drawImage(eSprite, ex + eLunge, ey + eBob, eDrawSize, eDrawSize);
+    } else if (eFaintK < 1) {
+      pixelEllipse(ctx, enemyBase.x, enemyBase.y + 2, eDrawSize * 0.3 * (1 - eFaintK), 7, 'rgba(0,0,0,0.22)');
+      drawBattleDino(eSprite, enemyBase.x, enemyBase.y, eDrawSize, {
+        phase: 0,
+        dx: (1 - easeIn) * 260 - eL * 38 + (eHurt ? Math.sin(battle.flashTimer * 90) * 6 : 0),
+        dy: eL * 17 + eFaintK * 30,
+        white: eHurt && Math.floor(battle.flashTimer * 26) % 2 === 0,
+        alpha: 1 - eFaintK
+      });
       if (battle.sparkleTimer > 0) {
         for (let i = 0; i < 7; i++) {
           const ang = animTick * 5 + (i * Math.PI * 2) / 7;
-          const sx = Math.round(enemyBase.x + Math.cos(ang) * 70 * spriteScale);
-          const sy = Math.round(enemyBase.y - 56 * spriteScale + Math.sin(ang) * 54 * spriteScale);
+          const sx0 = Math.round(enemyBase.x + Math.cos(ang) * 70 * spriteScale);
+          const sy0 = Math.round(enemyBase.y - 56 * spriteScale + Math.sin(ang) * 54 * spriteScale);
           ctx.fillStyle = i % 2 === 0 ? '#FFE875' : '#FFFFFF';
-          ctx.fillRect(sx - 6, sy - 1, 13, 3);
-          ctx.fillRect(sx - 1, sy - 6, 3, 13);
+          ctx.fillRect(sx0 - 6, sy0 - 1, 13, 3);
+          ctx.fillRect(sx0 - 1, sy0 - 6, 3, 13);
         }
       }
     }
 
-    // Jogador (costas 64×64 ampliado) ou cena de evolução
-    const pBob = Math.round(Math.sin(animTick * 4 + 1.4) * 2);
-    const pLunge = battle.lungeTarget === 'player' && battle.lungeTimer > 0 ? 22 : 0;
-    const pHidden = battle.flashTarget === 'player' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
-    const pxs = Math.round(playerBase.x - pDrawSize / 2);
-    const pys = Math.round(playerBase.y - pDrawSize * 0.89);
+    // Jogador (entra deslizando da esquerda) ou cena de evolução
+    const pHurt = hurt('player');
+    const pL = lungeCurve('player');
+    const pFaintK = Math.min(1, battle.faintP / 0.5);
 
     if (battle.evolveAnim) {
       battle.evolveAnim.t += dt;
@@ -5242,12 +5705,23 @@
       const rad = Math.round((74 + Math.sin(battle.evolveAnim.t * 16) * 10) * spriteScale);
       pixelCircle(ctx, playerBase.x, playerBase.y - 72 * spriteScale, rad, 'rgba(246, 206, 98, 0.35)');
       pixelCircle(ctx, playerBase.x, playerBase.y - 72 * spriteScale, Math.round(rad * 0.62), 'rgba(255, 246, 200, 0.4)');
-      ctx.drawImage(evoSprite, pxs, pys, pDrawSize, pDrawSize);
-    } else if (!pHidden && pDino.hp > 0) {
-      ctx.drawImage(getDinoSprite(pDino.speciesId, 'back', pDino.variant), pxs + pLunge, pys + pBob, pDrawSize, pDrawSize);
+      drawBattleDino(evoSprite, playerBase.x, playerBase.y, pDrawSize, { phase: 1.4, dx: 0, dy: 0 });
+    } else if (pFaintK < 1) {
+      pixelEllipse(ctx, playerBase.x, playerBase.y + 2, pDrawSize * 0.3 * (1 - pFaintK), 9, 'rgba(0,0,0,0.22)');
+      drawBattleDino(getDinoSprite(pDino.speciesId, 'back', pDino.variant), playerBase.x, playerBase.y, pDrawSize, {
+        phase: 1.4,
+        dx: -(1 - easeIn) * 260 + pL * 38 + (pHurt ? Math.sin(battle.flashTimer * 90) * 6 : 0),
+        dy: -pL * 17 + pFaintK * 34,
+        white: pHurt && Math.floor(battle.flashTimer * 26) % 2 === 0,
+        alpha: 1 - pFaintK
+      });
     }
 
+    updateDrawBattleFx(dt);
     updateDrawParticles(dt, battle.theme);
+
+    // persianas abrindo na entrada da batalha
+    if (battle.introT < 0.45) drawBlinds(1 - battle.introT / 0.45);
     ctx.restore();
   }
 
