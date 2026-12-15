@@ -1,7 +1,7 @@
 # DESIGN.md — DinoDex
 
 ## 1. Direção Visual e Identidade (Estilo GBA)
-**Conceito:** Console portátil de expedição paleontológica (*DinoDex Pocket*), combinando moldura ampla no desktop (`max-width: 1080px`) com palco `4:3` (`480×360` px internos) que preenche 100% da área útil sem faixas pretas e mantém ergonomia mobile-first.
+**Conceito:** Console portátil de expedição paleontológica (*DinoDex Pocket*), combinando moldura ampla no desktop (`max-width: 1080px`) com palco `4:3` (`640×480` px internos) que preenche 100% da área útil sem faixas pretas e mantém ergonomia mobile-first.
 
 ### Paleta Principal
 | Token | Hex | Uso |
@@ -19,10 +19,18 @@
 - **HUD de batalha, diálogos e ações:** fonte monoespaçada retrô local (`16px–18px` no desktop, `font-weight: 800–900`), exibida em cards nítidos sobre o palco para eliminar qualquer serrilhado ou corte de nomes/etiquetas (`ROCHA`, `FILHOTE`, `✦ ALBINO`, `HP`).
 - **Rastreador de Objetivo:** faixa fixa discreta abaixo do cabeçalho indicando o Ato atual (`Ato 1` → `Ato 2` → `Ato 3` → `Modo Livre`).
 
-## 2. Gráficos, Sprites `32×32` e Variantes Cromáticas (`✦`)
-- **Sprites `32×32` (frente e costas):** contorno escuro 1px, 3 tons reais (luz, base, sombra), olhos expressivos e crescimento marcante (**Filhote → Jovem → Adulto/Alfa**) para todas as **13 espécies / 31 estágios**.
-- **Cenários de batalha:** céu com nuvens, montanhas/mesas ou vulcão fumegante ao fundo, solo texturizado e plataformas sombreadas em camadas.
-- **Variantes Cromáticas (`1/32`):** paletas alternativas **Albina** (marfim/dourado com olhos rubi) e **Melânica** (obsidiana com brilho âmbar), com partículas de entrada, selo `✦` e registro permanente na DinoDex.
+## 2. Gráficos 16-bit Texturizados (SNES / Stardew)
+Todo o visual é gerado por código **uma única vez** na memória (sem imagens externas, CDN ou dependências) e reaproveitado a cada quadro, para manter 60 FPS no celular.
+
+- **Canvas `640×480` (`4:3`)** com tiles `32×32`; cada mapa é pré-renderizado em 2 quadros de animação (água, lava, capim) e desenhado com um único `drawImage` por quadro.
+- **Tileset texturizado:** relva em traços finos, capim alto balançando, terra batida com seixos, solo de planalto, basalto com brasas, água com brilho, lava com crosta e penhasco estratificado. Cada tipo tem 3 variações escolhidas por hash da posição (sem repetição visível).
+- **Transições orgânicas:** franjas de relva sobre a terra, margem com espuma na água, sombra de penhasco no chão, árvores com copa em camadas e sombra projetada.
+- **Dinossauros `64×64` (batalha) e `48×48` (mapa):** motor de pintura por pixel com formas sombreadas em **4 tons** (brilho, cor base, sombra média e contorno escuro), dithering e grão. Anatomia por espécie (cabeça, mandíbula e dentes, olhos expressivos, tronco, cauda, patas, garras, chifres, placas e velas) e sombra no chão. O líder da equipe acompanha o jogador no mapa.
+- **Crescimento visível:** Filhote (cabeça grande, traços suaves) → Jovem → Adulto/Alfa (chifres, placas, cristas, listras e cicatrizes).
+- **Variantes `✦`:** as paletas Albina e Melânica reutilizam a mesma anatomia e o mesmo sombreamento em 4 tons.
+- **Personagens `48×48`:** 4 direções × 3 quadros de caminhada, com sombra no chão.
+- **Atmosfera:** folhas e poeira no vale, poeira no planalto e brasas no desfiladeiro, além de vinheta e tonalidade por área.
+- **Cenários de batalha:** céu em faixas, nuvens animadas, montanhas ou mesas e vulcão fumegante, chão texturizado com os tiles e plataformas em relevo.
 
 ## 3. Narrativa em 3 Atos e Laboratório de Fósseis
 1. **Ato 1 (Acampamento Base):** Dra. Helena apresenta a Ilha Pangeia, entrega o filhote inicial e pede investigação sobre a agitação ao norte.

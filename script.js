@@ -3,21 +3,21 @@
    Arquitetura em módulos internos:
    1. Constantes, Tipos Elementais, Itens, Variantes Cromáticas e Golpes
    2. Catálogo das 13 Espécies × 31 Estágios (Filhote -> Jovem -> Adulto/Alfa)
-   3. Gerador de Sprites Pixel Art 32x32 (3 tons + contorno) e Tileset 24x24
+   3. Gráficos 16-bit pré-renderizados: sprites 64x64/48x48 em 4 tons e tiles 32x32
    4. Áudio 8-bit Sintetizado (Web Audio API)
    5. Mapas das 4 Áreas Interconectadas, História em 3 Atos e Fósseis
    6. Estado Global, Save Automático (dinodex_save_v1) e Export/Import JSON
    7. Motor de Exploração, Batalha por Turnos, Captura e Evolução
-   8. Renderização GBA no Canvas (480x360), UI/Modais e Controles
+   8. Renderização 16-bit no Canvas (640x480), atmosfera, UI/Modais e Controles
    ========================================================================== */
 
 (() => {
   'use strict';
 
   const SAVE_KEY = 'dinodex_save_v1';
-  const TILE_SIZE = 24;
-  const CANVAS_W = 480;
-  const CANVAS_H = 360;
+  const TILE_SIZE = 32;
+  const CANVAS_W = 640;
+  const CANVAS_H = 480;
   const CHROMATIC_RATE = 1 / 32; // ~3,1% de chance de variante Albina ou Melânica
   const FOSSIL_COST = 3;
 
@@ -513,9 +513,11 @@
   ];
 
   /* ========================================================================
-     3. GERADOR DE SPRITES PIXEL ART 32×32 (3 TONS + CONTORNO) E TILES 24×24
+     3. GRÁFICOS 16-BIT PRÉ-RENDERIZADOS: SPRITES 64×64 / 48×48 E TILES 32×32
+        (tudo gerado uma única vez em memória; zero imagens externas)
      ======================================================================== */
 
+  const OUTLINE = '#141a1c';
   const spriteCache = new Map();
   const iconDataUrlCache = new Map();
 
@@ -526,469 +528,848 @@
     return c;
   }
 
-  function addPixelOutline(ctx, w, h, color = '#121618') {
-    const img = ctx.getImageData(0, 0, w, h);
-    const data = img.data;
-    const isSolid = (x, y) => {
-      if (x < 0 || y < 0 || x >= w || y >= h) return false;
-      return data[(y * w + x) * 4 + 3] > 20;
+  /* ---- Utilidades determinísticas (mesmo resultado em todo carregamento) ---- */
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const outlinePixels = [];
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (!isSolid(x, y)) {
-          if (isSolid(x - 1, y) || isSolid(x + 1, y) || isSolid(x, y - 1) || isSolid(x, y + 1)) {
-            outlinePixels.push([x, y]);
-          }
-        }
-      }
-    }
-    ctx.fillStyle = color;
-    for (const [x, y] of outlinePixels) {
-      ctx.fillRect(x, y, 1, 1);
-    }
   }
 
-  function createPixelPainter(ctx) {
-    const px = (x, y, color) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
-    };
-    const rect = (x, y, w, h, color) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-    };
-    const oval = (cx, cy, rx, ry, color) => {
-      ctx.fillStyle = color;
-      const x0 = Math.floor(cx - rx);
-      const x1 = Math.ceil(cx + rx);
-      const y0 = Math.floor(cy - ry);
-      const y1 = Math.ceil(cy + ry);
+  function hash2(x, y, s = 0) {
+    let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1274126177)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  const colorIntCache = new Map();
+  function ci(hex) {
+    let v = colorIntCache.get(hex);
+    if (v === undefined) {
+      const [r, g, b] = hexToRgb(hex);
+      v = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+      colorIntCache.set(hex, v);
+    }
+    return v;
+  }
+
+  function mixHex(a, b, t) {
+    const A = hexToRgb(a);
+    const B = hexToRgb(b);
+    const m = A.map((v, i) => Math.round(v + (B[i] - v) * t));
+    return `#${m.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  }
+
+  /* ========================================================================
+     Motor de pintura por pixel: formas sombreadas em 4 tons
+     (brilho · cor base · sombra média · contorno escuro) com dithering e grão
+     ======================================================================== */
+  function createPainter(w, h, cfg = {}) {
+    const k = cfg.k || 1;
+    const g = cfg.g || 1;
+    const cx0 = cfg.cx === undefined ? 32 : cfg.cx;
+    const gy0 = cfg.gy === undefined ? 57 : cfg.gy;
+    const seed = cfg.seed || 1;
+    const grain = Boolean(cfg.grain);
+    const buf = new Uint32Array(w * h);
+    const fams = {};
+    const OUT = ci(OUTLINE);
+
+    const X = (x) => (cx0 + (x - cx0) * g) * k;
+    const Y = (y) => (gy0 - (gy0 - y) * g) * k;
+    const S = (s) => s * g * k;
+
+    function defFam(name, hex, over = {}) {
+      fams[name] = {
+        base: ci(hex),
+        hi: ci(over.hi || mixHex(hex, '#ffffff', 0.4)),
+        sh: ci(over.sh || mixHex(hex, '#0a0e12', 0.4)),
+        edge: ci(over.edge || mixHex(hex, '#0a0e12', 0.68))
+      };
+    }
+
+    function tone(f, s, x, y, rim) {
+      const d = ((x + y) & 1) === 0;
+      const T1 = 0.74;
+      const T2 = 0.2;
+      const B = 0.07;
+      let c;
+      if (s > T1 + B) c = f.hi;
+      else if (s > T1 - B) c = d ? f.hi : f.base;
+      else if (s > T2 + B) c = f.base;
+      else if (s > T2 - B) c = d ? f.base : f.sh;
+      else c = f.sh;
+      if (rim && s < 0.45) c = f.edge;
+      if (grain) {
+        const n = hash2(x, y, seed);
+        if (n < 0.045 && c === f.base) c = f.hi;
+        else if (n > 0.955 && c === f.sh) c = f.edge;
+        else if (n > 0.965 && c === f.base) c = f.sh;
+      }
+      return c;
+    }
+
+    function lightOf(nx, ny, nz) {
+      return nx * -0.5 + ny * -0.65 + nz * 0.57;
+    }
+
+    function ellipse(cx, cy, rx, ry, fam = 'body', o = {}) {
+      const f = fams[fam];
+      const bf = o.belly ? fams.belly : null;
+      const ax = X(cx);
+      const ay = Y(cy);
+      const arx = Math.max(1, S(rx));
+      const ary = Math.max(1, S(ry));
+      const x0 = Math.max(0, Math.floor(ax - arx));
+      const x1 = Math.min(w - 1, Math.ceil(ax + arx));
+      const y0 = Math.max(0, Math.floor(ay - ary));
+      const y1 = Math.min(h - 1, Math.ceil(ay + ary));
+      const rmin = Math.min(arx, ary);
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
-          const dx = (x - cx) / (rx || 1);
-          const dy = (y - cy) / (ry || 1);
-          if (dx * dx + dy * dy <= 1.02) ctx.fillRect(x, y, 1, 1);
+          const nx = (x + 0.5 - ax) / arx;
+          const ny = (y + 0.5 - ay) / ary;
+          const d2 = nx * nx + ny * ny;
+          if (d2 > 1) continue;
+          const dist = Math.sqrt(d2);
+          const s = lightOf(nx, ny, Math.sqrt(1 - d2));
+          const rim = (1 - dist) * rmin < 1.05;
+          buf[y * w + x] = tone(bf && ny > 0.3 ? bf : f, s, x, y, rim);
         }
       }
-    };
-    // Oval sombreado com 3 tons reais (sombra embaixo, base no centro, luz no topo)
-    const shadedOval = (cx, cy, rx, ry, pal) => {
-      oval(cx, cy, rx, ry, pal.dark);
-      oval(cx, cy - ry * 0.14, rx * 0.92, ry * 0.84, pal.main);
-      oval(cx - rx * 0.12, cy - ry * 0.42, rx * 0.62, ry * 0.42, pal.light);
-    };
-    // Olho expressivo com pupila e brilho branco
-    const eye = (x, y, pal, big = false) => {
-      if (big) {
-        rect(x, y, 2, 2, pal.eye || '#121618');
-        px(x, y, '#FFFFFF');
-      } else {
-        px(x, y, pal.eye || '#121618');
-        px(x + 1, y, '#FFFFFF');
+    }
+
+    function capsule(x1, y1, r1, x2, y2, r2, fam = 'body') {
+      const f = fams[fam];
+      const ax = X(x1);
+      const ay = Y(y1);
+      const bx = X(x2);
+      const by = Y(y2);
+      const ra = Math.max(0.9, S(r1));
+      const rb = Math.max(0.9, S(r2));
+      const mx = Math.max(ra, rb);
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - mx));
+      const xe = Math.min(w - 1, Math.ceil(Math.max(ax, bx) + mx));
+      const y0 = Math.max(0, Math.floor(Math.min(ay, by) - mx));
+      const ye = Math.min(h - 1, Math.ceil(Math.max(ay, by) + mx));
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len2 = dx * dx + dy * dy || 1;
+      for (let y = y0; y <= ye; y++) {
+        for (let x = x0; x <= xe; x++) {
+          const px = x + 0.5;
+          const py = y + 0.5;
+          let t = ((px - ax) * dx + (py - ay) * dy) / len2;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const r = ra + (rb - ra) * t;
+          const ox = px - (ax + dx * t);
+          const oy = py - (ay + dy * t);
+          const d2 = (ox * ox + oy * oy) / (r * r);
+          if (d2 > 1) continue;
+          const dist = Math.sqrt(d2);
+          const s = lightOf(ox / r, oy / r, Math.sqrt(1 - d2));
+          const rim = (1 - dist) * r < 1.05;
+          buf[y * w + x] = tone(f, s, x, y, rim);
+        }
       }
-    };
-    return { px, rect, oval, shadedOval, eye };
+    }
+
+    function poly(pts, fam = 'acc') {
+      const f = fams[fam];
+      const P = pts.map(([x, y]) => [X(x), Y(y)]);
+      let minx = Infinity;
+      let maxx = -Infinity;
+      let miny = Infinity;
+      let maxy = -Infinity;
+      for (const [x, y] of P) {
+        if (x < minx) minx = x;
+        if (x > maxx) maxx = x;
+        if (y < miny) miny = y;
+        if (y > maxy) maxy = y;
+      }
+      const cx = (minx + maxx) / 2;
+      const cy = (miny + maxy) / 2;
+      const hx = Math.max(1, (maxx - minx) / 2);
+      const hy = Math.max(1, (maxy - miny) / 2);
+      const x0 = Math.max(0, Math.floor(minx));
+      const x1 = Math.min(w - 1, Math.ceil(maxx));
+      const y0 = Math.max(0, Math.floor(miny));
+      const y1 = Math.min(h - 1, Math.ceil(maxy));
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const px = x + 0.5;
+          const py = y + 0.5;
+          let inside = false;
+          let minD = 99;
+          for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+            const [xi, yi] = P[i];
+            const [xj, yj] = P[j];
+            if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+            const ex = xj - xi;
+            const ey = yj - yi;
+            const l2 = ex * ex + ey * ey || 1;
+            let t = ((px - xi) * ex + (py - yi) * ey) / l2;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const dd = Math.hypot(px - (xi + ex * t), py - (yi + ey * t));
+            if (dd < minD) minD = dd;
+          }
+          if (!inside) continue;
+          const nx = ((px - cx) / hx) * 0.85;
+          const ny = ((py - cy) / hy) * 0.85;
+          const nz = Math.sqrt(Math.max(0, 1 - (nx * nx + ny * ny) * 0.5));
+          buf[y * w + x] = tone(f, lightOf(nx, ny, nz), x, y, minD < 0.95);
+        }
+      }
+    }
+
+    const colorOf = (c) => (typeof c === 'number' ? c : (fams[c] ? fams[c].base : ci(c)));
+
+    function dot(x, y, c) {
+      const px = Math.round(X(x));
+      const py = Math.round(Y(y));
+      if (px >= 0 && py >= 0 && px < w && py < h) buf[py * w + px] = colorOf(c);
+    }
+
+    function rect(x, y, rw, rh, c) {
+      const px = Math.round(X(x));
+      const py = Math.round(Y(y));
+      const pw = Math.max(1, Math.round(S(rw)));
+      const ph = Math.max(1, Math.round(S(rh)));
+      const col = colorOf(c);
+      for (let yy = py; yy < py + ph; yy++) {
+        for (let xx = px; xx < px + pw; xx++) {
+          if (xx >= 0 && yy >= 0 && xx < w && yy < h) buf[yy * w + xx] = col;
+        }
+      }
+    }
+
+    // Olho expressivo: contorno, esclera, pupila voltada para frente e brilho
+    function eye(x, y, big, eyeHex) {
+      const px = Math.round(X(x));
+      const py = Math.round(Y(y));
+      const sz = Math.max(2, Math.round((big ? 4.6 : 3.4) * k * Math.max(g, 0.85)));
+      const put = (xx, yy, c) => {
+        if (xx >= 0 && yy >= 0 && xx < w && yy < h) buf[yy * w + xx] = c;
+      };
+      const white = ci('#fbf8ee');
+      const pupil = ci(eyeHex || OUTLINE);
+      for (let yy = -1; yy <= sz; yy++) {
+        for (let xx = -1; xx <= sz; xx++) {
+          const edge = yy === -1 || xx === -1 || yy === sz || xx === sz;
+          put(px + xx, py + yy, edge ? OUT : white);
+        }
+      }
+      for (let yy = 1; yy < sz; yy++) {
+        for (let xx = 0; xx < sz - 1; xx++) put(px + xx, py + yy, pupil);
+      }
+      if (sz >= 3) put(px, py + 1, white);
+    }
+
+    function outline(color = OUT) {
+      const copy = new Uint32Array(buf);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (buf[y * w + x] >>> 24) continue;
+          if (
+            (x > 0 && buf[y * w + x - 1] >>> 24) ||
+            (x < w - 1 && buf[y * w + x + 1] >>> 24) ||
+            (y > 0 && buf[(y - 1) * w + x] >>> 24) ||
+            (y < h - 1 && buf[(y + 1) * w + x] >>> 24)
+          ) copy[y * w + x] = color;
+        }
+      }
+      buf.set(copy);
+    }
+
+    function toCanvas() {
+      const c = makeOffscreen(w, h);
+      c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buf.buffer), w, h), 0, 0);
+      return c;
+    }
+
+    return { defFam, ellipse, capsule, poly, dot, rect, eye, outline, toCanvas, X, Y, S, buf, w, h };
   }
+
+  function flipCanvasH(src) {
+    const c = makeOffscreen(src.width, src.height);
+    const cc = c.getContext('2d');
+    cc.translate(src.width, 0);
+    cc.scale(-1, 1);
+    cc.drawImage(src, 0, 0);
+    return c;
+  }
+
+  function addGroundShadow(canvas, cx, cy, rx, ry, alpha) {
+    const cc = canvas.getContext('2d');
+    cc.globalCompositeOperation = 'destination-over';
+    cc.fillStyle = `rgba(8, 12, 10, ${alpha})`;
+    cc.beginPath();
+    cc.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    cc.fill();
+    cc.globalCompositeOperation = 'source-over';
+  }
+
+  /* ========================================================================
+     Dinossauros: anatomia por espécie, crescimento Filhote → Jovem → Adulto/Alfa
+     ======================================================================== */
 
   function getEffectivePalette(speciesId, variant = null) {
     const sp = SPECIES_MAP[speciesId];
-    if (variant && VARIANT_META[variant]) {
-      return VARIANT_META[variant].palette;
-    }
-    return { ...sp.palette, eye: '#121618' };
+    if (variant && VARIANT_META[variant]) return VARIANT_META[variant].palette;
+    return { ...sp.palette, eye: OUTLINE };
   }
 
-  // Renderiza sprite exclusivo 32×32 com 3 tons, contorno escuro e crescimento por estágio
-  function getDinoSprite(speciesId, view = 'front', variant = null) {
-    const vKey = variant || 'normal';
-    const key = `${speciesId}_${view}_${vKey}`;
-    if (spriteCache.has(key)) return spriteCache.get(key);
+  const STAGE_INDEX = { filhote: 0, jovem: 1, adulto: 2, alfa: 2 };
+  const SPECIES_SCALE = { compsognato: 0.88, braquiossauro: 0.94, trex: 1, anquilossauro: 0.98 };
+  const tipOf = (b, t, f) => [b[0] + (t[0] - b[0]) * f, b[1] + (t[1] - b[1]) * f];
 
-    const sp = SPECIES_MAP[speciesId];
-    const pal = getEffectivePalette(speciesId, variant);
-    const canvas = makeOffscreen(32, 32);
-    const ctx = canvas.getContext('2d');
-    const p = createPixelPainter(ctx);
+  function defDinoFams(p, pal) {
+    p.defFam('body', pal.main, { hi: pal.light, sh: pal.dark, edge: mixHex(pal.dark, OUTLINE, 0.55) });
+    p.defFam('limb', mixHex(pal.dark, pal.main, 0.12), {
+      hi: mixHex(pal.main, pal.dark, 0.3),
+      sh: mixHex(pal.dark, OUTLINE, 0.4),
+      edge: mixHex(pal.dark, OUTLINE, 0.72)
+    });
+    p.defFam('acc', pal.accent);
+    p.defFam('belly', pal.belly, {
+      hi: mixHex(pal.belly, '#ffffff', 0.5),
+      sh: mixHex(pal.belly, pal.dark, 0.42),
+      edge: mixHex(pal.dark, OUTLINE, 0.5)
+    });
+    p.defFam('bone', '#efe6c8');
+  }
 
-    const isBaby = sp.stage === 'filhote';
-    const isYoung = sp.stage === 'jovem';
-    const isAdult = sp.stage === 'adulto' || sp.stage === 'alfa';
-    const isAlfa = sp.stage === 'alfa';
-    const isBack = view === 'back';
-    const size = isBaby ? 0 : isYoung ? 1 : 2;
-    const baseY = 28;
-
-    switch (sp.speciesKey) {
-      case 'triceratops': {
-        if (!isBack) {
-          // Cauda
-          p.rect(20 + size, baseY - 7 - size, 5 + size * 2, 3, pal.dark);
-          p.rect(20 + size, baseY - 7 - size, 4 + size * 2, 1, pal.main);
-          // Corpo sombreado 3 tons
-          p.shadedOval(16, baseY - 7 - size * 1.2, 6 + size * 1.6, 4.4 + size * 1.2, pal);
-          p.oval(16, baseY - 4.5 - size * 0.6, 4.5 + size * 1.2, 2.0 + size * 0.5, pal.belly);
-          // Pernas robustas
-          p.rect(10 - size * 0.5, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.rect(18 + size * 0.5, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.px(10 - size * 0.5, baseY - 1, pal.accent);
-          p.px(18 + size * 0.5, baseY - 1, pal.accent);
-          // Gola cranial (cresce de filhote para escudo gigante no Alfa)
-          p.oval(10 - size * 0.4, baseY - 11 - size * 1.8, 3.6 + size * 1.6, 4.2 + size * 1.5, pal.dark);
-          p.oval(10 - size * 0.4, baseY - 11.4 - size * 1.8, 2.8 + size * 1.3, 3.3 + size * 1.2, pal.main);
-          if (size >= 1) {
-            p.rect(6 - size, baseY - 14 - size * 2.5, 2, 2, pal.accent);
-            p.rect(10 - size * 0.2, baseY - 16 - size * 2.5, 2, 2, pal.accent);
-            p.rect(14, baseY - 14 - size * 2.3, 2, 2, pal.accent);
-          }
-          // Cabeça com bico
-          p.shadedOval(8, baseY - 8.5 - size * 1.3, 3.8 + size * 0.8, 3.0 + size * 0.7, pal);
-          p.rect(4 - size * 0.4, baseY - 8 - size, 2, 2, pal.accent);
-          p.eye(7, baseY - 9.5 - size * 1.3, pal, isBaby);
-          // 3 Chifres crescendo
-          if (isBaby) {
-            p.px(5, baseY - 10, pal.accent);
-            p.px(8, baseY - 11, pal.accent);
-          } else if (isYoung) {
-            p.rect(3, baseY - 11, 3, 1, pal.accent);
-            p.rect(6, baseY - 14, 2, 3, pal.accent);
-          } else {
-            p.rect(2, baseY - 13, 4, 2, pal.accent);
-            p.rect(5, baseY - 18, 2, 5, pal.accent);
-            p.px(4, baseY - 19, '#FFF7D6');
-            p.rect(14, baseY - 9, 2, 1, '#F2B8A0'); // cicatriz Alfa
-          }
-        } else {
-          p.rect(21 + size, baseY - 6 - size, 5 + size, 3, pal.dark);
-          p.shadedOval(16, baseY - 7 - size * 1.2, 6.2 + size * 1.6, 4.6 + size * 1.2, pal);
-          p.rect(10 - size * 0.5, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.rect(18 + size * 0.5, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.oval(13, baseY - 12 - size * 2, 4.2 + size * 1.5, 3.8 + size * 1.3, pal.dark);
-          p.oval(13, baseY - 12.5 - size * 2, 3.4 + size * 1.2, 2.8 + size, pal.main);
-          if (size >= 1) {
-            p.rect(8 - size, baseY - 16 - size * 2, 2, 3, pal.accent);
-            p.rect(16 + size * 0.5, baseY - 16 - size * 2, 2, 3, pal.accent);
-          }
-        }
-        break;
-      }
-
-      case 'velociraptor': {
-        if (!isBack) {
-          // Cauda longa com penacho
-          p.rect(19, baseY - 9 - size * 1.6, 7 + size * 2, 3, pal.dark);
-          p.rect(19, baseY - 9 - size * 1.6, 6 + size * 2, 1, pal.main);
-          if (isAdult) p.rect(25, baseY - 13, 4, 3, pal.accent);
-          // Corpo ágil 3 tons + listras
-          p.shadedOval(15, baseY - 8 - size * 1.3, 4.8 + size * 1.3, 3.5 + size * 0.9, pal);
-          p.oval(14, baseY - 6.5 - size * 0.9, 3.0 + size * 0.8, 1.8 + size * 0.5, pal.belly);
-          if (size >= 1) {
-            p.rect(13, baseY - 11 - size * 1.3, 1, 3, pal.dark);
-            p.rect(16, baseY - 11 - size * 1.3, 1, 3, pal.dark);
-            if (isAdult) p.rect(19, baseY - 12, 1, 3, pal.dark);
-          }
-          // Pernas e garra em foice
-          p.rect(12, baseY - 4 - size * 0.6, 3, 4 + size * 0.6, pal.dark);
-          p.rect(16, baseY - 4 - size * 0.6, 3, 4 + size * 0.6, pal.dark);
-          p.rect(10, baseY - 2, 2, 2, pal.accent); // garra em foice
-          // Pescoço e cabeça
-          p.rect(10, baseY - 13 - size * 2, 3 + (isAdult ? 1 : 0), 6 + size, pal.main);
-          p.shadedOval(8, baseY - 14 - size * 2.4, 3.8 + size * 0.9, 2.5 + size * 0.6, pal);
-          if (size >= 1) {
-            p.rect(9, baseY - 17 - size * 2.6, 4 + size * 1.5, 2, pal.accent);
-            if (isAdult) p.rect(10, baseY - 20 - size, 4, 2, '#FFE066');
-          }
-          p.eye(6, baseY - 14.5 - size * 2.4, pal, isBaby);
-          if (size >= 1) {
-            p.px(5, baseY - 12 - size * 2, '#FFFFFF');
-            p.px(7, baseY - 12 - size * 2, '#FFFFFF');
-          }
-        } else {
-          p.rect(20, baseY - 10 - size * 1.4, 7 + size, 3, pal.dark);
-          p.shadedOval(15, baseY - 8 - size * 1.3, 5 + size * 1.3, 3.8 + size, pal);
-          p.rect(12, baseY - 4, 3, 4, pal.dark);
-          p.rect(17, baseY - 4, 3, 4, pal.dark);
-          p.shadedOval(14, baseY - 14 - size * 2.2, 3.6 + size * 0.8, 2.8 + size * 0.7, pal);
-          if (size >= 1) p.rect(13, baseY - 18 - size * 2.3, 5, 3, pal.accent);
-        }
-        break;
-      }
-
-      case 'plesiossauro': {
-        if (!isBack) {
-          p.shadedOval(17, baseY - 5.5 - size * 0.8, 6 + size * 1.5, 3.8 + size * 0.9, pal);
-          p.oval(17, baseY - 4 - size * 0.4, 4.4 + size * 1.2, 1.8 + size * 0.5, pal.belly);
-          // 4 nadadeiras
-          p.rect(10 - size, baseY - 3, 5 + size * 1.5, 3, pal.dark);
-          p.rect(20, baseY - 3, 5 + size * 1.5, 3, pal.dark);
-          // Pescoço longo
-          const neckH = 7 + size * 3.2;
-          p.rect(10, baseY - 7 - neckH, 3 + (isAdult ? 1 : 0), neckH, pal.main);
-          p.rect(11, baseY - 7 - neckH, 1, neckH - 1, pal.light);
-          p.shadedOval(9, baseY - 8 - neckH, 3.4 + size * 0.8, 2.3 + size * 0.5, pal);
-          p.eye(7, baseY - 8.5 - neckH, pal, isBaby);
-          if (isAdult) {
-            p.rect(10, baseY - 11 - neckH, 4, 2, pal.accent);
-            p.px(16, baseY - 8, pal.accent);
-            p.px(20, baseY - 8, pal.accent);
-          }
-        } else {
-          p.shadedOval(16, baseY - 5.5 - size * 0.8, 6.2 + size * 1.5, 4 + size * 0.9, pal);
-          p.rect(8, baseY - 3, 5 + size, 3, pal.dark);
-          p.rect(20, baseY - 3, 5 + size, 3, pal.dark);
-          const neckH = 7 + size * 3.2;
-          p.rect(14, baseY - 7 - neckH, 4, neckH, pal.main);
-          p.shadedOval(16, baseY - 8 - neckH, 3.2 + size * 0.7, 2.5 + size * 0.5, pal);
-          if (isAdult) p.rect(15, baseY - 11 - neckH, 3, 2, pal.accent);
-        }
-        break;
-      }
-
-      case 'estegossauro': {
-        if (!isBack) {
-          p.rect(20, baseY - 7 - size, 7 + size, 3, pal.dark);
-          if (isAdult) {
-            p.rect(25, baseY - 11, 2, 3, pal.accent);
-            p.rect(28, baseY - 10, 2, 3, pal.accent);
-            p.rect(26, baseY - 5, 2, 2, pal.accent);
-          }
-          p.shadedOval(16, baseY - 7 - size * 1.2, 6.2 + size * 1.6, 4.6 + size * 1.2, pal);
-          p.oval(16, baseY - 4.5, 4.4 + size * 1.2, 2.0 + size * 0.4, pal.belly);
-          p.rect(10, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.rect(18, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.shadedOval(6, baseY - 7 - size * 0.8, 3.0 + size * 0.6, 2.3 + size * 0.4, pal);
-          p.eye(5, baseY - 7.5 - size * 0.8, pal, isBaby);
-          // Placas dorsais em losango
-          const xs = isAdult ? [9, 13, 17, 21] : [11, 15, 19];
-          const ph = isAdult ? 6 : 3;
-          xs.forEach((pxPos, idx) => {
-            const h = idx === 1 || idx === 2 ? ph + 1 : ph;
-            p.rect(pxPos, baseY - 11 - size * 2 - h + 2, 3, h, pal.accent);
-            p.px(pxPos + 1, baseY - 12 - size * 2 - h + 2, '#FFF3CC');
-          });
-        } else {
-          p.shadedOval(16, baseY - 7 - size * 1.2, 6.5 + size * 1.6, 4.8 + size * 1.2, pal);
-          p.rect(10, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.rect(18, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          const ph = isAdult ? 7 : 3;
-          for (let i = 0; i < (isAdult ? 4 : 3); i++) {
-            p.rect(10 + i * 4, baseY - 12 - size - ph + 2, 3, ph, pal.accent);
-          }
-        }
-        break;
-      }
-
-      case 'anquilossauro': {
-        if (!isBack) {
-          p.rect(20, baseY - 5 - size * 0.6, 6 + size, 2, pal.dark);
-          p.oval(26 + (isAdult ? 1 : 0), baseY - 5 - size * 0.6, isAdult ? 3.2 : 2.0, isAdult ? 2.6 : 1.6, pal.accent);
-          p.oval(14, baseY - 5.5 - size, 7 + size * 1.6, 4.2 + size * 1.1, pal.dark);
-          p.shadedOval(14, baseY - 6 - size, 6 + size * 1.4, 3.2 + size * 0.9, pal);
-          for (let sx = 9; sx <= 20; sx += 3) {
-            p.rect(sx, baseY - 10 - size * 2, 2, isAdult ? 3 : 2, pal.accent);
-            if (isAdult) p.px(sx, baseY - 7 - size, pal.light);
-          }
-          p.rect(9, baseY - 3, 3 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.rect(17, baseY - 3, 3 + (isAdult ? 1 : 0), 3, pal.dark);
-          p.shadedOval(6, baseY - 5.5 - size * 0.6, 3.2 + size * 0.7, 2.5 + size * 0.5, pal);
-          p.eye(5, baseY - 6 - size * 0.6, pal, isBaby);
-        } else {
-          p.oval(16, baseY - 5.5 - size, 7.2 + size * 1.6, 4.4 + size * 1.1, pal.dark);
-          p.shadedOval(16, baseY - 6 - size, 6 + size * 1.4, 3.4 + size * 0.9, pal);
-          for (let sx = 9; sx <= 21; sx += 4) {
-            p.rect(sx, baseY - 10 - size * 2, 2, isAdult ? 3 : 2, pal.accent);
-          }
-          p.oval(25, baseY - 4, isAdult ? 3.2 : 2.0, isAdult ? 2.5 : 1.5, pal.accent);
-        }
-        break;
-      }
-
-      case 'pteranodon':
-      case 'quetzalcoatlus': {
-        const isQuetz = sp.speciesKey === 'quetzalcoatlus';
-        const flyY = isAdult ? 14 : 17;
-        const span = isAdult ? 13 : 8;
-        if (!isBack) {
-          // Asas em 3 tons
-          p.rect(16 - span, flyY - 1, span * 2, 4 + (isAdult ? 1 : 0), pal.main);
-          p.rect(16 - span, flyY - 3, span * 2, 2, pal.dark);
-          p.rect(16 - span + 2, flyY, span * 2 - 4, 1, pal.light);
-          if (isAdult) {
-            p.rect(16 - span, flyY + 3, 5, 3, pal.light);
-            p.rect(16 + span - 5, flyY + 3, 5, 3, pal.light);
-          }
-          // Corpo
-          p.shadedOval(16, flyY + 3, 3.2 + size * 0.8, 4.2 + size * 0.8, pal);
-          // Bico longo + crista real
-          p.rect(9 - size * 1.5, flyY - 5 - size, 6 + size * 1.5, 3, pal.accent);
-          p.rect(15, flyY - 6 - size, 6 + size * 2, isQuetz ? 4 : 3, pal.dark);
-          if (isQuetz) {
-            p.rect(14, flyY - 9 - size, 5 + size, 3, '#FFE066'); // coroa ancestral Quetzalcoatlus
-          }
-          p.eye(13, flyY - 5 - size, pal, isBaby);
-        } else {
-          p.rect(16 - span, flyY - 1, span * 2, 4 + (isAdult ? 1 : 0), pal.dark);
-          p.rect(16 - span + 1, flyY, span * 2 - 2, 3, pal.main);
-          p.shadedOval(16, flyY + 3, 3.4 + size * 0.8, 4.4 + size * 0.8, pal);
-          p.rect(13, flyY - 7 - size, 7 + size, 3, pal.accent);
-        }
-        break;
-      }
-
-      case 'braquiossauro': {
-        if (!isBack) {
-          p.rect(20, baseY - 5, 7, 3, pal.dark);
-          p.shadedOval(17, baseY - 6.5 - size, 5.8 + size * 1.5, 4.0 + size * 1.1, pal);
-          p.oval(17, baseY - 4.5, 4 + size, 1.8 + size * 0.4, pal.belly);
-          p.rect(12, baseY - 5 - size * 0.5, 3 + (isAdult ? 1 : 0), 5 + size * 0.5, pal.dark);
-          p.rect(19, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          const neckH = isAdult ? 15 : 8;
-          p.rect(10, baseY - 8 - neckH, 3 + (isAdult ? 1 : 0), neckH, pal.main);
-          p.rect(11, baseY - 8 - neckH, 1, neckH, pal.light);
-          p.shadedOval(9, baseY - 9 - neckH, 3.3 + size * 0.7, 2.5 + size * 0.5, pal);
-          p.eye(7, baseY - 9.5 - neckH, pal, isBaby);
-          if (isAdult) {
-            p.rect(8, baseY - 13 - neckH, 4, 3, pal.accent);
-            p.px(16, baseY - 9, pal.accent);
-            p.px(19, baseY - 8, pal.accent);
-          }
-        } else {
-          p.shadedOval(16, baseY - 6.5 - size, 6 + size * 1.5, 4.2 + size * 1.1, pal);
-          p.rect(12, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.rect(19, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          const neckH = isAdult ? 15 : 8;
-          p.rect(14, baseY - 8 - neckH, 4, neckH, pal.main);
-          p.shadedOval(16, baseY - 9 - neckH, 3.2 + size * 0.6, 2.5 + size * 0.5, pal);
-          if (isAdult) p.rect(14, baseY - 13 - neckH, 4, 3, pal.accent);
-        }
-        break;
-      }
-
-      case 'espinossauro': {
-        if (!isBack) {
-          p.rect(20, baseY - 7 - size, 7 + size * 1.8, 3 + (isAlfa ? 1 : 0), pal.dark);
-          const sailH = 4 + size * 3.4;
-          p.oval(16, baseY - 11 - size - sailH * 0.4, 4.6 + size * 1.5, sailH * 0.75, pal.accent);
-          p.oval(16, baseY - 10 - size - sailH * 0.25, 3.4 + size * 1.2, sailH * 0.5, pal.light);
-          p.shadedOval(16, baseY - 7 - size * 1.2, 5.6 + size * 1.5, 3.8 + size, pal);
-          p.oval(15, baseY - 5 - size * 0.8, 3.8 + size, 1.8 + size * 0.5, pal.belly);
-          p.rect(12, baseY - 4, 3 + (isAlfa ? 1 : 0), 4, pal.dark);
-          p.rect(17, baseY - 4, 3 + (isAlfa ? 1 : 0), 4, pal.dark);
-          p.rect(4, baseY - 12 - size * 1.8, 7 + size * 1.4, 3 + (isAlfa ? 1 : 0), pal.light);
-          p.shadedOval(10, baseY - 12 - size * 1.8, 3.0 + size * 0.6, 2.6 + size * 0.5, pal);
-          p.eye(8, baseY - 13 - size * 1.8, pal, isBaby);
-          if (size >= 1) {
-            p.px(5, baseY - 9 - size * 1.8, '#FFFFFF');
-            p.px(7, baseY - 9 - size * 1.8, '#FFFFFF');
-          }
-        } else {
-          const sailH = 4 + size * 3.4;
-          p.oval(16, baseY - 11 - size - sailH * 0.4, 4.8 + size * 1.5, sailH * 0.8, pal.accent);
-          p.shadedOval(16, baseY - 7 - size * 1.2, 5.8 + size * 1.5, 4 + size, pal);
-          p.rect(12, baseY - 4, 3 + (isAlfa ? 1 : 0), 4, pal.dark);
-          p.rect(18, baseY - 4, 3 + (isAlfa ? 1 : 0), 4, pal.dark);
-        }
-        break;
-      }
-
-      case 'trex': {
-        if (!isBack) {
-          p.rect(20, baseY - 8 - size * 1.4, 7 + size * 1.8, 3 + (isAlfa ? 1 : 0), pal.dark);
-          p.shadedOval(16, baseY - 8 - size * 1.4, 5.5 + size * 1.6, 4.4 + size * 1.2, pal);
-          p.oval(13, baseY - 6.5 - size, 3.4 + size, 2.5 + size * 0.6, pal.belly);
-          p.rect(12, baseY - 5, 4, 5, pal.dark);
-          p.rect(17, baseY - 5, 4, 5, pal.dark);
-          p.rect(9, baseY - 8 - size * 1.2, 3, 2, pal.light); // bracinhos clássicos
-          // Cabeça imponente
-          p.rect(5 - size * 0.6, baseY - 16 - size * 2.6, 7 + size * 2, 5 + size * 1.5, pal.main);
-          p.rect(5 - size * 0.6, baseY - 16 - size * 2.6, 7 + size * 2, 2, pal.light);
-          p.eye(7, baseY - 14.5 - size * 2.6, pal, isBaby);
-          if (size >= 1) {
-            p.px(5, baseY - 11 - size * 1.4, '#FFFFFF');
-            p.px(7, baseY - 11 - size * 1.4, '#FFFFFF');
-            p.px(9, baseY - 11 - size * 1.4, '#FFFFFF');
-            p.rect(15, baseY - 12 - size * 1.4, 2, 4, pal.dark);
-            p.rect(18, baseY - 12 - size * 1.4, 2, 4, pal.dark);
-          }
-          if (isAlfa) {
-            p.rect(8, baseY - 19 - size * 2.4, 4, 3, pal.accent); // crista Alfa
-            p.rect(9, baseY - 13 - size * 2.2, 2, 1, '#F7C2B0'); // cicatriz
-          }
-        } else {
-          p.rect(20, baseY - 8 - size * 1.2, 7 + size, 3 + (isAlfa ? 1 : 0), pal.dark);
-          p.shadedOval(16, baseY - 8 - size * 1.4, 5.8 + size * 1.6, 4.6 + size * 1.2, pal);
-          p.rect(12, baseY - 5, 4, 5, pal.dark);
-          p.rect(17, baseY - 5, 4, 5, pal.dark);
-          p.rect(11, baseY - 16 - size * 2.6, 8 + size, 5 + size * 1.5, pal.main);
-          p.rect(11, baseY - 16 - size * 2.6, 8 + size, 2, pal.light);
-          if (isAlfa) p.rect(13, baseY - 19 - size * 2.4, 5, 3, pal.accent);
-        }
-        break;
-      }
-
-      case 'compsognato': {
-        if (!isBack) {
-          p.rect(19, baseY - 7 - size, 8 + size, 2, pal.dark);
-          p.shadedOval(15, baseY - 7 - size, 4.0 + size * 1.2, 3.0 + size * 0.8, pal);
-          p.rect(13, baseY - 4, 2 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.rect(16, baseY - 4, 2 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.rect(11, baseY - 11 - size * 1.6, 3, 5 + size, pal.main);
-          p.shadedOval(9, baseY - 12 - size * 2, 3.0 + size * 0.7, 2.3 + size * 0.5, pal);
-          p.eye(8, baseY - 12.5 - size * 2, pal, isBaby);
-          if (isAdult) p.rect(9, baseY - 16 - size * 1.8, 5, 3, pal.accent);
-        } else {
-          p.rect(19, baseY - 7 - size, 8, 2, pal.dark);
-          p.shadedOval(15, baseY - 7 - size, 4.2 + size * 1.2, 3.2 + size * 0.8, pal);
-          p.shadedOval(15, baseY - 12 - size * 1.8, 3 + size * 0.7, 2.5 + size * 0.5, pal);
-          if (isAdult) p.rect(13, baseY - 16 - size * 1.8, 4, 3, pal.accent);
-        }
-        break;
-      }
-
-      case 'paquicefalossauro': {
-        if (!isBack) {
-          p.rect(19, baseY - 8 - size, 8, 3, pal.dark);
-          p.shadedOval(16, baseY - 8 - size * 1.2, 5.0 + size * 1.3, 3.8 + size, pal);
-          p.rect(12, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.rect(17, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.shadedOval(8, baseY - 12 - size * 1.8, 3.8 + size, 3.2 + size * 0.8, pal);
-          p.oval(8, baseY - 14 - size * 2.2, 3.4 + size, 1.9 + size * 0.6, pal.accent);
-          p.eye(6, baseY - 11 - size * 1.8, pal, isBaby);
-          if (isAdult) {
-            p.rect(11, baseY - 15 - size * 1.8, 2, 2, '#FFF2CC');
-            p.rect(12, baseY - 13 - size * 1.8, 2, 2, '#FFF2CC');
-          }
-        } else {
-          p.shadedOval(16, baseY - 8 - size * 1.2, 5.2 + size * 1.3, 4 + size, pal);
-          p.oval(16, baseY - 13 - size * 2, 4.0 + size, 2.8 + size * 0.7, pal.accent);
-          p.rect(12, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-          p.rect(17, baseY - 4, 3 + (isAdult ? 1 : 0), 4, pal.dark);
-        }
-        break;
-      }
-
-      case 'ictiossauro': {
-        const swimY = 18;
-        if (!isBack) {
-          p.rect(22 + size, swimY - 4 - size, 3, 8 + size * 2.5, pal.dark);
-          p.rect(15, swimY - 5 - size * 2, 3 + (isAdult ? 1 : 0), 4 + size * 1.8, pal.dark);
-          p.shadedOval(15, swimY, 6.8 + size * 1.6, 3.2 + size * 0.8, pal);
-          p.oval(15, swimY + 1.5, 5 + size, 1.4 + size * 0.3, pal.belly);
-          p.rect(4 - (isAdult ? 1 : 0), swimY, 5 + size * 1.4, 2, pal.light);
-          p.eye(9, swimY - 1, pal, isBaby);
-          if (isAdult) p.rect(16, swimY - 7, 2, 2, pal.accent);
-        } else {
-          p.shadedOval(16, swimY, 7 + size * 1.6, 3.4 + size * 0.8, pal);
-          p.rect(15, swimY - 5 - size * 2, 4, 4 + size * 1.8, pal.dark);
-          p.rect(23, swimY - 4 - size, 3, 8 + size * 2.5, pal.dark);
-        }
-        break;
+  function drawTriceratops(c) {
+    const { p, pal, back, sc, alfa, u, hs, big } = c;
+    const fr = [0.58, 0.82, 1][sc];
+    p.capsule(44, 41, 5.4, 54, 46, 3.4, 'body');
+    p.capsule(54, 46, 3.4, 61, 51, 1.3, 'body');
+    p.capsule(46, 46, 5, 47, 56, 3.8, 'limb');
+    p.capsule(28, 46, 4.8, 28, 56, 3.6, 'limb');
+    p.ellipse(35, 40, 17, 11.2, 'body', { belly: true });
+    if (sc >= 1) {
+      for (let i = 0; i < 4 + sc; i++) p.capsule(25 + i * 4.6, 31.6, 0.9, 26.5 + i * 4.6, 37, 0.6, 'limb');
+    }
+    // gola óssea com borda de espinhos
+    const fx = 17;
+    const fy = 31;
+    const frx = 8.8 * fr + 0.8;
+    const fry = 11.4 * fr + 0.8;
+    p.ellipse(fx, fy, frx, fry, 'acc');
+    p.ellipse(fx + 0.6, fy + 0.6, 6.9 * fr, 9.4 * fr, 'body');
+    if (sc >= 1) {
+      const n = sc === 1 ? 5 : 7;
+      for (let i = 0; i < n; i++) {
+        const th = ((-72 + (i * 144) / (n - 1)) * Math.PI) / 180;
+        const bx = fx + Math.sin(th) * frx;
+        const by = fy - Math.cos(th) * fry;
+        const nx = Math.sin(th);
+        const ny = -Math.cos(th);
+        const tx = Math.cos(th);
+        const ty = Math.sin(th);
+        const len = 2.6 + 2.2 * u;
+        p.poly([[bx - tx * 1.8, by - ty * 1.8], [bx + nx * len, by + ny * len], [bx + tx * 1.8, by + ty * 1.8]], 'acc');
       }
     }
+    // chifre distante, cabeça e chifres
+    const brow = tipOf([13, 36], [5, 25], u);
+    p.capsule(15, 36.5, 1.8, brow[0] + 3, brow[1] + 1, 0.5, 'limb');
+    p.ellipse(12, 41, 8.3 * hs, 6.6 * hs, 'body');
+    p.capsule(6.6, 43.6, 3.4 * hs, 2.6, 45.6, 2 * hs, 'acc');
+    p.capsule(13, 36, 2.3, brow[0], brow[1], 0.55, 'acc');
+    const nose = tipOf([7, 41], [1.2, 36.4], u);
+    p.capsule(7.4, 41.4, 2.2, nose[0], nose[1], 0.5, 'acc');
+    if (!back) {
+      p.eye(11.4, 38.2, big, pal.eye);
+      p.rect(3.4, 47.2, 5, 0.8, OUTLINE);
+      if (sc >= 1) p.rect(9.6, 36.6, 3.6, 0.9, OUTLINE);
+    }
+    // perna e pata próximas
+    p.ellipse(41, 46, 7.4, 8.4, 'body');
+    p.capsule(41, 50, 4.6, 41.5, 56, 3.8, 'limb');
+    p.ellipse(40.5, 56.4, 5.2, 2.2, 'limb');
+    p.ellipse(25, 46, 5.8, 6.8, 'body');
+    p.capsule(25, 50, 4, 24.5, 56, 3.4, 'limb');
+    p.ellipse(24, 56.4, 4.6, 2.1, 'limb');
+    for (let i = 0; i < 3; i++) {
+      p.dot(37.8 + i * 2.4, 57.6, 'bone');
+      p.dot(21.6 + i * 2.2, 57.6, 'bone');
+    }
+    if (alfa) {
+      p.capsule(24, 33, 0.8, 30, 40, 0.8, 'bone');
+      p.dot(8.4, 40.2, '#f0b69c');
+      p.dot(9.6, 41.4, '#f0b69c');
+      p.dot(10.6, 42.4, '#f0b69c');
+    }
+  }
 
-    addPixelOutline(ctx, 32, 32, '#121618');
-    spriteCache.set(key, canvas);
-    return canvas;
+  function drawStegosaurus(c) {
+    const { p, pal, back, sc, alfa, u, hs, big } = c;
+    p.capsule(47, 42, 5.2, 56, 44, 3.4, 'body');
+    p.capsule(56, 44, 3.4, 61, 41, 1.6, 'body');
+    if (sc >= 1) {
+      const L = 8 * u;
+      p.capsule(55.5, 43, 1.6, 55, 43 - L, 0.5, 'acc');
+      p.capsule(59, 41.6, 1.5, 61.6, 41.6 - L * 0.86, 0.5, 'acc');
+      if (sc === 2) p.capsule(57.2, 43.4, 1.4, 62.2, 36, 0.5, 'acc');
+    }
+    p.capsule(47, 46, 5, 47.5, 56, 3.8, 'limb');
+    p.capsule(24, 47, 4, 23.5, 56, 3.2, 'limb');
+    const ytop = (x) => 41 - 10.8 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 35) / 16.5, 2)));
+    const xs = sc === 0 ? [27, 33, 39, 45] : sc === 1 ? [24, 29.5, 35, 40.5, 46] : [22, 27, 32, 37, 42, 47];
+    const hmul = [0.42, 0.74, 1][sc];
+    const hts = [6, 10, 12.5, 12, 9.5, 5.5];
+    xs.forEach((x, i) => {
+      const H = hts[Math.round((i * (hts.length - 1)) / Math.max(1, xs.length - 1))] * hmul;
+      const yb = ytop(x) + 1;
+      p.poly([[x - 3.3, yb + 2], [x - 0.4, yb - H], [x + 3.4, yb + 2]], 'limb');
+      p.poly([[x - 2.4 + 1.6, yb + 2], [x + 0.6, yb - H * 0.88], [x + 3.2 + 1.6, yb + 2]], 'acc');
+    });
+    p.ellipse(35, 41, 16.5, 10.8, 'body', { belly: true });
+    if (sc >= 1) for (let i = 0; i < 5; i++) p.capsule(27 + i * 4, 33, 0.8, 28 + i * 4, 38.4, 0.6, 'limb');
+    p.capsule(21, 42, 5.4, 15, 46, 4.4, 'body');
+    p.ellipse(11.5, 46.6, 5.6 * hs, 4.5 * hs, 'body');
+    p.capsule(7.6, 47.9, 2.8 * hs, 4.2, 49, 1.7 * hs, 'acc');
+    if (!back) {
+      p.eye(10.6, 44.4, big, pal.eye);
+      p.rect(3.6, 50.2, 4, 0.8, OUTLINE);
+    }
+    p.ellipse(43, 47, 7.2, 8, 'body');
+    p.capsule(43, 51, 4.4, 43.5, 56, 3.6, 'limb');
+    p.ellipse(42, 56.4, 5, 2.2, 'limb');
+    p.ellipse(25.5, 46.4, 5.6, 6.5, 'body');
+    p.capsule(25.5, 50, 3.8, 25, 56, 3.2, 'limb');
+    p.ellipse(24, 56.4, 4.4, 2, 'limb');
+    for (let i = 0; i < 3; i++) {
+      p.dot(39.6 + i * 2.4, 57.6, 'bone');
+      p.dot(21.8 + i * 2.2, 57.6, 'bone');
+    }
+    if (alfa) {
+      p.poly([[24, 38], [22, 32], [27, 37]], 'acc');
+      p.dot(9.4, 46.6, '#f0b69c');
+      p.dot(10.4, 47.6, '#f0b69c');
+    }
+  }
+
+  function drawAnkylosaurus(c) {
+    const { p, pal, back, sc, alfa, u, hs, big } = c;
+    const cl = [0.6, 0.82, 1][sc];
+    p.capsule(45, 46, 4.4, 56, 48, 2.8, 'limb');
+    p.ellipse(59.4, 48, 4.8 * cl + 0.6, 4.4 * cl + 0.6, 'acc');
+    if (sc >= 1) {
+      p.poly([[57, 44], [59, 40 - sc], [61, 44]], 'bone');
+      p.poly([[57, 52], [59, 56 + sc * 0.5], [61, 52]], 'bone');
+    }
+    p.capsule(44, 50, 4.2, 44, 56, 3.4, 'limb');
+    p.capsule(24, 50, 4, 24, 56, 3.2, 'limb');
+    p.ellipse(35, 44, 19.4, 10.8, 'limb');
+    p.ellipse(35, 41.8, 17.4, 9.2, 'body');
+    // placas ósseas em fileiras
+    const rows = sc === 0 ? 4 : sc === 1 ? 6 : 8;
+    for (let i = 0; i < rows; i++) {
+      const x = 22 + (i * 26) / (rows - 1);
+      const y = 41.8 - 9.2 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 35) / 17.4, 2))) + 1.8;
+      p.ellipse(x, y, 1.6 + 0.6 * cl, 1.3 + 0.5 * cl, 'bone');
+      p.ellipse(x + 2, y + 5.2, 1.2 + 0.4 * cl, 1 + 0.4 * cl, 'acc');
+    }
+    if (sc >= 1) {
+      const sp = [[17.4, 41], [18.6, 46], [51.6, 41], [50.4, 46]];
+      sp.forEach(([x, y], i) => {
+        const dir = i < 2 ? -1 : 1;
+        p.poly([[x, y - 1.6], [x + dir * (3 + 3 * u), y + 0.4], [x, y + 1.8]], 'bone');
+      });
+    }
+    p.ellipse(41, 50, 6.2, 6.2, 'body');
+    p.capsule(41, 52, 4.2, 41, 56, 3.5, 'limb');
+    p.ellipse(40.5, 56.4, 4.8, 2.1, 'limb');
+    p.ellipse(25, 49, 5.4, 5.8, 'body');
+    p.capsule(25, 52, 3.8, 25, 56, 3.3, 'limb');
+    p.ellipse(24, 56.4, 4.4, 2, 'limb');
+    p.capsule(21, 46, 5, 15, 48.4, 4.2, 'body');
+    p.ellipse(12.6, 48.4, 6.2 * hs, 4.6 * hs, 'body');
+    p.ellipse(12.4, 45.8, 4.6 * hs, 2 * hs, 'acc');
+    p.poly([[16.4, 44], [20.4, 38 - sc], [20.6, 46]], 'bone');
+    if (!back) {
+      p.eye(10.8, 47, big, pal.eye);
+      p.rect(5.4, 51.2, 4.6, 0.8, OUTLINE);
+    }
+    for (let i = 0; i < 3; i++) {
+      p.dot(37.4 + i * 2.2, 57.6, 'bone');
+      p.dot(21.8 + i * 2.2, 57.6, 'bone');
+    }
+    if (alfa) p.dot(8.6, 46.6, '#f0b69c');
+  }
+
+  function drawBrachiosaurus(c) {
+    const { p, pal, back, sc, alfa, hs, big } = c;
+    const nk = [0.48, 0.74, 1][sc];
+    p.capsule(48, 42.4, 5.4, 56, 46.6, 3.2, 'body');
+    p.capsule(56, 46.6, 3.2, 61.6, 51, 1.2, 'body');
+    p.capsule(46, 46, 5.2, 46, 56, 4.2, 'limb');
+    p.capsule(29, 46, 5, 28.5, 56, 4, 'limb');
+    p.ellipse(38, 41, 13.4, 9.6, 'body', { belly: true });
+    // pescoço longo em curva
+    const base = [29, 36];
+    const N = [[28, 37, 6.2], [23.6, 28, 4.9], [19.4, 18.4, 4], [16.4, 11, 3.3]];
+    for (let i = 0; i < N.length - 1; i++) {
+      const a = N[i];
+      const b = N[i + 1];
+      p.capsule(
+        base[0] + (a[0] - base[0]) * nk, base[1] + (a[1] - base[1]) * nk, a[2],
+        base[0] + (b[0] - base[0]) * nk, base[1] + (b[1] - base[1]) * nk, b[2], 'body'
+      );
+    }
+    const hd = N[N.length - 1];
+    const hx = base[0] + (hd[0] - base[0]) * nk - 3.6;
+    const hy = base[1] + (hd[1] - base[1]) * nk - 2.4;
+    p.ellipse(hx, hy, 4.8 * hs, 3.6 * hs, 'body');
+    p.ellipse(hx + 0.6, hy - 3.2 * hs, 2.5 * hs, 2.2 * hs, 'acc');
+    p.capsule(hx - 2, hy + 0.8, 2.6 * hs, hx - 5.6, hy + 1.8, 1.8 * hs, 'body');
+    if (!back) {
+      p.eye(hx - 0.2, hy - 1.4, big, pal.eye);
+      p.rect(hx - 6.6, hy + 3.2, 4.6, 0.8, OUTLINE);
+    }
+    p.ellipse(45, 47.6, 6.6, 8, 'body');
+    p.capsule(45, 51, 5.2, 45, 56, 4.4, 'limb');
+    p.ellipse(44, 56.4, 5.4, 2.2, 'limb');
+    p.ellipse(28.6, 47, 6.2, 7.6, 'body');
+    p.capsule(28.6, 51, 4.8, 28.4, 56, 4, 'limb');
+    p.ellipse(27.4, 56.4, 5, 2.1, 'limb');
+    for (let i = 0; i < 3; i++) {
+      p.dot(41.6 + i * 2.6, 57.6, 'bone');
+      p.dot(24.4 + i * 2.4, 57.6, 'bone');
+    }
+    if (sc >= 1) for (let i = 0; i < 4; i++) p.capsule(30 + i * 4.8, 32.4, 1, 31 + i * 4.8, 39, 0.7, 'limb');
+    if (alfa) p.dot(hx - 1.6, hy + 0.4, '#f0b69c');
+  }
+
+  /* Terópodes bípedes: Velociraptor, T-Rex, Compsognato, Espinossauro, Paquicefalossauro */
+  function drawTheropod(c, cfg) {
+    const { p, pal, back, sc, u, hs, big, alfa } = c;
+    const T = cfg.tail;
+    const [bx, by, brx, bry] = cfg.body;
+    const L = cfg.leg;
+    const th = cfg.thigh;
+    if (cfg.sail) {
+      const xs = [];
+      for (let i = 0; i < 8; i++) xs.push(bx - brx * 0.62 + (i * brx * 1.3) / 7);
+      const top = (x) => by - bry * Math.sqrt(Math.max(0, 1 - Math.pow((x - bx) / brx, 2)));
+      const H = (i) => (7 + 9 * Math.sin((Math.PI * (i + 0.6)) / 8.2)) * (0.45 + 0.55 * u);
+      const pts = xs.map((x, i) => [x, top(x) - H(i)]);
+      p.poly([...pts, ...xs.slice().reverse().map((x) => [x, top(x) + 2.4])], 'acc');
+      xs.forEach((x, i) => p.capsule(x, top(x) + 2, 1.1, x, pts[i][1], 0.55, 'limb'));
+    }
+    for (let i = 0; i < T.length - 1; i++) p.capsule(T[i][0], T[i][1], T[i][2], T[i + 1][0], T[i + 1][1], T[i + 1][2], 'body');
+    const tip = T[T.length - 1];
+    if (cfg.tailFin && sc >= 1) p.poly([[tip[0] - 7, tip[1]], [tip[0] + 1.6, tip[1] - 8 * u], [tip[0] + 2.6, tip[1] + 6 * u]], 'acc');
+    if (cfg.plume && sc >= 1) {
+      p.capsule(tip[0] - 5, tip[1] + 0.4, 1.4, tip[0] + 1.6, tip[1] - 6, 0.5, 'acc');
+      p.capsule(tip[0] - 5, tip[1] + 1, 1.4, tip[0] + 2.6, tip[1] - 1.6, 0.5, 'acc');
+      p.capsule(tip[0] - 4, tip[1] + 1.6, 1.3, tip[0] + 2.2, tip[1] + 3.6, 0.5, 'acc');
+    }
+    p.capsule(th[0] + L.farDx - 1, th[1] + 2, L.r1, L.ankleX + L.farDx, L.ankleY, L.r2, 'limb');
+    p.capsule(L.ankleX + L.farDx, L.ankleY + 0.8, L.r2, L.ankleX + L.farDx - L.foot, L.ankleY + 1.6, L.r2 * 0.7, 'limb');
+    p.ellipse(bx, by, brx, bry, 'body', { belly: true });
+    if (cfg.stripes && sc >= 1) {
+      for (let i = 0; i < 2 + sc; i++) p.capsule(bx - 6 + i * 4.4, by - bry * 0.85, 0.95, bx - 5 + i * 4.4, by + bry * 0.1, 0.65, 'limb');
+    }
+    p.ellipse(th[0], th[1], th[2], th[3], 'body');
+    p.capsule(th[0] - 1, th[1] + th[3] * 0.4, L.r1, L.ankleX, L.ankleY, L.r2, 'limb');
+    p.capsule(L.ankleX, L.ankleY + 0.8, L.r2, L.ankleX - L.foot, L.ankleY + 1.6, L.r2 * 0.7, 'limb');
+    p.rect(L.ankleX - L.foot - 1.6, L.ankleY + 0.6, 1.8, 1.2, 'bone');
+    p.rect(L.ankleX - L.foot - 0.6, L.ankleY + 2.4, 1.8, 1, 'bone');
+    if (cfg.sickle) p.capsule(L.ankleX - L.foot + 2.2, L.ankleY - 1.4, 1.3, L.ankleX - L.foot - 3, L.ankleY - 5.8, 0.4, 'bone');
+    const N = cfg.neck;
+    for (let i = 0; i < N.length - 1; i++) p.capsule(N[i][0], N[i][1], N[i][2], N[i + 1][0], N[i + 1][1], N[i + 1][2], 'body');
+    const [hx, hy, hrx, hry] = cfg.head;
+    p.ellipse(hx, hy, hrx * hs, hry * hs, 'body');
+    const s = cfg.snout;
+    p.capsule(s[0], s[1], s[2] * hs, s[3], s[4], s[5] * hs, 'body');
+    const j = cfg.jaw;
+    p.capsule(j[0], j[1], j[2] * hs, j[3], j[4], j[5] * hs, 'limb');
+    if (cfg.dome) {
+      p.ellipse(hx - 0.4, hy - 4.6 * hs, 5.8 * hs, 3.8 * hs, 'acc');
+      for (let i = 0; i < 4; i++) p.dot(hx - 5.4 + i * 3, hy - 1.4 * hs, 'bone');
+      if (sc >= 1) for (let i = 0; i < 5; i++) p.poly([[hx - 5 + i * 2.8, hy - 3], [hx - 4.2 + i * 2.8, hy - 6.4 - sc], [hx - 3.4 + i * 2.8, hy - 3]], 'bone');
+    }
+    if (cfg.crest && sc >= 1) {
+      p.capsule(hx + 3, hy - 3.4 * hs, 1.3, hx + 9.4, hy - 9.4, 0.5, 'acc');
+      p.capsule(hx + 4, hy - 2.6 * hs, 1.3, hx + 11.4, hy - 6.4, 0.5, 'acc');
+      if (sc === 2) p.capsule(hx + 2, hy - 4 * hs, 1.3, hx + 6.6, hy - 12.4, 0.5, 'acc');
+    }
+    if (cfg.hornsAlfa && alfa) {
+      p.poly([[hx - 3, hy - 6.4 * hs], [hx - 1.4, hy - 11.6], [hx + 1, hy - 6.4 * hs]], 'acc');
+      p.poly([[hx + 2, hy - 6.8 * hs], [hx + 4.6, hy - 12.6], [hx + 6, hy - 6]], 'acc');
+    }
+    const A = cfg.arm;
+    p.capsule(A[0], A[1], A[2], A[3], A[4], A[5], 'limb');
+    p.dot(A[3] - 1, A[4] + 1.2, 'bone');
+    p.dot(A[3] - 2, A[4] + 0.6, 'bone');
+    if (!back) {
+      p.eye(cfg.eye[0], cfg.eye[1], big, pal.eye);
+      if (sc >= 1) p.rect(cfg.eye[0] - 1.6, cfg.eye[1] - 2, 4.4 + (alfa ? 1 : 0), 1, OUTLINE);
+      for (let i = 0; i <= cfg.teeth; i++) {
+        const t = (i + 0.5) / (cfg.teeth + 1);
+        const x = lerp(s[0], s[3], t);
+        const y = lerp(s[1], s[4], t) + lerp(s[2], s[5], t) * 0.78 * hs;
+        p.rect(x, y, 0.9, i % 2 ? 1.3 : 1.9, '#f4efe0');
+        p.dot(x + 0.2, y - 0.8, OUTLINE);
+      }
+    }
+    if (alfa && cfg.scar) p.capsule(cfg.scar[0], cfg.scar[1], 0.5, cfg.scar[0] + 3, cfg.scar[1] + 2.6, 0.5, 'bone');
+  }
+
+  const THEROPOD = {
+    velociraptor: {
+      body: [34, 37, 10.5, 6.8],
+      tail: [[42, 37, 4.2], [52, 34, 2.8], [61, 29, 1.1]],
+      thigh: [36, 44, 6, 7.4],
+      leg: { ankleX: 31, ankleY: 54.5, r1: 3.4, r2: 2.2, foot: 5.6, farDx: 4 },
+      neck: [[27, 33, 4.4], [21, 27, 3.8]],
+      head: [16, 24.4, 6.4, 4.6],
+      snout: [14.6, 25.8, 4, 7, 27.6, 2.6],
+      jaw: [13.6, 28.8, 2.2, 8, 30, 1.4],
+      arm: [26, 38, 1.7, 21, 41, 1.1],
+      eye: [15, 22],
+      teeth: 4,
+      sickle: true,
+      stripes: true,
+      plume: true,
+      crest: true,
+      scar: [12, 25]
+    },
+    trex: {
+      body: [35, 36, 12.5, 9],
+      tail: [[43, 37, 6.5], [53, 40, 4.4], [62, 45, 1.4]],
+      thigh: [38, 46, 7.6, 8.8],
+      leg: { ankleX: 34, ankleY: 54.5, r1: 4.6, r2: 3.2, foot: 6.2, farDx: 5 },
+      neck: [[27, 32, 6.8], [21, 27, 6.4]],
+      head: [16, 26, 9.4, 7.2],
+      snout: [14, 27.5, 6.4, 6.5, 29.5, 4.8],
+      jaw: [13, 32, 3.6, 6.8, 33, 2.4],
+      arm: [26, 39, 1.8, 22, 43.5, 1.2],
+      eye: [14.5, 22.6],
+      teeth: 5,
+      stripes: true,
+      hornsAlfa: true,
+      scar: [9, 24]
+    },
+    compsognato: {
+      body: [34, 39, 8.2, 5.6],
+      tail: [[40, 39, 3.4], [50, 37, 2.2], [60, 33, 1]],
+      thigh: [36, 46, 4.8, 6],
+      leg: { ankleX: 32.5, ankleY: 54.8, r1: 2.8, r2: 1.8, foot: 4.6, farDx: 3 },
+      neck: [[28, 36, 3.4], [23, 31, 3]],
+      head: [19, 27.5, 5.6, 4.2],
+      snout: [17.5, 28.5, 3.2, 10, 30, 2],
+      jaw: [16.5, 31, 1.8, 11, 31.8, 1.2],
+      arm: [28, 41, 1.4, 24, 44, 0.9],
+      eye: [18.2, 25.4],
+      teeth: 3,
+      crest: true,
+      stripes: true
+    },
+    espinossauro: {
+      sail: true,
+      tailFin: true,
+      body: [35, 38, 11.5, 7.4],
+      tail: [[43, 38, 5.2], [52, 38, 3.6], [61, 37, 1.6]],
+      thigh: [38, 45.5, 6.8, 7.6],
+      leg: { ankleX: 34, ankleY: 54.6, r1: 4, r2: 2.8, foot: 5.8, farDx: 4.4 },
+      neck: [[28, 34, 5], [22, 30, 4.2]],
+      head: [16.8, 28.4, 5.4, 4],
+      snout: [15.6, 29.2, 3.8, 5, 31, 2.2],
+      jaw: [14.8, 32, 2, 6, 33.4, 1.4],
+      arm: [27.5, 40, 2, 23, 44.6, 1.4],
+      eye: [17, 26.4],
+      teeth: 5,
+      scar: [11, 29]
+    },
+    paquicefalossauro: {
+      dome: true,
+      body: [34, 38, 10, 7.4],
+      tail: [[42, 39, 5.4], [51, 41, 3.4], [60, 40, 1.2]],
+      thigh: [37, 46, 6.4, 7.6],
+      leg: { ankleX: 33, ankleY: 54.8, r1: 3.8, r2: 2.6, foot: 5.4, farDx: 4.5 },
+      neck: [[27, 34, 5], [22, 31, 4.6]],
+      head: [17.4, 28.6, 6.6, 5.2],
+      snout: [15.6, 30.6, 3.6, 8.8, 32.4, 2.4],
+      jaw: [14.8, 33.4, 2, 9.6, 34.4, 1.4],
+      arm: [27, 40, 1.7, 23, 44, 1.2],
+      eye: [16.6, 26.8],
+      teeth: 2,
+      stripes: true
+    }
+  };
+
+  /* Pterossauros: Pteranodon e Quetzalcoatlus (asas abertas, crista e bico longo) */
+  function drawFlyer(c, quetz) {
+    const { p, pal, back, sc, alfa, hs, big } = c;
+    const wf = [0.62, 0.84, 1][sc] * (quetz ? 1.06 : 1);
+    const sh = [33, 33];
+    const W = (pts) => pts.map(([x, y]) => [sh[0] + (x - sh[0]) * wf, sh[1] + (y - sh[1]) * wf]);
+    p.poly(W([[38, 32], [43, 20], [52, 9], [61, 10], [56, 15], [58, 22], [51, 24], [53, 30], [45, 31], [41, 36]]), 'limb');
+    const fb = W([[38, 32], [54, 12]]);
+    p.capsule(fb[0][0], fb[0][1], 1.8, fb[1][0], fb[1][1], 0.9, 'limb');
+    p.capsule(46, 41, 1.8, 47.4, 49, 1, 'limb');
+    p.capsule(42, 40.4, 2.2, 49.6, 44.6, 1, 'body');
+    p.ellipse(36, 38, 7.2, 5.2, 'body', { belly: true });
+    p.capsule(35, 42, 1.9, 36.4, 50, 1, 'limb');
+    p.poly(W([[34, 33], [28, 22], [16, 9], [5, 7], [9, 13], [7, 19], [14, 22], [11, 29], [21, 29], [24, 36]]), 'body');
+    const nb = W([[33, 33], [16, 10]]);
+    p.capsule(nb[0][0], nb[0][1], 2, nb[1][0], nb[1][1], 1, 'acc');
+    p.capsule(31, 35, 3.1, 24, 29, 2.6, 'body');
+    p.ellipse(21, 27, 4.2 * hs, 3.2 * hs, 'body');
+    const crestScale = quetz ? 1.35 : 1;
+    p.poly([[22, 24.4], [31 + 3 * (crestScale - 1) * 3, 18.4 - 5 * (crestScale - 1)], [27.4, 24], [24, 29]], quetz ? 'bone' : 'acc');
+    if (quetz && sc >= 1) p.poly([[20, 24], [26, 12 - sc * 1.4], [25, 24.6]], 'acc');
+    p.capsule(19, 27.8, 2.3 * hs, 4.4, 30.6, 0.9, 'acc');
+    p.capsule(19, 29.4, 1.4 * hs, 7, 31.8, 0.7, 'limb');
+    if (!back) {
+      p.eye(20.4, 25.4, big, pal.eye);
+      p.rect(5.2, 31.6, 3.4, 0.7, OUTLINE);
+    }
+    if (alfa) p.capsule(21, 30, 0.6, 24, 32.6, 0.6, 'bone');
+  }
+
+  /* Aquáticos: Plesiossauro e Ictiossauro (com marolas) */
+  function drawPlesiosaur(c) {
+    const { p, pal, back, sc, alfa, hs, big } = c;
+    const nk = [0.52, 0.78, 1][sc];
+    p.poly([[44, 48], [55, 55], [60, 57], [52, 57], [42, 52]], 'limb');
+    p.capsule(50, 42, 3.6, 60, 46, 1.2, 'body');
+    p.ellipse(38, 43, 14, 7.8, 'body', { belly: true });
+    p.poly([[28, 46], [17, 53], [13, 57], [21, 56], [31, 51]], 'limb');
+    const base = [30, 38];
+    const N = [[29, 38, 4.4], [23, 31, 3.8], [19, 23, 3.3], [17, 15, 2.9]];
+    for (let i = 0; i < N.length - 1; i++) {
+      const a = N[i];
+      const b = N[i + 1];
+      p.capsule(
+        base[0] + (a[0] - base[0]) * nk, base[1] + (a[1] - base[1]) * nk, a[2],
+        base[0] + (b[0] - base[0]) * nk, base[1] + (b[1] - base[1]) * nk, b[2], 'body'
+      );
+    }
+    const hd = N[N.length - 1];
+    const hx = base[0] + (hd[0] - base[0]) * nk - 2.2;
+    const hy = base[1] + (hd[1] - base[1]) * nk - 2.6;
+    p.ellipse(hx, hy, 4.4 * hs, 3.1 * hs, 'body');
+    p.capsule(hx - 2, hy + 0.6, 2.2 * hs, hx - 7.2, hy + 2, 1.3 * hs, 'body');
+    p.capsule(hx - 2, hy + 2, 1.2 * hs, hx - 6.6, hy + 3.4, 0.9 * hs, 'limb');
+    if (sc >= 1) {
+      p.poly([[34, 36], [37, 30 - sc * 2], [42, 36]], 'acc');
+      p.poly([[hx + 1, hy - 2.4], [hx + 6, hy - 6.4 - sc], [hx + 5, hy]], 'acc');
+    }
+    if (!back) {
+      p.eye(hx + 0.4, hy - 1.4, big, pal.eye);
+      for (let i = 0; i < 3; i++) p.dot(hx - 4.6 + i * 1.6, hy + 2.6, '#f4efe0');
+    }
+    if (alfa) p.capsule(30, 38, 0.8, 38, 36.6, 0.8, 'bone');
+  }
+
+  function drawIchthyosaur(c) {
+    const { p, pal, back, sc, alfa, u, hs, big } = c;
+    p.poly([[56, 36], [63, 27], [61, 36], [63, 45]], 'limb');
+    p.capsule(50, 38, 3.4, 58, 36, 1.6, 'body');
+    p.poly([[34, 32], [39 + u, 21 - u * 3], [45, 32]], 'acc');
+    p.ellipse(36, 38, 16, 6.8, 'body', { belly: true });
+    p.capsule(22, 38.4, 3.6, 7, 40.6, 1.3, 'body');
+    p.capsule(22, 40.4, 2, 9, 42.4, 0.9, 'limb');
+    p.poly([[30, 42], [26, 51], [34, 46]], 'limb');
+    if (sc >= 1) p.poly([[44, 34], [47, 29], [49, 35]], 'acc');
+    if (!back) {
+      p.eye(19.6, 36, big, pal.eye);
+      for (let i = 0; i < 4; i++) p.dot(9 + i * 2.2, 42.2, '#f4efe0');
+    }
+    if (alfa) p.capsule(25, 36, 0.7, 33, 37.4, 0.7, 'bone');
+  }
+
+  const DINO_DRAWERS = {
+    triceratops: (c) => drawTriceratops(c),
+    estegossauro: (c) => drawStegosaurus(c),
+    anquilossauro: (c) => drawAnkylosaurus(c),
+    braquiossauro: (c) => drawBrachiosaurus(c),
+    velociraptor: (c) => drawTheropod(c, THEROPOD.velociraptor),
+    trex: (c) => drawTheropod(c, THEROPOD.trex),
+    compsognato: (c) => drawTheropod(c, THEROPOD.compsognato),
+    espinossauro: (c) => drawTheropod(c, THEROPOD.espinossauro),
+    paquicefalossauro: (c) => drawTheropod(c, THEROPOD.paquicefalossauro),
+    pteranodon: (c) => drawFlyer(c, false),
+    quetzalcoatlus: (c) => drawFlyer(c, true),
+    plesiossauro: (c) => drawPlesiosaur(c),
+    ictiossauro: (c) => drawIchthyosaur(c)
+  };
+
+  const AQUATIC = new Set(['plesiossauro', 'ictiossauro']);
+  const FLYING = new Set(['pteranodon', 'quetzalcoatlus']);
+
+  function renderDinoCanvas(speciesId, view, variant, size) {
+    const sp = SPECIES_MAP[speciesId];
+    const pal = getEffectivePalette(speciesId, variant);
+    const sc = STAGE_INDEX[sp.stage];
+    const k = size / 64;
+    const flyer = FLYING.has(sp.speciesKey);
+    const growth = flyer ? [0.78, 0.9, 1][sc] : [0.72, 0.87, 1][sc];
+    const g = growth * (SPECIES_SCALE[sp.speciesKey] || 1);
+    const p = createPainter(size, size, { k, g, cx: 32, gy: 57, seed: speciesId * 31 + (variant ? 7 : 0), grain: true });
+    defDinoFams(p, pal);
+    const ctxD = {
+      p, pal, sc,
+      back: view === 'back',
+      alfa: sp.stage === 'alfa',
+      u: [0.45, 0.75, 1][sc],
+      hs: [1.3, 1.14, 1][sc],
+      big: sc === 0
+    };
+    DINO_DRAWERS[sp.speciesKey](ctxD);
+    p.outline();
+    let cv = p.toCanvas();
+    if (view === 'back') cv = flipCanvasH(cv);
+    const aquatic = AQUATIC.has(sp.speciesKey);
+    const cc = cv.getContext('2d');
+    if (aquatic) {
+      // marolas ao redor do corpo aquático
+      cc.strokeStyle = 'rgba(210, 240, 255, 0.55)';
+      cc.lineWidth = Math.max(1, k);
+      cc.beginPath();
+      cc.ellipse(32 * k, 57 * k, 24 * g * k, 3.4 * g * k, 0, 0, Math.PI * 2);
+      cc.stroke();
+      addGroundShadow(cv, 32 * k, 57.4 * k, 25 * g * k, 3.8 * g * k, 0.22);
+    } else if (flyer) {
+      addGroundShadow(cv, 32 * k, 57.4 * k, 14 * g * k, 2.4 * g * k, 0.2);
+    } else {
+      addGroundShadow(cv, 32 * k, 57.6 * k, 25 * g * k, 3.6 * g * k, 0.32);
+    }
+    return cv;
+  }
+
+  // Sprite de batalha 64×64 (frente = adversário, costas = jogador)
+  function getDinoSprite(speciesId, view = 'front', variant = null) {
+    const key = `${speciesId}_${view}_${variant || 'normal'}_64`;
+    if (spriteCache.has(key)) return spriteCache.get(key);
+    const cv = renderDinoCanvas(speciesId, view, variant, 64);
+    spriteCache.set(key, cv);
+    return cv;
+  }
+
+  // Sprite de mapa 48×48 (dinossauro acompanhante)
+  function getDinoMapSprite(speciesId, variant = null) {
+    const key = `${speciesId}_map_${variant || 'normal'}_48`;
+    if (spriteCache.has(key)) return spriteCache.get(key);
+    const cv = renderDinoCanvas(speciesId, 'front', variant, 48);
+    spriteCache.set(key, cv);
+    return cv;
   }
 
   function getDinoIconUrl(speciesId, variant = null) {
@@ -999,323 +1380,556 @@
     return url;
   }
 
-  /* Tileset enriquecido 24×24 estilo GBA */
+  /* ========================================================================
+     Personagens 48×48 (4 direções × 3 quadros de caminhada)
+     ======================================================================== */
+
+  const CHAR_STYLES = {
+    player:   { hat: '#D94E34', hair: '#4a2f1e', shirt: '#2F6E49', pants: '#2C4257', skin: '#F2C69B', cap: true },
+    helena:   { hat: null, hair: '#7b4a2a', shirt: '#EFEBE0', pants: '#3D5666', skin: '#F2C7A2', coat: true, glasses: true, ponytail: true },
+    nurse:    { hat: '#F4EEDC', hair: '#5a3a22', shirt: '#3E9B6C', pants: '#2A5942', skin: '#F5CCA8', cap: true, cross: true },
+    merchant: { hat: '#E6A832', hair: '#3b2a1d', shirt: '#8C5B32', pants: '#3B2B1E', skin: '#E5B285', cap: true, wide: true, apron: true },
+    scout:    { hat: '#2C7DA0', hair: '#2e2418', shirt: '#4C7A52', pants: '#3A3A3A', skin: '#DDA678', cap: true, pack: true },
+    rival:    { hat: '#5C1E1B', hair: '#201816', shirt: '#9E3124', pants: '#242228', skin: '#E6B892', cap: true, emblem: true },
+    leader:   { hat: '#1A1E22', hair: '#17191C', shirt: '#B8291C', pants: '#17191C', skin: '#E8B88C', cap: true, emblem: true, cape: true }
+  };
+
+  function drawCharacterCanvas(style, dir, frame) {
+    const cfg = CHAR_STYLES[style] || CHAR_STYLES.player;
+    const baseDir = dir === 'right' ? 'left' : dir;
+    const side = baseDir === 'left';
+    const up = baseDir === 'up';
+    const p = createPainter(48, 48, { cx: 24, gy: 45, seed: 5 });
+    p.defFam('skin', cfg.skin);
+    p.defFam('hair', cfg.hair);
+    p.defFam('hat', cfg.hat || cfg.hair);
+    p.defFam('shirt', cfg.shirt);
+    p.defFam('pants', cfg.pants);
+    p.defFam('shoes', '#3a2f2a');
+    p.defFam('white', '#f4f0e6');
+    p.defFam('gold', '#F6CE62');
+    p.defFam('cape', '#5a1410');
+    const swing = frame === 0 ? 0 : frame === 1 ? 1 : -1;
+
+    if (cfg.cape) p.ellipse(24, 31, 10.4, 12.6, 'cape');
+    if (cfg.pack && side) p.ellipse(29.6, 28, 4.4, 6, 'pants');
+
+    // pernas e sapatos
+    if (side) {
+      [[24 + swing * 3, 0], [24 - swing * 3, 1]].forEach(([lx, far]) => {
+        p.capsule(24, 36, 3.2, lx, 42.6, 2.8, far ? 'pants' : 'pants');
+        p.ellipse(lx - 1.6, 44, 4, 2, 'shoes');
+      });
+    } else {
+      const lifts = [swing === 1 ? 2.4 : 0, swing === -1 ? 2.4 : 0];
+      [20.6, 27.4].forEach((lx, i) => {
+        p.capsule(lx, 36, 3.3, lx, 42.6 - lifts[i], 2.9, 'pants');
+        p.ellipse(lx, 44 - lifts[i], 3.7, 2, 'shoes');
+      });
+    }
+
+    // tronco, jaleco, avental, emblema
+    p.ellipse(24, 28.4, 7.7, 8.2, 'shirt');
+    if (cfg.coat) {
+      p.ellipse(24, 32.4, 8.7, 9.8, 'white');
+      p.rect(23.4, 24, 1.2, 15, '#9aa3a8');
+    }
+    if (cfg.apron && !up) p.ellipse(24, 33, 5.2, 7, 'white');
+    if (cfg.emblem && !up) {
+      p.rect(22, 26, 4, 3, '#F6CE62');
+      p.rect(23, 27, 2, 1, '#9E3124');
+    }
+    if (cfg.cross && !up) {
+      p.rect(23.2, 25.4, 1.6, 5, '#d94e34');
+      p.rect(21.6, 27.2, 4.8, 1.6, '#d94e34');
+    }
+    p.rect(17, 34.4, 14, 1.2, '#2a2420');
+    if (cfg.pack && up) p.ellipse(24, 28.6, 6.4, 7.4, 'pants');
+
+    // braços
+    if (side) {
+      p.capsule(24, 23.6, 2.7, 24 - swing * 2.2, 31, 2.3, 'shirt');
+      p.ellipse(24 - swing * 2.2, 32.4, 2, 2, 'skin');
+    } else {
+      p.capsule(16.8, 23.6, 2.7, 15.8, 31 + swing * 1.2, 2.3, 'shirt');
+      p.ellipse(15.8, 32.4 + swing * 1.2, 2, 2, 'skin');
+      p.capsule(31.2, 23.6, 2.7, 32.2, 31 - swing * 1.2, 2.3, 'shirt');
+      p.ellipse(32.2, 32.4 - swing * 1.2, 2, 2, 'skin');
+    }
+
+    // cabeça
+    if (side) {
+      p.ellipse(24, 16, 8, 7.6, 'skin');
+      if (cfg.ponytail) p.capsule(31.4, 12.4, 2, 33.6, 21.6, 1.6, 'hair');
+      p.ellipse(27, 14.4, 5.6, 6.4, 'hair');
+      p.ellipse(23.6, 10.8, 8.8, 5.4, cfg.cap ? 'hat' : 'hair');
+      if (cfg.cap) p.capsule(14.4, 13.6, 1.3, cfg.wide ? 21 : 22, 12.8, 1.3, 'hat');
+      if (cfg.wide) p.capsule(15, 13.4, 1.8, 30, 13.2, 1.8, 'hat');
+      p.rect(19.4, 16.2, 1.6, 2.6, '#1b1512');
+      p.dot(19.4, 16.2, '#ffffff');
+      p.dot(16.4, 18.6, mixHex(cfg.skin, '#9a6048', 0.5));
+      p.dot(20.4, 20.8, '#8a4a3a');
+      if (cfg.glasses) p.rect(17.6, 15.8, 4, 0.9, '#2a2a2a');
+    } else if (up) {
+      p.ellipse(24, 16, 8.2, 7.6, 'skin');
+      p.ellipse(24, 15.6, 8.6, 7.8, 'hair');
+      if (cfg.ponytail) p.capsule(24, 18, 2, 24.6, 26, 1.6, 'hair');
+      if (cfg.cap) p.ellipse(24, 11, 9.2, 5.8, 'hat');
+      if (cfg.wide) p.capsule(14, 13.4, 1.8, 34, 13.4, 1.8, 'hat');
+    } else {
+      p.ellipse(24, 16, 8.2, 7.6, 'skin');
+      p.ellipse(16.6, 15.6, 2.2, 5, 'hair');
+      p.ellipse(31.4, 15.6, 2.2, 5, 'hair');
+      p.ellipse(24, 10.6, 9.2, 5.4, cfg.cap ? 'hat' : 'hair');
+      if (cfg.cap && cfg.wide) p.capsule(13.4, 13.4, 1.8, 34.6, 13.4, 1.8, 'hat');
+      else if (cfg.cap) p.capsule(16.6, 13.4, 1.3, 31.4, 13.4, 1.3, 'hat');
+      if (cfg.ponytail) p.capsule(31, 12.4, 2, 33.4, 20, 1.6, 'hair');
+      [20.4, 27.4].forEach((ex) => {
+        p.rect(ex, 16.4, 1.6, 2.8, '#1b1512');
+        p.dot(ex, 16.4, '#ffffff');
+      });
+      p.dot(24, 20.6, '#8a4a3a');
+      p.dot(18.4, 19.4, '#e9a08a');
+      p.dot(30, 19.4, '#e9a08a');
+      if (cfg.glasses) {
+        p.rect(18.6, 16, 5, 0.9, '#2a2a2a');
+        p.rect(25.2, 16, 5, 0.9, '#2a2a2a');
+      }
+      if (cfg.emblem) p.rect(22.8, 8.4, 2.4, 1.6, '#F6CE62');
+    }
+
+    p.outline();
+    let cv = p.toCanvas();
+    if (dir === 'right') cv = flipCanvasH(cv);
+    addGroundShadow(cv, 24, 45.6, 10.5, 2.8, 0.3);
+    return cv;
+  }
+
+  function getCharacterSprite(style, dir, frame) {
+    const key = `char_${style}_${dir}_${frame}`;
+    if (spriteCache.has(key)) return spriteCache.get(key);
+    const cv = drawCharacterCanvas(style, dir, frame);
+    spriteCache.set(key, cv);
+    return cv;
+  }
+
+  // Fragmento de Âmbar: cristal facetado com inclusão fóssil
+  let fossilSpriteCache = null;
+  function getFossilSprite() {
+    if (fossilSpriteCache) return fossilSpriteCache;
+    const p = createPainter(32, 32, { cx: 16, gy: 28, seed: 9 });
+    p.defFam('amber', '#E6A832', { hi: '#FFE98A', sh: '#A8620F', edge: '#5a3208' });
+    p.defFam('deep', '#B8741A', { hi: '#E6A832', sh: '#6a3a08', edge: '#3a1e04' });
+    p.poly([[16, 3], [24, 10], [22, 24], [16, 28], [9, 23], [8, 10]], 'amber');
+    p.poly([[16, 3], [24, 10], [16, 14]], 'amber');
+    p.poly([[16, 14], [22, 24], [16, 28]], 'deep');
+    p.capsule(13, 14, 1.4, 16, 21, 1.2, 'deep');
+    p.capsule(16, 21, 1.2, 19, 17, 0.8, 'deep');
+    p.dot(12, 9, '#fff6c2');
+    p.dot(13, 10, '#fff6c2');
+    p.outline();
+    fossilSpriteCache = p.toCanvas();
+    return fossilSpriteCache;
+  }
+
+  /* ========================================================================
+     Tileset de terreno 32×32 (texturas procedurais, 3 variações por tipo)
+     ======================================================================== */
+
+  function wrapRect(c, x, y, w, h) {
+    for (const ox of [-TILE_SIZE, 0, TILE_SIZE]) {
+      for (const oy of [-TILE_SIZE, 0, TILE_SIZE]) {
+        c.fillRect(x + ox, y + oy, w, h);
+      }
+    }
+  }
+
+  const pick = (rng, arr) => arr[(rng() * arr.length) | 0];
+
+  const SOIL_THEMES = {
+    grass: {
+      seed: 101, base: '#4B9247',
+      patches: ['#52A04D', '#448840', '#58A850'],
+      blades: ['#33703A', '#3C8040', '#67B35A', '#7CC66D', '#2C6733'],
+      bladeN: 54, patchN: 9, pebble: false, flowers: true
+    },
+    plateau: {
+      seed: 202, base: '#A08B69',
+      patches: ['#A89472', '#94805F', '#B09C79'],
+      blades: ['#85704F', '#B5A07C', '#7A6648', '#C4B08C'],
+      bladeN: 30, patchN: 9, pebble: true, flowers: false
+    },
+    basalt: {
+      seed: 303, base: '#3B393E',
+      patches: ['#434046', '#312F34', '#47444B'],
+      blades: ['#2A282D', '#4E4B53', '#262429', '#58545D'],
+      bladeN: 26, patchN: 10, pebble: true, flowers: false, embers: true
+    },
+    dirt: {
+      seed: 404, base: '#B8945E',
+      patches: ['#C09C66', '#AC8852', '#C6A66E'],
+      blades: ['#9C7A47', '#D2B67E', '#8A6A3C', '#DEC48E'],
+      bladeN: 34, patchN: 10, pebble: true, flowers: false
+    }
+  };
+
+  function paintSoil(c, th, v) {
+    const rng = mulberry32(th.seed + v * 977);
+    c.fillStyle = th.base;
+    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+    for (let i = 0; i < th.patchN; i++) {
+      c.fillStyle = pick(rng, th.patches);
+      wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 6 + ((rng() * 10) | 0), 2 + ((rng() * 5) | 0));
+    }
+    for (let i = 0; i < th.bladeN; i++) {
+      const x = (rng() * 32) | 0;
+      const y = (rng() * 32) | 0;
+      const h = 2 + ((rng() * 3) | 0);
+      c.fillStyle = pick(rng, th.blades);
+      wrapRect(c, x, y, 1, h);
+      if (rng() < 0.5) wrapRect(c, x + (rng() < 0.5 ? -1 : 1), y, 1, 1);
+    }
+    if (th.pebble) {
+      for (let i = 0; i < 4; i++) {
+        const x = 2 + ((rng() * 27) | 0);
+        const y = 2 + ((rng() * 27) | 0);
+        const s = 2 + ((rng() * 2) | 0);
+        c.fillStyle = 'rgba(0,0,0,0.28)';
+        c.fillRect(x + 1, y + s, s + 1, 1);
+        c.fillStyle = mixHex(th.base, '#000000', 0.34);
+        c.fillRect(x, y, s + 1, s);
+        c.fillStyle = mixHex(th.base, '#ffffff', 0.34);
+        c.fillRect(x, y, s, 1);
+      }
+    }
+    if (th.flowers && v === 1) {
+      c.fillStyle = '#F6E27A';
+      c.fillRect(10, 22, 2, 2);
+      c.fillStyle = '#ffffff';
+      c.fillRect(24, 8, 2, 2);
+      c.fillStyle = '#E88AA8';
+      c.fillRect(6, 6, 2, 2);
+    }
+    if (th.embers) {
+      c.fillStyle = '#C8501E';
+      wrapRect(c, 6 + v * 7, 20 - v * 4, 2, 1);
+      c.fillStyle = '#F0903A';
+      wrapRect(c, 22 - v * 3, 9 + v * 5, 1, 1);
+    }
+  }
+
+  function paintTall(c, v, frame, tone) {
+    const rng = mulberry32(tone.seed + v * 613);
+    c.fillStyle = tone.base;
+    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+    const sway = frame ? 1 : -1;
+    for (let layer = 0; layer < 4; layer++) {
+      const baseY = 8 + layer * 8;
+      for (let x = -1; x < 33; x += 2) {
+        const bx = x + ((rng() * 2) | 0);
+        const hh = 6 + ((rng() * 5) | 0);
+        const top = baseY - hh;
+        const tipShift = sway * (layer % 2 ? 1 : -1);
+        c.fillStyle = tone.dark;
+        wrapRect(c, bx, top + 2, 1, hh);
+        c.fillStyle = layer < 2 ? tone.mid : tone.mid2;
+        wrapRect(c, bx + 1, top + 1, 1, hh - 1);
+        c.fillStyle = tone.light;
+        wrapRect(c, bx + tipShift, top - 1, 1, 3);
+        if (rng() < 0.12) {
+          c.fillStyle = tone.fleck;
+          wrapRect(c, bx, top - 1, 1, 1);
+        }
+      }
+    }
+  }
+
+  const TALL_TONES = {
+    1: { seed: 11, base: '#27602C', dark: '#1B4722', mid: '#3F8F44', mid2: '#348039', light: '#7CCB6C', fleck: '#F2E27A' },
+    12: { seed: 12, base: '#6B5A30', dark: '#4E4022', mid: '#B8963F', mid2: '#A08236', light: '#EBCB6A', fleck: '#FFF1B0' },
+    15: { seed: 15, base: '#2E1D1A', dark: '#1C100E', mid: '#6E3226', mid2: '#55261D', light: '#E06A38', fleck: '#FFC24A' }
+  };
+
+  function paintWater(c, v, frame) {
+    const rng = mulberry32(700 + v * 31);
+    for (let y = 0; y < 32; y += 4) {
+      c.fillStyle = mixHex('#1B628D', '#2A80AB', (y / 32) * 0.6);
+      c.fillRect(0, y, 32, 4);
+    }
+    c.fillStyle = 'rgba(8, 40, 70, 0.28)';
+    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 7 + ((rng() * 7) | 0), 3 + ((rng() * 4) | 0));
+    const sh = frame ? 9 : 0;
+    for (let i = 0; i < 5; i++) {
+      const x = (((rng() * 32) | 0) + sh) % 32;
+      const y = 3 + i * 6 + ((rng() * 3) | 0);
+      c.fillStyle = '#4FA8D2';
+      wrapRect(c, x, y, 8 + ((rng() * 5) | 0), 1);
+      c.fillStyle = '#9ADBF2';
+      wrapRect(c, x + 2, y, 3, 1);
+    }
+    c.fillStyle = '#E5F8FF';
+    for (let i = 0; i < 3; i++) {
+      const x = (((rng() * 32) | 0) + (frame ? 14 : 0)) % 32;
+      const y = (rng() * 30) | 0;
+      c.fillRect(x, y, 2, 1);
+      c.fillRect(x + 1, y - 1, 1, 3);
+    }
+  }
+
+  function paintLava(c, v, frame) {
+    const rng = mulberry32(900 + v * 17);
+    c.fillStyle = '#B42E14';
+    c.fillRect(0, 0, 32, 32);
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = pick(rng, ['#D9461C', '#F07820', '#C23A18']);
+      wrapRect(c, (((rng() * 32) | 0) + (frame ? 5 : 0)) % 32, (rng() * 32) | 0, 6 + ((rng() * 9) | 0), 3 + ((rng() * 4) | 0));
+    }
+    c.fillStyle = '#FFD25A';
+    for (let i = 0; i < 4; i++) wrapRect(c, (((rng() * 30) | 0) + (frame ? 7 : 0)) % 32, (rng() * 30) | 0, 3 + ((rng() * 3) | 0), 1);
+    c.fillStyle = '#FFF0A0';
+    wrapRect(c, frame ? 20 : 8, frame ? 6 : 22, 2, 1);
+    c.fillStyle = '#4A1A12';
+    for (let i = 0; i < 3; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 5 + ((rng() * 5) | 0), 2);
+  }
+
+  function paintBridge(c, v, frame) {
+    paintWater(c, v, frame);
+    c.fillStyle = 'rgba(0,0,0,0.3)';
+    c.fillRect(0, 6, 32, 24);
+    c.fillStyle = '#7A4E28';
+    c.fillRect(0, 4, 32, 24);
+    for (let x = 0; x < 32; x += 8) {
+      c.fillStyle = '#B07A44';
+      c.fillRect(x + 1, 5, 6, 22);
+      c.fillStyle = '#C9945A';
+      c.fillRect(x + 1, 5, 6, 2);
+      c.fillStyle = '#5A3818';
+      c.fillRect(x + 7, 5, 1, 22);
+      c.fillStyle = '#8C5C30';
+      c.fillRect(x + 3, 11, 1, 6);
+      c.fillStyle = '#3a2410';
+      c.fillRect(x + 2, 7, 1, 1);
+      c.fillRect(x + 2, 24, 1, 1);
+    }
+    c.fillStyle = '#4A2E14';
+    c.fillRect(0, 4, 32, 2);
+    c.fillRect(0, 26, 32, 2);
+  }
+
+  function paintCliff(c, v) {
+    const rng = mulberry32(1300 + v * 53);
+    c.fillStyle = '#5B534D';
+    c.fillRect(0, 0, 32, 32);
+    for (let y = 0; y < 32; y += 8) {
+      c.fillStyle = pick(rng, ['#675E57', '#6F665F', '#5F5750']);
+      c.fillRect(0, y, 32, 5);
+      c.fillStyle = '#3F3934';
+      c.fillRect(0, y + 5, 32, 1);
+      c.fillStyle = '#8C8279';
+      c.fillRect(0, y, 32, 1);
+      for (let i = 0; i < 3; i++) {
+        c.fillStyle = pick(rng, ['#4C453F', '#7A7068', '#8C8279']);
+        wrapRect(c, (rng() * 32) | 0, y + 1 + ((rng() * 3) | 0), 2 + ((rng() * 5) | 0), 1);
+      }
+    }
+    c.fillStyle = '#2E2925';
+    for (let i = 0; i < 2; i++) {
+      const x = 4 + ((rng() * 22) | 0);
+      const y = (rng() * 20) | 0;
+      c.fillRect(x, y, 1, 4);
+      c.fillRect(x + 1, y + 4, 1, 3);
+    }
+    c.fillStyle = 'rgba(255,255,255,0.12)';
+    c.fillRect(0, 0, 3, 32);
+    c.fillStyle = 'rgba(0,0,0,0.2)';
+    c.fillRect(29, 0, 3, 32);
+  }
+
+  function paintPortal(c, frame) {
+    paintSoil(c, SOIL_THEMES.dirt, 0);
+    c.fillStyle = frame ? 'rgba(246, 206, 98, 0.5)' : 'rgba(246, 206, 98, 0.32)';
+    c.beginPath();
+    c.ellipse(16, 18, 13, 9, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#F6CE62';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.ellipse(16, 18, 9, 6, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.fillStyle = '#FFF5C8';
+    c.fillRect(14, 15 + (frame ? 1 : 0), 4, 4);
+  }
+
+  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16]);
   const tileCache = new Map();
 
-  function getTileCanvas(tileId, animFrame = 0) {
-    const key = `${tileId}_${animFrame}`;
+  // Tiles de chão (variações por posição eliminam o visual de blocos repetidos)
+  function getGroundTile(id, frame = 0, v = 0) {
+    const f = ANIMATED_GROUND.has(id) ? frame : 0;
+    const key = `g${id}_${f}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
-
-    const c = makeOffscreen(TILE_SIZE, TILE_SIZE);
-    const ctx = c.getContext('2d');
-    const fill = (color) => { ctx.fillStyle = color; ctx.fillRect(0, 0, TILE_SIZE, TILE_SIZE); };
-
-    switch (tileId) {
-      case 0: // Grama jurássica detalhada
-        fill('#4D9149');
-        ctx.fillStyle = '#5EA657';
-        ctx.fillRect(3, 4, 3, 2);
-        ctx.fillRect(15, 13, 3, 2);
-        ctx.fillRect(9, 19, 2, 2);
-        ctx.fillStyle = '#3C7A3A';
-        ctx.fillRect(8, 7, 2, 2);
-        ctx.fillRect(18, 4, 2, 3);
-        ctx.fillRect(4, 17, 3, 2);
-        break;
-
-      case 1: // Mato alto verde (Vale da Samambaia — Filhotes)
-        fill('#367536');
-        for (let x = 2; x < 22; x += 4) {
-          ctx.fillStyle = '#205224';
-          ctx.fillRect(x, 6, 3, 16);
-          ctx.fillStyle = '#5BB352';
-          ctx.fillRect(x + 1, 3 + (animFrame % 2), 2, 13);
-          ctx.fillStyle = '#8BE070';
-          ctx.fillRect(x + 1, 3 + (animFrame % 2), 1, 4);
-        }
-        break;
-
-      case 2: // Trilha de terra com seixos
-        fill('#C4A56D');
-        ctx.fillStyle = '#B09058';
-        ctx.fillRect(3, 3, 5, 3);
-        ctx.fillRect(14, 15, 6, 3);
-        ctx.fillStyle = '#D9BE86';
-        ctx.fillRect(11, 7, 3, 3);
-        ctx.fillRect(5, 18, 3, 2);
-        break;
-
-      case 3: // Árvore jurássica 3 tons (colisão)
-        fill('#3E7A3C');
-        ctx.fillStyle = 'rgba(0,0,0,0.22)';
-        ctx.fillRect(3, 19, 18, 4);
-        ctx.fillStyle = '#5E3D22';
-        ctx.fillRect(9, 14, 6, 9);
-        ctx.fillStyle = '#7A5230';
-        ctx.fillRect(10, 14, 2, 8);
-        ctx.fillStyle = '#1B4725';
-        ctx.fillRect(2, 3, 20, 13);
-        ctx.fillStyle = '#2E6E3B';
-        ctx.fillRect(3, 1, 18, 12);
-        ctx.fillStyle = '#53A357';
-        ctx.fillRect(5, 3, 11, 6);
-        ctx.fillStyle = '#7ACC72';
-        ctx.fillRect(7, 4, 5, 3);
-        break;
-
-      case 4: // Água animada 3 tons (colisão)
-        fill('#226E96');
-        ctx.fillStyle = '#3891BD';
-        const wx = animFrame % 2 === 0 ? 2 : 7;
-        ctx.fillRect(wx, 5, 8, 3);
-        ctx.fillRect((wx + 9) % 16, 16, 8, 3);
-        ctx.fillStyle = '#8ED8F2';
-        ctx.fillRect(wx + 2, 6, 4, 1);
-        ctx.fillRect(((wx + 9) % 16) + 2, 17, 3, 1);
-        break;
-
-      case 5: // Rocha / paredão 3 tons (colisão)
-        fill('#544D47');
-        ctx.fillStyle = '#7A7068';
-        ctx.fillRect(2, 2, 20, 19);
-        ctx.fillStyle = '#A3978C';
-        ctx.fillRect(3, 2, 14, 6);
-        ctx.fillStyle = '#38322E';
-        ctx.fillRect(2, 18, 20, 4);
-        ctx.fillRect(18, 5, 4, 15);
-        break;
-
-      case 6: // Ponte de madeira
-        fill('#226E96');
-        ctx.fillStyle = '#8C5B32';
-        ctx.fillRect(0, 2, 24, 20);
-        ctx.fillStyle = '#B57D48';
-        for (let x = 1; x < 24; x += 5) {
-          ctx.fillRect(x, 4, 4, 16);
-        }
-        ctx.fillStyle = '#523218';
-        ctx.fillRect(0, 2, 24, 3);
-        ctx.fillRect(0, 19, 24, 3);
-        break;
-
-      case 7: // Tenda Centro de Cura (colisão)
-        fill('#4D9149');
-        ctx.fillStyle = '#EFE4CA';
-        ctx.fillRect(2, 7, 20, 15);
-        ctx.fillStyle = '#2F6E49';
-        ctx.fillRect(1, 1, 22, 8);
-        ctx.fillStyle = '#479466';
-        ctx.fillRect(3, 2, 18, 3);
-        ctx.fillStyle = '#D94E34';
-        ctx.fillRect(10, 3, 4, 6);
-        ctx.fillRect(9, 4, 6, 4);
-        ctx.fillStyle = '#232B2E';
-        ctx.fillRect(9, 13, 6, 9);
-        break;
-
-      case 8: // Terminal de Cercado (colisão)
-        fill('#C4A56D');
-        ctx.fillStyle = '#36434B';
-        ctx.fillRect(3, 2, 18, 20);
-        ctx.fillStyle = animFrame % 2 === 0 ? '#5BD2F0' : '#3CA8C9';
-        ctx.fillRect(6, 5, 12, 9);
-        ctx.fillStyle = '#E6A832';
-        ctx.fillRect(6, 16, 4, 3);
-        ctx.fillRect(14, 16, 4, 3);
-        break;
-
-      case 9: // Posto de Suprimentos (colisão)
-        fill('#4D9149');
-        ctx.fillStyle = '#E6A832';
-        ctx.fillRect(1, 2, 22, 7);
-        ctx.fillStyle = '#B56E18';
-        ctx.fillRect(4, 2, 3, 7);
-        ctx.fillRect(12, 2, 3, 7);
-        ctx.fillRect(19, 2, 3, 7);
-        ctx.fillStyle = '#8C5B32';
-        ctx.fillRect(3, 9, 18, 13);
-        ctx.fillStyle = '#F2E8CF';
-        ctx.fillRect(6, 12, 12, 6);
-        break;
-
-      case 10: // Placa de madeira (colisão interativa)
-        fill('#4D9149');
-        ctx.fillStyle = '#5E3D22';
-        ctx.fillRect(10, 14, 4, 8);
-        ctx.fillStyle = '#AD7B48';
-        ctx.fillRect(3, 3, 18, 12);
-        ctx.fillStyle = '#F2E8CF';
-        ctx.fillRect(6, 6, 12, 2);
-        ctx.fillRect(6, 10, 9, 2);
-        break;
-
-      case 11: // Solo do Planalto das Cristas
-        fill('#9E8A6A');
-        ctx.fillStyle = '#877456';
-        ctx.fillRect(3, 4, 4, 3);
-        ctx.fillRect(15, 16, 5, 3);
-        ctx.fillStyle = '#B8A482';
-        ctx.fillRect(14, 6, 3, 3);
-        break;
-
-      case 12: // Mato médio dourado (Planalto — Jovens Nv. 8-13)
-        fill('#8A7546');
-        for (let x = 2; x < 22; x += 4) {
-          ctx.fillStyle = '#634E24';
-          ctx.fillRect(x, 6, 3, 16);
-          ctx.fillStyle = '#DEB64E';
-          ctx.fillRect(x + 1, 3 + (animFrame % 2), 2, 13);
-          ctx.fillStyle = '#F7DA7E';
-          ctx.fillRect(x + 1, 3 + (animFrame % 2), 1, 4);
-        }
-        break;
-
-      case 13: // Solo de basalto (Desfiladeiro Vulcânico)
-        fill('#3B393E');
-        ctx.fillStyle = '#29272C';
-        ctx.fillRect(3, 4, 6, 3);
-        ctx.fillRect(14, 15, 6, 4);
-        ctx.fillStyle = '#545059';
-        ctx.fillRect(12, 5, 3, 3);
-        break;
-
-      case 14: // Lava animada borbulhante (colisão)
-        fill('#C4381A');
-        ctx.fillStyle = '#F27C24';
-        const lx = animFrame % 2 === 0 ? 2 : 6;
-        ctx.fillRect(lx, 4, 9, 4);
-        ctx.fillRect((lx + 8) % 15, 15, 9, 4);
-        ctx.fillStyle = '#FFE46B';
-        ctx.fillRect(lx + 3, 5, 3, 2);
-        ctx.fillRect(((lx + 8) % 15) + 3, 16, 3, 2);
-        break;
-
-      case 15: // Mato vulcânico / cinzas (Desfiladeiro — Adultos/Alfas)
-        fill('#4A312D');
-        for (let x = 2; x < 22; x += 4) {
-          ctx.fillStyle = '#2B1815';
-          ctx.fillRect(x, 6, 3, 16);
-          ctx.fillStyle = '#DB5B35';
-          ctx.fillRect(x + 1, 3 + (animFrame % 2), 2, 12);
-          ctx.fillStyle = '#F6C04A';
-          ctx.fillRect(x + 1, 4 + (animFrame % 2), 1, 3);
-        }
-        break;
-
-      case 16: // Portal de passagem entre áreas
-        fill('#C4A56D');
-        ctx.fillStyle = animFrame % 2 === 0 ? '#F6CE62' : '#E6A832';
-        ctx.fillRect(6, 6, 12, 12);
-        ctx.fillStyle = '#FFF7D6';
-        ctx.fillRect(9, 9, 6, 6);
-        break;
-
-      case 17: // Fogueira do acampamento (animada, colisão)
-        fill('#C4A56D');
-        ctx.fillStyle = '#5E3D22';
-        ctx.fillRect(4, 16, 16, 4);
-        ctx.fillStyle = '#D94E34';
-        ctx.fillRect(7, 7 + (animFrame % 2), 10, 11);
-        ctx.fillStyle = '#F6CE62';
-        ctx.fillRect(9, 10 - (animFrame % 2), 6, 6);
-        break;
-
-      case 18: // Laboratório da Dra. Helena (colisão)
-        fill('#4D9149');
-        ctx.fillStyle = '#E8E3D5';
-        ctx.fillRect(2, 7, 20, 15);
-        ctx.fillStyle = '#2C7DA0';
-        ctx.fillRect(1, 1, 22, 8);
-        ctx.fillStyle = '#5CB2D6';
-        ctx.fillRect(3, 2, 18, 3);
-        ctx.fillStyle = '#F6CE62';
-        ctx.fillRect(9, 3, 6, 4); // símbolo âmbar
-        ctx.fillStyle = '#232B2E';
-        ctx.fillRect(9, 13, 6, 9);
-        break;
+    const cv = makeOffscreen(TILE_SIZE, TILE_SIZE);
+    const c = cv.getContext('2d');
+    switch (id) {
+      case 0: paintSoil(c, SOIL_THEMES.grass, v); break;
+      case 1: paintTall(c, v, f, TALL_TONES[1]); break;
+      case 2: paintSoil(c, SOIL_THEMES.dirt, v); break;
+      case 4: paintWater(c, v, f); break;
+      case 5: paintCliff(c, v); break;
+      case 6: paintBridge(c, v, f); break;
+      case 11: paintSoil(c, SOIL_THEMES.plateau, v); break;
+      case 12: paintTall(c, v, f, TALL_TONES[12]); break;
+      case 13: paintSoil(c, SOIL_THEMES.basalt, v); break;
+      case 14: paintLava(c, v, f); break;
+      case 15: paintTall(c, v, f, TALL_TONES[15]); break;
+      case 16: paintPortal(c, f); break;
+      default: paintSoil(c, SOIL_THEMES.grass, v);
     }
-
-    tileCache.set(key, c);
-    return c;
+    tileCache.set(key, cv);
+    return cv;
   }
 
-  function drawFossilPickup(ctx, tileX, tileY, animTickNow) {
-    const px = tileX * TILE_SIZE;
-    const py = tileY * TILE_SIZE + Math.round(Math.sin(animTickNow * 4) * 1.5);
-    // Brilho dourado no chão
-    ctx.fillStyle = 'rgba(246, 206, 98, 0.35)';
-    ctx.fillRect(px + 4, py + 15, 16, 6);
-    // Cristal de Âmbar / Fóssil
-    ctx.fillStyle = '#121618';
-    ctx.fillRect(px + 7, py + 5, 10, 12);
-    ctx.fillStyle = '#E6A832';
-    ctx.fillRect(px + 8, py + 6, 8, 10);
-    ctx.fillStyle = '#FFE47A';
-    ctx.fillRect(px + 9, py + 7, 4, 4);
-    ctx.fillStyle = '#9C5610';
-    ctx.fillRect(px + 11, py + 10, 3, 4); // inclusão fóssil
+  // Árvore jurássica: tronco, sombra e copa em camadas (canvas 32×44, ancorado na base)
+  function getTreeSprite(v = 0) {
+    const key = `tree_${v}`;
+    if (tileCache.has(key)) return tileCache.get(key);
+    const p = createPainter(32, 44, { cx: 16, gy: 42, seed: 40 + v, grain: true });
+    p.defFam('bark', '#6A4426', { hi: '#8C6038', sh: '#3E2614' });
+    p.defFam('leafD', '#1F5A2C', { hi: '#2F7A3A', sh: '#123A1C' });
+    p.defFam('leafM', '#2F7A38', { hi: '#4FA350', sh: '#1B5226' });
+    p.defFam('leafL', '#4FA350', { hi: '#86D070', sh: '#2F7A38' });
+    p.capsule(16, 40, 4.2, 16, 28, 3.2, 'bark');
+    p.ellipse(11, 41, 4, 2, 'bark');
+    p.ellipse(21, 41, 4, 2, 'bark');
+    p.ellipse(10, 20, 8, 7.4, 'leafD');
+    p.ellipse(22, 20, 8, 7.4, 'leafD');
+    p.ellipse(16, 15, 11, 9, 'leafM');
+    p.ellipse(10.5, 11.6, 6.4, 5.6, 'leafL');
+    p.ellipse(21, 12, 6, 5.4, 'leafM');
+    p.ellipse(15, 7.4, 7, 5.6, 'leafL');
+    for (let i = 0; i < 9; i++) {
+      p.dot(6 + ((i * 7) % 20), 9 + ((i * 5) % 14), i % 2 ? '#9BE07A' : '#1B5226');
+    }
+    p.outline(ci('#12301a'));
+    const cv = p.toCanvas();
+    const cc = cv.getContext('2d');
+    cc.globalCompositeOperation = 'destination-over';
+    cc.fillStyle = 'rgba(0, 0, 0, 0.26)';
+    cc.beginPath();
+    cc.ellipse(16, 42, 13, 3.2, 0, 0, Math.PI * 2);
+    cc.fill();
+    cc.globalCompositeOperation = 'source-over';
+    tileCache.set(key, cv);
+    return cv;
   }
 
-  // Personagem 24×24 estilo GBA
-  function drawCharacter(ctx, x, y, style, dir = 'down', step = 0) {
-    const px = Math.round(x);
-    const py = Math.round(y);
-    ctx.fillStyle = 'rgba(0,0,0,0.34)';
-    ctx.fillRect(px + 4, py + 19, 16, 4);
-
-    const colors = {
-      player:   { hat: '#D94E34', shirt: '#2F6E49', pants: '#2C4257', skin: '#F2C69B' },
-      helena:   { hat: '#8C4E27', shirt: '#F5F2EA', pants: '#3D5666', skin: '#F2C7A2' },
-      nurse:    { hat: '#F2E8CF', shirt: '#3E9B6C', pants: '#2A5942', skin: '#F5CCA8' },
-      merchant: { hat: '#E6A832', shirt: '#8C5B32', pants: '#3B2B1E', skin: '#E5B285' },
-      scout:    { hat: '#2C7DA0', shirt: '#4C7A52', pants: '#3A3A3A', skin: '#DDA678' },
-      rival:    { hat: '#5C1E1B', shirt: '#9E3124', pants: '#242228', skin: '#E6B892' },
-      leader:   { hat: '#1A1E22', shirt: '#B8291C', pants: '#17191C', skin: '#E8B88C' }
-    }[style] || { hat: '#D94E34', shirt: '#2F6E49', pants: '#2C4257', skin: '#F2C69B' };
-
-    const leftLegY = step % 2 === 1 ? 16 : 18;
-    const rightLegY = step % 2 === 1 ? 18 : 16;
-
-    // Pernas
-    ctx.fillStyle = '#121618';
-    ctx.fillRect(px + 6, py + leftLegY, 5, 5);
-    ctx.fillRect(px + 13, py + rightLegY, 5, 5);
-    ctx.fillStyle = colors.pants;
-    ctx.fillRect(px + 7, py + leftLegY, 3, 4);
-    ctx.fillRect(px + 14, py + rightLegY, 3, 4);
-
-    // Tronco / jaleco / jaqueta
-    ctx.fillStyle = '#121618';
-    ctx.fillRect(px + 5, py + 10, 14, 8);
-    ctx.fillStyle = colors.shirt;
-    ctx.fillRect(px + 6, py + 11, 12, 6);
-    if (style === 'rival' || style === 'leader') {
-      ctx.fillStyle = '#F6CE62';
-      ctx.fillRect(px + 10, py + 12, 4, 2); // emblema Caçadores de Âmbar
+  // Objetos de cenário com relevo (barraca, terminal, posto, placa, laboratório, fogueira)
+  function getObjectTile(id, frame = 0) {
+    const f = id === 17 || id === 8 ? frame : 0;
+    const key = `o${id}_${f}`;
+    if (tileCache.has(key)) return tileCache.get(key);
+    const cv = makeOffscreen(TILE_SIZE, TILE_SIZE + 4);
+    const c = cv.getContext('2d');
+    const rect = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    const shadow = () => rect(3, 28, 26, 4, 'rgba(0,0,0,0.26)');
+    if (id === 7) {
+      shadow();
+      rect(2, 12, 28, 18, '#E9DEC0');
+      rect(2, 12, 28, 2, '#F6EEDB');
+      rect(2, 28, 28, 2, '#B8AA86');
+      for (let i = 0; i < 4; i++) {
+        c.fillStyle = i % 2 ? '#2A5E40' : '#3C8558';
+        c.beginPath();
+        c.moveTo(1 + i * 7.5, 13);
+        c.lineTo(16, 1);
+        c.lineTo(8.5 + i * 7.5, 13);
+        c.closePath();
+        c.fill();
+      }
+      rect(1, 12, 30, 2, '#1F4A32');
+      rect(13, 4, 6, 8, '#F4EEDC');
+      rect(15, 5, 2, 6, '#D94E34');
+      rect(14, 7, 4, 2, '#D94E34');
+      rect(11, 18, 10, 12, '#2B3338');
+      rect(12, 19, 8, 11, '#161C20');
+      rect(11, 18, 1, 12, '#566168');
+    } else if (id === 8) {
+      shadow();
+      rect(5, 3, 22, 27, '#39464E');
+      rect(5, 3, 22, 2, '#5C6C76');
+      rect(5, 28, 22, 2, '#222B31');
+      rect(8, 7, 16, 11, '#0F1519');
+      rect(9, 8, 14, 9, f ? '#68DDF5' : '#46B8D8');
+      rect(9, 8, 14, 2, 'rgba(255,255,255,0.4)');
+      rect(11, 12, 6, 1, '#0F1519');
+      rect(11, 14, 9, 1, '#0F1519');
+      rect(8, 21, 5, 4, '#E6A832');
+      rect(8, 21, 5, 1, '#FFD36A');
+      rect(18, 21, 5, 4, '#D94E34');
+      rect(18, 21, 5, 1, '#FF8A6A');
+    } else if (id === 9) {
+      shadow();
+      rect(3, 12, 26, 18, '#8C5B32');
+      rect(3, 12, 26, 2, '#B07A44');
+      rect(5, 18, 22, 10, '#6A4220');
+      rect(6, 19, 20, 3, '#F2E8CF');
+      rect(7, 22, 5, 5, '#D94E34');
+      rect(14, 22, 5, 5, '#3E9B6C');
+      rect(21, 22, 5, 5, '#E6A832');
+      for (let i = 0; i < 5; i++) {
+        rect(2 + i * 5.6, 2, 3, 11, i % 2 ? '#F6EEDB' : '#E6A832');
+        rect(2 + i * 5.6 + 3, 2, 2.6, 11, i % 2 ? '#E6A832' : '#F6EEDB');
+      }
+      rect(1, 11, 30, 2, '#9C6A1A');
+      rect(1, 2, 30, 1, '#FFE08A');
+    } else if (id === 10) {
+      rect(8, 28, 16, 3, 'rgba(0,0,0,0.26)');
+      rect(14, 15, 4, 15, '#5A3A1E');
+      rect(14, 15, 1, 15, '#7C5530');
+      rect(3, 4, 26, 14, '#3E2812');
+      rect(4, 5, 24, 12, '#B07F4A');
+      rect(4, 5, 24, 2, '#CFA06A');
+      rect(7, 9, 18, 2, '#F2E8CF');
+      rect(7, 13, 12, 2, '#F2E8CF');
+      rect(4, 15, 24, 2, '#8C5F30');
+    } else if (id === 17) {
+      rect(4, 27, 24, 4, 'rgba(0,0,0,0.28)');
+      c.fillStyle = f ? 'rgba(255, 170, 60, 0.30)' : 'rgba(255, 150, 40, 0.20)';
+      c.beginPath();
+      c.arc(16, 20, 15, 0, Math.PI * 2);
+      c.fill();
+      rect(5, 22, 22, 6, '#4A2E16');
+      rect(5, 22, 22, 2, '#6E4824');
+      rect(8, 21, 4, 6, '#2A1A0C');
+      rect(20, 21, 4, 6, '#2A1A0C');
+      const fl = f ? 1 : 0;
+      c.fillStyle = '#C53A18';
+      c.beginPath(); c.moveTo(8, 22); c.lineTo(16, 4 + fl * 2); c.lineTo(24, 22); c.closePath(); c.fill();
+      c.fillStyle = '#F07A20';
+      c.beginPath(); c.moveTo(11, 22); c.lineTo(16, 9 - fl * 2); c.lineTo(21, 22); c.closePath(); c.fill();
+      c.fillStyle = '#FFD25A';
+      c.beginPath(); c.moveTo(13.5, 22); c.lineTo(16, 14 + fl * 2); c.lineTo(18.5, 22); c.closePath(); c.fill();
+      rect(f ? 20 : 11, f ? 6 : 8, 1, 1, '#FFE9A0');
+    } else if (id === 18) {
+      shadow();
+      rect(3, 12, 26, 18, '#E8E3D5');
+      rect(3, 12, 26, 2, '#FFFFFF');
+      rect(3, 28, 26, 2, '#B9B29C');
+      rect(1, 3, 30, 10, '#2C7DA0');
+      rect(1, 3, 30, 3, '#5CB2D6');
+      rect(1, 11, 30, 2, '#1B556F');
+      c.fillStyle = '#F6CE62';
+      c.beginPath(); c.arc(16, 8, 3.4, 0, Math.PI * 2); c.fill();
+      rect(15, 6, 2, 4, '#A8620F');
+      rect(6, 16, 6, 6, '#8FD0E8');
+      rect(6, 16, 6, 1, '#E6F8FF');
+      rect(20, 16, 6, 6, '#8FD0E8');
+      rect(20, 16, 6, 1, '#E6F8FF');
+      rect(13, 19, 6, 11, '#2B3338');
+      rect(14, 20, 4, 10, '#161C20');
     }
-
-    // Cabeça e chapéu/cabelo
-    ctx.fillStyle = '#121618';
-    ctx.fillRect(px + 5, py + 2, 14, 9);
-    ctx.fillStyle = colors.skin;
-    ctx.fillRect(px + 6, py + 5, 12, 5);
-    ctx.fillStyle = colors.hat;
-    ctx.fillRect(px + 5, py + 2, 14, 4);
-    if (style === 'leader') {
-      ctx.fillStyle = '#F6CE62';
-      ctx.fillRect(px + 9, py + 3, 6, 2);
-    }
-
-    // Olhos
-    ctx.fillStyle = '#121618';
-    if (dir === 'down') {
-      ctx.fillRect(px + 8, py + 7, 2, 2);
-      ctx.fillRect(px + 14, py + 7, 2, 2);
-    } else if (dir === 'left') {
-      ctx.fillRect(px + 7, py + 7, 2, 2);
-    } else if (dir === 'right') {
-      ctx.fillRect(px + 15, py + 7, 2, 2);
-    }
+    tileCache.set(key, cv);
+    return cv;
   }
 
   /* ========================================================================
@@ -2108,6 +2722,7 @@
     moveState.toY = ny;
     moveState.progress = 0;
     moveState.stepCount += 1;
+    companion.begin(moveState.fromX, moveState.fromY);
   }
 
   function finishStep() {
@@ -2115,6 +2730,7 @@
     state.player.y = moveState.toY;
     moveState.moving = false;
     state.steps += 1;
+    companion.end();
 
     // Coleta fóssil ao pisar sobre ele
     const fossil = getActiveMapFossils().find((f) => f.x === state.player.x && f.y === state.player.y);
@@ -2665,30 +3281,301 @@
   }
 
   /* ========================================================================
-     8. RENDERIZAÇÃO GBA NO CANVAS (480×360) E UI DOM DE BATALHA
+     8. RENDERIZAÇÃO 16-BIT NO CANVAS (640×480): MAPA PRÉ-RENDERIZADO, ATMOSFERA E BATALHA
      ======================================================================== */
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
+  /* ---- Helpers de pixel art (sem antialiasing) ---- */
+  function pixelCircle(c, cx, cy, r, color) {
+    c.fillStyle = color;
+    for (let dy = -r; dy <= r; dy++) {
+      const w = Math.floor(Math.sqrt(r * r - dy * dy + 0.5));
+      c.fillRect(cx - w, cy + dy, w * 2 + 1, 1);
+    }
+  }
+
+  function pixelEllipse(c, cx, cy, rx, ry, color) {
+    c.fillStyle = color;
+    for (let dy = -ry; dy <= ry; dy++) {
+      const w = Math.floor(rx * Math.sqrt(1 - (dy * dy) / (ry * ry)) + 0.5);
+      c.fillRect(cx - w, cy + dy, w * 2, 1);
+    }
+  }
+
+  function makeRidge(peaks, jag, seed) {
+    const hts = new Array(CANVAS_W);
+    for (let x = 0; x < CANVAS_W; x++) {
+      let h = 0;
+      for (const [px, pw, ph] of peaks) h = Math.max(h, ph - (Math.abs(x - px) * ph) / pw);
+      hts[x] = Math.max(0, h + (hash2(x >> 3, seed) - 0.5) * jag);
+    }
+    return hts;
+  }
+
+  function drawSkyline(c, hts, baseY, lit, shade, capH, capLit, capShade) {
+    for (let x = 0; x < CANVAS_W; x++) {
+      const h = hts[x];
+      if (h <= 0.5) continue;
+      const top = Math.round(baseY - h);
+      const slope = hts[Math.min(CANVAS_W - 1, x + 3)] - hts[Math.max(0, x - 3)];
+      c.fillStyle = slope >= 0 ? lit : shade;
+      c.fillRect(x, top, 1, Math.round(h) + 2);
+      if (capH && h > capH) {
+        c.fillStyle = slope >= 0 ? capLit : capShade;
+        c.fillRect(x, top, 1, Math.round(h - capH) + 1);
+      }
+    }
+  }
+
+  /* ---- Mapa pré-renderizado (2 quadros de animação por mapa) ---- */
+  const FRINGE_STYLES = {
+    0: ['#4B9247', '#6BB85D', '#2F6B35'],
+    1: ['#27602C', '#7CCB6C', '#173F1E'],
+    11: ['#A08B69', '#C4B08C', '#6E5B3E'],
+    12: ['#8A7546', '#EBCB6A', '#4E4022'],
+    13: ['#3B393E', '#5A565F', '#1F1D22'],
+    15: ['#2E1D1A', '#E06A38', '#150B09']
+  };
+  const OBJECT_TILES = new Set([3, 7, 8, 9, 10, 17, 18]);
+
+  function groundIdFor(tile, theme) {
+    if (tile === 8 || tile === 17) return 2;
+    if (tile === 10) return theme === 'plateau' ? 11 : theme === 'volcano' ? 13 : 0;
+    if (OBJECT_TILES.has(tile)) return 0;
+    return tile;
+  }
+
+  function drawFringe(c, x0, y0, side, style, seed) {
+    const [base, tip, dark] = style;
+    const put = (i, d, col) => {
+      c.fillStyle = col;
+      if (side === 'top') c.fillRect(x0 + i, y0 + d, 1, 1);
+      else if (side === 'bottom') c.fillRect(x0 + i, y0 + 31 - d, 1, 1);
+      else if (side === 'left') c.fillRect(x0 + d, y0 + i, 1, 1);
+      else c.fillRect(x0 + 31 - d, y0 + i, 1, 1);
+    };
+    for (let i = 0; i < 32; i++) {
+      const depth = 2 + ((hash2(i, seed, side.length) * 4) | 0) + (hash2(i, seed + 1, 9) > 0.86 ? 2 : 0);
+      for (let d = 0; d < depth; d++) put(i, d, base);
+      put(i, depth - 1, dark);
+      if (hash2(i, seed + 2, 4) > 0.55) put(i, Math.max(0, depth - 2), tip);
+    }
+  }
+
+  const mapLayerCache = new Map();
+
+  function bakeMapFrame(map, frame) {
+    const rows = map.grid.length;
+    const cols = map.grid[0].length;
+    const cv = makeOffscreen(cols * TILE_SIZE, rows * TILE_SIZE);
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const tileAt = (x, y) => (y < 0 || x < 0 || y >= rows || x >= cols ? 5 : map.grid[y][x]);
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const gid = groundIdFor(map.grid[y][x], map.theme);
+        const v = (hash2(x, y, 3) * 3) | 0;
+        c.drawImage(getGroundTile(gid, frame, v), x * TILE_SIZE, y * TILE_SIZE);
+      }
+    }
+
+    const sides = [['top', 0, -1], ['bottom', 0, 1], ['left', -1, 0], ['right', 1, 0]];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const t = map.grid[y][x];
+        const x0 = x * TILE_SIZE;
+        const y0 = y * TILE_SIZE;
+        if (t === 2) {
+          for (const [side, dx, dy] of sides) {
+            const nid = groundIdFor(tileAt(x + dx, y + dy), map.theme);
+            if (FRINGE_STYLES[nid]) drawFringe(c, x0, y0, side, FRINGE_STYLES[nid], x * 31 + y * 17);
+          }
+        } else if (t === 4) {
+          for (const [side, dx, dy] of sides) {
+            const nt = tileAt(x + dx, y + dy);
+            if (nt === 4 || nt === 6) continue;
+            for (let i = 0; i < 32; i++) {
+              const px = side === 'top' ? [x0 + i, y0] : side === 'bottom' ? [x0 + i, y0 + 30] : side === 'left' ? [x0, y0 + i] : [x0 + 30, y0 + i];
+              const w = side === 'top' || side === 'bottom';
+              c.fillStyle = 'rgba(8, 40, 70, 0.28)';
+              c.fillRect(px[0], px[1], w ? 1 : 2, w ? 2 : 1);
+              c.fillStyle = hash2(i, x + y, 8) > 0.5 ? '#EAF9FF' : '#9ADBF2';
+              const off = side === 'top' ? [x0 + i, y0 + 2] : side === 'bottom' ? [x0 + i, y0 + 28] : side === 'left' ? [x0 + 2, y0 + i] : [x0 + 28, y0 + i];
+              c.fillRect(off[0], off[1], 1, 1);
+            }
+          }
+        } else if (t === 5) {
+          if (tileAt(x, y - 1) !== 5) {
+            c.fillStyle = '#B2A598';
+            c.fillRect(x0, y0, 32, 3);
+            c.fillStyle = '#E0D6C8';
+            c.fillRect(x0, y0, 32, 1);
+          }
+          if (tileAt(x, y + 1) !== 5) {
+            c.fillStyle = 'rgba(0,0,0,0.38)';
+            c.fillRect(x0, y0 + 27, 32, 5);
+            c.fillStyle = '#1F1B18';
+            c.fillRect(x0, y0 + 31, 32, 1);
+          }
+        } else if (t !== 14 && tileAt(x, y - 1) === 5) {
+          c.fillStyle = 'rgba(0,0,0,0.22)';
+          c.fillRect(x0, y0, 32, 5);
+          c.fillStyle = 'rgba(0,0,0,0.12)';
+          c.fillRect(x0, y0 + 5, 32, 4);
+        }
+      }
+    }
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const t = map.grid[y][x];
+        if (t === 3) c.drawImage(getTreeSprite((hash2(x, y, 6) * 3) | 0), x * TILE_SIZE, y * TILE_SIZE - 10);
+        else if (OBJECT_TILES.has(t)) c.drawImage(getObjectTile(t, frame), x * TILE_SIZE, y * TILE_SIZE);
+      }
+    }
+    return cv;
+  }
+
+  function getMapLayers(mapId) {
+    let layers = mapLayerCache.get(mapId);
+    if (!layers) {
+      layers = [bakeMapFrame(MAPS[mapId], 0), bakeMapFrame(MAPS[mapId], 1)];
+      mapLayerCache.set(mapId, layers);
+    }
+    return layers;
+  }
+
+  /* ---- Atmosfera: vinheta, tonalidade e partículas ---- */
+  let vignetteCanvas = null;
+  function getVignette() {
+    if (vignetteCanvas) return vignetteCanvas;
+    vignetteCanvas = makeOffscreen(CANVAS_W, CANVAS_H);
+    const c = vignetteCanvas.getContext('2d');
+    const g = c.createRadialGradient(CANVAS_W / 2, CANVAS_H / 2, CANVAS_H * 0.34, CANVAS_W / 2, CANVAS_H / 2, CANVAS_W * 0.68);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(6,10,12,0.42)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    return vignetteCanvas;
+  }
+
+  const THEME_TINT = {
+    valley: 'rgba(255, 238, 170, 0.05)',
+    plateau: 'rgba(255, 186, 110, 0.07)',
+    volcano: 'rgba(255, 70, 20, 0.10)'
+  };
+
+  const particles = [];
+  let particleTheme = '';
+
+  function ensureParticles(theme) {
+    if (particleTheme === theme) return;
+    particleTheme = theme;
+    particles.length = 0;
+    const rng = mulberry32(77);
+    const n = theme === 'volcano' ? 38 : theme === 'plateau' ? 26 : 24;
+    for (let i = 0; i < n; i++) {
+      particles.push({ x: rng() * CANVAS_W, y: rng() * CANVAS_H, s: rng(), p: rng() * 6.28, k: (rng() * 3) | 0 });
+    }
+  }
+
+  function updateDrawParticles(dt, theme) {
+    ensureParticles(theme);
+    const t = animTick;
+    for (const q of particles) {
+      if (theme === 'volcano') {
+        q.y -= (16 + q.s * 26) * dt;
+        q.x += Math.sin(t * 1.6 + q.p) * 12 * dt;
+        if (q.y < -4) { q.y = CANVAS_H + 4; q.x = Math.random() * CANVAS_W; }
+        const a = 0.35 + 0.45 * Math.abs(Math.sin(t * 4 + q.p));
+        ctx.globalAlpha = q.k === 2 ? a * 0.55 : a;
+        ctx.fillStyle = q.k === 0 ? '#FF9A3C' : q.k === 1 ? '#FFD25A' : '#8A7A80';
+        const sz = q.k === 2 ? 3 : 2;
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), sz, sz);
+      } else if (theme === 'plateau') {
+        q.x += (20 + q.s * 24) * dt;
+        q.y += Math.sin(t * 1.3 + q.p) * 5 * dt;
+        if (q.x > CANVAS_W + 4) { q.x = -4; q.y = Math.random() * CANVAS_H; }
+        ctx.globalAlpha = 0.28 + 0.3 * q.s;
+        ctx.fillStyle = q.k ? '#F2DCA8' : '#D8BE8A';
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 1);
+      } else {
+        q.x += (12 + q.s * 16) * dt + Math.sin(t * 1.4 + q.p) * 8 * dt;
+        q.y += (14 + q.s * 10) * dt;
+        if (q.y > CANVAS_H + 4) { q.y = -4; q.x = Math.random() * CANVAS_W; }
+        if (q.x > CANVAS_W + 4) q.x = -4;
+        ctx.globalAlpha = 0.7;
+        ctx.fillStyle = q.k === 0 ? '#8FCF6A' : q.k === 1 ? '#D9C35A' : '#5EA850';
+        const flutter = Math.sin(t * 6 + q.p) > 0;
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), flutter ? 3 : 2, flutter ? 2 : 3);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---- Dinossauro companheiro (48×48) que segue o jogador no mapa ---- */
+  const companion = {
+    mapId: '', x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, moving: false, faceRight: false,
+    reset(mapId, x, y) {
+      this.mapId = mapId; this.x = x; this.y = y; this.moving = false;
+    },
+    begin(px, py) {
+      this.fromX = this.x; this.fromY = this.y; this.toX = px; this.toY = py; this.moving = true;
+      if (this.toX > this.fromX) this.faceRight = true;
+      else if (this.toX < this.fromX) this.faceRight = false;
+    },
+    end() {
+      if (this.moving) { this.x = this.toX; this.y = this.toY; this.moving = false; }
+    }
+  };
+
+  function syncCompanion() {
+    const far = Math.abs(companion.x - state.player.x) + Math.abs(companion.y - state.player.y) > 2;
+    if (companion.mapId !== state.mapId || (far && !moveState.moving)) {
+      companion.reset(state.mapId, state.player.x, state.player.y);
+    }
+  }
+
+  function drawFossilGlow(tx, ty) {
+    const x = tx * TILE_SIZE;
+    const y = ty * TILE_SIZE;
+    const bob = Math.round(Math.sin(animTick * 4 + tx) * 2);
+    ctx.fillStyle = 'rgba(246, 206, 98, 0.30)';
+    pixelEllipse(ctx, x + 16, y + 28, 12, 4, 'rgba(246, 206, 98, 0.30)');
+    ctx.drawImage(getFossilSprite(), x, y - 6 + bob);
+    const tw = Math.floor(animTick * 3 + tx) % 3;
+    ctx.fillStyle = '#FFF6C2';
+    const sx = [x + 6, x + 24, x + 14][tw];
+    const sy = [y + 4, y + 10, y + 1][tw];
+    ctx.fillRect(sx, sy, 2, 2);
+    ctx.fillRect(sx - 1, sy + 0, 4, 1);
+    ctx.fillRect(sx + 0, sy - 1, 1, 4);
+  }
+
   function renderGame(dt) {
     animTick += dt;
     ctx.imageSmoothingEnabled = false;
 
     if (mode === 'EXPLORE' || mode === 'DIALOGUE' || mode === 'TITLE' || mode === 'STARTER' || mode === 'VICTORY') {
-      renderOverworld();
+      renderOverworld(dt);
     } else if (mode === 'TRANSITION') {
-      renderOverworld();
+      renderOverworld(dt);
       renderTransitionOverlay(dt);
     } else if (mode === 'BATTLE' && battle) {
       renderBattleScene(dt);
     }
   }
 
-  function renderOverworld() {
+  function renderOverworld(dt = 0) {
     const map = MAPS[state.mapId] || MAPS.camp;
-    const animFrame = Math.floor(animTick * 2.5) % 2;
+    const frame = Math.floor(animTick * 2.5) % 2;
+    ctx.drawImage(getMapLayers(map.id)[frame], 0, 0);
+
+    for (const fossil of getActiveMapFossils()) drawFossilGlow(fossil.x, fossil.y);
 
     const px = moveState.moving
       ? moveState.fromX + (moveState.toX - moveState.fromX) * moveState.progress
@@ -2697,41 +3584,75 @@
       ? moveState.fromY + (moveState.toY - moveState.fromY) * moveState.progress
       : state.player.y;
 
-    for (let y = 0; y < map.grid.length; y++) {
-      for (let x = 0; x < map.grid[y].length; x++) {
-        const tileId = map.grid[y][x];
-        const frame = (tileId === 4 || tileId === 14 || tileId === 16 || tileId === 17 || tileId === 8 || tileId === 1 || tileId === 12 || tileId === 15)
-          ? animFrame : 0;
-        ctx.drawImage(getTileCanvas(tileId, frame), x * TILE_SIZE, y * TILE_SIZE);
+    const actors = [];
+    for (const n of map.npcs) {
+      if (!n.style) continue;
+      actors.push({
+        y: n.y * TILE_SIZE,
+        draw: () => ctx.drawImage(getCharacterSprite(n.style, n.dir || 'down', 0), n.x * TILE_SIZE - 8, n.y * TILE_SIZE - 13),
+        boss: n.isBoss,
+        bx: n.x * TILE_SIZE,
+        by: n.y * TILE_SIZE
+      });
+    }
+
+    if (state.started && state.party.length > 0) {
+      syncCompanion();
+      const lead = state.party[0];
+      let cx = companion.x;
+      let cy = companion.y;
+      if (companion.moving) {
+        cx = companion.fromX + (companion.toX - companion.fromX) * moveState.progress;
+        cy = companion.fromY + (companion.toY - companion.fromY) * moveState.progress;
       }
+      const sprite = getDinoMapSprite(lead.speciesId, lead.variant);
+      const flyer = FLYING.has(SPECIES_MAP[lead.speciesId].speciesKey);
+      const hover = flyer ? Math.round(Math.sin(animTick * 5) * 2) - 6 : Math.round(Math.sin(animTick * 4) * 0.8);
+      actors.push({
+        y: cy * TILE_SIZE - 1,
+        draw: () => {
+          const dx = Math.round(cx * TILE_SIZE) - 8;
+          const dy = Math.round(cy * TILE_SIZE) - 11 + hover;
+          if (companion.faceRight) {
+            ctx.save();
+            ctx.translate(dx + 48, dy);
+            ctx.scale(-1, 1);
+            ctx.drawImage(sprite, 0, 0);
+            ctx.restore();
+          } else {
+            ctx.drawImage(sprite, dx, dy);
+          }
+        }
+      });
     }
 
-    // Desenha Fragmentos de Âmbar / Fósseis ativos no mapa
-    for (const fossil of getActiveMapFossils()) {
-      drawFossilPickup(ctx, fossil.x, fossil.y, animTick);
-    }
-
-    // Personagens ordenados por Y
-    const actors = map.npcs
-      .filter((n) => n.style)
-      .map((n) => ({ x: n.x * TILE_SIZE, y: n.y * TILE_SIZE, style: n.style, dir: n.dir, step: 0, isBoss: n.isBoss }));
-
+    const walkFrame = moveState.moving ? 1 + (moveState.stepCount & 1) : 0;
     actors.push({
-      x: px * TILE_SIZE,
       y: py * TILE_SIZE,
-      style: 'player',
-      dir: state.player.dir,
-      step: moveState.moving ? moveState.stepCount : 0
+      draw: () => ctx.drawImage(getCharacterSprite('player', state.player.dir, walkFrame), Math.round(px * TILE_SIZE) - 8, Math.round(py * TILE_SIZE) - 13)
     });
 
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) {
-      drawCharacter(ctx, a.x, a.y, a.style, a.dir, a.step);
-      if (a.isBoss) {
+      a.draw();
+      if (a.boss) {
+        const bob = Math.round(Math.sin(animTick * 4) * 2);
+        ctx.fillStyle = '#141a1c';
+        ctx.fillRect(a.bx + 10, a.by - 22 + bob, 12, 8);
         ctx.fillStyle = '#F6CE62';
-        ctx.fillRect(Math.round(a.x) + 8, Math.round(a.y) - 5, 8, 3);
+        ctx.fillRect(a.bx + 11, a.by - 21 + bob, 10, 6);
+        ctx.fillStyle = '#D94E34';
+        ctx.fillRect(a.bx + 15, a.by - 19 + bob, 2, 2);
       }
     }
+
+    // Atmosfera
+    if (THEME_TINT[map.theme]) {
+      ctx.fillStyle = THEME_TINT[map.theme];
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+    updateDrawParticles(dt, map.theme);
+    ctx.drawImage(getVignette(), 0, 0);
 
     // Dica nítida de interação à frente
     if (mode === 'EXPLORE') {
@@ -2744,16 +3665,16 @@
       const hasLab = map.grid[fy] && map.grid[fy][fx] === 18;
       if (hasNpc || hasFossil || hasLab) {
         const label = hasFossil ? 'A: Pegar' : hasLab ? 'A: Lab' : 'A: Falar';
-        const bx = Math.min(CANVAS_W - 88, Math.max(6, Math.round(px * TILE_SIZE) - 26));
-        const by = Math.max(6, Math.round(py * TILE_SIZE) - 20);
-        ctx.fillStyle = 'rgba(20, 25, 28, 0.92)';
-        ctx.fillRect(bx, by, 82, 18);
+        const bx = Math.min(CANVAS_W - 118, Math.max(6, Math.round(px * TILE_SIZE) - 36));
+        const by = Math.max(6, Math.round(py * TILE_SIZE) - 34);
+        ctx.fillStyle = 'rgba(20, 25, 28, 0.94)';
+        ctx.fillRect(bx, by, 112, 26);
         ctx.strokeStyle = '#E6A832';
         ctx.lineWidth = 2;
-        ctx.strokeRect(bx + 1, by + 1, 80, 16);
+        ctx.strokeRect(bx + 1, by + 1, 110, 24);
         ctx.fillStyle = '#F6CE62';
-        ctx.font = 'bold 11px monospace';
-        ctx.fillText(label, bx + 12, by + 13);
+        ctx.font = 'bold 15px monospace';
+        ctx.fillText(label, bx + 16, by + 18);
       }
     }
   }
@@ -2786,97 +3707,166 @@
     }
   }
 
-  // Cenário de batalha detalhado estilo GBA (nuvens, montanhas/vulcão, textura e plataformas)
-  function drawBattleBackground(theme) {
-    if (theme === 'volcano') {
-      // Céu rubro vulcânico + nuvens de cinza + vulcão fumegante ao fundo
-      ctx.fillStyle = '#3B1A19'; ctx.fillRect(0, 0, CANVAS_W, 52);
-      ctx.fillStyle = '#6B2A20'; ctx.fillRect(0, 52, CANVAS_W, 54);
-      ctx.fillStyle = '#A8482A'; ctx.fillRect(0, 106, CANVAS_W, 38);
-      // Nuvens de cinza
-      ctx.fillStyle = '#573634';
-      ctx.fillRect(36, 22, 68, 12); ctx.fillRect(48, 14, 40, 10);
-      ctx.fillRect(280, 18, 86, 12); ctx.fillRect(298, 10, 48, 10);
-      // Silhueta do vulcão ao fundo + brilho na cratera
-      ctx.fillStyle = '#2B1F22';
-      ctx.beginPath();
-      ctx.moveTo(140, 144); ctx.lineTo(220, 54); ctx.lineTo(268, 54); ctx.lineTo(352, 144);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#FF9C38';
-      ctx.fillRect(224, 52, 40, 6);
-      ctx.fillStyle = '#FFE46B';
-      ctx.fillRect(234, 48 + Math.round(Math.sin(animTick * 5) * 2), 20, 5);
-      // Fumaça animada
-      ctx.fillStyle = 'rgba(90, 74, 78, 0.7)';
-      const sy = Math.round(Math.sin(animTick * 2) * 3);
-      ctx.fillRect(230, 30 + sy, 28, 10);
-      ctx.fillRect(242, 18 + sy, 34, 10);
-      // Solo de basalto com fissuras de lava
-      ctx.fillStyle = '#363238'; ctx.fillRect(0, 144, CANVAS_W, 216);
-      ctx.fillStyle = '#272329';
-      for (let x = 16; x < CANVAS_W; x += 64) ctx.fillRect(x, 168, 36, 6);
-      ctx.fillStyle = '#E05B24';
-      ctx.fillRect(48, 212, 42, 3);
-      ctx.fillRect(340, 182, 54, 3);
+  /* ---- Cenários de batalha pré-renderizados (uma vez por tema) ---- */
+  const HORIZON = 196;
+  const ENEMY_BASE = { x: 470, y: 214 };
+  const PLAYER_BASE = { x: 178, y: 346 };
+  const battleBgCache = {};
+
+  function drawPlatform(c, cx, cy, rx, ry, theme, pattern) {
+    const rim = theme === 'volcano' ? '#6A6068' : theme === 'plateau' ? '#DCC592' : '#9BDB7C';
+    const earth = theme === 'volcano' ? '#2A2227' : theme === 'plateau' ? '#7A5B3A' : '#6B4B2B';
+    pixelEllipse(c, cx + 4, cy + 14, rx + 8, ry + 3, 'rgba(0,0,0,0.30)');
+    pixelEllipse(c, cx, cy + 9, rx, ry, earth);
+    pixelEllipse(c, cx, cy + 6, rx, ry, mixHex(earth, '#ffffff', 0.14));
+    pixelEllipse(c, cx, cy, rx, ry, rim);
+    pixelEllipse(c, cx, cy + 1, rx - 4, ry - 2, pattern);
+    pixelEllipse(c, cx + 8, cy + 4, Math.round(rx * 0.5), Math.round(ry * 0.4), 'rgba(0,0,0,0.12)');
+  }
+
+  function bakeBattleBg(theme) {
+    const cv = makeOffscreen(CANVAS_W, CANVAS_H);
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const skies = {
+      valley: ['#4E9FCB', '#6DB6D6', '#8FCBDE', '#B2DEE0', '#D2EDDB', '#E6F3D2'],
+      plateau: ['#B8744A', '#CC8B58', '#DDA468', '#EBBE7E', '#F4D79B', '#FAE9BE'],
+      volcano: ['#241012', '#38171A', '#5A2518', '#7E3320', '#A94A26', '#D06A2E']
+    }[theme] || [];
+    const bh = HORIZON / skies.length;
+    skies.forEach((col, i) => {
+      c.fillStyle = col;
+      c.fillRect(0, Math.floor(i * bh), CANVAS_W, Math.ceil(bh) + 1);
+    });
+
+    if (theme === 'valley') {
+      pixelCircle(c, 126, 70, 40, 'rgba(255, 244, 190, 0.22)');
+      pixelCircle(c, 126, 70, 30, 'rgba(255, 244, 190, 0.38)');
+      pixelCircle(c, 126, 70, 22, '#FFF6C4');
+      drawSkyline(c, makeRidge([[110, 130, 112], [300, 150, 138], [520, 140, 120], [640, 90, 80]], 8, 3), HORIZON, '#7BAFAE', '#6A9C9E', 86, '#FFFFFF', '#D6E6EE');
+      drawSkyline(c, makeRidge([[40, 110, 70], [240, 130, 84], [420, 120, 66], [600, 130, 78]], 10, 9), HORIZON, '#4F9560', '#3E7E4E');
+      for (let x = -10; x < CANVAS_W + 16; x += 22) {
+        const cy = HORIZON - 4 - ((hash2(x, 1, 4) * 8) | 0);
+        pixelCircle(c, x, cy, 16, '#245E32');
+        pixelCircle(c, x - 3, cy - 3, 12, '#2F7A3A');
+        pixelCircle(c, x - 5, cy - 6, 6, '#4FA350');
+      }
     } else if (theme === 'plateau') {
-      // Pôr do sol dourado + nuvens + mesas rochosas
-      ctx.fillStyle = '#BD7E4F'; ctx.fillRect(0, 0, CANVAS_W, 50);
-      ctx.fillStyle = '#E0AA6E'; ctx.fillRect(0, 50, CANVAS_W, 52);
-      ctx.fillStyle = '#F2D69B'; ctx.fillRect(0, 102, CANVAS_W, 42);
-      ctx.fillStyle = '#FFF2CF';
-      ctx.fillRect(54, 24, 72, 12); ctx.fillRect(72, 16, 38, 10);
-      ctx.fillRect(310, 32, 82, 12); ctx.fillRect(330, 22, 44, 10);
-      // Mesas/cânions ao fundo
-      ctx.fillStyle = '#996D4B';
-      ctx.fillRect(18, 94, 110, 50); ctx.fillRect(190, 82, 140, 62); ctx.fillRect(370, 98, 96, 46);
-      ctx.fillStyle = '#B88860';
-      ctx.fillRect(18, 94, 110, 8); ctx.fillRect(190, 82, 140, 8);
-      // Solo ocre texturizado
-      ctx.fillStyle = '#9E855C'; ctx.fillRect(0, 144, CANVAS_W, 216);
-      ctx.fillStyle = '#856E48';
-      for (let x = 20; x < CANVAS_W; x += 56) {
-        ctx.fillRect(x, 166, 26, 5);
-        ctx.fillRect(x + 22, 204, 18, 4);
+      pixelCircle(c, 470, 96, 54, 'rgba(255, 236, 180, 0.2)');
+      pixelCircle(c, 470, 96, 38, 'rgba(255, 236, 180, 0.4)');
+      pixelCircle(c, 470, 96, 26, '#FFF1C8');
+      drawSkyline(c, makeRidge([[90, 150, 70], [330, 170, 92], [560, 150, 76]], 6, 5), HORIZON, '#D79E72', '#C08860');
+      const mesas = [[24, 130, 74], [210, 170, 96], [410, 120, 66], [540, 90, 56]];
+      for (const [mx, mw, mh] of mesas) {
+        const top = HORIZON - mh;
+        const bands = ['#B98258', '#A6714A', '#C58F62', '#9A6A44'];
+        for (let y = top; y < HORIZON + 2; y += 8) {
+          c.fillStyle = bands[((y - top) / 8) % bands.length | 0];
+          c.fillRect(mx, y, mw, Math.min(8, HORIZON + 2 - y));
+        }
+        c.fillStyle = '#D9A774';
+        c.fillRect(mx - 2, top - 3, mw + 4, 5);
+        c.fillStyle = '#EAC089';
+        c.fillRect(mx - 2, top - 3, mw + 4, 1);
+        c.fillStyle = 'rgba(0,0,0,0.3)';
+        c.fillRect(mx + mw - 10, top + 2, 10, HORIZON - top);
       }
     } else {
-      // Vale da Samambaia: céu claro + nuvens + montanhas jurássicas + grama texturizada
-      ctx.fillStyle = '#62B3D1'; ctx.fillRect(0, 0, CANVAS_W, 52);
-      ctx.fillStyle = '#98D9DF'; ctx.fillRect(0, 52, CANVAS_W, 50);
-      ctx.fillStyle = '#CCEBD1'; ctx.fillRect(0, 102, CANVAS_W, 42);
-      // Nuvens pixeladas
-      ctx.fillStyle = '#F5FAFC';
-      ctx.fillRect(42, 20, 76, 12); ctx.fillRect(58, 12, 44, 10);
-      ctx.fillRect(290, 28, 92, 12); ctx.fillRect(314, 18, 46, 12);
-      // Montanhas distantes e copa de floresta
-      ctx.fillStyle = '#4B8C68';
-      ctx.beginPath();
-      ctx.moveTo(0, 144); ctx.lineTo(76, 86); ctx.lineTo(164, 144);
-      ctx.lineTo(256, 78); ctx.lineTo(356, 144); ctx.lineTo(432, 92); ctx.lineTo(480, 144);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#336E45';
-      for (let x = 0; x < CANVAS_W; x += 28) ctx.fillRect(x, 130, 22, 16);
-      // Solo de grama texturizada
-      ctx.fillStyle = '#53994B'; ctx.fillRect(0, 144, CANVAS_W, 216);
-      ctx.fillStyle = '#42823D';
-      for (let x = 14; x < CANVAS_W; x += 48) {
-        ctx.fillRect(x, 166, 24, 4);
-        ctx.fillRect(x + 20, 202, 20, 4);
-        ctx.fillRect(x + 6, 238, 28, 4);
+      pixelCircle(c, 372, HORIZON - 8, 120, 'rgba(255, 110, 40, 0.10)');
+      pixelCircle(c, 372, HORIZON - 8, 84, 'rgba(255, 110, 40, 0.12)');
+      drawSkyline(c, makeRidge([[60, 130, 56], [200, 120, 70], [560, 130, 76], [620, 90, 60]], 8, 11), HORIZON, '#4A2A2A', '#331C1E');
+      drawSkyline(c, makeRidge([[372, 210, 150]], 14, 17), HORIZON, '#3A2A2E', '#241A1E');
+      // fluxos de lava no vulcão
+      c.fillStyle = '#E8561E';
+      for (let i = 0; i < 4; i++) {
+        let x = 372 + (i - 1.5) * 6;
+        for (let y = HORIZON - 138; y < HORIZON; y += 2) {
+          x += (hash2(y, i, 3) - 0.5) * 3 + (i - 1.5) * 0.6;
+          c.fillRect(Math.round(x), y, 3, 2);
+        }
+      }
+      c.fillStyle = '#FFC75A';
+      c.fillRect(366, HORIZON - 150, 12, 4);
+      drawSkyline(c, makeRidge([[110, 150, 34], [320, 130, 26], [500, 170, 38]], 6, 23), HORIZON + 6, '#1F1619', '#150F11');
+    }
+
+    // chão texturizado a partir dos tiles 32×32
+    const gid = theme === 'volcano' ? 13 : theme === 'plateau' ? 11 : 0;
+    const pattern = c.createPattern(getGroundTile(gid, 0, 1), 'repeat');
+    c.fillStyle = pattern;
+    c.fillRect(0, HORIZON, CANVAS_W, CANVAS_H - HORIZON);
+    const haze = theme === 'volcano' ? '#C8622C' : theme === 'plateau' ? '#F4D79B' : '#D2EDDB';
+    for (let i = 0; i < 6; i++) {
+      c.globalAlpha = 0.3 - i * 0.045;
+      c.fillStyle = haze;
+      c.fillRect(0, HORIZON + i * 10, CANVAS_W, 10);
+    }
+    c.globalAlpha = 1;
+    c.fillStyle = 'rgba(0,0,0,0.16)';
+    c.fillRect(0, CANVAS_H - 70, CANVAS_W, 70);
+    if (theme === 'volcano') {
+      c.fillStyle = '#E05B24';
+      for (let i = 0; i < 6; i++) {
+        let x = 30 + i * 108;
+        const y = 240 + ((hash2(i, 5, 2) * 150) | 0);
+        for (let k = 0; k < 6; k++) { x += 4; c.fillRect(x, y + ((k * 3 + i * 2) % 5), 5, 2); }
       }
     }
 
-    // Plataformas elípticas sombreadas sob os dinossauros
-    const drawPlatform = (cx, cy, rx, ry) => {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-      ctx.beginPath(); ctx.ellipse(cx, cy + 4, rx + 4, ry + 2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = theme === 'volcano' ? '#524A52' : theme === 'plateau' ? '#C7AE7E' : '#7EC96D';
-      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-      ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.62, ry * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-    };
+    drawPlatform(c, ENEMY_BASE.x, ENEMY_BASE.y, 92, 22, theme, pattern);
+    drawPlatform(c, PLAYER_BASE.x, PLAYER_BASE.y, 108, 26, theme, pattern);
+    return cv;
+  }
 
-    drawPlatform(352, 152, 74, 18);
-    drawPlatform(128, 232, 82, 20);
+  function getBattleBg(theme) {
+    if (!battleBgCache[theme]) battleBgCache[theme] = bakeBattleBg(theme);
+    return battleBgCache[theme];
+  }
+
+  const cloudCache = [];
+  function getCloud(i) {
+    if (cloudCache[i]) return cloudCache[i];
+    const sizes = [[70, 22], [96, 28], [58, 18]];
+    const [w, h] = sizes[i % 3];
+    const cv = makeOffscreen(w + 8, h + 8);
+    const c = cv.getContext('2d');
+    const rng = mulberry32(31 + i);
+    for (let n = 0; n < 5; n++) {
+      const rr = 7 + ((rng() * h * 0.45) | 0);
+      const cx = 10 + n * ((w - 20) / 4);
+      const cy = h - rr + 2 - ((rng() * 6) | 0);
+      pixelCircle(c, Math.round(cx), cy + 2, rr, '#C4D8E4');
+    }
+    for (let n = 0; n < 5; n++) {
+      const rr = 7 + ((rng() * h * 0.45) | 0);
+      const cx = 10 + n * ((w - 20) / 4);
+      const cy = h - rr - ((rng() * 6) | 0);
+      pixelCircle(c, Math.round(cx), cy, rr, '#F6FAFC');
+    }
+    cloudCache[i] = cv;
+    return cv;
+  }
+
+  function drawBattleBackdropMotion(theme) {
+    if (theme === 'volcano') {
+      const pulse = 0.5 + 0.5 * Math.sin(animTick * 3);
+      ctx.fillStyle = `rgba(255, 150, 50, ${0.18 + pulse * 0.22})`;
+      ctx.fillRect(360, HORIZON - 154, 28, 8);
+      for (let i = 0; i < 6; i++) {
+        const t = ((animTick * 14 + i * 22) % 130);
+        const a = 0.55 - t / 260;
+        ctx.globalAlpha = Math.max(0, a);
+        pixelCircle(ctx, 372 + Math.round(Math.sin(animTick + i) * 8) + i * 3 - 8, HORIZON - 156 - Math.round(t), 8 + Math.round(t / 10), '#5A4A50');
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const x = ((i * 230 + animTick * (6 + i * 2.5)) % (CANVAS_W + 160)) - 90;
+        ctx.globalAlpha = theme === 'plateau' ? 0.55 : 0.95;
+        ctx.drawImage(getCloud(i), Math.round(x), 20 + i * 34);
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   function renderBattleScene(dt) {
@@ -2889,81 +3879,113 @@
     if (battle.sparkleTimer > 0) battle.sparkleTimer = Math.max(0, battle.sparkleTimer - dt);
 
     ctx.save();
-    if (battle.shakeTimer > 0) {
-      ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
-    }
+    if (battle.shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
 
-    drawBattleBackground(battle.theme);
+    ctx.drawImage(getBattleBg(battle.theme), 0, 0);
+    drawBattleBackdropMotion(battle.theme);
 
-    // Dinossauro Inimigo (32x32 escalado 3.5x = 112x112 nítido!)
-    const eBob = Math.sin(animTick * 4) * 2;
-    const eLunge = battle.lungeTarget === 'enemy' && battle.lungeTimer > 0 ? -16 : 0;
+    // Adversário (64×64 ampliado 2×)
+    const eBob = Math.round(Math.sin(animTick * 4) * 2);
+    const eLunge = battle.lungeTarget === 'enemy' && battle.lungeTimer > 0 ? -24 : 0;
     const eHidden = battle.flashTarget === 'enemy' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
     const eSprite = getDinoSprite(eDino.speciesId, 'front', eDino.variant);
+    const ex = ENEMY_BASE.x - 64;
+    const ey = ENEMY_BASE.y - 114;
 
     if (battle.captureAnim) {
       battle.captureAnim.t += dt;
       const ct = battle.captureAnim.t;
       if (ct < 0.45) {
-        ctx.drawImage(eSprite, 296, 46 + eBob, 112, 112);
+        ctx.drawImage(eSprite, ex, ey + eBob, 128, 128);
         const p = ct / 0.45;
-        const sx = 136 + (352 - 136) * p;
-        const sy = 212 - Math.sin(p * Math.PI) * 116 + (136 - 212) * p;
+        const sx = 226 + (ENEMY_BASE.x - 226) * p;
+        const sy = 300 + (ENEMY_BASE.y - 64 - 300) * p - Math.sin(p * Math.PI) * 130;
         drawAmberSphere(ctx, sx, sy, battle.captureAnim.itemId === 'amberGold');
       } else {
-        const wobble = Math.sin((ct - 0.45) * 18) * 5;
-        drawAmberSphere(ctx, 352 + wobble, 138, battle.captureAnim.itemId === 'amberGold');
+        const wobble = Math.round(Math.sin((ct - 0.45) * 18) * 6);
+        drawAmberSphere(ctx, ENEMY_BASE.x + wobble, ENEMY_BASE.y - 12, battle.captureAnim.itemId === 'amberGold');
       }
     } else if (!eHidden && eDino.hp > 0) {
-      ctx.drawImage(eSprite, 296 + eLunge, 46 + eBob, 112, 112);
-      // Brilho visual cromático (✦) na entrada da batalha
+      ctx.drawImage(eSprite, ex + eLunge, ey + eBob, 128, 128);
       if (battle.sparkleTimer > 0) {
-        for (let i = 0; i < 6; i++) {
-          const angle = animTick * 5 + (i * Math.PI) / 3;
-          const sx = Math.round(352 + Math.cos(angle) * 54);
-          const sy = Math.round(102 + Math.sin(angle) * 44);
+        for (let i = 0; i < 7; i++) {
+          const ang = animTick * 5 + (i * Math.PI * 2) / 7;
+          const sx = Math.round(ENEMY_BASE.x + Math.cos(ang) * 76);
+          const sy = Math.round(ENEMY_BASE.y - 64 + Math.sin(ang) * 60);
           ctx.fillStyle = i % 2 === 0 ? '#FFE875' : '#FFFFFF';
-          ctx.fillRect(sx - 4, sy - 1, 9, 3);
-          ctx.fillRect(sx - 1, sy - 4, 3, 9);
+          ctx.fillRect(sx - 6, sy - 1, 13, 3);
+          ctx.fillRect(sx - 1, sy - 6, 3, 13);
         }
       }
     }
 
-    // Dinossauro do Jogador (costas 32x32 -> 118x118) ou cena de Evolução
-    const pBob = Math.sin(animTick * 4 + 1.4) * 2;
-    const pLunge = battle.lungeTarget === 'player' && battle.lungeTimer > 0 ? 16 : 0;
+    // Jogador (costas 64×64 ampliado 3×) ou cena de evolução
+    const pBob = Math.round(Math.sin(animTick * 4 + 1.4) * 2);
+    const pLunge = battle.lungeTarget === 'player' && battle.lungeTimer > 0 ? 24 : 0;
     const pHidden = battle.flashTarget === 'player' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
+    const pxs = PLAYER_BASE.x - 96;
+    const pys = PLAYER_BASE.y - 171;
 
     if (battle.evolveAnim) {
       battle.evolveAnim.t += dt;
       const showNew = Math.floor(battle.evolveAnim.t * 10) % 2 === 0;
       const evoSprite = getDinoSprite(showNew ? battle.evolveAnim.newId : battle.evolveAnim.oldId, 'back', pDino.variant);
-      ctx.fillStyle = 'rgba(246, 206, 98, 0.45)';
-      ctx.beginPath();
-      ctx.arc(128, 184, 52 + Math.sin(battle.evolveAnim.t * 16) * 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.drawImage(evoSprite, 68, 124, 118, 118);
+      const rad = 76 + Math.round(Math.sin(battle.evolveAnim.t * 16) * 10);
+      pixelCircle(ctx, PLAYER_BASE.x, PLAYER_BASE.y - 76, rad, 'rgba(246, 206, 98, 0.35)');
+      pixelCircle(ctx, PLAYER_BASE.x, PLAYER_BASE.y - 76, Math.round(rad * 0.62), 'rgba(255, 246, 200, 0.4)');
+      ctx.drawImage(evoSprite, pxs, pys, 192, 192);
     } else if (!pHidden && pDino.hp > 0) {
-      const pSprite = getDinoSprite(pDino.speciesId, 'back', pDino.variant);
-      ctx.drawImage(pSprite, 68 + pLunge, 124 + pBob, 118, 118);
+      ctx.drawImage(getDinoSprite(pDino.speciesId, 'back', pDino.variant), pxs + pLunge, pys + pBob, 192, 192);
     }
 
+    updateDrawParticles(dt, battle.theme);
     ctx.restore();
   }
 
-  function drawAmberSphere(ctx, cx, cy, isGold) {
+  function drawAmberSphere(c, cx, cy, isGold) {
     const x = Math.round(cx);
     const y = Math.round(cy);
-    ctx.fillStyle = '#121618';
-    ctx.fillRect(x - 9, y - 9, 18, 18);
-    ctx.fillStyle = isGold ? '#FFE066' : '#E6A832';
-    ctx.fillRect(x - 7, y - 7, 14, 7);
-    ctx.fillStyle = '#F2E8CF';
-    ctx.fillRect(x - 7, y + 1, 14, 6);
-    ctx.fillStyle = '#2F6E49';
-    ctx.fillRect(x - 7, y - 1, 14, 2);
-    ctx.fillStyle = '#D94E34';
-    ctx.fillRect(x - 2, y - 2, 4, 4);
+    pixelCircle(c, x, y, 13, OUTLINE);
+    pixelCircle(c, x, y, 11, isGold ? '#C99A14' : '#A8620F');
+    pixelCircle(c, x - 1, y - 1, 9, isGold ? '#F2C633' : '#D9922A');
+    pixelCircle(c, x - 2, y - 3, 6, isGold ? '#FFE98A' : '#F2B84A');
+    c.fillStyle = '#F2E8CF';
+    c.fillRect(x - 11, y - 1, 22, 3);
+    c.fillStyle = '#141a1c';
+    c.fillRect(x - 11, y + 2, 22, 1);
+    pixelCircle(c, x, y + 1, 3, '#D94E34');
+    c.fillStyle = '#FFFFFF';
+    c.fillRect(x - 6, y - 8, 3, 2);
+  }
+
+  /* ---- Pré-carga: gera tiles, mapas, sprites e cenários uma única vez ---- */
+  function preloadGraphics() {
+    // essenciais para a primeira tela (síncrono)
+    getMapLayers('camp');
+    getDinoSprite(23, 'front');
+    STARTER_IDS.forEach((id) => getDinoIconUrl(id));
+    getVignette();
+
+    const jobs = [];
+    Object.keys(MAPS).forEach((id) => jobs.push(() => getMapLayers(id)));
+    ['valley', 'plateau', 'volcano'].forEach((t) => jobs.push(() => getBattleBg(t)));
+    Object.keys(CHAR_STYLES).forEach((s) => {
+      ['down', 'up', 'left', 'right'].forEach((d) => [0, 1, 2].forEach((f) => jobs.push(() => getCharacterSprite(s, d, f))));
+    });
+    SPECIES_LIST.forEach((sp) => {
+      jobs.push(() => getDinoSprite(sp.id, 'front'));
+      jobs.push(() => getDinoSprite(sp.id, 'back'));
+      jobs.push(() => getDinoMapSprite(sp.id));
+    });
+    [0, 1, 2].forEach((i) => jobs.push(() => getCloud(i)));
+    jobs.push(() => getFossilSprite());
+
+    const step = () => {
+      const t0 = performance.now();
+      while (jobs.length && performance.now() - t0 < 7) jobs.shift()();
+      if (jobs.length) setTimeout(step, 0);
+    };
+    setTimeout(step, 0);
   }
 
   /* ---- Atualiza Cards GBA de Status & Menus DOM de Batalha ---- */
@@ -3887,6 +4909,7 @@
   function init() {
     bindUiEvents();
     updateTopHud();
+    preloadGraphics();
     setupTitleScreen();
     registerPwa();
     requestAnimationFrame(gameLoop);
