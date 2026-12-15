@@ -25,13 +25,16 @@ Todo o visual é gerado por código em memória (sem imagens externas ou depend�
 - **Geração Procedural Determinística (`worldSeed`):** salva em `dinodex_save_v1`, garantindo que o terreno, rios e biomas permaneçam idênticos ao retornar pelo mesmo caminho.
 - **Janela de `3×3` Chunks Ativos:** apenas os 9 chunks `16×16` ao redor da câmera ficam carregados em memória (com pré-renderização em 2 quadros animados por chunk e descarte automático dos distantes).
 - **Acampamento Base `(0, 0)`:** clareira segura no centro do mundo com **Centro de Cura**, **Bancada de Reviver Fósseis** (3 Fragmentos de Âmbar = 1 filhote raro), **Loja de Suprimentos**, fogueira e acesso ao **Cercado**.
-- **Biomas Orgânicos com Transição Suave (FBM 2D):**
-  1. **Pradaria Verdejante** — grama texturizada, flores, árvores frondosas, pinheiros esparsos, troncos caídos e pedrinhas.
-  2. **Bosque Jurássico** — solo musgoso, árvores frondosas densas, pinheiros, palmeiras, samambaias gigantes, cogumelos e vagalumes.
-  3. **Pântano Nebuloso** — solo úmido, águas escuras com vitórias-régias, ciprestes, samambaias, juncos/taboas e névoa suave.
-  4. **Cânion de Âmbar** — arenito ocre, paredões rochosos, palmeiras secas, pilares e alta densidade de **cristais de âmbar mineráveis no chão**.
-  5. **Terras Vulcânicas** — basalto, rios de lava com pontes de pedra, rochas vulcânicas, cristais de âmbar e brasas.
-- **Rios, Lagos e Travessias:** cursos d'água contínuos com margens de areia/cascalho, pedras emergindo na água, **vaus rasos atravessáveis** e **pontes naturais** de madeira ou pedra.
+- **Biomas Orgânicos, Iluminação Quente HD-2D e Vegetação Sem Blocos Quadrados:**
+  - **Iluminação Quente e Contraste:** realces solares dourados no topo das copas, pontas do capim e arestas das rochas, sombras profundas na base, camada atmosférica de brilho solar difuso e vinheta suave pré-renderizada em offscreen canvas.
+  - **Vegetação Orgânica e Bordas Suaves:** tufos de capim em forma de leque transbordando levemente entre tiles (sem blocos quadrados), transições irregulares nas junções de grama/terra/areia/rocha, árvores altas (`48×64` px) com casca texturizada e múltiplos aglomerados de folhas, rochas facetadas com musgo na base e cristais de âmbar com brilho mineral.
+  - **Rios, Lagos e Margens Naturais:** borda de terra úmida, faixa turquesa clara nas partes rasas, azul profundo no centro, reflexos solares animados e tufos de capim/juncos nas margens.
+  - **5 Ecossistemas Exclusivos:**
+    1. **Pradarias e Bosques** — *Estegossauro*, *Triceratops*, *Parassaurolofo*, *Compsognato* e *Velociraptor*.
+    2. **Rios, Lagos e Pântanos** — *Espinossauro*, *Baryonyx* (semiaquáticos em água rasa e margens), *Braquiossauro*, *Plesiossauro* e *Ictiossauro*.
+    3. **Floresta Densa** — *Dilofossauro*, *Iguanodonte* e *Alossauro*.
+    4. **Cânions de Âmbar** — *Anquilossauro*, *Paquicefalossauro*, *Pteranodon* e *Quetzalcoatlus* (sobrevoando penhascos e rios com sombra projetada).
+    5. **Terras Vulcânicas** — *T-Rex*, *Carnotauro* e *Giganotossauro* (chance elevada de variantes **Alfa** e **Melânicas `✦`**).
 
 ## 3. Dinossauros Vivos no Mapa e Escala Proporcional Realista
 - **Ecossistema em Tempo Real:** cada chunk fora do Acampamento gera dinossauros vivos que caminham, pastam e patrulham o terreno com IA simples e desvio de obstáculos. Variantes **Albinas** e **Melânicas** exibem brilho `✦` animado no mapa.

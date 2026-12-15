@@ -143,7 +143,7 @@
       base: { hp: 46, atk: 44, def: 50, spd: 36 }, catchRate: 0.78,
       evolveTo: 2, evolveLevel: 8,
       learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'chicote' }, { lv: 6, move: 'folhaNavalha' }],
-      habitat: 'Acampamento / Vale da Samambaia',
+      habitat: 'Pradarias e Bosques',
       desc: 'Filhote curioso com pequenos brotos de chifres e gola flexível.',
       palette: { main: '#4FA663', dark: '#2A6338', light: '#8AD992', accent: '#E8D595', belly: '#D8E8B8' }
     },
@@ -154,7 +154,7 @@
       base: { hp: 66, atk: 64, def: 72, spd: 48 }, catchRate: 0.48,
       evolveTo: 3, evolveLevel: 14,
       learnset: [{ lv: 1, move: 'chicote' }, { lv: 1, move: 'folhaNavalha' }, { lv: 10, move: 'chifrada' }],
-      habitat: 'Planalto das Cristas',
+      habitat: 'Pradarias e Bosques',
       desc: 'Já possui gola firme com pontas ósseas e chifres frontais definidos.',
       palette: { main: '#3C8C52', dark: '#1D4D2B', light: '#74C77E', accent: '#F0D075', belly: '#C7DCAA' }
     },
@@ -165,7 +165,7 @@
       base: { hp: 92, atk: 88, def: 98, spd: 62 }, catchRate: 0.26,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'folhaNavalha' }, { lv: 1, move: 'chifrada' }, { lv: 14, move: 'tempJurassica' }, { lv: 16, move: 'impactoSismo' }],
-      habitat: 'Desfiladeiro Vulcânico',
+      habitat: 'Pradarias e Bosques',
       desc: 'Líder de manada com três chifres enormes, gola blindada e marcas de batalha.',
       palette: { main: '#296E42', dark: '#143B22', light: '#5CB373', accent: '#F6C244', belly: '#B8CFA0' }
     },
@@ -178,7 +178,7 @@
       base: { hp: 40, atk: 50, def: 36, spd: 56 }, catchRate: 0.78,
       evolveTo: 5, evolveLevel: 8,
       learnset: [{ lv: 1, move: 'arranhao' }, { lv: 1, move: 'brasa' }, { lv: 6, move: 'garraFogo' }],
-      habitat: 'Acampamento / Vale da Samambaia',
+      habitat: 'Pradarias e Bosques',
       desc: 'Ágil e inquieto, aquece a plumagem alaranjada antes de dar saltos curtos.',
       palette: { main: '#E0683C', dark: '#963214', light: '#F79F63', accent: '#F6CE62', belly: '#F4DFB4' }
     },
@@ -189,7 +189,7 @@
       base: { hp: 58, atk: 74, def: 52, spd: 80 }, catchRate: 0.48,
       evolveTo: 6, evolveLevel: 14,
       learnset: [{ lv: 1, move: 'brasa' }, { lv: 1, move: 'garraFogo' }, { lv: 10, move: 'mergulhoIgneo' }],
-      habitat: 'Planalto das Cristas',
+      habitat: 'Pradarias e Bosques',
       desc: 'Caçador veloz de listras dorsais escuras e garras em foice aquecidas.',
       palette: { main: '#D44D2B', dark: '#80200D', light: '#F5854E', accent: '#F8D458', belly: '#ECD2A4' }
     },
@@ -200,7 +200,7 @@
       base: { hp: 80, atk: 98, def: 68, spd: 106 }, catchRate: 0.26,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 14, move: 'furiaMagma' }, { lv: 16, move: 'caudaFerro' }],
-      habitat: 'Desfiladeiro Vulcânico',
+      habitat: 'Pradarias e Bosques',
       desc: 'Predador no auge com penacho flamejante, garras longas e cicatriz no focinho.',
       palette: { main: '#B8331B', dark: '#691408', light: '#EB683A', accent: '#FFD24C', belly: '#E5C48F' }
     },
@@ -213,7 +213,7 @@
       base: { hp: 48, atk: 42, def: 46, spd: 44 }, catchRate: 0.78,
       evolveTo: 8, evolveLevel: 8,
       learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'jatoAgua' }, { lv: 6, move: 'mordidaMar' }],
-      habitat: 'Acampamento / Vale da Samambaia',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Filhote dócil de pescoço flexível que desliza por riachos cristalinos.',
       palette: { main: '#4698BE', dark: '#1F5878', light: '#87D2ED', accent: '#E8F4FA', belly: '#CBEAF4' }
     },
@@ -224,7 +224,7 @@
       base: { hp: 68, atk: 62, def: 66, spd: 64 }, catchRate: 0.48,
       evolveTo: 9, evolveLevel: 14,
       learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 10, move: 'ondaCretacea' }],
-      habitat: 'Planalto das Cristas',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Suas quatro nadadeiras já vencem correntezas fortes com facilidade.',
       palette: { main: '#2F7FA6', dark: '#164561', light: '#6BC0E3', accent: '#D6F0FF', belly: '#BBE0F0' }
     },
@@ -235,7 +235,7 @@
       base: { hp: 96, atk: 84, def: 88, spd: 82 }, catchRate: 0.26,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 14, move: 'turbilhao' }, { lv: 16, move: 'caudaFerro' }],
-      habitat: 'Desfiladeiro Vulcânico',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Majestoso guardião aquático com barbatanas estriadas e crista marinha.',
       palette: { main: '#1E638A', dark: '#0E334A', light: '#54AAD4', accent: '#F2DC83', belly: '#A8D4E8' }
     },
@@ -248,7 +248,7 @@
       base: { hp: 50, atk: 42, def: 56, spd: 32 }, catchRate: 0.74,
       evolveTo: 11, evolveLevel: 11,
       learnset: [{ lv: 1, move: 'cabecada' }, { lv: 1, move: 'lancaPedra' }, { lv: 8, move: 'caudaFerro' }],
-      habitat: 'Vale da Samambaia',
+      habitat: 'Pradarias e Bosques',
       desc: 'Pequenas placas triangulares despontam no dorso para regular o calor.',
       palette: { main: '#9C8A6E', dark: '#594A35', light: '#CFC0A3', accent: '#D97B48', belly: '#E2D6BE' }
     },
@@ -259,7 +259,7 @@
       base: { hp: 88, atk: 78, def: 96, spd: 52 }, catchRate: 0.30,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'lancaPedra' }, { lv: 1, move: 'caudaFerro' }, { lv: 12, move: 'impactoSismo' }],
-      habitat: 'Planalto / Desfiladeiro',
+      habitat: 'Pradarias e Bosques',
       desc: 'Placas dorsais imponentes e quatro espinhos afiados na ponta da cauda.',
       palette: { main: '#7E6D53', dark: '#423625', light: '#B5A386', accent: '#E69238', belly: '#CFC1A5' }
     },
@@ -272,7 +272,7 @@
       base: { hp: 52, atk: 44, def: 62, spd: 28 }, catchRate: 0.70,
       evolveTo: 13, evolveLevel: 12,
       learnset: [{ lv: 1, move: 'cabecada' }, { lv: 1, move: 'lancaPedra' }, { lv: 9, move: 'caudaFerro' }],
-      habitat: 'Vale da Samambaia / Planalto',
+      habitat: 'Cânions de Âmbar',
       desc: 'Carapaça ainda arredondada, mas já consegue rebater pequenas pedras.',
       palette: { main: '#8A7B70', dark: '#4A3F38', light: '#BFB1A6', accent: '#E0B85A', belly: '#D8CFC5' }
     },
@@ -283,7 +283,7 @@
       base: { hp: 94, atk: 84, def: 112, spd: 44 }, catchRate: 0.28,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'lancaPedra' }, { lv: 1, move: 'caudaFerro' }, { lv: 13, move: 'impactoSismo' }],
-      habitat: 'Desfiladeiro Vulcânico',
+      habitat: 'Cânions de Âmbar',
       desc: 'Fortaleza viva com armadura espinhosa completa e clava caudal destruidora.',
       palette: { main: '#695C54', dark: '#332B26', light: '#9E8E84', accent: '#F0BC42', belly: '#C2B8AE' }
     },
@@ -296,7 +296,7 @@
       base: { hp: 42, atk: 46, def: 36, spd: 58 }, catchRate: 0.74,
       evolveTo: 15, evolveLevel: 11,
       learnset: [{ lv: 1, move: 'arranhao' }, { lv: 1, move: 'brasa' }, { lv: 8, move: 'garraFogo' }],
-      habitat: 'Vale da Samambaia / Planalto',
+      habitat: 'Cânions de Âmbar',
       desc: 'Plana baixo entre as samambaias treinando mergulhos rápidos.',
       palette: { main: '#D97C3E', dark: '#8A3F16', light: '#F7B470', accent: '#F6D86B', belly: '#F2DFC0' }
     },
@@ -307,7 +307,7 @@
       base: { hp: 78, atk: 86, def: 64, spd: 104 }, catchRate: 0.30,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 13, move: 'furiaMagma' }],
-      habitat: 'Desfiladeiro Vulcânico',
+      habitat: 'Cânions de Âmbar',
       desc: 'Domina correntes térmicas vulcânicas com enorme envergadura e crista afiada.',
       palette: { main: '#C44D24', dark: '#6E210A', light: '#F2884D', accent: '#FFE066', belly: '#EAC99E' }
     },
@@ -320,7 +320,7 @@
       base: { hp: 58, atk: 40, def: 50, spd: 30 }, catchRate: 0.66,
       evolveTo: 17, evolveLevel: 12,
       learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'chicote' }, { lv: 8, move: 'folhaNavalha' }],
-      habitat: 'Vale da Samambaia / Planalto',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Filhote gentil que se alimenta dos brotos mais altos do vale.',
       palette: { main: '#65A86E', dark: '#34693D', light: '#9ED9A3', accent: '#DCE88E', belly: '#E2EED0' }
     },
@@ -331,7 +331,7 @@
       base: { hp: 114, atk: 80, def: 94, spd: 48 }, catchRate: 0.25,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'folhaNavalha' }, { lv: 1, move: 'chifrada' }, { lv: 13, move: 'tempJurassica' }, { lv: 15, move: 'impactoSismo' }],
-      habitat: 'Desfiladeiro Vulcânico',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Colosso pacífico cujo pisão faz tremer todo o vale pré-histórico.',
       palette: { main: '#428A52', dark: '#1E4C28', light: '#7EC489', accent: '#E8D86A', belly: '#CFE0B8' }
     },
@@ -344,7 +344,7 @@
       base: { hp: 48, atk: 52, def: 42, spd: 46 }, catchRate: 0.65,
       evolveTo: 19, evolveLevel: 9,
       learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 7, move: 'ondaCretacea' }],
-      habitat: 'Laboratório de Fósseis / Vale (Raro)',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Pequena vela dorsal colorida que corta a superfície dos rios.',
       palette: { main: '#3E8F9C', dark: '#1B4E59', light: '#79CAD4', accent: '#E89B48', belly: '#C9E6E8' }
     },
@@ -355,7 +355,7 @@
       base: { hp: 70, atk: 76, def: 60, spd: 68 }, catchRate: 0.42,
       evolveTo: 20, evolveLevel: 15,
       learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 12, move: 'turbilhao' }],
-      habitat: 'Planalto das Cristas',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Focinho alongado e vela serrilhada temidos por predadores fluviais.',
       palette: { main: '#2B7787', dark: '#133F4A', light: '#5FB5C4', accent: '#F08832', belly: '#B8DCE0' }
     },
@@ -366,7 +366,7 @@
       base: { hp: 98, atk: 106, def: 82, spd: 88 }, catchRate: 0.22,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'ondaCretacea' }, { lv: 1, move: 'turbilhao' }, { lv: 15, move: 'caudaFerro' }, { lv: 17, move: 'impactoSismo' }],
-      habitat: 'Desfiladeiro Vulcânico',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Soberano anfíbio com vela colossal azul-dourada e mandíbula esmagadora.',
       palette: { main: '#1C5B6E', dark: '#0B2E3B', light: '#4B99B0', accent: '#F6B838', belly: '#A4CFD6' }
     },
@@ -379,7 +379,7 @@
       base: { hp: 50, atk: 56, def: 44, spd: 44 }, catchRate: 0.62,
       evolveTo: 22, evolveLevel: 9,
       learnset: [{ lv: 1, move: 'arranhao' }, { lv: 1, move: 'brasa' }, { lv: 7, move: 'garraFogo' }],
-      habitat: 'Laboratório de Fósseis / Planalto (Raro)',
+      habitat: 'Terras Vulcânicas',
       desc: 'Cabeça grande e rugido estridente, sempre pronto para desafiar rivais.',
       palette: { main: '#C9543B', dark: '#782414', light: '#F08D70', accent: '#F5C452', belly: '#F0D9B5' }
     },
@@ -390,7 +390,7 @@
       base: { hp: 74, atk: 84, def: 64, spd: 66 }, catchRate: 0.40,
       evolveTo: 23, evolveLevel: 15,
       learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 12, move: 'caudaFerro' }],
-      habitat: 'Planalto das Cristas',
+      habitat: 'Terras Vulcânicas',
       desc: 'Ágil, musculoso e marcado por listras de caça ao longo do dorso.',
       palette: { main: '#B03A24', dark: '#61170B', light: '#E37154', accent: '#F8BA38', belly: '#E6CAA0' }
     },
@@ -401,7 +401,7 @@
       base: { hp: 104, atk: 114, def: 86, spd: 86 }, catchRate: 0.20,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'mergulhoIgneo' }, { lv: 1, move: 'furiaMagma' }, { lv: 15, move: 'impactoSismo' }, { lv: 17, move: 'garraFogo' }],
-      habitat: 'Desfiladeiro Vulcânico',
+      habitat: 'Terras Vulcânicas',
       desc: 'Rei supremo da cratera com crista óssea, dentes expostos e cicatriz antiga.',
       palette: { main: '#8F2316', dark: '#450C06', light: '#CC4E39', accent: '#FFD048', belly: '#D9B686' }
     },
@@ -414,7 +414,7 @@
       base: { hp: 38, atk: 42, def: 34, spd: 60 }, catchRate: 0.85,
       evolveTo: 25, evolveLevel: 9,
       learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'chicote' }, { lv: 7, move: 'folhaNavalha' }],
-      habitat: 'Vale da Samambaia',
+      habitat: 'Pradarias e Bosques',
       desc: 'Pequenino e veloz, se camufla entre as folhas do Vale da Samambaia.',
       palette: { main: '#72B854', dark: '#3A7026', light: '#ADE890', accent: '#F2E072', belly: '#E6F2C4' }
     },
@@ -425,7 +425,7 @@
       base: { hp: 68, atk: 76, def: 58, spd: 102 }, catchRate: 0.36,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'folhaNavalha' }, { lv: 1, move: 'chifrada' }, { lv: 12, move: 'tempJurassica' }],
-      habitat: 'Planalto / Desfiladeiro',
+      habitat: 'Pradarias e Bosques',
       desc: 'Líder de bando com crista folhosa vibrante e ataques relâmpago.',
       palette: { main: '#4B9639', dark: '#23541A', light: '#87D171', accent: '#F6CC46', belly: '#D4E8AE' }
     },
@@ -438,7 +438,7 @@
       base: { hp: 46, atk: 50, def: 48, spd: 46 }, catchRate: 0.72,
       evolveTo: 27, evolveLevel: 11,
       learnset: [{ lv: 1, move: 'cabecada' }, { lv: 1, move: 'lancaPedra' }, { lv: 8, move: 'caudaFerro' }],
-      habitat: 'Vale / Planalto das Cristas',
+      habitat: 'Cânions de Âmbar',
       desc: 'Treina cabeçadas contra troncos para endurecer o topo do crânio.',
       palette: { main: '#A68868', dark: '#614A34', light: '#D6B998', accent: '#E8C476', belly: '#EADBC8' }
     },
@@ -449,7 +449,7 @@
       base: { hp: 82, atk: 94, def: 86, spd: 76 }, catchRate: 0.30,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'lancaPedra' }, { lv: 1, move: 'caudaFerro' }, { lv: 13, move: 'impactoSismo' }],
-      habitat: 'Desfiladeiro Vulcânico',
+      habitat: 'Cânions de Âmbar',
       desc: 'Cúpula craniana maciça rodeada por coroa de pontas capaz de partir basalto.',
       palette: { main: '#826449', dark: '#453120', light: '#B89877', accent: '#F6BA42', belly: '#DAC6B0' }
     },
@@ -462,7 +462,7 @@
       base: { hp: 44, atk: 44, def: 40, spd: 58 }, catchRate: 0.80,
       evolveTo: 29, evolveLevel: 10,
       learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 8, move: 'ondaCretacea' }],
-      habitat: 'Vale da Samambaia',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Nadador hidrodinâmico de olhos grandes que salta sobre as águas.',
       palette: { main: '#4A89C4', dark: '#204C78', light: '#8AC3F2', accent: '#D8F2FF', belly: '#DCF0FA' }
     },
@@ -473,7 +473,7 @@
       base: { hp: 78, atk: 82, def: 70, spd: 104 }, catchRate: 0.32,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 12, move: 'turbilhao' }],
-      habitat: 'Planalto / Desfiladeiro',
+      habitat: 'Rios, Lagos e Pântanos',
       desc: 'Cortador de ondas com barbatana dorsal alta e velocidade impressionante.',
       palette: { main: '#2B68A4', dark: '#12355E', light: '#67A5E0', accent: '#F2E07A', belly: '#C4E2F5' }
     },
@@ -486,7 +486,7 @@
       base: { hp: 54, atk: 58, def: 46, spd: 64 }, catchRate: 0.45,
       evolveTo: 31, evolveLevel: 13,
       learnset: [{ lv: 1, move: 'brasa' }, { lv: 1, move: 'garraFogo' }, { lv: 9, move: 'mergulhoIgneo' }],
-      habitat: 'Laboratório da Dra. Helena (Fóssil)',
+      habitat: 'Cânions de Âmbar',
       desc: 'Lendário réptil alado revivido de âmbar ancestral; exibe crista real dourada.',
       palette: { main: '#B84C72', dark: '#6E223D', light: '#E683A4', accent: '#FFD24C', belly: '#F5DFC6' }
     },
@@ -497,9 +497,188 @@
       base: { hp: 96, atk: 108, def: 82, spd: 116 }, catchRate: 0.20,
       evolveTo: null, evolveLevel: null,
       learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 13, move: 'furiaMagma' }, { lv: 16, move: 'impactoSismo' }],
-      habitat: 'Evolução de Fóssil Ancestral',
+      habitat: 'Cânions de Âmbar',
       desc: 'Soberano absoluto dos céus da Ilha Pangeia com envergadura colossal e brilho solar.',
       palette: { main: '#962E55', dark: '#4F122A', light: '#D15C85', accent: '#FFE066', belly: '#EDD2B0' }
+    },
+
+    // 14. Parassaurolofo (Planta — Pradarias e Bosques)
+    {
+      id: 32, speciesKey: 'parassaurolofo', speciesName: 'Parassaurolofo',
+      name: 'Parassaurolofo Filhote', stage: 'filhote', stageLabel: 'Filhote',
+      type: 'planta',
+      base: { hp: 48, atk: 42, def: 44, spd: 52 }, catchRate: 0.82,
+      evolveTo: 33, evolveLevel: 11,
+      learnset: [{ lv: 1, move: 'folhaAfiada' }, { lv: 1, move: 'investida' }, { lv: 8, move: 'chicoteCipo' }],
+      habitat: 'Pradarias e Bosques',
+      desc: 'Herbívoro ágil cuja crista tubular começa a ecoar chamados suaves na pradaria.',
+      palette: { main: '#5E9954', dark: '#2D592B', light: '#93CC7E', accent: '#E8A83C', belly: '#E8DFB8' }
+    },
+    {
+      id: 33, speciesKey: 'parassaurolofo', speciesName: 'Parassaurolofo',
+      name: 'Parassaurolofo Adulto', stage: 'adulto', stageLabel: 'Adulto',
+      type: 'planta',
+      base: { hp: 86, atk: 76, def: 78, spd: 88 }, catchRate: 0.34,
+      evolveTo: null, evolveLevel: null,
+      learnset: [{ lv: 1, move: 'chicoteCipo' }, { lv: 1, move: 'terremotoFolha' }, { lv: 12, move: 'investidaChifre' }],
+      habitat: 'Pradarias e Bosques',
+      desc: 'Líder de manada com crista ressonante longa capaz de alertar toda a pradaria.',
+      palette: { main: '#3D7E42', dark: '#1D4724', light: '#74B86E', accent: '#F2BC46', belly: '#DFD2A6' }
+    },
+
+    // 15. Baryonyx (Água — Rios, Lagos e Pântanos)
+    {
+      id: 34, speciesKey: 'baryonyx', speciesName: 'Baryonyx',
+      name: 'Baryonyx Filhote', stage: 'filhote', stageLabel: 'Filhote',
+      type: 'agua',
+      base: { hp: 48, atk: 54, def: 42, spd: 54 }, catchRate: 0.72,
+      evolveTo: 35, evolveLevel: 12,
+      learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 9, move: 'ondaCretacea' }],
+      habitat: 'Rios, Lagos e Pântanos',
+      desc: 'Pescador semiaquático de focinho estreito e garras curvas que patrulha vaus rasos.',
+      palette: { main: '#3E7B8C', dark: '#1E4552', light: '#78B6C4', accent: '#D9A74A', belly: '#D4E4DC' }
+    },
+    {
+      id: 35, speciesKey: 'baryonyx', speciesName: 'Baryonyx',
+      name: 'Baryonyx Adulto', stage: 'adulto', stageLabel: 'Adulto',
+      type: 'agua',
+      base: { hp: 86, atk: 96, def: 74, spd: 88 }, catchRate: 0.30,
+      evolveTo: null, evolveLevel: null,
+      learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 13, move: 'turbilhao' }],
+      habitat: 'Rios, Lagos e Pântanos',
+      desc: 'Caçador incansável de margens e rios rasos armado com garras pesadas em gancho.',
+      palette: { main: '#285F70', dark: '#13323D', light: '#5FA0B2', accent: '#E8B84E', belly: '#C2D8D0' }
+    },
+
+    // 16. Dilofossauro (Planta — Floresta Densa)
+    {
+      id: 36, speciesKey: 'dilofossauro', speciesName: 'Dilofossauro',
+      name: 'Dilofossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+      type: 'planta',
+      base: { hp: 42, atk: 52, def: 38, spd: 60 }, catchRate: 0.76,
+      evolveTo: 37, evolveLevel: 11,
+      learnset: [{ lv: 1, move: 'folhaAfiada' }, { lv: 1, move: 'arranhao' }, { lv: 8, move: 'chicoteCipo' }],
+      habitat: 'Floresta Densa',
+      desc: 'Predador esguio da mata fechada com cristas duplas vibrantes que abrem em alerta.',
+      palette: { main: '#3B7A4B', dark: '#1C4527', light: '#70B578', accent: '#E65C3A', belly: '#DCE6B8' }
+    },
+    {
+      id: 37, speciesKey: 'dilofossauro', speciesName: 'Dilofossauro',
+      name: 'Dilofossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
+      type: 'planta',
+      base: { hp: 76, atk: 92, def: 68, spd: 98 }, catchRate: 0.34,
+      evolveTo: null, evolveLevel: null,
+      learnset: [{ lv: 1, move: 'chicoteCipo' }, { lv: 1, move: 'terremotoFolha' }, { lv: 12, move: 'garraFogo' }],
+      habitat: 'Floresta Densa',
+      desc: 'Emboscador veloz sob as samambaias gigantes, famoso pelas cristas duplas escarlates.',
+      palette: { main: '#26613A', dark: '#12361F', light: '#589C68', accent: '#F26B38', belly: '#CDDAA4' }
+    },
+
+    // 17. Iguanodonte (Planta — Floresta Densa)
+    {
+      id: 38, speciesKey: 'iguanodonte', speciesName: 'Iguanodonte',
+      name: 'Iguanodonte Filhote', stage: 'filhote', stageLabel: 'Filhote',
+      type: 'planta',
+      base: { hp: 52, atk: 46, def: 50, spd: 44 }, catchRate: 0.78,
+      evolveTo: 39, evolveLevel: 12,
+      learnset: [{ lv: 1, move: 'folhaAfiada' }, { lv: 1, move: 'investida' }, { lv: 9, move: 'pedregulho' }],
+      habitat: 'Floresta Densa',
+      desc: 'Herbívoro robusto que já exibe pequenos esporões nos polegares para defesa.',
+      palette: { main: '#6B8A42', dark: '#395220', light: '#9EC26B', accent: '#C9B37E', belly: '#E4DFC2' }
+    },
+    {
+      id: 39, speciesKey: 'iguanodonte', speciesName: 'Iguanodonte',
+      name: 'Iguanodonte Adulto', stage: 'adulto', stageLabel: 'Adulto',
+      type: 'planta',
+      base: { hp: 94, atk: 84, def: 88, spd: 72 }, catchRate: 0.32,
+      evolveTo: null, evolveLevel: null,
+      learnset: [{ lv: 1, move: 'chicoteCipo' }, { lv: 1, move: 'terremotoFolha' }, { lv: 12, move: 'impactoSismo' }],
+      habitat: 'Floresta Densa',
+      desc: 'Sentinela pesado das florestas densas capaz de repelir carnívoros com seus esporões.',
+      palette: { main: '#4E7030', dark: '#273D16', light: '#82A854', accent: '#DEC88E', belly: '#D6CFAF' }
+    },
+
+    // 18. Alossauro (Rocha — Floresta Densa)
+    {
+      id: 40, speciesKey: 'alossauro', speciesName: 'Alossauro',
+      name: 'Alossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+      type: 'rocha',
+      base: { hp: 46, atk: 56, def: 42, spd: 56 }, catchRate: 0.68,
+      evolveTo: 41, evolveLevel: 10,
+      learnset: [{ lv: 1, move: 'pedregulho' }, { lv: 1, move: 'arranhao' }, { lv: 8, move: 'esmagarRocha' }],
+      habitat: 'Floresta Densa',
+      desc: 'Caçador ágil de cristas oculares marcadas que persegue presas entre as árvores.',
+      palette: { main: '#5B6E7D', dark: '#2E3C47', light: '#8EA3B4', accent: '#D9643A', belly: '#D8D4C5' }
+    },
+    {
+      id: 41, speciesKey: 'alossauro', speciesName: 'Alossauro',
+      name: 'Alossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
+      type: 'rocha',
+      base: { hp: 72, atk: 84, def: 64, spd: 78 }, catchRate: 0.42,
+      evolveTo: 42, evolveLevel: 16,
+      learnset: [{ lv: 1, move: 'esmagarRocha' }, { lv: 1, move: 'garraFogo' }, { lv: 12, move: 'impactoSismo' }],
+      habitat: 'Floresta Densa',
+      desc: 'Predador territorial que patrulha trilhas sombreadas na floresta jurássica.',
+      palette: { main: '#475A6B', dark: '#212E3A', light: '#7A90A4', accent: '#E87338', belly: '#CCC7B6' }
+    },
+    {
+      id: 42, speciesKey: 'alossauro', speciesName: 'Alossauro',
+      name: 'Alossauro Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      type: 'rocha',
+      base: { hp: 98, atk: 112, def: 84, spd: 96 }, catchRate: 0.22,
+      evolveTo: null, evolveLevel: null,
+      learnset: [{ lv: 1, move: 'esmagarRocha' }, { lv: 1, move: 'impactoSismo' }, { lv: 15, move: 'furiaMagma' }],
+      habitat: 'Floresta Densa',
+      desc: 'Predador dominante da Floresta Densa, temido pela velocidade e mordida precisa.',
+      palette: { main: '#354657', dark: '#17222D', light: '#647C91', accent: '#F58438', belly: '#C2BCAA' }
+    },
+
+    // 19. Carnotauro (Fogo — Terras Vulcânicas)
+    {
+      id: 43, speciesKey: 'carnotauro', speciesName: 'Carnotauro',
+      name: 'Carnotauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+      type: 'fogo',
+      base: { hp: 48, atk: 58, def: 44, spd: 62 }, catchRate: 0.62,
+      evolveTo: 44, evolveLevel: 13,
+      learnset: [{ lv: 1, move: 'brasa' }, { lv: 1, move: 'investida' }, { lv: 9, move: 'garraFogo' }],
+      habitat: 'Terras Vulcânicas',
+      desc: 'Velocista das terras quentes com pequenos chifres frontais nascendo acima dos olhos.',
+      palette: { main: '#B8422C', dark: '#6E2014', light: '#E67355', accent: '#F2C14E', belly: '#EBD3B5' }
+    },
+    {
+      id: 44, speciesKey: 'carnotauro', speciesName: 'Carnotauro',
+      name: 'Carnotauro Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      type: 'fogo',
+      base: { hp: 92, atk: 110, def: 78, spd: 108 }, catchRate: 0.22,
+      evolveTo: null, evolveLevel: null,
+      learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 14, move: 'furiaMagma' }],
+      habitat: 'Terras Vulcânicas',
+      desc: 'Touro carnívoro de chifres robustos que dispara como uma flecha sobre o basalto.',
+      palette: { main: '#9C2D1B', dark: '#54140B', light: '#D4563B', accent: '#FFD25A', belly: '#DEC2A2' }
+    },
+
+    // 20. Giganotossauro (Fogo — Terras Vulcânicas)
+    {
+      id: 45, speciesKey: 'giganotossauro', speciesName: 'Giganotossauro',
+      name: 'Giganotossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
+      type: 'fogo',
+      base: { hp: 78, atk: 90, def: 70, spd: 74 }, catchRate: 0.34,
+      evolveTo: 46, evolveLevel: 17,
+      learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'esmagarRocha' }, { lv: 13, move: 'mergulhoIgneo' }],
+      habitat: 'Terras Vulcânicas',
+      desc: 'Colosso carnívoro de escamas vulcânicas que rivaliza com o próprio T-Rex.',
+      palette: { main: '#5E4B45', dark: '#2E2320', light: '#8F7870', accent: '#E85D2C', belly: '#D4C3B4' }
+    },
+    {
+      id: 46, speciesKey: 'giganotossauro', speciesName: 'Giganotossauro',
+      name: 'Giganotossauro Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      type: 'fogo',
+      base: { hp: 114, atk: 124, def: 92, spd: 86 }, catchRate: 0.16,
+      evolveTo: null, evolveLevel: null,
+      learnset: [{ lv: 1, move: 'mergulhoIgneo' }, { lv: 1, move: 'furiaMagma' }, { lv: 16, move: 'impactoSismo' }],
+      habitat: 'Terras Vulcânicas',
+      desc: 'Titã supremo das Terras Vulcânicas cuja mandíbula colossal estremece o solo.',
+      palette: { main: '#423330', dark: '#1E1615', light: '#735E58', accent: '#FF6E30', belly: '#C4B1A0' }
     }
   ];
 
@@ -847,7 +1026,14 @@
     24: 0.70, 25: 0.84,          // Compsognato (Filhote → Adulto)
     26: 0.78, 27: 1.24,          // Paquicefalossauro (Filhote → Adulto)
     28: 0.80, 29: 1.30,          // Ictiossauro (Filhote → Adulto)
-    30: 0.85, 31: 1.85           // Quetzalcoatlus (Filhote → Adulto)
+    30: 0.85, 31: 1.85,          // Quetzalcoatlus (Filhote → Adulto)
+    32: 0.84, 33: 1.62,          // Parassaurolofo (Filhote → Adulto)
+    34: 0.84, 35: 1.64,          // Baryonyx (Filhote → Adulto)
+    36: 0.80, 37: 1.34,          // Dilofossauro (Filhote → Adulto)
+    38: 0.84, 39: 1.58,          // Iguanodonte (Filhote → Adulto)
+    40: 0.84, 41: 1.36, 42: 1.84,// Alossauro (Filhote → Jovem → Alfa)
+    43: 0.84, 44: 1.76,          // Carnotauro (Filhote → Alfa)
+    45: 1.44, 46: 2.08           // Giganotossauro (Jovem → Alfa)
   };
 
   function getDinoVisualScale(speciesId) {
@@ -1342,11 +1528,149 @@
     pteranodon: (c) => drawFlyer(c, false),
     quetzalcoatlus: (c) => drawFlyer(c, true),
     plesiossauro: (c) => drawPlesiosaur(c),
-    ictiossauro: (c) => drawIchthyosaur(c)
+    ictiossauro: (c) => drawIchthyosaur(c),
+    parassaurolofo: (c) => {
+      drawTheropod(c, {
+        body: [34, 37, 11.4, 7.6],
+        tail: [[43, 37, 5], [53, 38, 3.2], [62, 40, 1.2]],
+        thigh: [37, 45.5, 6.8, 7.8],
+        leg: { ankleX: 33, ankleY: 54.6, r1: 3.8, r2: 2.5, foot: 5.6, farDx: 4.5 },
+        neck: [[27, 33, 4.6], [22, 26, 4.0]],
+        head: [17, 24, 6.2, 4.6],
+        snout: [15.5, 25.6, 3.6, 8, 27.6, 2.8],
+        jaw: [14.5, 28.4, 2, 8.8, 29.6, 1.5],
+        arm: [27, 39.5, 2.0, 22, 45, 1.4],
+        eye: [16.4, 22],
+        teeth: 0
+      });
+      // Crista tubular longa curvada para trás (assinatura do Parassaurolofo)
+      const len = 7 + c.sc * 4.5;
+      c.p.capsule(18, 22, 2.3, 18 + len, 15 - c.sc * 2.2, 1.5, 'acc');
+    },
+    baryonyx: (c) => {
+      drawTheropod(c, {
+        tailFin: true,
+        body: [35, 38, 11.2, 7.0],
+        tail: [[43, 38, 4.8], [52, 37, 3.2], [61, 36, 1.4]],
+        thigh: [37.5, 45.5, 6.4, 7.4],
+        leg: { ankleX: 33.5, ankleY: 54.6, r1: 3.8, r2: 2.6, foot: 5.6, farDx: 4.2 },
+        neck: [[28, 34, 4.6], [22, 29.5, 3.9]],
+        head: [17, 28, 5.4, 3.8],
+        snout: [15.5, 29, 3.4, 5.2, 30.8, 2.0],
+        jaw: [14.8, 31.8, 1.9, 6.2, 33, 1.3],
+        arm: [27, 40, 2.2, 21.5, 45.2, 1.5],
+        eye: [17, 26],
+        teeth: 5,
+        stripes: true
+      });
+      // Garra pesada em gancho na pata dianteira
+      c.p.poly([[21, 44.5], [17.5, 48.2], [22.5, 46.8]], 'bone');
+    },
+    dilofossauro: (c) => {
+      drawTheropod(c, {
+        body: [34, 38, 9.8, 6.4],
+        tail: [[42, 38, 4.0], [52, 35, 2.6], [61, 30, 1.1]],
+        thigh: [36, 45, 5.8, 7.0],
+        leg: { ankleX: 32, ankleY: 54.6, r1: 3.3, r2: 2.1, foot: 5.2, farDx: 4 },
+        neck: [[27.5, 34, 4.0], [22, 27.5, 3.4]],
+        head: [17, 25, 6.0, 4.2],
+        snout: [15.5, 26.2, 3.4, 8, 27.8, 2.2],
+        jaw: [14.5, 28.8, 1.9, 8.8, 29.8, 1.3],
+        arm: [26.5, 39, 1.6, 21.5, 43, 1.1],
+        eye: [16.2, 22.8],
+        teeth: 4,
+        stripes: true
+      });
+      // Cristas duplas + colarinho vibrante
+      c.p.ellipse(13.5, 21.8 - c.sc * 1.2, 4.2, 2.4 + c.sc * 0.7, 'acc');
+      c.p.poly([[20, 24], [25, 20], [25, 30], [20, 29]], 'acc');
+    },
+    iguanodonte: (c) => {
+      drawTheropod(c, {
+        body: [34, 36.5, 12.2, 8.4],
+        tail: [[43, 37, 5.4], [53, 39, 3.6], [62, 41, 1.3]],
+        thigh: [37.5, 45.5, 7.2, 8.2],
+        leg: { ankleX: 33.5, ankleY: 54.6, r1: 4.2, r2: 2.9, foot: 6.0, farDx: 4.6 },
+        neck: [[26.5, 33, 5.2], [21, 28, 4.6]],
+        head: [16, 26.5, 6.8, 5.0],
+        snout: [14.5, 28, 4.2, 7.5, 29.5, 3.2],
+        jaw: [13.5, 31, 2.4, 8.5, 32, 1.8],
+        arm: [26, 39.5, 2.4, 20.5, 46, 1.8],
+        eye: [15.4, 24.4],
+        teeth: 0
+      });
+      // Esporão característico no polegar
+      c.p.poly([[20.5, 45], [16.8, 43.2], [20, 47.4]], 'bone');
+    },
+    alossauro: (c) => {
+      drawTheropod(c, {
+        body: [34.5, 36.5, 11.8, 8.2],
+        tail: [[43, 37, 5.6], [53, 38, 3.8], [62, 41, 1.3]],
+        thigh: [37.5, 45.5, 7.2, 8.2],
+        leg: { ankleX: 33.5, ankleY: 54.6, r1: 4.2, r2: 2.8, foot: 6.0, farDx: 4.6 },
+        neck: [[27, 32.5, 5.8], [21.5, 27.5, 5.2]],
+        head: [16.5, 25.5, 8.2, 6.0],
+        snout: [14.5, 27, 5.2, 6.8, 29, 3.6],
+        jaw: [13.5, 30.8, 3.0, 7.4, 32, 2.0],
+        arm: [26.5, 39.5, 2.1, 21.5, 44.5, 1.4],
+        eye: [15.2, 22.8],
+        teeth: 5,
+        stripes: true,
+        hornsAlfa: true,
+        scar: [10, 24]
+      });
+      // Cristas oculares proeminentes
+      c.p.poly([[14.5, 21], [17.5, 16.5 - c.sc * 1.4], [19.5, 21.5]], 'acc');
+    },
+    carnotauro: (c) => {
+      drawTheropod(c, {
+        body: [35, 36, 11.8, 8.2],
+        tail: [[43, 36.5, 5.6], [53, 37.5, 3.8], [62, 40, 1.3]],
+        thigh: [37.5, 45.5, 7.4, 8.4],
+        leg: { ankleX: 33.5, ankleY: 54.6, r1: 4.2, r2: 2.8, foot: 6.0, farDx: 4.6 },
+        neck: [[27, 32, 6.0], [21.5, 26.5, 5.4]],
+        head: [16.5, 25, 7.6, 6.8],
+        snout: [14.8, 26.8, 5.4, 9.2, 28.4, 4.2],
+        jaw: [14, 30.8, 3.0, 9.6, 31.6, 2.2],
+        arm: [27, 39.5, 1.4, 24.5, 42.5, 1.0],
+        eye: [15.6, 22.4],
+        teeth: 4,
+        stripes: true
+      });
+      // Chifres de touro acima dos olhos
+      const hLen = 4.5 + c.sc * 2.5;
+      c.p.poly([[15.5, 20.5], [14 - hLen * 0.4, 20 - hLen], [18.5, 20.5]], 'bone');
+      c.p.poly([[18, 20.2], [19.5 + hLen * 0.2, 20.2 - hLen * 0.85], [20.5, 21]], 'bone');
+    },
+    giganotossauro: (c) => {
+      drawTheropod(c, {
+        body: [35, 35.5, 13.0, 9.4],
+        tail: [[43.5, 36.5, 6.8], [53.5, 39.5, 4.6], [62, 44, 1.5]],
+        thigh: [38, 46, 7.8, 9.0],
+        leg: { ankleX: 34, ankleY: 54.5, r1: 4.8, r2: 3.3, foot: 6.4, farDx: 5.2 },
+        neck: [[26.5, 31.5, 7.0], [20.5, 26.5, 6.4]],
+        head: [15.5, 25.5, 9.8, 7.4],
+        snout: [13.5, 27.2, 6.6, 5.4, 29.4, 4.8],
+        jaw: [12.5, 32, 3.8, 6.0, 33.4, 2.6],
+        arm: [26, 39, 2.1, 21.5, 44, 1.4],
+        eye: [14.5, 22.4],
+        teeth: 6,
+        stripes: true,
+        hornsAlfa: true,
+        scar: [8.5, 24]
+      });
+      // Espinhos dorsais vulcânicos ao longo do dorso
+      for (let i = 0; i < 5; i++) {
+        const sx = 24 + i * 5.2;
+        const sy = 28 + Math.abs(i - 2) * 1.4;
+        c.p.poly([[sx - 2, sy + 2], [sx, sy - 3.2 - c.sc], [sx + 2.2, sy + 2]], 'acc');
+      }
+    }
   };
 
   const AQUATIC = new Set(['plesiossauro', 'ictiossauro']);
   const FLYING = new Set(['pteranodon', 'quetzalcoatlus']);
+  const SEMI_AQUATIC = new Set(['espinossauro', 'baryonyx']);
 
   function renderDinoCanvas(speciesId, view, variant, size) {
     const sp = SPECIES_MAP[speciesId];
@@ -1605,34 +1929,34 @@
 
   const SOIL_THEMES = {
     grass: {
-      seed: 101, base: '#4B9247',
-      patches: ['#52A04D', '#448840', '#58A850'],
-      blades: ['#33703A', '#3C8040', '#67B35A', '#7CC66D', '#2C6733'],
-      bladeN: 54, patchN: 9, pebble: false, flowers: true
+      seed: 101, base: '#468F42',
+      patches: ['#53A348', '#3B7F39', '#5EB04F', '#327032'],
+      blades: ['#23542B', '#36783A', '#76C456', '#B2E46E', '#1E4A25'],
+      bladeN: 58, patchN: 11, pebble: false, flowers: true
     },
     swamp: {
-      seed: 155, base: '#375E4D',
-      patches: ['#2E5042', '#426E59', '#2A473C'],
-      blades: ['#233F34', '#4F8268', '#60997A', '#1F382E'],
-      bladeN: 46, patchN: 11, pebble: false, puddles: true
+      seed: 155, base: '#2F5747',
+      patches: ['#26473B', '#3B6954', '#213E34'],
+      blades: ['#18332A', '#477C62', '#6AA882', '#142A23'],
+      bladeN: 50, patchN: 12, pebble: false, puddles: true
     },
     plateau: {
-      seed: 202, base: '#B07F52',
-      patches: ['#BD8B5C', '#9E6E43', '#C99868'],
-      blades: ['#8C5F36', '#D6A878', '#78502C', '#E3BA8C'],
-      bladeN: 30, patchN: 10, pebble: true, flowers: false
+      seed: 202, base: '#B57F4C',
+      patches: ['#C68E58', '#9D693C', '#D49E66'],
+      blades: ['#7E522B', '#E5B87E', '#6B4322', '#F2CE96'],
+      bladeN: 34, patchN: 11, pebble: true, flowers: false
     },
     forest: {
-      seed: 255, base: '#2F6638',
-      patches: ['#275730', '#387542', '#224C2A'],
-      blades: ['#1B4022', '#478C4F', '#5BA660', '#8C6232'],
-      bladeN: 58, patchN: 10, pebble: false, fallenLeaves: true
+      seed: 255, base: '#285C32',
+      patches: ['#1F4D28', '#336E3D', '#1B4223'],
+      blades: ['#14351C', '#458A4A', '#74BE68', '#8C6232'],
+      bladeN: 62, patchN: 12, pebble: false, fallenLeaves: true
     },
     basalt: {
-      seed: 303, base: '#3B393E',
-      patches: ['#434046', '#312F34', '#47444B'],
-      blades: ['#2A282D', '#4E4B53', '#262429', '#58545D'],
-      bladeN: 26, patchN: 10, pebble: true, flowers: false, embers: true
+      seed: 303, base: '#343138',
+      patches: ['#3E3A42', '#28262C', '#48434D'],
+      blades: ['#201E24', '#554F5C', '#1A181D', '#6E4C3B'],
+      bladeN: 28, patchN: 11, pebble: true, flowers: false, embers: true
     },
     sanctuary: {
       seed: 365, base: '#498A5C',
@@ -1641,16 +1965,16 @@
       bladeN: 52, patchN: 9, pebble: false, sacredFlowers: true
     },
     dirt: {
-      seed: 404, base: '#B8945E',
-      patches: ['#C09C66', '#AC8852', '#C6A66E'],
-      blades: ['#9C7A47', '#D2B67E', '#8A6A3C', '#DEC48E'],
-      bladeN: 34, patchN: 10, pebble: true, flowers: false
+      seed: 404, base: '#B68E56',
+      patches: ['#C49B62', '#A37D48', '#CFA86E'],
+      blades: ['#8A6738', '#DEC08A', '#75562E', '#EBD09B'],
+      bladeN: 36, patchN: 11, pebble: true, flowers: false
     },
     sand: {
-      seed: 465, base: '#D6BE88',
-      patches: ['#DFCA96', '#C6AD76', '#E8D5A6'],
-      blades: ['#B09662', '#EFE0B8', '#998256', '#C2A874'],
-      bladeN: 24, patchN: 10, pebble: true, flowers: false
+      seed: 465, base: '#D6BC82',
+      patches: ['#E4CC94', '#C4A86E', '#EED9A6'],
+      blades: ['#A68B56', '#F6E8BE', '#8E7546', '#C9B07A'],
+      bladeN: 26, patchN: 10, pebble: true, flowers: false
     }
   };
 
@@ -1746,84 +2070,86 @@
   function paintWater(c, v, frame) {
     const rng = mulberry32(700 + v * 31);
     for (let y = 0; y < 32; y += 4) {
-      c.fillStyle = mixHex('#1B628D', '#2A80AB', (y / 32) * 0.6);
+      c.fillStyle = mixHex('#144B73', '#1E6F9E', (y / 32) * 0.65);
       c.fillRect(0, y, 32, 4);
     }
-    c.fillStyle = 'rgba(8, 40, 70, 0.28)';
-    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 7 + ((rng() * 7) | 0), 3 + ((rng() * 4) | 0));
-    const sh = frame ? 9 : 0;
+    // Profundidade orgânica no centro da água
+    c.fillStyle = 'rgba(7, 32, 58, 0.34)';
+    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 8 + ((rng() * 8) | 0), 3 + ((rng() * 4) | 0));
+    const sh = frame ? 8 : 0;
     for (let i = 0; i < 5; i++) {
       const x = (((rng() * 32) | 0) + sh) % 32;
       const y = 3 + i * 6 + ((rng() * 3) | 0);
-      c.fillStyle = '#4FA8D2';
+      c.fillStyle = '#3DA3C9';
       wrapRect(c, x, y, 8 + ((rng() * 5) | 0), 1);
-      c.fillStyle = '#9ADBF2';
+      c.fillStyle = '#A8EBF7';
       wrapRect(c, x + 2, y, 3, 1);
     }
-    c.fillStyle = '#E5F8FF';
-    for (let i = 0; i < 3; i++) {
-      const x = (((rng() * 32) | 0) + (frame ? 14 : 0)) % 32;
-      const y = (rng() * 30) | 0;
-      c.fillRect(x, y, 2, 1);
+    // Reflexo solar dourado-branco na crista das ondas
+    c.fillStyle = '#FFF9DE';
+    for (let i = 0; i < 2; i++) {
+      const x = (((rng() * 32) | 0) + (frame ? 13 : 0)) % 32;
+      const y = (rng() * 28) | 0;
+      c.fillRect(x, y, 3, 1);
       c.fillRect(x + 1, y - 1, 1, 3);
     }
   }
 
-  // Água escura do Pântano com vitórias-régias e bolhas
+  // Água escura do Pântano com vitórias-régias iluminadas e reflexos esmeralda
   function paintSwampWater(c, v, frame) {
     const rng = mulberry32(760 + v * 41);
     for (let y = 0; y < 32; y += 4) {
-      c.fillStyle = mixHex('#163D3B', '#245852', (y / 32) * 0.6);
+      c.fillStyle = mixHex('#133635', '#1F524C', (y / 32) * 0.65);
       c.fillRect(0, y, 32, 4);
     }
     const sh = frame ? 6 : 0;
-    c.fillStyle = '#36756C';
+    c.fillStyle = '#3C8276';
     for (let i = 0; i < 4; i++) {
       wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 4 + i * 7, 7, 1);
     }
-    // Vitória-régia
     if (v !== 2) {
       const lx = 8 + v * 8;
       const ly = 11 + v * 5;
-      c.fillStyle = '#1E4A2C';
-      c.fillRect(lx - 4, ly - 2, 9, 6);
-      c.fillStyle = '#4A9658';
+      c.fillStyle = '#143822';
+      c.fillRect(lx - 4, ly - 1, 9, 6);
+      c.fillStyle = '#3E8A4D';
       c.fillRect(lx - 3, ly - 3, 8, 5);
-      c.fillStyle = '#78C77C';
+      c.fillStyle = '#9CE078';
       c.fillRect(lx - 2, ly - 2, 4, 2);
       if (v === 0) {
-        c.fillStyle = '#F5B8D0';
+        c.fillStyle = '#FFE08A';
         c.fillRect(lx + 1, ly - 3, 2, 2);
       }
     }
-    c.fillStyle = '#8CD4C8';
+    c.fillStyle = '#A8E8DA';
     c.fillRect((12 + sh + v * 5) % 30, 6 + v * 7, 2, 1);
   }
 
-  // Vau raso atravessável em rios com fundo de cascalho, pedras e marolas suaves
+  // Vau raso atravessável com faixa turquesa luminosa, pedras submersas e marolas solares
   function paintShallowWater(c, v, frame) {
     const rng = mulberry32(820 + v * 37);
     for (let y = 0; y < 32; y += 4) {
-      c.fillStyle = mixHex('#4FA3B8', '#6EC2CE', (y / 32) * 0.55);
+      c.fillStyle = mixHex('#38A9BA', '#5FD0D6', (y / 32) * 0.6);
       c.fillRect(0, y, 32, 4);
     }
-    // Fundo arenoso/pedras submersas visíveis na transparência
-    c.fillStyle = 'rgba(214, 190, 136, 0.36)';
+    // Fundo arenoso visível através da água rasa turquesa
+    c.fillStyle = 'rgba(232, 210, 152, 0.34)';
     for (let i = 0; i < 6; i++) {
-      wrapRect(c, (rng() * 28) | 0, (rng() * 28) | 0, 5 + ((rng() * 5) | 0), 3 + ((rng() * 4) | 0));
+      wrapRect(c, (rng() * 28) | 0, (rng() * 28) | 0, 5 + ((rng() * 6) | 0), 3 + ((rng() * 4) | 0));
     }
-    // Pedrinhas de travessia
+    // Pedras de travessia com topo iluminado pelo sol
     for (let i = 0; i < 3; i++) {
       const px = 4 + ((rng() * 22) | 0);
       const py = 5 + ((rng() * 20) | 0);
-      c.fillStyle = '#7E7368';
+      c.fillStyle = '#395B61';
+      c.fillRect(px - 1, py + 1, 7, 3);
+      c.fillStyle = '#80766A';
       c.fillRect(px, py, 5, 3);
-      c.fillStyle = '#B5A898';
+      c.fillStyle = '#E6D9B8';
       c.fillRect(px + 1, py, 3, 1);
     }
-    // Marolas claras
     const sh = frame ? 6 : 0;
-    c.fillStyle = '#CBEFF5';
+    c.fillStyle = '#E4FBFF';
     for (let i = 0; i < 4; i++) {
       wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 4 + i * 7, 6, 1);
     }
@@ -1953,200 +2279,282 @@
     return cv;
   }
 
-  // Árvore 16-bit adaptada ao bioma (cipreste pantanoso, mata densa, santuário dourado ou vale)
+  // Árvore 16-bit HD-2D maior e frondosa (48x64): casca com ranhuras, múltiplos aglomerados de folhas, luz dourada no topo e sombra ampla
   function getTreeSprite(v = 0, theme = 'valley') {
-    const key = `tree_${theme}_${v}`;
+    const key = `tree_hd_${theme}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
-    const p = createPainter(32, 44, { cx: 16, gy: 42, seed: 40 + v, grain: true });
+    const p = createPainter(48, 64, { cx: 24, gy: 60, seed: 44 + v * 17, grain: true });
     if (theme === 'swamp') {
-      p.defFam('bark', '#524034', { hi: '#705A4A', sh: '#30241D' });
-      p.defFam('leafD', '#1B4A40', { hi: '#2B695B', sh: '#102E28' });
-      p.defFam('leafM', '#296354', { hi: '#458C77', sh: '#183D34' });
-      p.defFam('leafL', '#478C76', { hi: '#78C2A8', sh: '#296354' });
+      p.defFam('bark', '#4A382C', { hi: '#735A46', sh: '#241B15' });
+      p.defFam('leafD', '#133830', { hi: '#22594C', sh: '#0A211C' });
+      p.defFam('leafM', '#235E4E', { hi: '#468C74', sh: '#143B31' });
+      p.defFam('leafL', '#4B9478', { hi: '#B0E6B8', sh: '#286653' });
     } else if (theme === 'forest') {
-      p.defFam('bark', '#54351E', { hi: '#754C2D', sh: '#301D10' });
-      p.defFam('leafD', '#144220', { hi: '#216130', sh: '#0B2913' });
-      p.defFam('leafM', '#1F5E2C', { hi: '#398A46', sh: '#133D1C' });
-      p.defFam('leafL', '#398A46', { hi: '#6EC274', sh: '#1F5E2C' });
-    } else if (theme === 'sanctuary') {
-      p.defFam('bark', '#6E4C2C', { hi: '#946A42', sh: '#422C18' });
-      p.defFam('leafD', '#1F5E3F', { hi: '#32825A', sh: '#133B27' });
-      p.defFam('leafM', '#358A5C', { hi: '#5BB882', sh: '#20593B' });
-      p.defFam('leafL', '#6CC47E', { hi: '#C6F29B', sh: '#3A8C56' });
+      p.defFam('bark', '#4E301B', { hi: '#7E5130', sh: '#26160B' });
+      p.defFam('leafD', '#0E3619', { hi: '#1C572B', sh: '#071F0E' });
+      p.defFam('leafM', '#1D5C2B', { hi: '#3C8E46', sh: '#103B1A' });
+      p.defFam('leafL', '#4CA34D', { hi: '#C9EB78', sh: '#246B30' });
     } else {
-      p.defFam('bark', '#6A4426', { hi: '#8C6038', sh: '#3E2614' });
-      p.defFam('leafD', '#1F5A2C', { hi: '#2F7A3A', sh: '#123A1C' });
-      p.defFam('leafM', '#2F7A38', { hi: '#4FA350', sh: '#1B5226' });
-      p.defFam('leafL', '#4FA350', { hi: '#86D070', sh: '#2F7A38' });
+      p.defFam('bark', '#633E22', { hi: '#946239', sh: '#301C0E' });
+      p.defFam('leafD', '#184A24', { hi: '#2B7036', sh: '#0D2B14' });
+      p.defFam('leafM', '#2E7C36', { hi: '#59AD4D', sh: '#184F22' });
+      p.defFam('leafL', '#65B84F', { hi: '#E6F282', sh: '#35853B' });
     }
-    p.capsule(16, 40, 4.2, 16, 28, 3.2, 'bark');
-    p.ellipse(11, 41, 4, 2, 'bark');
-    p.ellipse(21, 41, 4, 2, 'bark');
-    p.ellipse(10, 20, 8, 7.4, 'leafD');
-    p.ellipse(22, 20, 8, 7.4, 'leafD');
-    p.ellipse(16, 15, 11, 9, 'leafM');
-    p.ellipse(10.5, 11.6, 6.4, 5.6, 'leafL');
-    p.ellipse(21, 12, 6, 5.4, 'leafM');
-    p.ellipse(15, 7.4, 7, 5.6, 'leafL');
-    for (let i = 0; i < 9; i++) {
-      p.dot(6 + ((i * 7) % 20), 9 + ((i * 5) % 14), i % 2 ? (theme === 'sanctuary' ? '#FFE885' : '#9BE07A') : '#1B5226');
+
+    // Tronco robusto com raízes e ranhuras verticais da casca
+    p.capsule(24, 58, 5.4, 24, 38, 4.2, 'bark');
+    p.capsule(21, 57, 3.2, 15, 60, 2.0, 'bark');
+    p.capsule(27, 57, 3.2, 33, 60, 2.0, 'bark');
+    // Ranhuras verticais de textura na casca
+    for (let y = 41; y <= 57; y += 2) {
+      p.dot(22, y, '#2B190C');
+      p.dot(25, y + 1, '#946239');
+      p.dot(27, y, '#301C0E');
     }
-    p.outline(ci('#12301a'));
+
+    // Camada inferior de sombra densa da copa
+    p.ellipse(15, 34, 11.5, 9.5, 'leafD');
+    p.ellipse(33, 34, 11.5, 9.5, 'leafD');
+    p.ellipse(24, 37, 13.5, 8.8, 'leafD');
+
+    // Aglomerados intermediários de folhas
+    p.ellipse(13, 25, 10.5, 9.0, 'leafM');
+    p.ellipse(35, 25, 10.5, 9.0, 'leafM');
+    p.ellipse(24, 24, 14.5, 11.5, 'leafM');
+
+    // Aglomerados superiores banhados por luz solar quente/dourada
+    p.ellipse(16, 17, 9.5, 8.2, 'leafL');
+    p.ellipse(31, 18, 8.8, 7.6, 'leafM');
+    p.ellipse(23, 12, 10.5, 8.0, 'leafL');
+    p.ellipse(20, 9.5, 6.2, 4.6, 'leafL');
+
+    // Pontos de destaque solar dourado nas folhas do topo e sombra funda embaixo
+    const sunCol = theme === 'swamp' ? '#C4F0B8' : '#F4F084';
+    const shCol = theme === 'swamp' ? '#0C241E' : '#103018';
+    for (let i = 0; i < 14; i++) {
+      p.dot(11 + ((i * 7 + v * 3) % 24), 7 + ((i * 5) % 13), sunCol);
+      p.dot(9 + ((i * 9 + v * 5) % 30), 30 + ((i * 3) % 11), shCol);
+    }
+    p.outline(ci('#102815'));
     const cv = p.toCanvas();
     const cc = cv.getContext('2d');
     cc.globalCompositeOperation = 'destination-over';
-    cc.fillStyle = 'rgba(0, 0, 0, 0.26)';
-    cc.beginPath(); cc.ellipse(16, 42, 13, 3.2, 0, 0, Math.PI * 2); cc.fill();
+    // Sombra projetada ampla e profunda no chão
+    cc.fillStyle = 'rgba(8, 16, 12, 0.34)';
+    cc.beginPath(); cc.ellipse(26, 60, 20, 6.2, 0, 0, Math.PI * 2); cc.fill();
+    cc.fillStyle = 'rgba(8, 16, 12, 0.22)';
+    cc.beginPath(); cc.ellipse(24, 60, 13, 4.0, 0, 0, Math.PI * 2); cc.fill();
     cc.globalCompositeOperation = 'source-over';
     tileCache.set(key, cv);
     return cv;
   }
 
-  // Sprites 16-bit variados de flora e natureza (pinheiros, palmeiras, samambaias gigantes, troncos, rochas e juncos)
+  // Sprites 16-bit HD-2D de flora, capim em leque orgânico, rochas facetadas com musgo e juncos
   function getNaturePropSprite(kind, v = 0, theme = 'valley') {
-    const key = `nat_${kind}_${theme}_${v}`;
+    const key = `nat_hd_${kind}_${theme}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
 
     if (kind === 'tree_leaf') return getTreeSprite(v, theme);
 
+    // Tufos de capim orgânicos em forma de leque (40x28 — transborda levemente para quebrar a grade!)
+    if (kind === 'grass_tuft') {
+      const cv = makeOffscreen(40, 28);
+      const c = cv.getContext('2d');
+      const rng = mulberry32(3100 + v * 131 + (theme === 'swamp' ? 9 : theme === 'forest' ? 23 : theme === 'canyon' ? 41 : theme === 'volcano' ? 67 : 0));
+      const pal = theme === 'swamp'
+        ? { sh: '#133027', base: '#255947', mid: '#3D8268', tip: '#9BE0A8' }
+        : theme === 'forest'
+          ? { sh: '#0E2E17', base: '#1E572A', mid: '#3B8A44', tip: '#B4E67A' }
+          : theme === 'canyon'
+            ? { sh: '#5C3B1C', base: '#966A36', mid: '#C99852', tip: '#F6DE92' }
+            : theme === 'volcano'
+              ? { sh: '#261D1C', base: '#4E3934', mid: '#80523B', tip: '#E88A48' }
+              : { sh: '#184422', base: '#2B6E34', mid: '#56AD4A', tip: '#D9F07A' };
+
+      // Sombra macia na base do tufo
+      c.fillStyle = 'rgba(10, 20, 12, 0.28)';
+      c.beginPath(); c.ellipse(20, 24, 14, 3.6, 0, 0, Math.PI * 2); c.fill();
+
+      // 3 sub-tufos em leque irregular com hastes curvadas para fora e pontas banhadas pelo sol
+      const clusters = [[12, 23], [21, 25], [29, 23]];
+      for (const [bx, by] of clusters) {
+        const blades = 5 + ((rng() * 3) | 0);
+        for (let i = 0; i < blades; i++) {
+          const spread = ((i / (blades - 1)) - 0.5) * 14 + (rng() - 0.5) * 2;
+          const h = 8 + ((rng() * 9) | 0);
+          const steps = h;
+          for (let s = 0; s < steps; s++) {
+            const t = s / steps;
+            const px = Math.round(bx + spread * t * t);
+            const py = Math.round(by - s);
+            c.fillStyle = t < 0.28 ? pal.sh : t < 0.65 ? pal.base : t < 0.88 ? pal.mid : pal.tip;
+            c.fillRect(px, py, s < 3 ? 2 : 1, 2);
+          }
+        }
+      }
+      // Florzinha quente ocasional na pradaria
+      if (theme === 'valley' && v === 0) {
+        c.fillStyle = '#FFE478';
+        c.fillRect(18, 15, 2, 2);
+        c.fillStyle = '#FFF9D6';
+        c.fillRect(18, 15, 1, 1);
+      }
+      tileCache.set(key, cv);
+      return cv;
+    }
+
     if (kind === 'tree_pine') {
-      const p = createPainter(32, 46, { cx: 16, gy: 44, seed: 80 + v, grain: true });
-      p.defFam('bark', '#583A22', { hi: '#7A5233', sh: '#332012' });
-      const dark = theme === 'swamp' ? '#163D36' : '#143D28';
-      const mid  = theme === 'swamp' ? '#24594E' : '#215E3C';
-      const lit  = theme === 'swamp' ? '#3E8272' : '#3E8C58';
-      p.defFam('pineD', dark, { hi: mid, sh: '#0B2418' });
+      const p = createPainter(42, 62, { cx: 21, gy: 59, seed: 84 + v * 13, grain: true });
+      p.defFam('bark', '#54351E', { hi: '#825532', sh: '#2A180C' });
+      const dark = theme === 'swamp' ? '#12362F' : '#0F3620';
+      const mid  = theme === 'swamp' ? '#1E5448' : '#1E5E38';
+      const lit  = theme === 'swamp' ? '#3E8774' : '#469A52';
+      p.defFam('pineD', dark, { hi: mid, sh: '#081F13' });
       p.defFam('pineM', mid,  { hi: lit, sh: dark });
-      p.defFam('pineL', lit,  { hi: '#78C988', sh: mid });
-      p.capsule(16, 43, 3.4, 16, 31, 2.5, 'bark');
-      p.poly([[16, 3], [26, 17], [6, 17]], 'pineL');
-      p.poly([[16, 10], [28, 25], [4, 25]], 'pineM');
-      p.poly([[16, 18], [30, 34], [2, 34]], 'pineD');
-      p.poly([[16, 4], [22, 15], [10, 15]], 'pineL');
-      p.outline(ci('#102619'));
+      p.defFam('pineL', lit,  { hi: '#D4F084', sh: mid });
+      p.capsule(21, 58, 4.4, 21, 41, 3.2, 'bark');
+      for (let y = 43; y <= 57; y += 2) p.dot(20, y, '#2A180C');
+      p.poly([[21, 28], [39, 47], [3, 47]], 'pineD');
+      p.poly([[21, 19], [36, 37], [6, 37]], 'pineM');
+      p.poly([[21, 11], [33, 27], [9, 27]], 'pineM');
+      p.poly([[21, 3],  [29, 17], [13, 17]], 'pineL');
+      p.poly([[21, 4],  [25, 13], [16, 13]], 'pineL');
+      for (let i = 0; i < 8; i++) p.dot(17 + ((i * 3) % 9), 6 + ((i * 4) % 16), '#EBF490');
+      p.outline(ci('#0C2114'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(0,0,0,0.26)';
-      cc.beginPath(); cc.ellipse(16, 44, 12, 3, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(8, 16, 12, 0.34)';
+      cc.beginPath(); cc.ellipse(23, 59, 17, 5.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
     if (kind === 'tree_palm') {
-      const p = createPainter(36, 48, { cx: 18, gy: 46, seed: 120 + v, grain: true });
-      p.defFam('trunk', '#8C6239', { hi: '#B48454', sh: '#5A3B1E' });
-      p.defFam('frond', theme === 'canyon' ? '#4C7A3A' : '#358C4A', { hi: '#7CC96B', sh: '#1E522B' });
-      p.defFam('coco', '#5C3A1E', { hi: '#825530', sh: '#331E0D' });
-      const bend = v % 2 === 0 ? 2.5 : -2.5;
-      p.capsule(18, 44, 3.2, 18 + bend, 29, 2.6, 'trunk');
-      p.capsule(18 + bend, 29, 2.6, 18, 16, 2.1, 'trunk');
-      // Folhas arqueadas
-      p.capsule(18, 16, 2.4, 5, 22, 1.4, 'frond');
-      p.capsule(18, 16, 2.4, 31, 22, 1.4, 'frond');
-      p.capsule(18, 15, 2.4, 7, 10, 1.4, 'frond');
-      p.capsule(18, 15, 2.4, 29, 10, 1.4, 'frond');
-      p.capsule(18, 14, 2.2, 18, 4, 1.3, 'frond');
-      p.ellipse(16, 17, 2.1, 2.1, 'coco');
-      p.ellipse(20, 17, 2.1, 2.1, 'coco');
-      p.outline(ci('#152E18'));
+      const p = createPainter(44, 58, { cx: 22, gy: 55, seed: 124 + v * 11, grain: true });
+      p.defFam('trunk', '#8C6036', { hi: '#C2905B', sh: '#4E3118' });
+      p.defFam('frond', theme === 'canyon' ? '#4C7E38' : '#328E46', { hi: '#C9EB78', sh: '#1A4A24' });
+      p.defFam('coco', '#5C3A1E', { hi: '#8A5A32', sh: '#2E1A0B' });
+      const bend = v % 2 === 0 ? 3.5 : -3.5;
+      p.capsule(22, 54, 4.0, 22 + bend, 36, 3.1, 'trunk');
+      p.capsule(22 + bend, 36, 3.1, 22, 19, 2.4, 'trunk');
+      p.capsule(22, 19, 2.8, 5, 26, 1.5, 'frond');
+      p.capsule(22, 19, 2.8, 39, 26, 1.5, 'frond');
+      p.capsule(22, 18, 2.8, 8, 11, 1.6, 'frond');
+      p.capsule(22, 18, 2.8, 36, 11, 1.6, 'frond');
+      p.capsule(22, 16, 2.5, 22, 4, 1.4, 'frond');
+      p.ellipse(20, 20, 2.4, 2.4, 'coco');
+      p.ellipse(24, 20, 2.4, 2.4, 'coco');
+      p.outline(ci('#142A15'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(0,0,0,0.24)';
-      cc.beginPath(); cc.ellipse(18, 46, 11, 3, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(8, 16, 12, 0.30)';
+      cc.beginPath(); cc.ellipse(24, 55, 15, 4.4, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
     if (kind === 'tree_fern') {
-      const p = createPainter(34, 36, { cx: 17, gy: 34, seed: 160 + v, grain: true });
-      p.defFam('stem', '#4E3824', { hi: '#735436', sh: '#2B1E12' });
-      p.defFam('fernD', '#1F5C30', { hi: '#348546', sh: '#11361B' });
-      p.defFam('fernL', '#4CA855', { hi: '#8CE07A', sh: '#296E36' });
-      p.capsule(17, 33, 3.0, 17, 21, 2.4, 'stem');
-      p.capsule(17, 21, 2.6, 5, 19, 1.4, 'fernD');
-      p.capsule(17, 21, 2.6, 29, 19, 1.4, 'fernD');
-      p.capsule(17, 20, 2.6, 7, 11, 1.5, 'fernL');
-      p.capsule(17, 20, 2.6, 27, 11, 1.5, 'fernL');
-      p.capsule(17, 19, 2.6, 17, 6, 1.5, 'fernL');
-      p.ellipse(17, 19, 4.2, 3.2, 'fernL');
-      p.outline(ci('#102E16'));
+      const p = createPainter(40, 42, { cx: 20, gy: 40, seed: 164 + v * 9, grain: true });
+      p.defFam('stem', '#4E3622', { hi: '#7A5838', sh: '#26190F' });
+      p.defFam('fernD', '#1A542B', { hi: '#328244', sh: '#0E2E17' });
+      p.defFam('fernL', '#4CA84E', { hi: '#D6F080', sh: '#266B32' });
+      p.capsule(20, 39, 3.6, 20, 24, 2.8, 'stem');
+      p.capsule(20, 24, 3.0, 4, 22, 1.5, 'fernD');
+      p.capsule(20, 24, 3.0, 36, 22, 1.5, 'fernD');
+      p.capsule(20, 23, 3.0, 7, 11, 1.7, 'fernL');
+      p.capsule(20, 23, 3.0, 33, 11, 1.7, 'fernL');
+      p.capsule(20, 21, 3.0, 20, 5, 1.6, 'fernL');
+      p.ellipse(20, 21, 5.2, 3.8, 'fernL');
+      p.outline(ci('#0E2B14'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(0,0,0,0.24)';
-      cc.beginPath(); cc.ellipse(17, 34, 12, 3, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(8, 16, 12, 0.28)';
+      cc.beginPath(); cc.ellipse(21, 40, 15, 4.0, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
     if (kind === 'fallen_log') {
-      const cv = makeOffscreen(32, 32);
+      const cv = makeOffscreen(34, 32);
       const c = cv.getContext('2d');
-      c.fillStyle = 'rgba(0,0,0,0.25)';
-      c.fillRect(3, 22, 26, 5);
-      c.fillStyle = '#3B2312';
-      c.fillRect(3, 14, 26, 10);
-      c.fillStyle = '#6E4526';
-      c.fillRect(4, 15, 24, 8);
-      c.fillStyle = '#8F5E38';
-      c.fillRect(4, 15, 24, 3);
-      c.fillStyle = '#B8895A';
-      c.fillRect(25, 16, 3, 6);
-      // Musgo e broto no tronco caído
-      c.fillStyle = '#3E8C4A';
-      c.fillRect(8, 14, 7, 3);
-      c.fillRect(18, 15, 4, 2);
-      c.fillStyle = '#7CD474';
-      c.fillRect(9, 13, 4, 2);
+      c.fillStyle = 'rgba(8, 14, 10, 0.34)';
+      c.fillRect(3, 22, 28, 6);
+      c.fillStyle = '#2B180B';
+      c.fillRect(3, 13, 28, 11);
+      c.fillStyle = '#6B4223';
+      c.fillRect(4, 14, 26, 9);
+      c.fillStyle = '#9C683D';
+      c.fillRect(4, 14, 26, 3);
+      c.fillStyle = '#D6A66E';
+      c.fillRect(26, 15, 3, 7);
+      // Musgo iluminado pelo sol
+      c.fillStyle = '#2F7D3B';
+      c.fillRect(7, 13, 9, 4);
+      c.fillRect(19, 14, 5, 3);
+      c.fillStyle = '#B8E874';
+      c.fillRect(8, 12, 6, 2);
       tileCache.set(key, cv);
       return cv;
     }
 
+    // Rochas facetadas com luz solar quente no topo, sombra profunda e musgo na base
     if (kind === 'boulder' || kind === 'river_rock') {
-      const p = createPainter(32, 32, { cx: 16, gy: 28, seed: 210 + v, grain: true });
-      const base = theme === 'volcano' ? '#4A464D' : theme === 'canyon' ? '#A37146' : '#7D7A74';
-      const hi   = theme === 'volcano' ? '#706B75' : theme === 'canyon' ? '#CC9866' : '#ADA9A0';
-      const sh   = theme === 'volcano' ? '#2B282E' : theme === 'canyon' ? '#6B4729' : '#4E4C47';
+      const p = createPainter(36, 34, { cx: 18, gy: 30, seed: 214 + v * 19, grain: true });
+      const base = theme === 'volcano' ? '#49434C' : theme === 'canyon' ? '#A87042' : '#7E7A72';
+      const hi   = theme === 'volcano' ? '#7E7382' : theme === 'canyon' ? '#E8B67A' : '#CFC8B6';
+      const sh   = theme === 'volcano' ? '#242027' : theme === 'canyon' ? '#5E3B1E' : '#42403B';
       p.defFam('rock', base, { hi, sh });
-      p.ellipse(16, 21, 10.5, 7.5, 'rock');
-      p.ellipse(12, 18, 6.2, 5.2, 'rock');
-      p.ellipse(21, 22, 6, 4.5, 'rock');
-      p.outline(ci('#1A1D1F'));
+      p.defFam('moss', '#3B8A44', { hi: '#B4E674', sh: '#194722' });
+      // Facetas poligonais bem definidas
+      p.poly([[6, 27], [9, 15], [18, 10], [27, 14], [30, 27]], 'rock');
+      p.poly([[9, 15], [18, 10], [22, 18], [12, 21]], 'rock');
+      p.poly([[18, 10], [27, 14], [25, 22], [20, 17]], 'rock');
+      // Realce solar dourado na aresta superior
+      for (let x = 12; x <= 22; x += 2) p.dot(x, 11 + ((x % 3) === 0 ? 1 : 0), theme === 'volcano' ? '#A698A8' : '#F4E6BD');
+      // Musgo orgânico na base (exceto vulcão e cânion seco)
+      if (kind === 'boulder' && theme !== 'volcano' && theme !== 'canyon') {
+        p.ellipse(12, 26, 4.8, 2.6, 'moss');
+        p.ellipse(23, 27, 4.2, 2.2, 'moss');
+      }
+      p.outline(ci('#171A1D'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
       if (kind === 'river_rock') {
-        cc.fillStyle = 'rgba(215, 246, 255, 0.55)';
-        cc.beginPath(); cc.ellipse(16, 27, 13, 3.8, 0, 0, Math.PI * 2); cc.fill();
+        cc.fillStyle = 'rgba(218, 250, 255, 0.62)';
+        cc.beginPath(); cc.ellipse(18, 28, 14, 4.2, 0, 0, Math.PI * 2); cc.fill();
       } else {
-        cc.fillStyle = 'rgba(0,0,0,0.26)';
-        cc.beginPath(); cc.ellipse(16, 28, 12, 3.2, 0, 0, Math.PI * 2); cc.fill();
+        cc.fillStyle = 'rgba(8, 14, 10, 0.34)';
+        cc.beginPath(); cc.ellipse(19, 29, 14, 4.0, 0, 0, Math.PI * 2); cc.fill();
       }
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Juncos e taboas de pântano/margem
-    const cv = makeOffscreen(32, 36);
+    // Juncos e taboas de margem com pontas iluminadas
+    const cv = makeOffscreen(34, 38);
     const c = cv.getContext('2d');
-    const stalks = [7, 12, 16, 21, 25];
+    const stalks = [6, 11, 16, 21, 26];
     stalks.forEach((sx, idx) => {
-      const h = 14 + ((idx * 5 + v * 3) % 10);
-      c.fillStyle = '#1D4735';
-      c.fillRect(sx, 34 - h, 2, h);
-      c.fillStyle = '#4B8F6B';
-      c.fillRect(sx, 34 - h, 1, h - 2);
+      const h = 15 + ((idx * 5 + v * 3) % 11);
+      c.fillStyle = '#153A2B';
+      c.fillRect(sx, 36 - h, 2, h);
+      c.fillStyle = '#52A374';
+      c.fillRect(sx, 36 - h, 1, h - 2);
+      c.fillStyle = '#B8E888';
+      c.fillRect(sx, 36 - h, 1, 3);
       if (idx % 2 === 0) {
-        c.fillStyle = '#7C4B26';
-        c.fillRect(sx - 1, 32 - h, 4, 5);
-        c.fillStyle = '#A66A3A';
-        c.fillRect(sx, 32 - h, 1, 4);
+        c.fillStyle = '#6E3E1C';
+        c.fillRect(sx - 1, 33 - h, 4, 6);
+        c.fillStyle = '#B87B44';
+        c.fillRect(sx, 33 - h, 1, 4);
       }
     });
     tileCache.set(key, cv);
@@ -2228,10 +2636,14 @@
         c.fillStyle = col2;
         c.fillRect(pts[0][0] - 1, pts[0][1] + 3, 2, 7);
       };
-      shard([[9, 10], [13, 16], [12, 28], [5, 27], [5, 16]], '#D98C1E', '#FFD970');
-      shard([[23, 11], [27, 17], [26, 28], [19, 28], [19, 17]], '#C97B16', '#FFCC58');
-      shard([[16, 2], [22, 11], [20, 29], [11, 29], [10, 11]], '#F0A828', '#FFF2A6');
-      if (f) rect(15, 5, 2, 2, '#FFFFFF');
+      shard([[9, 10], [13, 16], [12, 28], [5, 27], [5, 16]], '#D98216', '#FFE27A');
+      shard([[23, 11], [27, 17], [26, 28], [19, 28], [19, 17]], '#C76E10', '#FFD25E');
+      shard([[16, 1], [23, 11], [21, 29], [11, 29], [9, 11]], '#F5AE24', '#FFF6B8');
+      rect(14, 4, 2, 5, '#FFFBEA');
+      if (f) {
+        rect(15, 3, 2, 2, '#FFFFFF');
+        rect(14, 4, 4, 1, '#FFFFFF');
+      }
     } else if (id === 23) {
       // Pilar / Ruína Antiga Esculpida
       rect(5, 27, 22, 4, 'rgba(0,0,0,0.30)');
@@ -2332,12 +2744,12 @@
   const SOLID_TILES = new Set([3, 4, 5, 7, 8, 9, 10, 14, 17, 18, 20, 22, 23]);
 
   const BIOME_DEFS = {
-    camp:    { id: 'camp',    name: 'Acampamento Base',    theme: 'camp',    battleTheme: 'valley'  },
-    meadow:  { id: 'meadow',  name: 'Pradaria Verdejante', theme: 'valley',  battleTheme: 'valley'  },
-    forest:  { id: 'forest',  name: 'Bosque Jurássico',    theme: 'forest',  battleTheme: 'forest'  },
-    swamp:   { id: 'swamp',   name: 'Pântano Nebuloso',    theme: 'swamp',   battleTheme: 'swamp'   },
-    canyon:  { id: 'canyon',  name: 'Cânion de Âmbar',     theme: 'canyon',  battleTheme: 'canyon'  },
-    volcano: { id: 'volcano', name: 'Terras Vulcânicas',   theme: 'volcano', battleTheme: 'volcano' }
+    camp:    { id: 'camp',    name: 'Acampamento Base',       theme: 'camp',    battleTheme: 'valley'  },
+    meadow:  { id: 'meadow',  name: 'Pradarias e Bosques',    theme: 'valley',  battleTheme: 'valley'  },
+    forest:  { id: 'forest',  name: 'Floresta Densa',         theme: 'forest',  battleTheme: 'forest'  },
+    swamp:   { id: 'swamp',   name: 'Rios, Lagos e Pântanos', theme: 'swamp',   battleTheme: 'swamp'   },
+    canyon:  { id: 'canyon',  name: 'Cânions de Âmbar',       theme: 'canyon',  battleTheme: 'canyon'  },
+    volcano: { id: 'volcano', name: 'Terras Vulcânicas',      theme: 'volcano', battleTheme: 'volcano' }
   };
 
   // Estruturas fixas e interativas do Acampamento Base centrado em (0, 0)
@@ -2489,9 +2901,11 @@
         const bankGround = biome === 'swamp' ? 19 : 29; // Areia/cascalho na margem
         let prop = null;
         let solid = false;
-        if (rMain < 0.09) {
+        if (rMain < 0.12) {
           prop = { kind: 'reeds', tx, ty, v: (rSub * 3) | 0, theme };
-        } else if (rMain < 0.125) {
+        } else if (rMain < 0.22) {
+          prop = { kind: 'grass_tuft', tx, ty, v: (rSub * 3) | 0, theme };
+        } else if (rMain < 0.255) {
           prop = { kind: 'boulder', tx, ty, v: (rSub * 3) | 0, theme };
           solid = true;
         }
@@ -2535,7 +2949,7 @@
       }
       if (rMain > 0.965) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (rMain > 0.945) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
-      if (cluster < 0.42 && rMain < 0.34) ground = 1; // Relva alta
+      if (cluster < 0.46 && rMain < 0.30) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
@@ -2546,7 +2960,7 @@
       }
       if (rMain > 0.955) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (rMain > 0.935) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain < 0.26) ground = 25;
+      if (rMain < 0.24) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
@@ -2559,7 +2973,7 @@
         return { ground, biome, solid: false, prop: { kind: 'reeds', tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.965) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain < 0.24) ground = 21;
+      if (rMain < 0.22) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
@@ -2571,7 +2985,7 @@
       if (rMain > 0.975) {
         return { ground, biome, solid: true, prop: { kind: 'struct', tile: 23, tx, ty }, water: false, shallow: false };
       }
-      if (rMain < 0.22) ground = 12;
+      if (rMain < 0.16) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
@@ -2579,32 +2993,32 @@
     if (rMain < 0.075) {
       return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
     }
-    if (rMain < 0.19) ground = 15;
+    if (rMain < 0.14) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
     return { ground, biome, solid: false, prop: null, water: false, shallow: false };
   }
 
-  // Tabelas de fauna por faixa de distância do Acampamento Base (0, 0) e bioma
+  // Tabelas exclusivas de fauna por ecossistema/bioma e distância de (0, 0) (Filhote → Jovem → Adulto/Alfa)
   const WILD_POOLS = {
     near: {
-      meadow:  [1, 4, 10, 24, 26, 14, 16],
-      forest:  [1, 10, 12, 16, 24, 26, 4],
-      swamp:   [7, 18, 28, 12, 24],
-      canyon:  [4, 12, 14, 21, 26, 30],
-      volcano: [4, 21, 12, 26, 30]
+      meadow:  [1, 4, 10, 24, 32],             // Triceratops, Velociraptor, Estegossauro, Compsognato, Parassaurolofo (Filhotes)
+      swamp:   [18, 34, 16, 7, 28],            // Espinossauro, Baryonyx, Braquiossauro, Plesiossauro, Ictiossauro (Filhotes)
+      forest:  [36, 38, 40],                   // Dilofossauro, Iguanodonte, Alossauro (Filhotes)
+      canyon:  [12, 26, 14, 30],               // Anquilossauro, Paquicefalossauro, Pteranodon, Quetzalcoatlus (Filhotes)
+      volcano: [21, 43, 45]                    // T-Rex, Carnotauro, Giganotossauro
     },
     mid: {
-      meadow:  [2, 5, 6, 15, 25, 27, 16],
-      forest:  [2, 5, 11, 13, 15, 27, 16],
-      swamp:   [8, 19, 29, 13, 15],
-      canyon:  [5, 6, 13, 15, 22, 27, 30],
-      volcano: [6, 22, 19, 13, 30]
+      meadow:  [2, 5, 11, 25, 33],             // Jovens/Médios das Pradarias e Bosques
+      swamp:   [19, 35, 16, 8, 29],            // Jovens/Médios de Rios, Lagos e Pântanos
+      forest:  [37, 39, 41],                   // Dilofossauro Adulto, Iguanodonte Adulto, Alossauro Jovem
+      canyon:  [13, 27, 15, 30],               // Anquilossauro, Paquicefalossauro, Pteranodon Adulto, Quetzalcoatlus
+      volcano: [22, 44, 45, 23]                // T-Rex Jovem/Alfa, Carnotauro Alfa, Giganotossauro Jovem
     },
     far: {
-      meadow:  [3, 6, 11, 17, 15, 27],
-      forest:  [3, 11, 13, 17, 23, 31],
-      swamp:   [9, 20, 29, 13, 17],
-      canyon:  [3, 13, 23, 31, 6, 27],
-      volcano: [23, 20, 13, 31, 6]
+      meadow:  [3, 6, 11, 25, 33],             // Adultos/Alfas das Pradarias e Bosques
+      swamp:   [20, 35, 17, 9, 29],            // Espinossauro Alfa, Baryonyx Adulto, Braquiossauro Gigante, Plesiossauro Alfa
+      forest:  [37, 39, 42],                   // Dilofossauro, Iguanodonte, Alossauro Alfa
+      canyon:  [13, 27, 15, 31],               // Anquilossauro, Paquicefalossauro, Pteranodon, Quetzalcoatlus Alfa
+      volcano: [23, 44, 46]                    // T-Rex Alfa, Carnotauro Alfa, Giganotossauro Alfa
     }
   };
 
@@ -2664,7 +3078,7 @@
     }
   }
 
-  // Pré-renderiza o terreno e decoração do solo de um chunk 16x16 (2 quadros animados)
+  // Pré-renderiza o terreno, transições orgânicas de borda, margens úmidas e decoração do solo (60 FPS em offscreen canvas)
   function bakeChunkCanvas(chunk, frame) {
     const pxW = CHUNK_SIZE * TILE_SIZE;
     const cv = makeOffscreen(pxW, pxW);
@@ -2672,29 +3086,106 @@
     const ox = chunk.cx * CHUNK_SIZE;
     const oy = chunk.cy * CHUNK_SIZE;
 
+    const neighborGround = (lx, ly) => {
+      if (lx >= 0 && lx < CHUNK_SIZE && ly >= 0 && ly < CHUNK_SIZE) return chunk.cells[ly][lx];
+      return sampleWorldTile(ox + lx, oy + ly);
+    };
+
     for (let ly = 0; ly < CHUNK_SIZE; ly++) {
       for (let lx = 0; lx < CHUNK_SIZE; lx++) {
         const cell = chunk.cells[ly][lx];
         const tx = ox + lx;
         const ty = oy + ly;
+        const px = lx * TILE_SIZE;
+        const py = ly * TILE_SIZE;
         const v = Math.abs((tx * 17 + ty * 31) % 3);
-        c.drawImage(getGroundTile(cell.ground, frame, v), lx * TILE_SIZE, ly * TILE_SIZE);
+        c.drawImage(getGroundTile(cell.ground, frame, v), px, py);
 
-        // Decoração orgânica do solo (flores, pedrinhas, raízes, folhas, rachaduras)
+        // 1. Transições naturais nas bordas da água (terra úmida escura + faixa turquesa rasa junto à margem)
+        const nU = neighborGround(lx, ly - 1);
+        const nD = neighborGround(lx, ly + 1);
+        const nL = neighborGround(lx - 1, ly);
+        const nR = neighborGround(lx + 1, ly);
+
+        if (cell.water && !cell.shallow) {
+          // Faixa turquesa luminosa na água onde encosta em terra firme
+          const turq = cell.biome === 'swamp' ? 'rgba(66, 148, 128, 0.58)' : 'rgba(84, 212, 222, 0.58)';
+          const foam = cell.biome === 'swamp' ? 'rgba(155, 224, 198, 0.38)' : 'rgba(235, 252, 255, 0.55)';
+          const drawWaterEdge = (side) => {
+            c.fillStyle = turq;
+            if (side === 'u') { c.fillRect(px, py, 32, 6); c.fillStyle = foam; c.fillRect(px + 2, py + 1, 28, 1); }
+            if (side === 'd') { c.fillRect(px, py + 26, 32, 6); c.fillStyle = foam; c.fillRect(px + 2, py + 30, 28, 1); }
+            if (side === 'l') { c.fillRect(px, py, 6, 32); c.fillStyle = foam; c.fillRect(px + 1, py + 2, 1, 28); }
+            if (side === 'r') { c.fillRect(px + 26, py, 6, 32); c.fillStyle = foam; c.fillRect(px + 30, py + 2, 1, 28); }
+          };
+          if (!nU.water) drawWaterEdge('u');
+          if (!nD.water) drawWaterEdge('d');
+          if (!nL.water) drawWaterEdge('l');
+          if (!nR.water) drawWaterEdge('r');
+        } else if (!cell.water && cell.ground !== 6 && cell.ground !== 26 && cell.ground !== 14) {
+          // Borda de terra úmida onde o solo encontra água
+          const wet = 'rgba(42, 34, 24, 0.32)';
+          const drawWetEdge = (side) => {
+            c.fillStyle = wet;
+            for (let i = 0; i < 32; i += 4) {
+              const d = 3 + ((Math.abs(tx * 13 + ty * 7 + i) % 3));
+              if (side === 'u') c.fillRect(px + i, py, 4, d);
+              if (side === 'd') c.fillRect(px + i, py + 32 - d, 4, d);
+              if (side === 'l') c.fillRect(px, py + i, d, 4);
+              if (side === 'r') c.fillRect(px + 32 - d, py + i, d, 4);
+            }
+          };
+          if (nU.water) drawWetEdge('u');
+          if (nD.water) drawWetEdge('d');
+          if (nL.water) drawWetEdge('l');
+          if (nR.water) drawWetEdge('r');
+
+          // Suaviza transições entre grama/bosque e terra/areia/rocha com bordas orgânicas irregulares
+          const blendColorOf = (g) => {
+            if (g === 0) return '#468F42';
+            if (g === 24) return '#285C32';
+            if (g === 19) return '#2F5747';
+            if (g === 29) return '#D6BC82';
+            if (g === 2) return '#B68E56';
+            if (g === 11) return '#B57F4C';
+            return null;
+          };
+          const drawSoftBorder = (nb, side) => {
+            if (nb.ground === cell.ground || nb.water || nb.ground === 5 || nb.ground === 14) return;
+            const col = blendColorOf(nb.ground);
+            if (!col) return;
+            // Aplica apenas quando o vizinho tem prioridade visual (evita sobreposição dupla)
+            if (nb.ground > cell.ground) return;
+            c.fillStyle = col;
+            for (let i = 0; i < 32; i += 4) {
+              const w = 2 + (Math.abs((tx * 19 + ty * 23 + i * 3)) % 4);
+              if (side === 'u') c.fillRect(px + i, py, 4, w);
+              if (side === 'd') c.fillRect(px + i, py + 32 - w, 4, w);
+              if (side === 'l') c.fillRect(px, py + i, w, 4);
+              if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 4);
+            }
+          };
+          drawSoftBorder(nU, 'u');
+          drawSoftBorder(nD, 'd');
+          drawSoftBorder(nL, 'l');
+          drawSoftBorder(nR, 'r');
+        }
+
+        // 2. Decoração orgânica do solo (flores, pedrinhas, raízes, folhas caídas, rachaduras)
         if (!cell.solid && !cell.water && cell.ground !== 2 && cell.ground !== 6 && cell.ground !== 26) {
           const r = hashInt2(tx, ty, 4441);
-          if (r < 0.24) {
+          if (r < 0.28) {
             const theme = BIOME_DEFS[cell.biome].theme;
             const kind = theme === 'swamp'
-              ? (r < 0.12 ? 'root' : 'shroom')
+              ? (r < 0.14 ? 'root' : 'shroom')
               : theme === 'forest'
-                ? (r < 0.12 ? 'leaf' : 'shroom')
+                ? (r < 0.14 ? 'leaf' : 'shroom')
                 : theme === 'canyon'
-                  ? (r < 0.15 ? 'pebble' : 'bones')
+                  ? (r < 0.17 ? 'pebble' : 'bones')
                   : theme === 'volcano'
-                    ? (r < 0.15 ? 'crack' : 'pebble')
-                    : (r < 0.12 ? 'flower' : r < 0.19 ? 'tuft' : 'pebble');
-            paintDecor(c, kind, lx * TILE_SIZE, ly * TILE_SIZE, theme, hashInt2(tx, ty, 5557));
+                    ? (r < 0.17 ? 'crack' : 'pebble')
+                    : (r < 0.13 ? 'flower' : r < 0.21 ? 'tuft' : 'pebble');
+            paintDecor(c, kind, px, py, theme, hashInt2(tx, ty, 5557));
           }
         }
       }
@@ -2702,7 +3193,7 @@
     return cv;
   }
 
-  // Gera 2 a 4 dinossauros vivos no chunk escalados conforme a distância de (0, 0)
+  // Gera 2 a 4 dinossauros vivos no chunk exclusivos do ecossistema/bioma e escalados pela distância de (0, 0)
   function spawnChunkDinos(chunk) {
     const dinos = [];
     const seed = getWorldSeed();
@@ -2713,7 +3204,7 @@
     const targetCount = centerDist < 12 ? 2 : (2 + ((rng() * 3) | 0)); // 2 a 4 por chunk
 
     let attempts = 0;
-    while (dinos.length < targetCount && attempts < 28) {
+    while (dinos.length < targetCount && attempts < 34) {
       attempts += 1;
       const lx = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
       const ly = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
@@ -2725,18 +3216,29 @@
       const cell = chunk.cells[ly][lx];
       if (cell.biome === 'camp') continue;
 
-      const tier = dist < 28 ? 'near' : dist < 62 ? 'mid' : 'far';
-      const pool = WILD_POOLS[tier][cell.biome] || WILD_POOLS[tier].meadow;
+      // Terras Vulcânicas têm maior chance de variantes Alfa mesmo em distâncias intermediárias
+      let tier = dist < 28 ? 'near' : dist < 62 ? 'mid' : 'far';
+      if (cell.biome === 'volcano' && tier === 'mid' && rng() < 0.52) tier = 'far';
+
+      // Tiles de água, vau raso ou margem de areia fora do vulcão abrigam a fauna de Rios, Lagos e Pântanos
+      const isRiparian = cell.biome !== 'volcano' && (cell.water || cell.ground === 29);
+      const ecoKey = isRiparian ? 'swamp' : cell.biome;
+      const pool = WILD_POOLS[tier][ecoKey] || WILD_POOLS[tier].meadow;
       const speciesId = pool[(rng() * pool.length) | 0];
       const sp = SPECIES_MAP[speciesId];
       const isFlyer = FLYING.has(sp.speciesKey);
       const isAqua  = AQUATIC.has(sp.speciesKey);
+      const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
 
       if (!isFlyer) {
-        if (isAqua && !cell.water && cell.biome !== 'swamp' && cell.ground !== 29) {
-          if (cell.solid) continue;
-        } else if (cell.solid && !(isAqua && cell.water)) {
-          continue;
+        if (isAqua) {
+          // Plesiossauro / Ictiossauro apenas em água ou vaus rasos
+          if (!cell.water) continue;
+        } else if (isSemi) {
+          // Espinossauro e Baryonyx nadam na água rasa ou patrulham as margens/pântanos
+          if (cell.solid && !cell.shallow) continue;
+        } else {
+          if (cell.solid || cell.water) continue;
         }
       }
       if (dinos.some((d) => Math.hypot(d.x - tx, d.y - ty) < 3.4)) continue;
@@ -2755,11 +3257,13 @@
       }
       const level = minLv + ((rng() * (maxLv - minLv + 1)) | 0);
 
-      // Chance cromática ligeiramente maior em regiões distantes
-      const chromRate = dist >= 62 ? CHROMATIC_RATE * 1.6 : CHROMATIC_RATE;
+      // Chance de variante cromática (Terras Vulcânicas favorecem variantes Melânicas ✦)
       let variant = null;
-      if (rng() < chromRate) {
-        variant = rng() < 0.5 ? 'albino' : 'melanico';
+      if (cell.biome === 'volcano') {
+        if (rng() < 0.14) variant = rng() < 0.80 ? 'melanico' : 'albino';
+      } else {
+        const chromRate = dist >= 62 ? CHROMATIC_RATE * 1.6 : CHROMATIC_RATE;
+        if (rng() < chromRate) variant = rng() < 0.5 ? 'albino' : 'melanico';
       }
 
       dinos.push({
@@ -2867,6 +3371,7 @@
         const sp = SPECIES_MAP[d.speciesId];
         const isFlyer = FLYING.has(sp.speciesKey);
         const isAqua  = AQUATIC.has(sp.speciesKey);
+        const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
 
         d.aiTimer -= dt;
         if (d.aiTimer <= 0) {
@@ -2898,7 +3403,7 @@
           const tile = getWorldTileData(ntx, nty);
           const blockedByCamp = distCamp < 8.2;
           const blockedByTerrain = !isFlyer && (
-            isAqua ? (tile.solid && !tile.water) : tile.solid
+            isAqua ? !tile.water : isSemi ? (tile.solid && !tile.shallow) : (tile.solid || tile.water)
           );
 
           if (blockedByCamp || blockedByTerrain) {
@@ -4260,9 +4765,17 @@
     if (vignetteCanvas) return vignetteCanvas;
     vignetteCanvas = makeOffscreen(viewW, viewH);
     const c = vignetteCanvas.getContext('2d');
-    const g = c.createRadialGradient(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.36, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.72);
+    // Luz solar quente difusa vindo do canto superior esquerdo (estética HD-2D)
+    const sun = c.createRadialGradient(viewW * 0.18, viewH * 0.14, 12, viewW * 0.25, viewH * 0.22, Math.max(viewW, viewH) * 0.78);
+    sun.addColorStop(0, 'rgba(255, 224, 138, 0.16)');
+    sun.addColorStop(0.45, 'rgba(255, 206, 110, 0.05)');
+    sun.addColorStop(1, 'rgba(255, 200, 100, 0)');
+    c.fillStyle = sun;
+    c.fillRect(0, 0, viewW, viewH);
+    // Vinheta suave nas bordas para profundidade e contraste
+    const g = c.createRadialGradient(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.34, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.74);
     g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(6,10,12,0.38)');
+    g.addColorStop(1, 'rgba(8,10,14,0.34)');
     c.fillStyle = g;
     c.fillRect(0, 0, viewW, viewH);
     return vignetteCanvas;
@@ -4530,6 +5043,13 @@
               const glow = 0.22 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.1;
               pixelEllipse(ctx, sx + 16, sy + 27, 15, 5, `rgba(246, 206, 98, ${glow.toFixed(2)})`);
               ctx.drawImage(getObjectTile(22, frame), sx, sy - 2);
+            } else if (p.kind === 'grass_tuft') {
+              const spr = getNaturePropSprite('grass_tuft', p.v, p.theme);
+              const sway = Math.round(Math.sin(animTick * 2.2 + p.tx * 0.7 + p.ty * 0.5) * 1.1);
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + 4;
+              ctx.drawImage(spr, 0, 0, spr.width, 16, sx + ox + sway, sy + oy, spr.width, 16);
+              ctx.drawImage(spr, 0, 16, spr.width, spr.height - 16, sx + ox, sy + oy + 16, spr.width, spr.height - 16);
             } else if (p.kind === 'tree_leaf' || p.kind === 'tree_pine' || p.kind === 'tree_palm' || p.kind === 'tree_fern') {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const sway = Math.round(Math.sin(animTick * 1.4 + p.tx * 0.9 + p.ty * 0.5));
@@ -5490,6 +6010,8 @@
     showToast(`${SPECIES_MAP[selectedStarterId].name} entrou para sua equipe! Explore livremente!`);
   }
 
+  let currentDexFilter = 'all';
+
   function openDinoDexModal() {
     renderDinoDex();
     document.getElementById('modal-dinodex').showModal();
@@ -5510,7 +6032,7 @@
     });
 
     if (filtered.length === 0) {
-      list.innerHTML = '<p>Nenhuma variante cromática ✦ capturada ainda. Explore o mato alto (1/32, ou chance dobrada no Santuário da Cratera)!</p>';
+      list.innerHTML = '<p>Nenhuma variante cromática ✦ capturada ainda. Explore o mundo aberto — Terras Vulcânicas possuem chance elevada de variantes Melânicas ✦!</p>';
       return;
     }
 
@@ -5539,8 +6061,9 @@
             <span class="stage-badge">${sp.stageLabel}</span>
             ${variantBadges}
           </div>
-          <p class="dex-desc">${seen ? sp.desc : `Habitat: ${sp.habitat}`}</p>
-          <p class="dex-desc"><strong>${seen ? evoNote : 'Explore os 7 biomas ou o Laboratório de Fósseis.'}</strong></p>
+          <p class="dex-desc"><strong>Habitat:</strong> ${(seen || caught) ? sp.habitat : 'Desconhecido'}</p>
+          <p class="dex-desc">${seen ? sp.desc : 'Explore todos os biomas do mundo aberto para registrar esta espécie.'}</p>
+          <p class="dex-desc"><strong>${seen ? evoNote : 'Estágio e evolução revelados ao avistar ou capturar.'}</strong></p>
         </div>
       `;
       list.appendChild(card);
