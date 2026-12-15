@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1E2428">
-  <meta name="description" content="DinoDex — RPG 2D clássico em pixel art de exploração, história em 3 atos, fósseis, variantes cromáticas e crescimento de dinossauros.">
+  <meta name="description" content="DinoDex — RPG 2D 16-bit de exploração em 7 biomas, campanha em 6 capítulos, missões secundárias, fósseis, variantes cromáticas e crescimento de dinossauros.">
   <title>DinoDex — RPG Pré-Histórico</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -31,6 +31,7 @@
       </div>
 
       <nav class="bar-actions" aria-label="Menu do jogo">
+        <button id="btn-journal" class="hud-btn" type="button" title="Capítulos, Missões e Diários (J)">Jornada</button>
         <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (E)">Equipe</button>
         <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (P)">DinoDex</button>
         <button id="btn-save" class="hud-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">Save</button>
@@ -39,10 +40,11 @@
       </nav>
     </header>
 
-    <!-- Rastreador discreto de Objetivo Atual -->
+    <!-- Rastreador discreto de Objetivo Atual + Missões Secundárias -->
     <div id="objective-bar" class="objective-bar" aria-live="polite">
-      <span id="objective-act" class="objective-act">Ato 1</span>
+      <span id="objective-act" class="objective-act">Cap. 1</span>
       <span id="objective-text" class="objective-text">Escolha seu primeiro filhote com a Dra. Helena na Ilha Pangeia.</span>
+      <button id="objective-side-pill" class="objective-side-pill" type="button" title="Ver Capítulos, Missões Secundárias e Diários">0/4 Missões</button>
     </div>
 
     <!-- Moldura da tela principal (proporção exata 4:3, zero faixas pretas) -->
@@ -82,15 +84,15 @@
             </div>
           </section>
 
-          <!-- Tela de Conquista do Ato 3 (História Principal Concluída) -->
-          <section id="victory-overlay" class="screen-overlay victory-screen hidden" aria-label="História principal concluída">
+          <!-- Epílogo do Capítulo 6 (Campanha Principal Concluída) -->
+          <section id="victory-overlay" class="screen-overlay victory-screen hidden" aria-label="Campanha principal concluída">
             <div class="victory-card">
               <div class="victory-crest" aria-hidden="true">★</div>
-              <h2>Ilha Pangeia Salva!</h2>
-              <p>Você derrotou o <strong>Comandante Ignis</strong> e acalmou o <strong>T-Rex Alfa</strong> da cratera vulcânica! Os dinossauros voltaram a viver em paz.</p>
+              <h2>Guardião da Cratera Acalmado!</h2>
+              <p>Após vencer os Guardiões, o Rival Leo e o <strong>Comandante Ignis</strong>, você acalmou o <strong>T-Rex Alfa Guardião</strong> no Santuário da Cratera e restaurou o equilíbrio da Ilha Pangeia!</p>
               <div id="victory-stats" class="victory-stats"></div>
-              <p class="victory-next"><strong>Modo Livre liberado:</strong> explore livremente, reviva fósseis no Laboratório da Dra. Helena e complete 100% da DinoDex!</p>
-              <button id="btn-victory-continue" class="retro-btn retro-btn-primary" type="button">Continuar no Modo Livre</button>
+              <p class="victory-next"><strong>Pós-Jogo liberado:</strong> encontros raros de nível alto despertaram no Santuário! Conclua as missões secundárias, encontre todos os Diários e complete 100% da DinoDex.</p>
+              <button id="btn-victory-continue" class="retro-btn retro-btn-primary" type="button">Explorar o Pós-Jogo</button>
             </div>
           </section>
 
@@ -215,6 +217,23 @@
       </div>
     </section>
   </div>
+
+  <!-- Modal Jornada (6 Capítulos, Missões Secundárias e Diários de Expedição) -->
+  <dialog id="modal-journal" class="retro-dialog" aria-labelledby="journal-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="journal-title">Caderno de Jornada — Ilha Pangeia</h2>
+        <p id="journal-subtitle" class="dialog-subtitle">Capítulo 1/6 · 0/4 missões · 0/7 diários</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Jornada">✕</button>
+    </div>
+    <div class="dialog-tabs" role="tablist">
+      <button class="tab-btn active" data-journal-tab="chapters" type="button" role="tab" aria-selected="true">Capítulos (6)</button>
+      <button class="tab-btn" data-journal-tab="quests" type="button" role="tab" aria-selected="false">Missões Secundárias</button>
+      <button class="tab-btn" data-journal-tab="diaries" type="button" role="tab" aria-selected="false">Diários de Expedição</button>
+    </div>
+    <div id="journal-content" class="dialog-body journal-list"></div>
+  </dialog>
 
   <!-- Modal DinoDex -->
   <dialog id="modal-dinodex" class="retro-dialog" aria-labelledby="dinodex-title">

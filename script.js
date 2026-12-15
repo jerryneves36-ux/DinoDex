@@ -1,14 +1,14 @@
 /* ==========================================================================
-   DinoDex — RPG Clássico 2D Top-Down em Pixel Art Estilo GBA (JavaScript Puro)
+   DinoDex — RPG Clássico 2D Top-Down em Pixel Art 16-bit (JavaScript Puro)
    Arquitetura em módulos internos:
    1. Constantes, Tipos Elementais, Itens, Variantes Cromáticas e Golpes
    2. Catálogo das 13 Espécies × 31 Estágios (Filhote -> Jovem -> Adulto/Alfa)
    3. Gráficos 16-bit pré-renderizados: sprites 64x64/48x48 em 4 tons e tiles 32x32
    4. Áudio 8-bit Sintetizado (Web Audio API)
-   5. Mapas das 4 Áreas Interconectadas, História em 3 Atos e Fósseis
-   6. Estado Global, Save Automático (dinodex_save_v1) e Export/Import JSON
-   7. Motor de Exploração, Batalha por Turnos, Captura e Evolução
-   8. Renderização 16-bit no Canvas (640x480), atmosfera, UI/Modais e Controles
+   5. Mundo Expandido (7 Biomas Interconectados), 6 Capítulos, Diários e Missões
+   6. Estado Global, Save Automático (dinodex_save_v1) e Retrocompatibilidade
+   7. Motor de Exploração, Missões, Diários, Batalha por Turnos e Evolução
+   8. Câmera Suave Centrada no Jogador (100% Viewport), 6 Arenas, UI e Controles
    ========================================================================== */
 
 (() => {
@@ -1390,6 +1390,8 @@
     nurse:    { hat: '#F4EEDC', hair: '#5a3a22', shirt: '#3E9B6C', pants: '#2A5942', skin: '#F5CCA8', cap: true, cross: true },
     merchant: { hat: '#E6A832', hair: '#3b2a1d', shirt: '#8C5B32', pants: '#3B2B1E', skin: '#E5B285', cap: true, wide: true, apron: true },
     scout:    { hat: '#2C7DA0', hair: '#2e2418', shirt: '#4C7A52', pants: '#3A3A3A', skin: '#DDA678', cap: true, pack: true },
+    leo:      { hat: '#254E7A', hair: '#1B222C', shirt: '#356BA3', pants: '#1F2833', skin: '#F0C39A', cap: true, pack: true },
+    guardian: { hat: '#234F37', hair: '#2E2218', shirt: '#3B7D56', pants: '#25382E', skin: '#E2B084', cap: true, wide: true, cape: true, capeColor: '#1D4730', emblem: true },
     rival:    { hat: '#5C1E1B', hair: '#201816', shirt: '#9E3124', pants: '#242228', skin: '#E6B892', cap: true, emblem: true },
     leader:   { hat: '#1A1E22', hair: '#17191C', shirt: '#B8291C', pants: '#17191C', skin: '#E8B88C', cap: true, emblem: true, cape: true }
   };
@@ -1408,7 +1410,7 @@
     p.defFam('shoes', '#3a2f2a');
     p.defFam('white', '#f4f0e6');
     p.defFam('gold', '#F6CE62');
-    p.defFam('cape', '#5a1410');
+    p.defFam('cape', cfg.capeColor || '#5a1410');
     const swing = frame === 0 ? 0 : frame === 1 ? 1 : -1;
 
     if (cfg.cape) p.ellipse(24, 31, 10.4, 12.6, 'cape');
@@ -1532,8 +1534,33 @@
     return fossilSpriteCache;
   }
 
+  // Diário de Expedição: caderno de couro com fecho dourado sobre pedestal
+  let journalSpriteCache = null;
+  function getJournalSprite() {
+    if (journalSpriteCache) return journalSpriteCache;
+    const p = createPainter(32, 32, { cx: 16, gy: 29, seed: 23 });
+    p.defFam('stone', '#787166', { hi: '#A89F92', sh: '#4A453D', edge: '#292622' });
+    p.defFam('leather', '#7A3E24', { hi: '#A85C3A', sh: '#4D2312', edge: '#2A1208' });
+    p.defFam('pages', '#F5EED8', { hi: '#FFFFFF', sh: '#CFC4A4', edge: '#8C8062' });
+    p.defFam('gold', '#F6CE62', { hi: '#FFF5BD', sh: '#B88418', edge: '#694808' });
+    p.rect(11, 20, 10, 9, 'stone');
+    p.rect(9, 27, 14, 3, 'stone');
+    p.poly([[6, 10], [26, 10], [24, 21], [8, 21]], 'leather');
+    p.poly([[8, 11], [15, 12], [15, 19], [9, 19]], 'pages');
+    p.poly([[17, 12], [24, 11], [23, 19], [17, 19]], 'pages');
+    p.rect(15, 11, 2, 9, 'leather');
+    p.rect(15, 14, 2, 3, 'gold');
+    p.rect(10, 14, 4, 1, '#5C5040');
+    p.rect(10, 16, 3, 1, '#5C5040');
+    p.rect(18, 14, 4, 1, '#5C5040');
+    p.rect(18, 16, 4, 1, '#5C5040');
+    p.outline();
+    journalSpriteCache = p.toCanvas();
+    return journalSpriteCache;
+  }
+
   /* ========================================================================
-     Tileset de terreno 32×32 (texturas procedurais, 3 variações por tipo)
+     Tileset de terreno 32×32 (7 biomas 16-bit, 3 variações por tipo)
      ======================================================================== */
 
   function wrapRect(c, x, y, w, h) {
@@ -1553,17 +1580,35 @@
       blades: ['#33703A', '#3C8040', '#67B35A', '#7CC66D', '#2C6733'],
       bladeN: 54, patchN: 9, pebble: false, flowers: true
     },
+    swamp: {
+      seed: 155, base: '#375E4D',
+      patches: ['#2E5042', '#426E59', '#2A473C'],
+      blades: ['#233F34', '#4F8268', '#60997A', '#1F382E'],
+      bladeN: 46, patchN: 11, pebble: false, puddles: true
+    },
     plateau: {
-      seed: 202, base: '#A08B69',
-      patches: ['#A89472', '#94805F', '#B09C79'],
-      blades: ['#85704F', '#B5A07C', '#7A6648', '#C4B08C'],
-      bladeN: 30, patchN: 9, pebble: true, flowers: false
+      seed: 202, base: '#B07F52',
+      patches: ['#BD8B5C', '#9E6E43', '#C99868'],
+      blades: ['#8C5F36', '#D6A878', '#78502C', '#E3BA8C'],
+      bladeN: 30, patchN: 10, pebble: true, flowers: false
+    },
+    forest: {
+      seed: 255, base: '#2F6638',
+      patches: ['#275730', '#387542', '#224C2A'],
+      blades: ['#1B4022', '#478C4F', '#5BA660', '#8C6232'],
+      bladeN: 58, patchN: 10, pebble: false, fallenLeaves: true
     },
     basalt: {
       seed: 303, base: '#3B393E',
       patches: ['#434046', '#312F34', '#47444B'],
       blades: ['#2A282D', '#4E4B53', '#262429', '#58545D'],
       bladeN: 26, patchN: 10, pebble: true, flowers: false, embers: true
+    },
+    sanctuary: {
+      seed: 365, base: '#498A5C',
+      patches: ['#559B69', '#3E7A50', '#62AB76'],
+      blades: ['#316641', '#78C78A', '#9CE0A6', '#E8C864'],
+      bladeN: 52, patchN: 9, pebble: false, sacredFlowers: true
     },
     dirt: {
       seed: 404, base: '#B8945E',
@@ -1580,6 +1625,12 @@
     for (let i = 0; i < th.patchN; i++) {
       c.fillStyle = pick(rng, th.patches);
       wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 6 + ((rng() * 10) | 0), 2 + ((rng() * 5) | 0));
+    }
+    if (th.puddles) {
+      c.fillStyle = '#244A4A';
+      wrapRect(c, 5 + v * 7, 10 + v * 4, 8, 4);
+      c.fillStyle = '#4B7D78';
+      wrapRect(c, 7 + v * 7, 11 + v * 4, 4, 1);
     }
     for (let i = 0; i < th.bladeN; i++) {
       const x = (rng() * 32) | 0;
@@ -1603,18 +1654,21 @@
       }
     }
     if (th.flowers && v === 1) {
-      c.fillStyle = '#F6E27A';
-      c.fillRect(10, 22, 2, 2);
-      c.fillStyle = '#ffffff';
-      c.fillRect(24, 8, 2, 2);
-      c.fillStyle = '#E88AA8';
-      c.fillRect(6, 6, 2, 2);
+      c.fillStyle = '#F6E27A'; c.fillRect(10, 22, 2, 2);
+      c.fillStyle = '#ffffff'; c.fillRect(24, 8, 2, 2);
+      c.fillStyle = '#E88AA8'; c.fillRect(6, 6, 2, 2);
+    }
+    if (th.fallenLeaves) {
+      c.fillStyle = '#C97A34'; c.fillRect(6 + v * 6, 18 - v * 3, 2, 2);
+      c.fillStyle = '#E0A448'; c.fillRect(21 - v * 4, 8 + v * 5, 2, 1);
+    }
+    if (th.sacredFlowers) {
+      c.fillStyle = '#7AF0E8'; c.fillRect(8 + v * 6, 14, 2, 2);
+      c.fillStyle = '#FFE47A'; c.fillRect(22 - v * 4, 23 - v * 4, 2, 2);
     }
     if (th.embers) {
-      c.fillStyle = '#C8501E';
-      wrapRect(c, 6 + v * 7, 20 - v * 4, 2, 1);
-      c.fillStyle = '#F0903A';
-      wrapRect(c, 22 - v * 3, 9 + v * 5, 1, 1);
+      c.fillStyle = '#C8501E'; wrapRect(c, 6 + v * 7, 20 - v * 4, 2, 1);
+      c.fillStyle = '#F0903A'; wrapRect(c, 22 - v * 3, 9 + v * 5, 1, 1);
     }
   }
 
@@ -1636,18 +1690,21 @@
         wrapRect(c, bx + 1, top + 1, 1, hh - 1);
         c.fillStyle = tone.light;
         wrapRect(c, bx + tipShift, top - 1, 1, 3);
-        if (rng() < 0.12) {
+        if (rng() < 0.14) {
           c.fillStyle = tone.fleck;
-          wrapRect(c, bx, top - 1, 1, 1);
+          wrapRect(c, bx, top - 1, 1, tone.cattail ? 3 : 1);
         }
       }
     }
   }
 
   const TALL_TONES = {
-    1: { seed: 11, base: '#27602C', dark: '#1B4722', mid: '#3F8F44', mid2: '#348039', light: '#7CCB6C', fleck: '#F2E27A' },
+    1:  { seed: 11, base: '#27602C', dark: '#1B4722', mid: '#3F8F44', mid2: '#348039', light: '#7CCB6C', fleck: '#F2E27A' },
     12: { seed: 12, base: '#6B5A30', dark: '#4E4022', mid: '#B8963F', mid2: '#A08236', light: '#EBCB6A', fleck: '#FFF1B0' },
-    15: { seed: 15, base: '#2E1D1A', dark: '#1C100E', mid: '#6E3226', mid2: '#55261D', light: '#E06A38', fleck: '#FFC24A' }
+    15: { seed: 15, base: '#2E1D1A', dark: '#1C100E', mid: '#6E3226', mid2: '#55261D', light: '#E06A38', fleck: '#FFC24A' },
+    21: { seed: 21, base: '#21473C', dark: '#153028', mid: '#3B7560', mid2: '#2F6250', light: '#7ABFA0', fleck: '#7A4924', cattail: true },
+    25: { seed: 25, base: '#1B4726', dark: '#102E18', mid: '#2E6E3B', mid2: '#255B30', light: '#66BA6E', fleck: '#B8F09C' },
+    27: { seed: 27, base: '#2A6B4A', dark: '#1A4731', mid: '#459E6D', mid2: '#39875C', light: '#8DF0B4', fleck: '#FFE878' }
   };
 
   function paintWater(c, v, frame) {
@@ -1676,6 +1733,37 @@
     }
   }
 
+  // Água escura do Pântano com vitórias-régias e bolhas
+  function paintSwampWater(c, v, frame) {
+    const rng = mulberry32(760 + v * 41);
+    for (let y = 0; y < 32; y += 4) {
+      c.fillStyle = mixHex('#163D3B', '#245852', (y / 32) * 0.6);
+      c.fillRect(0, y, 32, 4);
+    }
+    const sh = frame ? 6 : 0;
+    c.fillStyle = '#36756C';
+    for (let i = 0; i < 4; i++) {
+      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 4 + i * 7, 7, 1);
+    }
+    // Vitória-régia
+    if (v !== 2) {
+      const lx = 8 + v * 8;
+      const ly = 11 + v * 5;
+      c.fillStyle = '#1E4A2C';
+      c.fillRect(lx - 4, ly - 2, 9, 6);
+      c.fillStyle = '#4A9658';
+      c.fillRect(lx - 3, ly - 3, 8, 5);
+      c.fillStyle = '#78C77C';
+      c.fillRect(lx - 2, ly - 2, 4, 2);
+      if (v === 0) {
+        c.fillStyle = '#F5B8D0';
+        c.fillRect(lx + 1, ly - 3, 2, 2);
+      }
+    }
+    c.fillStyle = '#8CD4C8';
+    c.fillRect((12 + sh + v * 5) % 30, 6 + v * 7, 2, 1);
+  }
+
   function paintLava(c, v, frame) {
     const rng = mulberry32(900 + v * 17);
     c.fillStyle = '#B42E14';
@@ -1699,19 +1787,30 @@
     c.fillStyle = '#7A4E28';
     c.fillRect(0, 4, 32, 24);
     for (let x = 0; x < 32; x += 8) {
-      c.fillStyle = '#B07A44';
-      c.fillRect(x + 1, 5, 6, 22);
-      c.fillStyle = '#C9945A';
-      c.fillRect(x + 1, 5, 6, 2);
-      c.fillStyle = '#5A3818';
-      c.fillRect(x + 7, 5, 1, 22);
-      c.fillStyle = '#8C5C30';
-      c.fillRect(x + 3, 11, 1, 6);
-      c.fillStyle = '#3a2410';
-      c.fillRect(x + 2, 7, 1, 1);
-      c.fillRect(x + 2, 24, 1, 1);
+      c.fillStyle = '#B07A44'; c.fillRect(x + 1, 5, 6, 22);
+      c.fillStyle = '#C9945A'; c.fillRect(x + 1, 5, 6, 2);
+      c.fillStyle = '#5A3818'; c.fillRect(x + 7, 5, 1, 22);
+      c.fillStyle = '#8C5C30'; c.fillRect(x + 3, 11, 1, 6);
+      c.fillStyle = '#3a2410'; c.fillRect(x + 2, 7, 1, 1); c.fillRect(x + 2, 24, 1, 1);
     }
     c.fillStyle = '#4A2E14';
+    c.fillRect(0, 4, 32, 2);
+    c.fillRect(0, 26, 32, 2);
+  }
+
+  // Ponte de basalto sobre lava
+  function paintStoneBridge(c, v, frame) {
+    paintLava(c, v, frame);
+    c.fillStyle = 'rgba(0,0,0,0.42)';
+    c.fillRect(0, 5, 32, 24);
+    c.fillStyle = '#46424A';
+    c.fillRect(0, 4, 32, 24);
+    for (let x = 0; x < 32; x += 8) {
+      c.fillStyle = '#5E5963'; c.fillRect(x + 1, 6, 6, 20);
+      c.fillStyle = '#78727E'; c.fillRect(x + 1, 6, 6, 2);
+      c.fillStyle = '#2B282E'; c.fillRect(x + 7, 6, 1, 20);
+    }
+    c.fillStyle = '#262329';
     c.fillRect(0, 4, 32, 2);
     c.fillRect(0, 26, 32, 2);
   }
@@ -1723,10 +1822,8 @@
     for (let y = 0; y < 32; y += 8) {
       c.fillStyle = pick(rng, ['#675E57', '#6F665F', '#5F5750']);
       c.fillRect(0, y, 32, 5);
-      c.fillStyle = '#3F3934';
-      c.fillRect(0, y + 5, 32, 1);
-      c.fillStyle = '#8C8279';
-      c.fillRect(0, y, 32, 1);
+      c.fillStyle = '#3F3934'; c.fillRect(0, y + 5, 32, 1);
+      c.fillStyle = '#8C8279'; c.fillRect(0, y, 32, 1);
       for (let i = 0; i < 3; i++) {
         c.fillStyle = pick(rng, ['#4C453F', '#7A7068', '#8C8279']);
         wrapRect(c, (rng() * 32) | 0, y + 1 + ((rng() * 3) | 0), 2 + ((rng() * 5) | 0), 1);
@@ -1739,31 +1836,23 @@
       c.fillRect(x, y, 1, 4);
       c.fillRect(x + 1, y + 4, 1, 3);
     }
-    c.fillStyle = 'rgba(255,255,255,0.12)';
-    c.fillRect(0, 0, 3, 32);
-    c.fillStyle = 'rgba(0,0,0,0.2)';
-    c.fillRect(29, 0, 3, 32);
+    c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(0, 0, 3, 32);
+    c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(29, 0, 3, 32);
   }
 
   function paintPortal(c, frame) {
     paintSoil(c, SOIL_THEMES.dirt, 0);
     c.fillStyle = frame ? 'rgba(246, 206, 98, 0.5)' : 'rgba(246, 206, 98, 0.32)';
-    c.beginPath();
-    c.ellipse(16, 18, 13, 9, 0, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = '#F6CE62';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.ellipse(16, 18, 9, 6, 0, 0, Math.PI * 2);
-    c.stroke();
+    c.beginPath(); c.ellipse(16, 18, 13, 9, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#F6CE62'; c.lineWidth = 2;
+    c.beginPath(); c.ellipse(16, 18, 9, 6, 0, 0, Math.PI * 2); c.stroke();
     c.fillStyle = '#FFF5C8';
     c.fillRect(14, 15 + (frame ? 1 : 0), 4, 4);
   }
 
-  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16]);
+  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 26, 27]);
   const tileCache = new Map();
 
-  // Tiles de chão (variações por posição eliminam o visual de blocos repetidos)
   function getGroundTile(id, frame = 0, v = 0) {
     const f = ANIMATED_GROUND.has(id) ? frame : 0;
     const key = `g${id}_${f}_${v}`;
@@ -1771,33 +1860,58 @@
     const cv = makeOffscreen(TILE_SIZE, TILE_SIZE);
     const c = cv.getContext('2d');
     switch (id) {
-      case 0: paintSoil(c, SOIL_THEMES.grass, v); break;
-      case 1: paintTall(c, v, f, TALL_TONES[1]); break;
-      case 2: paintSoil(c, SOIL_THEMES.dirt, v); break;
-      case 4: paintWater(c, v, f); break;
-      case 5: paintCliff(c, v); break;
-      case 6: paintBridge(c, v, f); break;
+      case 0:  paintSoil(c, SOIL_THEMES.grass, v); break;
+      case 1:  paintTall(c, v, f, TALL_TONES[1]); break;
+      case 2:  paintSoil(c, SOIL_THEMES.dirt, v); break;
+      case 4:  paintWater(c, v, f); break;
+      case 5:  paintCliff(c, v); break;
+      case 6:  paintBridge(c, v, f); break;
       case 11: paintSoil(c, SOIL_THEMES.plateau, v); break;
       case 12: paintTall(c, v, f, TALL_TONES[12]); break;
       case 13: paintSoil(c, SOIL_THEMES.basalt, v); break;
       case 14: paintLava(c, v, f); break;
       case 15: paintTall(c, v, f, TALL_TONES[15]); break;
       case 16: paintPortal(c, f); break;
+      case 19: paintSoil(c, SOIL_THEMES.swamp, v); break;
+      case 20: paintSwampWater(c, v, f); break;
+      case 21: paintTall(c, v, f, TALL_TONES[21]); break;
+      case 24: paintSoil(c, SOIL_THEMES.forest, v); break;
+      case 25: paintTall(c, v, f, TALL_TONES[25]); break;
+      case 26: paintStoneBridge(c, v, f); break;
+      case 27: paintTall(c, v, f, TALL_TONES[27]); break;
+      case 28: paintSoil(c, SOIL_THEMES.sanctuary, v); break;
       default: paintSoil(c, SOIL_THEMES.grass, v);
     }
     tileCache.set(key, cv);
     return cv;
   }
 
-  // Árvore jurássica: tronco, sombra e copa em camadas (canvas 32×44, ancorado na base)
-  function getTreeSprite(v = 0) {
-    const key = `tree_${v}`;
+  // Árvore 16-bit adaptada ao bioma (cipreste pantanoso, mata densa, santuário dourado ou vale)
+  function getTreeSprite(v = 0, theme = 'valley') {
+    const key = `tree_${theme}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
     const p = createPainter(32, 44, { cx: 16, gy: 42, seed: 40 + v, grain: true });
-    p.defFam('bark', '#6A4426', { hi: '#8C6038', sh: '#3E2614' });
-    p.defFam('leafD', '#1F5A2C', { hi: '#2F7A3A', sh: '#123A1C' });
-    p.defFam('leafM', '#2F7A38', { hi: '#4FA350', sh: '#1B5226' });
-    p.defFam('leafL', '#4FA350', { hi: '#86D070', sh: '#2F7A38' });
+    if (theme === 'swamp') {
+      p.defFam('bark', '#524034', { hi: '#705A4A', sh: '#30241D' });
+      p.defFam('leafD', '#1B4A40', { hi: '#2B695B', sh: '#102E28' });
+      p.defFam('leafM', '#296354', { hi: '#458C77', sh: '#183D34' });
+      p.defFam('leafL', '#478C76', { hi: '#78C2A8', sh: '#296354' });
+    } else if (theme === 'forest') {
+      p.defFam('bark', '#54351E', { hi: '#754C2D', sh: '#301D10' });
+      p.defFam('leafD', '#144220', { hi: '#216130', sh: '#0B2913' });
+      p.defFam('leafM', '#1F5E2C', { hi: '#398A46', sh: '#133D1C' });
+      p.defFam('leafL', '#398A46', { hi: '#6EC274', sh: '#1F5E2C' });
+    } else if (theme === 'sanctuary') {
+      p.defFam('bark', '#6E4C2C', { hi: '#946A42', sh: '#422C18' });
+      p.defFam('leafD', '#1F5E3F', { hi: '#32825A', sh: '#133B27' });
+      p.defFam('leafM', '#358A5C', { hi: '#5BB882', sh: '#20593B' });
+      p.defFam('leafL', '#6CC47E', { hi: '#C6F29B', sh: '#3A8C56' });
+    } else {
+      p.defFam('bark', '#6A4426', { hi: '#8C6038', sh: '#3E2614' });
+      p.defFam('leafD', '#1F5A2C', { hi: '#2F7A3A', sh: '#123A1C' });
+      p.defFam('leafM', '#2F7A38', { hi: '#4FA350', sh: '#1B5226' });
+      p.defFam('leafL', '#4FA350', { hi: '#86D070', sh: '#2F7A38' });
+    }
     p.capsule(16, 40, 4.2, 16, 28, 3.2, 'bark');
     p.ellipse(11, 41, 4, 2, 'bark');
     p.ellipse(21, 41, 4, 2, 'bark');
@@ -1808,24 +1922,21 @@
     p.ellipse(21, 12, 6, 5.4, 'leafM');
     p.ellipse(15, 7.4, 7, 5.6, 'leafL');
     for (let i = 0; i < 9; i++) {
-      p.dot(6 + ((i * 7) % 20), 9 + ((i * 5) % 14), i % 2 ? '#9BE07A' : '#1B5226');
+      p.dot(6 + ((i * 7) % 20), 9 + ((i * 5) % 14), i % 2 ? (theme === 'sanctuary' ? '#FFE885' : '#9BE07A') : '#1B5226');
     }
     p.outline(ci('#12301a'));
     const cv = p.toCanvas();
     const cc = cv.getContext('2d');
     cc.globalCompositeOperation = 'destination-over';
     cc.fillStyle = 'rgba(0, 0, 0, 0.26)';
-    cc.beginPath();
-    cc.ellipse(16, 42, 13, 3.2, 0, 0, Math.PI * 2);
-    cc.fill();
+    cc.beginPath(); cc.ellipse(16, 42, 13, 3.2, 0, 0, Math.PI * 2); cc.fill();
     cc.globalCompositeOperation = 'source-over';
     tileCache.set(key, cv);
     return cv;
   }
 
-  // Objetos de cenário com relevo (barraca, terminal, posto, placa, laboratório, fogueira)
   function getObjectTile(id, frame = 0) {
-    const f = id === 17 || id === 8 ? frame : 0;
+    const f = (id === 17 || id === 8 || id === 22) ? frame : 0;
     const key = `o${id}_${f}`;
     if (tileCache.has(key)) return tileCache.get(key);
     const cv = makeOffscreen(TILE_SIZE, TILE_SIZE + 4);
@@ -1834,99 +1945,83 @@
     const shadow = () => rect(3, 28, 26, 4, 'rgba(0,0,0,0.26)');
     if (id === 7) {
       shadow();
-      rect(2, 12, 28, 18, '#E9DEC0');
-      rect(2, 12, 28, 2, '#F6EEDB');
-      rect(2, 28, 28, 2, '#B8AA86');
+      rect(2, 12, 28, 18, '#E9DEC0'); rect(2, 12, 28, 2, '#F6EEDB'); rect(2, 28, 28, 2, '#B8AA86');
       for (let i = 0; i < 4; i++) {
         c.fillStyle = i % 2 ? '#2A5E40' : '#3C8558';
-        c.beginPath();
-        c.moveTo(1 + i * 7.5, 13);
-        c.lineTo(16, 1);
-        c.lineTo(8.5 + i * 7.5, 13);
-        c.closePath();
-        c.fill();
+        c.beginPath(); c.moveTo(1 + i * 7.5, 13); c.lineTo(16, 1); c.lineTo(8.5 + i * 7.5, 13); c.closePath(); c.fill();
       }
-      rect(1, 12, 30, 2, '#1F4A32');
-      rect(13, 4, 6, 8, '#F4EEDC');
-      rect(15, 5, 2, 6, '#D94E34');
-      rect(14, 7, 4, 2, '#D94E34');
-      rect(11, 18, 10, 12, '#2B3338');
-      rect(12, 19, 8, 11, '#161C20');
-      rect(11, 18, 1, 12, '#566168');
+      rect(1, 12, 30, 2, '#1F4A32'); rect(13, 4, 6, 8, '#F4EEDC');
+      rect(15, 5, 2, 6, '#D94E34'); rect(14, 7, 4, 2, '#D94E34');
+      rect(11, 18, 10, 12, '#2B3338'); rect(12, 19, 8, 11, '#161C20'); rect(11, 18, 1, 12, '#566168');
     } else if (id === 8) {
       shadow();
-      rect(5, 3, 22, 27, '#39464E');
-      rect(5, 3, 22, 2, '#5C6C76');
-      rect(5, 28, 22, 2, '#222B31');
-      rect(8, 7, 16, 11, '#0F1519');
-      rect(9, 8, 14, 9, f ? '#68DDF5' : '#46B8D8');
+      rect(5, 3, 22, 27, '#39464E'); rect(5, 3, 22, 2, '#5C6C76'); rect(5, 28, 22, 2, '#222B31');
+      rect(8, 7, 16, 11, '#0F1519'); rect(9, 8, 14, 9, f ? '#68DDF5' : '#46B8D8');
       rect(9, 8, 14, 2, 'rgba(255,255,255,0.4)');
-      rect(11, 12, 6, 1, '#0F1519');
-      rect(11, 14, 9, 1, '#0F1519');
-      rect(8, 21, 5, 4, '#E6A832');
-      rect(8, 21, 5, 1, '#FFD36A');
-      rect(18, 21, 5, 4, '#D94E34');
-      rect(18, 21, 5, 1, '#FF8A6A');
+      rect(11, 12, 6, 1, '#0F1519'); rect(11, 14, 9, 1, '#0F1519');
+      rect(8, 21, 5, 4, '#E6A832'); rect(8, 21, 5, 1, '#FFD36A');
+      rect(18, 21, 5, 4, '#D94E34'); rect(18, 21, 5, 1, '#FF8A6A');
     } else if (id === 9) {
       shadow();
-      rect(3, 12, 26, 18, '#8C5B32');
-      rect(3, 12, 26, 2, '#B07A44');
-      rect(5, 18, 22, 10, '#6A4220');
-      rect(6, 19, 20, 3, '#F2E8CF');
-      rect(7, 22, 5, 5, '#D94E34');
-      rect(14, 22, 5, 5, '#3E9B6C');
-      rect(21, 22, 5, 5, '#E6A832');
+      rect(3, 12, 26, 18, '#8C5B32'); rect(3, 12, 26, 2, '#B07A44');
+      rect(5, 18, 22, 10, '#6A4220'); rect(6, 19, 20, 3, '#F2E8CF');
+      rect(7, 22, 5, 5, '#D94E34'); rect(14, 22, 5, 5, '#3E9B6C'); rect(21, 22, 5, 5, '#E6A832');
       for (let i = 0; i < 5; i++) {
         rect(2 + i * 5.6, 2, 3, 11, i % 2 ? '#F6EEDB' : '#E6A832');
         rect(2 + i * 5.6 + 3, 2, 2.6, 11, i % 2 ? '#E6A832' : '#F6EEDB');
       }
-      rect(1, 11, 30, 2, '#9C6A1A');
-      rect(1, 2, 30, 1, '#FFE08A');
+      rect(1, 11, 30, 2, '#9C6A1A'); rect(1, 2, 30, 1, '#FFE08A');
     } else if (id === 10) {
       rect(8, 28, 16, 3, 'rgba(0,0,0,0.26)');
-      rect(14, 15, 4, 15, '#5A3A1E');
-      rect(14, 15, 1, 15, '#7C5530');
-      rect(3, 4, 26, 14, '#3E2812');
-      rect(4, 5, 24, 12, '#B07F4A');
-      rect(4, 5, 24, 2, '#CFA06A');
-      rect(7, 9, 18, 2, '#F2E8CF');
-      rect(7, 13, 12, 2, '#F2E8CF');
-      rect(4, 15, 24, 2, '#8C5F30');
+      rect(14, 15, 4, 15, '#5A3A1E'); rect(14, 15, 1, 15, '#7C5530');
+      rect(3, 4, 26, 14, '#3E2812'); rect(4, 5, 24, 12, '#B07F4A'); rect(4, 5, 24, 2, '#CFA06A');
+      rect(7, 9, 18, 2, '#F2E8CF'); rect(7, 13, 12, 2, '#F2E8CF'); rect(4, 15, 24, 2, '#8C5F30');
     } else if (id === 17) {
       rect(4, 27, 24, 4, 'rgba(0,0,0,0.28)');
       c.fillStyle = f ? 'rgba(255, 170, 60, 0.30)' : 'rgba(255, 150, 40, 0.20)';
-      c.beginPath();
-      c.arc(16, 20, 15, 0, Math.PI * 2);
-      c.fill();
-      rect(5, 22, 22, 6, '#4A2E16');
-      rect(5, 22, 22, 2, '#6E4824');
-      rect(8, 21, 4, 6, '#2A1A0C');
-      rect(20, 21, 4, 6, '#2A1A0C');
+      c.beginPath(); c.arc(16, 20, 15, 0, Math.PI * 2); c.fill();
+      rect(5, 22, 22, 6, '#4A2E16'); rect(5, 22, 22, 2, '#6E4824');
+      rect(8, 21, 4, 6, '#2A1A0C'); rect(20, 21, 4, 6, '#2A1A0C');
       const fl = f ? 1 : 0;
-      c.fillStyle = '#C53A18';
-      c.beginPath(); c.moveTo(8, 22); c.lineTo(16, 4 + fl * 2); c.lineTo(24, 22); c.closePath(); c.fill();
-      c.fillStyle = '#F07A20';
-      c.beginPath(); c.moveTo(11, 22); c.lineTo(16, 9 - fl * 2); c.lineTo(21, 22); c.closePath(); c.fill();
-      c.fillStyle = '#FFD25A';
-      c.beginPath(); c.moveTo(13.5, 22); c.lineTo(16, 14 + fl * 2); c.lineTo(18.5, 22); c.closePath(); c.fill();
+      c.fillStyle = '#C53A18'; c.beginPath(); c.moveTo(8, 22); c.lineTo(16, 4 + fl * 2); c.lineTo(24, 22); c.closePath(); c.fill();
+      c.fillStyle = '#F07A20'; c.beginPath(); c.moveTo(11, 22); c.lineTo(16, 9 - fl * 2); c.lineTo(21, 22); c.closePath(); c.fill();
+      c.fillStyle = '#FFD25A'; c.beginPath(); c.moveTo(13.5, 22); c.lineTo(16, 14 + fl * 2); c.lineTo(18.5, 22); c.closePath(); c.fill();
       rect(f ? 20 : 11, f ? 6 : 8, 1, 1, '#FFE9A0');
     } else if (id === 18) {
       shadow();
-      rect(3, 12, 26, 18, '#E8E3D5');
-      rect(3, 12, 26, 2, '#FFFFFF');
-      rect(3, 28, 26, 2, '#B9B29C');
-      rect(1, 3, 30, 10, '#2C7DA0');
-      rect(1, 3, 30, 3, '#5CB2D6');
-      rect(1, 11, 30, 2, '#1B556F');
-      c.fillStyle = '#F6CE62';
-      c.beginPath(); c.arc(16, 8, 3.4, 0, Math.PI * 2); c.fill();
+      rect(3, 12, 26, 18, '#E8E3D5'); rect(3, 12, 26, 2, '#FFFFFF'); rect(3, 28, 26, 2, '#B9B29C');
+      rect(1, 3, 30, 10, '#2C7DA0'); rect(1, 3, 30, 3, '#5CB2D6'); rect(1, 11, 30, 2, '#1B556F');
+      c.fillStyle = '#F6CE62'; c.beginPath(); c.arc(16, 8, 3.4, 0, Math.PI * 2); c.fill();
       rect(15, 6, 2, 4, '#A8620F');
-      rect(6, 16, 6, 6, '#8FD0E8');
-      rect(6, 16, 6, 1, '#E6F8FF');
-      rect(20, 16, 6, 6, '#8FD0E8');
-      rect(20, 16, 6, 1, '#E6F8FF');
-      rect(13, 19, 6, 11, '#2B3338');
-      rect(14, 20, 4, 10, '#161C20');
+      rect(6, 16, 6, 6, '#8FD0E8'); rect(6, 16, 6, 1, '#E6F8FF');
+      rect(20, 16, 6, 6, '#8FD0E8'); rect(20, 16, 6, 1, '#E6F8FF');
+      rect(13, 19, 6, 11, '#2B3338'); rect(14, 20, 4, 10, '#161C20');
+    } else if (id === 22) {
+      // Afloramento de Cristais de Âmbar Gigantes
+      rect(5, 27, 22, 4, 'rgba(0,0,0,0.28)');
+      c.fillStyle = f ? 'rgba(255, 210, 90, 0.28)' : 'rgba(246, 180, 60, 0.16)';
+      c.beginPath(); c.arc(16, 16, 14, 0, Math.PI * 2); c.fill();
+      // Cristal central + 2 laterais
+      const shard = (pts, col1, col2) => {
+        c.fillStyle = '#2A1806';
+        c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill();
+        c.fillStyle = col1;
+        c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y + 1) : c.moveTo(x, y + 1))); c.closePath(); c.fill();
+        c.fillStyle = col2;
+        c.fillRect(pts[0][0] - 1, pts[0][1] + 3, 2, 7);
+      };
+      shard([[9, 10], [13, 16], [12, 28], [5, 27], [5, 16]], '#D98C1E', '#FFD970');
+      shard([[23, 11], [27, 17], [26, 28], [19, 28], [19, 17]], '#C97B16', '#FFCC58');
+      shard([[16, 2], [22, 11], [20, 29], [11, 29], [10, 11]], '#F0A828', '#FFF2A6');
+      if (f) rect(15, 5, 2, 2, '#FFFFFF');
+    } else if (id === 23) {
+      // Pilar / Ruína Antiga Esculpida
+      rect(5, 27, 22, 4, 'rgba(0,0,0,0.30)');
+      rect(6, 24, 20, 5, '#8F7A60'); rect(6, 24, 20, 2, '#BDA688');
+      rect(8, 5, 16, 20, '#A89174'); rect(8, 5, 4, 20, '#C7B092'); rect(20, 5, 4, 20, '#78654D');
+      rect(6, 3, 20, 4, '#BDA688'); rect(6, 3, 20, 1, '#DECAA8');
+      // Entalhes pré-históricos
+      rect(12, 10, 8, 1, '#5E4D3A'); rect(12, 14, 8, 1, '#5E4D3A'); rect(14, 18, 4, 3, '#E6A832');
     }
     tileCache.set(key, cv);
     return cv;
@@ -2012,175 +2107,375 @@
   })();
 
   /* ========================================================================
-     5. MAPAS DAS 4 ÁREAS INTERCONECTADAS, HISTÓRIA EM 3 ATOS E FÓSSEIS
+     5. MUNDO EXPANDIDO (7 BIOMAS INTERCONECTADOS), 6 CAPÍTULOS, DIÁRIOS E MISSÕES
      ======================================================================== */
 
-  const SOLID_TILES = new Set([3, 4, 5, 7, 8, 9, 10, 14, 17, 18]);
-  const ENCOUNTER_TILES = new Set([1, 12, 15]);
+  const SOLID_TILES = new Set([3, 4, 5, 7, 8, 9, 10, 14, 17, 18, 20, 22, 23]);
+  const ENCOUNTER_TILES = new Set([1, 12, 15, 21, 25, 27]);
 
   const CHAR_TO_TILE = {
     '.': 0,  'g': 1,  'p': 2,  'T': 3,  '~': 4,  '#': 5,
     '=': 6,  'H': 7,  'C': 8,  'S': 9,  '!': 10, ',': 11,
-    'm': 12, '_': 13, 'L': 14, 'v': 15, 'P': 16, 'F': 17, 'B': 18
+    'm': 12, '_': 13, 'L': 14, 'v': 15, 'P': 16, 'F': 17, 'B': 18,
+    's': 19, 'w': 20, 'j': 21, 'A': 22, 'R': 23, 'f': 24, 'd': 25,
+    'b': 26, 'a': 27, 'q': 28
   };
 
   function parseMap(rows) {
-    return rows.map((row) => Array.from(row, (ch) => CHAR_TO_TILE[ch] ?? 0));
+    const w = rows[0].length;
+    return rows.map((row, idx) => {
+      if (row.length !== w) throw new Error(`Linha ${idx} com largura ${row.length} != ${w}`);
+      return Array.from(row, (ch) => CHAR_TO_TILE[ch] ?? 0);
+    });
   }
 
-  // 6 Fragmentos de Âmbar escondidos pelos mapas
+  // 12 Fragmentos de Âmbar / Fósseis espalhados pelos 7 mapas
   const WORLD_FOSSILS = [
-    { id: 'fos_camp_1',    mapId: 'camp',    x: 17, y: 12 },
-    { id: 'fos_valley_1',  mapId: 'valley',  x: 2,  y: 2  },
-    { id: 'fos_valley_2',  mapId: 'valley',  x: 17, y: 2  },
-    { id: 'fos_plateau_1', mapId: 'plateau', x: 2,  y: 12 },
-    { id: 'fos_plateau_2', mapId: 'plateau', x: 17, y: 12 },
-    { id: 'fos_volcano_1', mapId: 'volcano', x: 4,  y: 4  }
+    { id: 'fos_camp_1',      mapId: 'camp',      x: 28, y: 20 },
+    { id: 'fos_valley_1',    mapId: 'valley',    x: 4,  y: 23 },
+    { id: 'fos_valley_2',    mapId: 'valley',    x: 31, y: 4  },
+    { id: 'fos_swamp_1',     mapId: 'swamp',     x: 4,  y: 23 },
+    { id: 'fos_swamp_2',     mapId: 'swamp',     x: 31, y: 23 },
+    { id: 'fos_canyon_1',    mapId: 'canyon',    x: 31, y: 22 },
+    { id: 'fos_canyon_2',    mapId: 'canyon',    x: 15, y: 4  },
+    { id: 'fos_forest_1',    mapId: 'forest',    x: 4,  y: 4  },
+    { id: 'fos_forest_2',    mapId: 'forest',    x: 31, y: 5  },
+    { id: 'fos_volcano_1',   mapId: 'volcano',   x: 5,  y: 15 },
+    { id: 'fos_volcano_2',   mapId: 'volcano',   x: 30, y: 5  },
+    { id: 'fos_sanctuary_1', mapId: 'sanctuary', x: 7,  y: 8  }
   ];
 
-  const STORY_OBJECTIVES = {
-    1: {
-      act: 'Ato 1',
-      text: 'Investigue a agitação no Vale da Samambaia ao norte e fale com a equipe de campo.'
+  // 7 Diários de Expedição com lore da Ilha Pangeia
+  const WORLD_JOURNALS = [
+    {
+      id: 'j1', mapId: 'camp', x: 11, y: 15,
+      title: 'Diário #1 — Chegada à Ilha Pangeia',
+      area: 'Acampamento Base',
+      pages: [
+        'Diário #1 (Dra. Helena): "Estabelecemos o Acampamento Base ao sul da Ilha Pangeia. Aqui os filhotes vivem sem medo entre lagoas cristalinas."',
+        '"Nos últimos dias, porém, tremores vindos da cratera norte agitaram as manadas. Precisamos enviar alguém de confiança pelo Vale da Samambaia."'
+      ]
     },
-    2: {
-      act: 'Ato 2',
-      text: 'Os Caçadores de Âmbar avançam à cratera! Atravesse o Planalto das Cristas rumo ao vulcão.'
+    {
+      id: 'j2', mapId: 'valley', x: 5, y: 5,
+      title: 'Diário #2 — Crescimento Natural',
+      area: 'Vale da Samambaia',
+      pages: [
+        'Diário #2 (Equipe de Campo): "Os dinossauros desta ilha não sofrem mutações bruscas: cada Filhote amadurece para Jovem e depois Adulto ou Alfa."',
+        '"Vimos homens de uniforme rubro — os Caçadores de Âmbar — rumando para leste, em direção ao Pântano Nebuloso."'
+      ]
     },
-    3: {
-      act: 'Ato 3',
-      text: 'Derrote o Comandante Ignis no Desfiladeiro Vulcânico e acalme o T-Rex Alfa da cratera!'
+    {
+      id: 'j3', mapId: 'swamp', x: 5, y: 5,
+      title: 'Diário #3 — Águas que Guardam a Ilha',
+      area: 'Pântano Nebuloso',
+      pages: [
+        'Diário #3 (Guardião Silva): "O Pântano Nebuloso filtra as águas termais que descem do Cânion. Plesiossauros e Espinossauros nidificam entre os juncos."',
+        '"Somente exploradores aprovados recebem a Autorização de Trilha para subir às escarpas do Cânion de Âmbar."'
+      ]
     },
-    4: {
-      act: 'Modo Livre',
-      text: 'História concluída! Complete 100% da DinoDex, reviva fósseis com a Dra. Helena e busque variantes ✦.'
+    {
+      id: 'j4', mapId: 'canyon', x: 5, y: 5,
+      title: 'Diário #4 — Veios de Âmbar Ancestral',
+      area: 'Cânion de Âmbar',
+      pages: [
+        'Diário #4 (Arqueóloga Sofia): "As colunas esculpidas no Cânion provam que antigos exploradores reverenciavam um Guardião colossal na cratera."',
+        '"Os cristais de âmbar daqui amplificam a energia vital dos dinossauros — por isso o Comandante Ignis os cobiça."'
+      ]
+    },
+    {
+      id: 'j5', mapId: 'forest', x: 26, y: 22,
+      title: 'Diário #5 — Ordem Interceptada de Ignis',
+      area: 'Floresta Jurássica Densa',
+      pages: [
+        'Diário #5 (Documento dos Caçadores): "Tenentes Vex e Lira: mantenham a base na Floresta Densa e guardem o espécime alado confiscado do laboratório."',
+        '"Ninguém deve alcançar o Desfiladeiro Vulcânico antes de concluirmos a extração no coração da cratera!"'
+      ]
+    },
+    {
+      id: 'j6', mapId: 'volcano', x: 28, y: 15,
+      title: 'Diário #6 — Fúria Sob o Basalto',
+      area: 'Desfiladeiro Vulcânico',
+      pages: [
+        'Diário #6 (Médico Marco): "As perfuratrizes de Ignis romperam o selo térmico do Desfiladeiro. Apenas dinossauros Adultos e Alfas suportam este calor."',
+        '"O jovem explorador Leo subiu sozinho tentando deter Ignis, mas quer testar sua força contra nosso campeão antes do topo."'
+      ]
+    },
+    {
+      id: 'j7', mapId: 'sanctuary', x: 26, y: 8,
+      title: 'Diário #7 — O Pacto do Santuário',
+      area: 'Santuário da Cratera',
+      pages: [
+        'Diário #7 (Inscrição Ancestral): "No centro da caldeira repousa o T-Rex Alfa Guardião, protetor do equilíbrio de toda a Ilha Pangeia."',
+        '"Quando sua fúria é aplacada em combate honrado, espécies lendárias e variantes cromáticas ✦ despertam por todo o Santuário."'
+      ]
     }
-  };
+  ];
+
+  // 6 Capítulos da Campanha Principal + Pós-Jogo (7)
+  const CHAPTERS = [
+    {
+      num: 1,
+      act: 'Cap. 1',
+      title: 'Capítulo 1 — O Despertar da Ilha',
+      goal: 'Explore o Vale da Samambaia ao norte e derrote o Batedor Dário dos Caçadores de Âmbar.',
+      summary: 'Receba seu primeiro filhote da Dra. Helena, investigue a agitação no Vale da Samambaia e libere a passagem leste.'
+    },
+    {
+      num: 2,
+      act: 'Cap. 2',
+      title: 'Capítulo 2 — A Névoa do Pântano',
+      goal: 'Atravesse o Pântano Nebuloso a leste do Vale e vença o Guardião Silva ao norte.',
+      summary: 'Ajude os pesquisadores entre os juncos nebulosos e conquiste a Autorização de Trilha com o Guardião Silva.'
+    },
+    {
+      num: 3,
+      act: 'Cap. 3',
+      title: 'Capítulo 3 — Os Segredos do Cânion',
+      goal: 'No Cânion de Âmbar, vença o Rival Leo e derrote o Guardião Rocha no anfiteatro.',
+      summary: 'Enfrente o Rival Leo entre as ruínas de cristal, colete fósseis e obtenha o Selo Litológico com o Guardião Rocha.'
+    },
+    {
+      num: 4,
+      act: 'Cap. 4',
+      title: 'Capítulo 4 — Infiltração na Floresta Jurássica',
+      goal: 'Na Floresta Densa, derrote os Tenentes Lira e Vex e resgate o filhote raro na clareira norte.',
+      summary: 'Infiltre-se na base avançada dos Caçadores de Âmbar, derrote os dois Tenentes e salve o Quetzalcoatlus Filhote.'
+    },
+    {
+      num: 5,
+      act: 'Cap. 5',
+      title: 'Capítulo 5 — O Cerco ao Desfiladeiro',
+      goal: 'Vença a revanche contra o Rival Leo e derrote o Comandante Ignis no Desfiladeiro Vulcânico.',
+      summary: 'Supere a equipe evoluída do Rival Leo e desmonte a operação do Comandante Ignis na borda da cratera.'
+    },
+    {
+      num: 6,
+      act: 'Cap. 6',
+      title: 'Capítulo 6 — O Guardião da Cratera',
+      goal: 'Entre no Santuário da Cratera ao norte e acalme o T-Rex Alfa Guardião!',
+      summary: 'Enfrente o lendário T-Rex Alfa Guardião no altar ancestral para restaurar a paz na Ilha Pangeia.'
+    },
+    {
+      num: 7,
+      act: 'Pós-Jogo',
+      title: 'Pós-Jogo — Mestre da Ilha Pangeia',
+      goal: 'Modo livre! Complete 100% da DinoDex, conclua as 4 missões secundárias e cace variantes ✦ no Santuário.',
+      summary: 'Encontros raros de alto nível ativos no Santuário da Cratera, revanches liberadas e caça a variantes cromáticas.'
+    }
+  ];
+
+  // 4 Missões Secundárias Opcionais
+  const SIDE_QUESTS = [
+    {
+      id: 'q_gentle_giant',
+      title: 'Gigante Gentil',
+      giver: 'Colecionador Artur (Acampamento Base)',
+      desc: 'Registre na DinoDex um Estegossauro (#10/#11) ou um Braquiossauro (#16/#17) e mostre ao Artur.',
+      rewardText: '2 Âmbares Dourados + 150 CR'
+    },
+    {
+      id: 'q_amber_samples',
+      title: 'Amostras Brilhantes',
+      giver: 'Botânica Íris (Vale da Samambaia)',
+      desc: 'Entregue 2 Fragmentos de Âmbar para a pesquisa botânica da Íris no Vale da Samambaia.',
+      rewardText: '3 Âmbares Dourados + 2 Super Poções + 200 CR'
+    },
+    {
+      id: 'q_swamp_alpha',
+      title: 'Predador das Águas',
+      giver: 'Pescador Bento (Pântano Nebuloso)',
+      desc: 'Acalme em batalha o Espinossauro Selvagem Agitado na margem nordeste do Pântano Nebuloso.',
+      rewardText: '2 Fragmentos de Âmbar + 220 CR'
+    },
+    {
+      id: 'q_lost_diaries',
+      title: 'Memórias de Pangeia',
+      giver: 'Arqueóloga Sofia (Cânion de Âmbar)',
+      desc: 'Encontre e leia pelo menos 4 Diários de Expedição espalhados pelos biomas da ilha.',
+      rewardText: '3 Fragmentos de Âmbar + 2 Âmbares Dourados + 250 CR'
+    }
+  ];
 
   const MAPS = {
+    // 1. ACAMPAMENTO BASE (32x24)
     camp: {
       id: 'camp',
       name: 'Acampamento Base',
       theme: 'valley',
+      spawn: { x: 15, y: 11, dir: 'down' },
       grid: parseMap([
-        'TTTTTTTTTppTTTTTTTTT',
-        'T...H....pp....S...T',
-        'T..ppp...pp...ppp..T',
-        'T..p.p...pp...p.p..T',
-        'T..ppp.!.pp.C.ppp..T',
-        'T....pppppppppp....T',
-        'T....p........p....T',
-        'T....p...FF...p....T',
-        'T....p........p....T',
-        'T....pppppppppp....T',
-        'T..B.....pp........T',
-        'T..~~~~..pp..~~~~..T',
-        'T..~~~~..pp..~~~~..T',
-        'T..................T',
-        'TTTTTTTTTTTTTTTTTTTT'
+        'TTTTTTTTTTTTTTTppTTTTTTTTTTTTTTT',
+        'T..............pp..............T',
+        'T..TTTT........pp........TTTT..T',
+        'T..T..T........pp........T..T..T',
+        'T.....H........pp........S.....T',
+        'T...ppppp......pp......ppppp...T',
+        'T...p...p......pp......p...p...T',
+        'T...ppppp...!..pp..C...ppppp...T',
+        'T.....p........pp........p.....T',
+        'T.....pppppppppppppppppppp.....T',
+        'T.....p..................p.....T',
+        'T.....p..................p.....T',
+        'T.....p.......FFFF.......p.....T',
+        'T.....p..................p.....T',
+        'T.....pppppppppppppppppppp.....T',
+        'T.......B......pp..............T',
+        'T....pppppppppppppppppp........T',
+        'T....p.........pp.....p........T',
+        'T..~~~~~~......pp...~~~~~~.....T',
+        'T..~~~~~~......pp...~~~~~~.....T',
+        'T..~~~~~~......pp...~~~~~~.....T',
+        'T..............pp..............T',
+        'T..............................T',
+        'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'
       ]),
       warps: [
-        { x: 9, y: 0, targetMap: 'valley', tx: 9, ty: 13 },
-        { x: 10, y: 0, targetMap: 'valley', tx: 10, ty: 13 }
+        { x: 15, y: 0, targetMap: 'valley', tx: 17, ty: 26 },
+        { x: 16, y: 0, targetMap: 'valley', tx: 18, ty: 26 }
       ],
       npcs: [
         {
-          id: 'nurse', name: 'Enfermeira Maya', style: 'nurse', x: 4, y: 2, dir: 'down',
+          id: 'nurse', name: 'Enfermeira Maya', style: 'nurse', x: 7, y: 5, dir: 'down',
           action: 'heal',
           lines: [
-            'Bem-vindo ao Centro de Cura da Ilha Pangeia! Vou restaurar todo o vigor da sua equipe.',
-            'Pronto! Seus dinossauros estão 100% recuperados e o progresso foi salvo automaticamente.'
+            'Bem-vindo ao Centro de Cura da Ilha Pangeia! Vou restaurar o HP e o PP de toda a sua equipe.',
+            'Pronto! Seus dinossauros estão 100% recuperados e o jogo foi salvo automaticamente.'
           ]
         },
         {
-          id: 'storage', name: 'Terminal de Cercado', style: 'scout', x: 12, y: 5, dir: 'down',
-          action: 'storage',
-          lines: [
-            'Terminal do Cercado conectado! Organize sua equipe ativa de até 6 dinossauros.'
-          ]
-        },
-        {
-          id: 'merchant', name: 'Mercador Téo', style: 'merchant', x: 15, y: 2, dir: 'down',
+          id: 'merchant', name: 'Mercador Téo', style: 'merchant', x: 24, y: 5, dir: 'down',
           action: 'shop',
           lines: [
-            'Olá, explorador! Abasteça sua mochila com Poções e esferas de Âmbar antes de subir para o norte.'
+            'A jornada pela ilha ficou longa! Leve Poções e esferas de Âmbar extras antes de avançar pelos biomas.'
           ]
         },
         {
-          id: 'helena', name: 'Dra. Helena (Laboratório)', style: 'helena', x: 9, y: 9, dir: 'up',
+          id: 'storage', name: 'Operador do Cercado', style: 'scout', x: 19, y: 8, dir: 'down',
+          action: 'storage',
+          lines: [
+            'Conectando ao Cercado Central! Organize sua equipe ativa de até 6 dinossauros.'
+          ]
+        },
+        {
+          id: 'helena', name: 'Dra. Helena (Laboratório)', style: 'helena', x: 15, y: 15, dir: 'up',
           action: 'helena',
           lines: []
         },
         {
-          id: 'sign_camp', name: 'Placa do Acampamento', style: null, x: 7, y: 4, dir: 'down',
+          id: 'artur', name: 'Colecionador Artur', style: 'merchant', x: 23, y: 15, dir: 'left',
+          questId: 'q_gentle_giant',
+          lines: []
+        },
+        {
+          id: 'sign_camp', name: 'Placa Central', style: null, x: 12, y: 7, dir: 'down',
           lines: [
-            'NORTE: Vale da Samambaia (Filhotes Nv. 2–7). Dica: Fósseis dourados no chão podem ser revividos no Laboratório da Dra. Helena!'
+            'NORTE: Vale da Samambaia (Cap. 1). Abra o botão JORNADA no topo para acompanhar os 6 capítulos, missões e diários!'
           ]
         }
       ],
       encounters: []
     },
 
+    // 2. VALE DA SAMAMBAIA (36x28)
     valley: {
       id: 'valley',
       name: 'Vale da Samambaia',
       theme: 'valley',
+      spawn: { x: 17, y: 25, dir: 'up' },
       grid: parseMap([
-        'TTTTTTTTTTTTTTTTTTTT',
-        'Tgggggg..pp..ggggggT',
-        'Tgggggg..pp..ggggggT',
-        'Tgggg....pp....ggggT',
-        'T~~~~====pp====~~~~T',
-        'T~~~~....pp....~~~~T',
-        'T........ppppppppppP',
-        'T.ggggg..pp..ggggppP',
-        'T.ggggg..pp..gggg..T',
-        'T.ggggg..pp..gggg..T',
-        'T........pp........T',
-        'T..gggg..pp..!.gg..T',
-        'T..gggg..pp..gggg..T',
-        'T........pp........T',
-        'TTTTTTTTTppTTTTTTTTT'
+        'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+        'T..................................T',
+        'T..ggggggg.......pp.......ggggggg..T',
+        'T..ggggggg.......pp.......ggggggg..T',
+        'T..ggggggg.......pp.......ggggggg..T',
+        'T..ggg...........pp...........ggg..T',
+        'T........pppppppppppppppp..........T',
+        'T........p..............p..........T',
+        'T..gggg..p...gggggggg...p....gggg..T',
+        'T..gggg..p...gggggggg...p....gggg..T',
+        'T..~~~~==p===~~~~~~~~===p====~~~~..T',
+        'T..~~~~==p===~~~~~~~~===p====~~~~..T',
+        'T........p..............p..........T',
+        'T........ppppppppppppppppppppppppppP',
+        'T........p.......pp..............ppP',
+        'T..gggg..p.......pp.....ggggggg....T',
+        'T..gggg..p.......pp.....ggggggg....T',
+        'T........p.......pp.....ggggggg....T',
+        'T...pppppp.......pp................T',
+        'T...p............pp....gggggg......T',
+        'T...p...gggggg...pp....gggggg......T',
+        'T...p...gggggg...pp....gggggg......T',
+        'T.......gggggg...pp................T',
+        'T................pp...!............T',
+        'T...gggggg.......pp.......gggggg...T',
+        'T...gggggg.......pp.......gggggg...T',
+        'T................pp................T',
+        'TTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTT'
       ]),
       warps: [
-        { x: 9, y: 14, targetMap: 'camp', tx: 9, ty: 1 },
-        { x: 10, y: 14, targetMap: 'camp', tx: 10, ty: 1 },
-        { x: 19, y: 6, targetMap: 'plateau', tx: 1, ty: 7 },
-        { x: 19, y: 7, targetMap: 'plateau', tx: 1, ty: 8 }
+        { x: 17, y: 27, targetMap: 'camp', tx: 15, ty: 1 },
+        { x: 18, y: 27, targetMap: 'camp', tx: 16, ty: 1 },
+        {
+          x: 35, y: 13, targetMap: 'swamp', tx: 1, ty: 13,
+          reqChapter: 2,
+          blockSpeaker: 'Guarda-Florestal',
+          blockText: 'A trilha leste para o Pântano Nebuloso está bloqueada pelos Caçadores de Âmbar! Derrote o Batedor Dário logo aqui na estrada primeiro.'
+        },
+        {
+          x: 35, y: 14, targetMap: 'swamp', tx: 1, ty: 14,
+          reqChapter: 2,
+          blockSpeaker: 'Guarda-Florestal',
+          blockText: 'A trilha leste para o Pântano Nebuloso está bloqueada pelos Caçadores de Âmbar! Derrote o Batedor Dário logo aqui na estrada primeiro.'
+        }
       ],
       npcs: [
         {
-          id: 'bia', name: 'Pesquisadora Bia', style: 'scout', x: 8, y: 10, dir: 'right',
-          storyAdvanceTo: 2,
+          id: 'bia', name: 'Pesquisadora Bia', style: 'scout', x: 16, y: 22, dir: 'right',
           lines: [
-            'Você veio do Acampamento da Dra. Helena? Ainda bem! Vimos batedores dos Caçadores de Âmbar atravessando para o leste.',
-            'Eles disseram que o Comandante Ignis está minerando cristais de âmbar na cratera vulcânica — isso está enfurecendo os Alfas!',
-            'Dica: no mato alto daqui há Filhotes fáceis de capturar (e raras variantes cromáticas ✦). Siga para leste até o Planalto das Cristas!'
+            'Que bom que a Dra. Helena enviou você! Os Caçadores de Âmbar montaram bloqueio na saída leste do Vale.',
+            'Capture alguns Filhotes no capim alto para reforçar sua equipe e vença o Batedor Dário na trilha leste!'
           ]
         },
         {
-          id: 'leo', name: 'Batedor Léo (Caçadores de Âmbar)', style: 'rival', x: 11, y: 3, dir: 'left',
-          trainerId: 'leo',
-          trainerName: 'Batedor Léo (Caçadores de Âmbar)',
-          storyAdvanceTo: 2,
-          rewardCredits: 95,
+          id: 'iris', name: 'Botânica Íris', style: 'helena', x: 7, y: 17, dir: 'down',
+          questId: 'q_amber_samples',
+          lines: []
+        },
+        {
+          id: 'rui', name: 'Explorador Rui', style: 'scout', x: 9, y: 7, dir: 'down',
+          trainerId: 'rui',
+          trainerName: 'Explorador Rui',
+          rewardCredits: 80,
+          team: [
+            { speciesId: 24, level: 3 },
+            { speciesId: 28, level: 4 }
+          ],
+          lines: ['Vamos aquecer seus filhotes com uma batalha amistosa antes de enfrentar os Caçadores!'],
+          afterLines: ['Boa sorte contra o Batedor Dário na saída leste para o Pântano Nebuloso!']
+        },
+        {
+          id: 'dario', name: 'Batedor Dário (Caçadores de Âmbar)', style: 'rival', x: 31, y: 13, dir: 'left',
+          trainerId: 'dario',
+          trainerName: 'Batedor Dário (Caçadores de Âmbar)',
+          advanceChapterTo: 2,
+          rewardCredits: 110,
           rewardFragments: 1,
           team: [
-            { speciesId: 24, level: 4 },
-            { speciesId: 10, level: 5 }
+            { speciesId: 14, level: 5 },
+            { speciesId: 10, level: 6 }
           ],
           lines: [
-            'Alto lá! Esta área agora pertence aos Caçadores de Âmbar! O Comandante Ignis não quer pesquisadores atrapalhando a extração na cratera!'
+            'Parado aí, ajudante da Dra. Helena! Os Caçadores de Âmbar fecharam a rota para o Pântano Nebuloso!',
+            'Se quiser passar para leste, vai ter que derrotar meus dinossauros!'
           ],
           afterLines: [
-            'Tsc... você é forte. Mas o Capitão Caio no Planalto das Cristas e o Comandante Ignis não vão facilitar!'
+            'Argh! Pode passar para o Pântano Nebuloso a leste... mas nossos Tenentes e o Comandante Ignis já dominam o norte!'
           ]
         },
         {
-          id: 'sign_valley', name: 'Placa do Vale', style: null, x: 13, y: 11, dir: 'down',
-          lines: [
-            'SUL: Acampamento Base · LESTE: Planalto das Cristas (Dinossauros Jovens Nv. 8–13).'
-          ]
+          id: 'sign_valley', name: 'Placa do Vale', style: null, x: 22, y: 23, dir: 'down',
+          lines: ['SUL: Acampamento Base · LESTE: Pântano Nebuloso (Cap. 2 — Dinossauros de Água e Planta).']
         }
       ],
       encounters: [
@@ -2188,151 +2483,567 @@
         { speciesId: 10, minLv: 3, maxLv: 6, weight: 16 },
         { speciesId: 28, minLv: 3, maxLv: 6, weight: 15 },
         { speciesId: 14, minLv: 3, maxLv: 6, weight: 15 },
-        { speciesId: 12, minLv: 4, maxLv: 7, weight: 10 },
-        { speciesId: 26, minLv: 4, maxLv: 7, weight: 8 },
-        { speciesId: 16, minLv: 4, maxLv: 7, weight: 7 },
-        { speciesId: 18, minLv: 5, maxLv: 7, weight: 5 },
-        { speciesId: 1,  minLv: 4, maxLv: 6, weight: 2 }
+        { speciesId: 12, minLv: 4, maxLv: 6, weight: 10 },
+        { speciesId: 26, minLv: 4, maxLv: 6, weight: 8 },
+        { speciesId: 16, minLv: 4, maxLv: 6, weight: 7 },
+        { speciesId: 1,  minLv: 4, maxLv: 6, weight: 4 },
+        { speciesId: 4,  minLv: 4, maxLv: 6, weight: 3 }
       ]
     },
 
-    plateau: {
-      id: 'plateau',
-      name: 'Planalto das Cristas',
-      theme: 'plateau',
+    // 3. PÂNTANO NEBULOSO (36x28 — Cap. 2)
+    swamp: {
+      id: 'swamp',
+      name: 'Pântano Nebuloso',
+      theme: 'swamp',
+      spawn: { x: 2, y: 14, dir: 'right' },
       grid: parseMap([
-        '#########pp#########',
-        '#mmmmmm,,pp,,mmmmmm#',
-        '#mmmmmm,,pp,,mmmmmm#',
-        '#mmm###,,pp,,###mmm#',
-        '#,,,,,,pppppp,,,,,,#',
-        '#,,mmmm,,pp,,mmmm,,#',
-        '#,,mmmm,,pp,,mmmm,,#',
-        'Ppppppppppp,,mmmm,,#',
-        'Ppppppppppp,,,,,,,,#',
-        '#,,,,,,,,pp,,!,,,,,#',
-        '#,,mmmm,,pp,,mmmm,,#',
-        '#,,mmmm,,pp,,mmmm,,#',
-        '#,,mmmm,,,,,,mmmm,,#',
-        '#,,,,,,,,,,,,,,,,,,#',
-        '####################'
+        'TTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTT',
+        'TssssssssssssssssppssssssssssssssssT',
+        'TssjjjjjjssssssssppssssssssjjjjjjssT',
+        'TssjjjjjjssppppppppppppppssjjjjjjssT',
+        'TssjjjjjjssppssssssssssppssjjjjjjssT',
+        'TssssssssssppsswwwwwwssppssssssssssT',
+        'Tsswwwwww==ppsswwwwwwssppsssssjjjssT',
+        'Tsswwwwww==ppsssssssssspppppppjjjssT',
+        'TsswwwwwwssppsssssssssssssssspjjjssT',
+        'TssssssssssppppppppppssssssssppssssT',
+        'TssjjjjjjsssssssssppsssssssssppssssT',
+        'Tssjjjjjjsswwww===pp===wwwwssppssssT',
+        'Tssjjjjjjsswwww===pp===wwwwssppssssT',
+        'PppppppppppsssssssppsssssssssppssssT',
+        'PppppppppppsssssssppsssssssssppssssT',
+        'TssssssssppppppppppppssssssssppssssT',
+        'TssjjjjssppssssssssssppssssssppssssT',
+        'TssjjjjssppsjjjjjjjjsppssssssppssssT',
+        'TssjjjjssppsjjjjjjjjsppppppppppssssT',
+        'TssssssssppsjjjjjjjjsssssssssssssssT',
+        'Tsswwwwssppssssssssssss!sssssjjjjssT',
+        'TsswwwwssppppppppppppppssssssjjjjssT',
+        'TssssssssssssssssssssppssssssjjjjssT',
+        'TssssssssjjjjjjssssssppssssssssssssT',
+        'TssssssssjjjjjjssssssppssssssssssssT',
+        'TssssssssssssssssssssssssssssssssssT',
+        'TssssssssssssssssssssssssssssssssssT',
+        'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'
       ]),
       warps: [
-        { x: 0, y: 7, targetMap: 'valley', tx: 18, ty: 6 },
-        { x: 0, y: 8, targetMap: 'valley', tx: 18, ty: 7 },
-        { x: 9, y: 0, targetMap: 'volcano', tx: 9, ty: 13 },
-        { x: 10, y: 0, targetMap: 'volcano', tx: 10, ty: 13 }
+        { x: 0, y: 13, targetMap: 'valley', tx: 34, ty: 13 },
+        { x: 0, y: 14, targetMap: 'valley', tx: 34, ty: 14 },
+        {
+          x: 17, y: 0, targetMap: 'canyon', tx: 17, ty: 26,
+          reqChapter: 3,
+          blockSpeaker: 'Guardião Silva',
+          blockText: 'Alto lá, jovem explorador! As escarpas do Cânion de Âmbar são perigosas. Vença meu teste aqui no altar norte do Pântano para receber a Autorização de Trilha!'
+        },
+        {
+          x: 18, y: 0, targetMap: 'canyon', tx: 18, ty: 26,
+          reqChapter: 3,
+          blockSpeaker: 'Guardião Silva',
+          blockText: 'Alto lá, jovem explorador! As escarpas do Cânion de Âmbar são perigosas. Vença meu teste aqui no altar norte do Pântano para receber a Autorização de Trilha!'
+        }
       ],
       npcs: [
         {
-          id: 'clara', name: 'Bióloga Clara', style: 'nurse', x: 7, y: 6, dir: 'down',
+          id: 'otavio', name: 'Pesquisador Otávio', style: 'nurse', x: 9, y: 15, dir: 'up',
           action: 'heal',
           lines: [
-            'O tremor na cratera ao norte ficou ainda mais forte! Os Caçadores de Âmbar estão extraindo cristais gigantes lá em cima.',
-            'Curei sua equipe aqui no acampamento avançado! Suba ao norte para o Desfiladeiro Vulcânico quando estiver pronto.'
+            'Que neblina densa! Os sensores hidrotermais mostram que a extração de âmbar ao norte está aquecendo as águas do Pântano.',
+            'Restaurei o vigor da sua equipe! Suba as passarelas e fale com o Guardião Silva para obter a Autorização de Trilha.'
           ]
         },
         {
-          id: 'caio', name: 'Capitão Caio (Caçadores de Âmbar)', style: 'rival', x: 11, y: 4, dir: 'down',
-          trainerId: 'caio',
-          trainerName: 'Capitão Caio (Caçadores de Âmbar)',
-          storyAdvanceTo: 3,
-          rewardCredits: 170,
+          id: 'mara', name: 'Batedora Mara (Caçadores de Âmbar)', style: 'rival', x: 18, y: 10, dir: 'down',
+          trainerId: 'mara',
+          trainerName: 'Batedora Mara (Caçadores de Âmbar)',
+          rewardCredits: 130,
+          team: [
+            { speciesId: 28, level: 6 },
+            { speciesId: 14, level: 7 }
+          ],
+          lines: ['Essa lama toda atrasou nossa patrulha! Não vou deixar você chegar ao Cânion antes de nós!'],
+          afterLines: ['Droga! O Guardião Silva logo ao norte também não nos deixou subir sem a tal Autorização...']
+        },
+        {
+          id: 'bento', name: 'Pescador Bento', style: 'merchant', x: 24, y: 20, dir: 'up',
+          questId: 'q_swamp_alpha',
+          lines: []
+        },
+        {
+          id: 'swamp_wild_alpha', name: 'Espinossauro Agitado', style: null, dinoSpeciesId: 19, x: 29, y: 8, dir: 'left',
+          wildQuestTarget: 'q_swamp_alpha',
+          lines: ['GRAAAWWR! O Espinossauro Jovem agitado pelas vibrações da cratera avança sobre você!']
+        },
+        {
+          id: 'silva', name: 'Guardião Silva', style: 'guardian', x: 17, y: 2, dir: 'down',
+          trainerId: 'silva',
+          isBoss: true,
+          trainerName: 'Guardião Silva',
+          advanceChapterTo: 3,
+          rewardCredits: 240,
           rewardFragments: 1,
           team: [
-            { speciesId: 5, level: 9 },
-            { speciesId: 8, level: 11 }
+            { speciesId: 28, level: 7 },
+            { speciesId: 16, level: 8 },
+            { speciesId: 8,  level: 9 }
           ],
           lines: [
-            'Ninguém passa para o Desfiladeiro Vulcânico! O Comandante Ignis já despertou o T-Rex Alfa da cratera com os cristais de âmbar!'
+            'Sou Silva, Guardião do Pântano Nebuloso. Protejo a passagem para o Cânion de Âmbar.',
+            'Mostre-me que você e seus dinossauros têm harmonia suficiente para enfrentar os perigos das terras altas!'
           ],
           afterLines: [
-            'Você derrotou meus dinos Jovens... mas o Comandante Ignis e o T-Rex Alfa lá em cima estão em outro nível!'
+            'Bela demonstração! Entreguei a você a Autorização de Trilha. Siga ao norte para o Cânion de Âmbar!'
           ]
         },
         {
-          id: 'sign_plateau', name: 'Placa do Planalto', style: null, x: 13, y: 9, dir: 'down',
-          lines: [
-            'NORTE: Desfiladeiro Vulcânico (Adultos e Alfas Nv. 14+ · Comandante Ignis) · OESTE: Vale da Samambaia.'
-          ]
+          id: 'sign_swamp', name: 'Placa do Pântano', style: null, x: 23, y: 20, dir: 'down',
+          lines: ['OESTE: Vale da Samambaia · NORTE: Cânion de Âmbar (Requer Autorização de Trilha do Guardião Silva).']
         }
       ],
       encounters: [
-        { speciesId: 2,  minLv: 8, maxLv: 12, weight: 16 },
-        { speciesId: 5,  minLv: 8, maxLv: 12, weight: 16 },
-        { speciesId: 8,  minLv: 8, maxLv: 12, weight: 16 },
-        { speciesId: 19, minLv: 9, maxLv: 13, weight: 12 },
-        { speciesId: 22, minLv: 9, maxLv: 13, weight: 10 },
-        { speciesId: 21, minLv: 8, maxLv: 10, weight: 8 },
-        { speciesId: 12, minLv: 8, maxLv: 11, weight: 8 },
-        { speciesId: 14, minLv: 8, maxLv: 11, weight: 7 },
-        { speciesId: 26, minLv: 8, maxLv: 11, weight: 7 }
+        { speciesId: 7,  minLv: 5, maxLv: 7, weight: 18 },
+        { speciesId: 28, minLv: 5, maxLv: 8, weight: 20 },
+        { speciesId: 24, minLv: 5, maxLv: 8, weight: 16 },
+        { speciesId: 16, minLv: 6, maxLv: 8, weight: 14 },
+        { speciesId: 18, minLv: 6, maxLv: 8, weight: 12 },
+        { speciesId: 1,  minLv: 5, maxLv: 7, weight: 10 },
+        { speciesId: 8,  minLv: 8, maxLv: 9, weight: 10 }
       ]
     },
 
+    // 4. CÂNION DE ÂMBAR (36x28 — Cap. 3)
+    canyon: {
+      id: 'canyon',
+      name: 'Cânion de Âmbar',
+      theme: 'canyon',
+      spawn: { x: 17, y: 25, dir: 'up' },
+      grid: parseMap([
+        '####################################',
+        '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#',
+        '#,,A,,,mmmmmm,,,,RR,,,,mmmmmm,,,A,,#',
+        '#,,,,,,mmmmmm,,,,,,,,,,mmmmmm,,,,,,#',
+        '#,,R,,,mmmmmm,,pppppp,,mmmmmm,,,R,,#',
+        '#,,,,,,,,,,,,,,p,,,,p,,,,,,,,,,,,,,#',
+        '#,,,,,pppppppppp,,,,pppppppppp,,,,,#',
+        '#,,,,,p,,,,,,,,,,,,,,,,,,,,,,p,,,,,#',
+        '#,,A,,p,,,R,,,,,,pp,,,,,,R,,,p,,A,,#',
+        '#,,,,,p,,,,,,,,,,pp,,,,,,,,,,p,,,,,#',
+        '#,,,,,p,,,mmmm,,,pp,,,mmmm,,,p,,,,,#',
+        '#,,,,,p,,,mmmm,,,pp,,,mmmm,,,p,,,,,#',
+        '#,,,,,pppppppppppppppppppppppp,,,,,#',
+        '#,,,,,,,,,,,,,,,,pp,,,,,,,,,,,,,,,pP',
+        '#,,,###,,,A,,,,,,pp,,,,,,A,,,###pppP',
+        '#,,,###,,,,,,,,,,pp,,,,,,,,,,###,,,#',
+        '#,,,,,,,,,mmmm,,,pp,,,mmmm,,,,,,,,,#',
+        '#,,R,,,,,,mmmm,,,pp,,,mmmm,,,,,,R,,#',
+        '#,,,,,,,,,mmmm,,,pp,,,mmmm,,,,,,,,,#',
+        '#,,,,,,,,,,,,,,,,pp,,,,,,,,,,,,,,,,#',
+        '#,,,,pppppppppppppppppppppp,,,,,,,,#',
+        '#,,,,p,,,,,,,,,,,pp,,,,,,,p,,,A,,,,#',
+        '#,,,,p,,,mmmm,,,,pp,,,!,,,p,,,,,,,,#',
+        '#,,,,p,,,mmmm,,,,pp,,,,,,,p,,,,,,,,#',
+        '#,,,,,,,,mmmm,,,,pp,,,,,,,,,,,,,,,,#',
+        '#,,,,,,,,,,,,,,,,pp,,,,,,,,,,,,,,,,#',
+        '#,,,,,,,,,,,,,,,,pp,,,,,,,,,,,,,,,,#',
+        '#################pp#################'
+      ]),
+      warps: [
+        { x: 17, y: 27, targetMap: 'swamp', tx: 17, ty: 1 },
+        { x: 18, y: 27, targetMap: 'swamp', tx: 18, ty: 1 },
+        {
+          x: 35, y: 13, targetMap: 'forest', tx: 1, ty: 13,
+          reqChapter: 4,
+          blockSpeaker: 'Sentinela do Cânion',
+          blockText: 'A passagem leste leva à Floresta Jurássica Densa! Antes de avançar, vença o Rival Leo na trilha central e conquiste o Selo Litológico com o Guardião Rocha ao norte.'
+        },
+        {
+          x: 35, y: 14, targetMap: 'forest', tx: 1, ty: 14,
+          reqChapter: 4,
+          blockSpeaker: 'Sentinela do Cânion',
+          blockText: 'A passagem leste leva à Floresta Jurássica Densa! Antes de avançar, vença o Rival Leo na trilha central e conquiste o Selo Litológico com o Guardião Rocha ao norte.'
+        }
+      ],
+      npcs: [
+        {
+          id: 'lia', name: 'Enfermeira Lia', style: 'nurse', x: 13, y: 20, dir: 'down',
+          action: 'heal',
+          lines: [
+            'Bem-vindo ao acampamento do Cânion de Âmbar! Aqui o ar seco exige bastante hidratação dos dinossauros.',
+            'Equipe 100% curada e progresso salvo!'
+          ]
+        },
+        {
+          id: 'sofia', name: 'Arqueóloga Sofia', style: 'helena', x: 8, y: 9, dir: 'right',
+          questId: 'q_lost_diaries',
+          lines: []
+        },
+        {
+          id: 'leo_canyon', name: 'Rival Leo', style: 'leo', x: 17, y: 15, dir: 'down',
+          trainerId: 'leo_canyon',
+          trainerName: 'Rival Leo',
+          rewardCredits: 210,
+          rewardFragments: 1,
+          team: [
+            { speciesId: 26, level: 9 },
+            { speciesId: 8,  level: 9 },
+            { speciesId: 5,  level: 10 }
+          ],
+          lines: [
+            'Ei! Então a Dra. Helena também recrutou você? Sou o Leo — vim na frente rastreando os Caçadores de Âmbar!',
+            'Meus filhotes já evoluíram para o estágio Jovem. Vamos ver quem está mais preparado para desafiar o Guardião Rocha!'
+          ],
+          afterLines: [
+            'Uau, sua equipe cresceu rápido! Vou treinar pesado para a nossa revanche lá perto do vulcão. Agora vença o Guardião Rocha ao norte!'
+          ]
+        },
+        {
+          id: 'rocha', name: 'Guardião Rocha', style: 'guardian', x: 27, y: 6, dir: 'left',
+          trainerId: 'rocha',
+          isBoss: true,
+          trainerName: 'Guardião Rocha',
+          requiresTrainer: 'leo_canyon',
+          requiresMsg: 'Vejo que o jovem Leo espera por você na trilha central do Cânion. Meça forças com ele primeiro e depois venha buscar o Selo Litológico!',
+          advanceChapterTo: 4,
+          rewardCredits: 300,
+          rewardFragments: 1,
+          team: [
+            { speciesId: 27, level: 11 },
+            { speciesId: 11, level: 11 },
+            { speciesId: 13, level: 12 }
+          ],
+          lines: [
+            'Sou o Guardião Rocha, protetor das ruínas e dos cristais ancestrais deste cânion!',
+            'Os Caçadores de Âmbar montaram uma base secreta na Floresta Densa a leste. Prove que tem firmeza de rocha para detê-los!'
+          ],
+          afterLines: [
+            'Firme como granito! Receba o Selo Litológico. A trilha leste para a Floresta Jurássica Densa está aberta!'
+          ]
+        },
+        {
+          id: 'sign_canyon', name: 'Placa do Cânion', style: null, x: 22, y: 22, dir: 'down',
+          lines: ['SUL: Pântano Nebuloso · NORTE: Anfiteatro do Guardião Rocha · LESTE: Floresta Jurássica Densa (Cap. 4).']
+        }
+      ],
+      encounters: [
+        { speciesId: 10, minLv: 8,  maxLv: 10, weight: 18 },
+        { speciesId: 12, minLv: 8,  maxLv: 11, weight: 18 },
+        { speciesId: 26, minLv: 8,  maxLv: 11, weight: 18 },
+        { speciesId: 14, minLv: 8,  maxLv: 10, weight: 14 },
+        { speciesId: 2,  minLv: 9,  maxLv: 11, weight: 10 },
+        { speciesId: 5,  minLv: 9,  maxLv: 11, weight: 10 },
+        { speciesId: 11, minLv: 11, maxLv: 12, weight: 6 },
+        { speciesId: 27, minLv: 11, maxLv: 12, weight: 6 }
+      ]
+    },
+
+    // 5. FLORESTA JURÁSSICA DENSA (36x28 — Cap. 4)
+    forest: {
+      id: 'forest',
+      name: 'Floresta Jurássica Densa',
+      theme: 'forest',
+      spawn: { x: 2, y: 14, dir: 'right' },
+      grid: parseMap([
+        'TTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTT',
+        'TffffffffffffffffppffffffffffffffffT',
+        'TfddddTTfffffffffppfffffffffTTddddfT',
+        'TfddddTTfffppppppppppppppfffTTddddfT',
+        'TfddddfffffpffffffffffffpfffffddddfT',
+        'TfffffffffppffffffffffffppfffffffffT',
+        'TffTTTTfffppffffffffffffppfffTTTTffT',
+        'TffTTTTfffppppppppppppppppfffTTTTffT',
+        'TfffffffffffffffppppfffffffffffffffT',
+        'TffddddddfffffffppppfffffffddddddffT',
+        'TffddddddffffffffppffffffffddddddffT',
+        'TffddddddfffTTTffppffTTTfffddddddffT',
+        'TfffffffffffTTTffppffTTTfffffffffffT',
+        'PppppppppppppppppppffffffffffffffffT',
+        'PppppppppppppppppppfffdddddddffffffT',
+        'TffffffpfffffffffppfffdddddddffffffT',
+        'TffffffpfffffffffppfffdddddddffffffT',
+        'TffffffppppppppppppffffffffffffffffT',
+        'TffddddddffffffffppffffffffddddddffT',
+        'TffddddddffffffffppffffffffddddddffT',
+        'Tffddddddffffffffppfff!ffffddddddffT',
+        'TffffffffffffffffppffffffffffffffffT',
+        'TffffTTTffffffffppppffffffffTTTffffT',
+        'TffffTTTfffddddffffffffddddfTTTffffT',
+        'TffffffffffddddffffffffddddffffffffT',
+        'TffffffffffffffffffffffffffffffffffT',
+        'TffffffffffffffffffffffffffffffffffT',
+        'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'
+      ]),
+      warps: [
+        { x: 0, y: 13, targetMap: 'canyon', tx: 34, ty: 13 },
+        { x: 0, y: 14, targetMap: 'canyon', tx: 34, ty: 14 },
+        {
+          x: 17, y: 0, targetMap: 'volcano', tx: 17, ty: 26,
+          reqChapter: 5,
+          blockSpeaker: 'Alerta de Expedição',
+          blockText: 'Você não pode deixar a Floresta ainda! Derrote os Tenentes Lira e Vex e resgate o filhote raro roubado na clareira norte!'
+        },
+        {
+          x: 18, y: 0, targetMap: 'volcano', tx: 18, ty: 26,
+          reqChapter: 5,
+          blockSpeaker: 'Alerta de Expedição',
+          blockText: 'Você não pode deixar a Floresta ainda! Derrote os Tenentes Lira e Vex e resgate o filhote raro roubado na clareira norte!'
+        }
+      ],
+      npcs: [
+        {
+          id: 'clara', name: 'Bióloga Clara', style: 'nurse', x: 7, y: 16, dir: 'up',
+          action: 'heal',
+          lines: [
+            'Ainda bem que você chegou! Os Tenentes Lira e Vex montaram guarda na clareira norte com o filhote ancestral roubado do laboratório!',
+            'Curei todos os seus dinossauros. Derrote os dois Tenentes e resgate o filhote antes de subir ao Desfiladeiro!'
+          ]
+        },
+        {
+          id: 'lira', name: 'Tenente Lira (Caçadores de Âmbar)', style: 'rival', x: 15, y: 7, dir: 'down',
+          trainerId: 'lira',
+          trainerName: 'Tenente Lira (Caçadores de Âmbar)',
+          rewardCredits: 260,
+          rewardFragments: 1,
+          team: [
+            { speciesId: 25, level: 12 },
+            { speciesId: 19, level: 13 },
+            { speciesId: 15, level: 13 }
+          ],
+          lines: [
+            'Intruso na Base da Floresta! Eu sou a Tenente Lira — minhas asas rápidas vão cortar seu avanço aqui mesmo!'
+          ],
+          afterLines: [
+            'Como perdeu minha formação aérea?! Vex, não deixe que toquem na cápsula de âmbar!'
+          ]
+        },
+        {
+          id: 'vex', name: 'Tenente Vex (Caçadores de Âmbar)', style: 'rival', x: 20, y: 7, dir: 'down',
+          trainerId: 'vex',
+          trainerName: 'Tenente Vex (Caçadores de Âmbar)',
+          rewardCredits: 280,
+          rewardFragments: 1,
+          team: [
+            { speciesId: 2,  level: 12 },
+            { speciesId: 22, level: 13 },
+            { speciesId: 13, level: 14 }
+          ],
+          lines: [
+            'Sou o Tenente Vex! Este filhote raro será entregue ao Comandante Ignis na cratera. Prepare-se para ser esmagado!'
+          ],
+          afterLines: [
+            'Impossível... recuar para o Desfiladeiro Vulcânico! O Comandante Ignis dará um fim em você!'
+          ]
+        },
+        {
+          id: 'stolen_pod', name: 'Cápsula do Filhote Roubado', style: null, dinoSpeciesId: 30, x: 17, y: 4, dir: 'down',
+          action: 'rescue_pod',
+          lines: []
+        },
+        {
+          id: 'sign_forest', name: 'Placa da Floresta', style: null, x: 22, y: 20, dir: 'down',
+          lines: ['OESTE: Cânion de Âmbar · CLAREIRA NORTE: Base Avançada dos Caçadores e passagem para o Desfiladeiro Vulcânico.']
+        }
+      ],
+      encounters: [
+        { speciesId: 2,  minLv: 11, maxLv: 13, weight: 16 },
+        { speciesId: 5,  minLv: 11, maxLv: 13, weight: 16 },
+        { speciesId: 8,  minLv: 11, maxLv: 13, weight: 16 },
+        { speciesId: 19, minLv: 11, maxLv: 14, weight: 14 },
+        { speciesId: 22, minLv: 11, maxLv: 14, weight: 12 },
+        { speciesId: 25, minLv: 11, maxLv: 14, weight: 12 },
+        { speciesId: 16, minLv: 10, maxLv: 12, weight: 8 },
+        { speciesId: 21, minLv: 10, maxLv: 12, weight: 6 }
+      ]
+    },
+
+    // 6. DESFILADEIRO VULCÂNICO (36x28 — Cap. 5)
     volcano: {
       id: 'volcano',
       name: 'Desfiladeiro Vulcânico',
       theme: 'volcano',
+      spawn: { x: 17, y: 25, dir: 'up' },
       grid: parseMap([
-        '####################',
-        '#LLL____pppp____LLL#',
-        '#LL____pppppp____LL#',
-        '#L__vv__pppp__vv__L#',
-        '#L__vv___pp___vv__L#',
-        '#___vvv__pp__vvv___#',
-        '#LLLL____pp____LLLL#',
-        '#___vvv__pp__vvv___#',
-        '#__vvvv__pp__vvvv__#',
-        '#__vvvv__pp__vvvv__#',
-        '#________pp___!____#',
-        '#__vvv___pp___vvv__#',
-        '#__vvv___pp___vvv__#',
-        '#________pp________#',
-        '#########pp#########'
+        '#################pp#################',
+        '#LLLLL___________pp___________LLLLL#',
+        '#LLLL________pppppppppp________LLLL#',
+        '#LLL___vvvv__p________p__vvvv___LLL#',
+        '#LL____vvvv__p________p__vvvv____LL#',
+        '#L_____vvvv__pppppppppp__vvvv_____L#',
+        '#_________________pp_______________#',
+        '#LLLLLLLLLLLLbbb__pp__bbbLLLLLLLLLL#',
+        '#LLLLLLLLLLLLbbb__pp__bbbLLLLLLLLLL#',
+        '#____________p____pp____p__________#',
+        '#___vvvvvv___pppppppppppp___vvvv___#',
+        '#___vvvvvv________pp________vvvv___#',
+        '#___vvvvvv________pp________vvvv___#',
+        '#_________________pp_______________#',
+        '#____pppppppppppppppppppppppp______#',
+        '#____p____________pp________p______#',
+        '#____p___LLLLL____pp___LLLL_p______#',
+        '#____p___LLLLL____pp___LLLL_p______#',
+        '#________LLLLL____pp___LLLL________#',
+        '#_________________pp_______________#',
+        '#___vvvvvv________pp___!___vvvvvv__#',
+        '#___vvvvvv________pp_______vvvvvv__#',
+        '#___vvvvvv___pppppppppp____vvvvvv__#',
+        '#____________p________p____________#',
+        '#____________p________p____________#',
+        '#_________________pp_______________#',
+        '#_________________pp_______________#',
+        '#################pp#################'
       ]),
       warps: [
-        { x: 9, y: 14, targetMap: 'plateau', tx: 9, ty: 1 },
-        { x: 10, y: 14, targetMap: 'plateau', tx: 10, ty: 1 }
+        { x: 17, y: 27, targetMap: 'forest', tx: 17, ty: 1 },
+        { x: 18, y: 27, targetMap: 'forest', tx: 18, ty: 1 },
+        {
+          x: 17, y: 0, targetMap: 'sanctuary', tx: 16, ty: 24,
+          reqChapter: 6,
+          blockSpeaker: 'Comandante Ignis',
+          blockText: 'O portão para o Santuário da Cratera está sob controle dos Caçadores de Âmbar! Vença o Rival Leo e derrote o Comandante Ignis primeiro!'
+        },
+        {
+          x: 18, y: 0, targetMap: 'sanctuary', tx: 17, ty: 24,
+          reqChapter: 6,
+          blockSpeaker: 'Comandante Ignis',
+          blockText: 'O portão para o Santuário da Cratera está sob controle dos Caçadores de Âmbar! Vença o Rival Leo e derrote o Comandante Ignis primeiro!'
+        }
       ],
       npcs: [
         {
-          id: 'ignis', name: 'Comandante Ignis', style: 'leader', x: 9, y: 2, dir: 'down',
-          trainerId: 'ignis',
-          isBoss: true,
-          trainerName: 'Comandante Ignis',
-          rewardCredits: 500,
-          rewardFragments: 2,
-          team: [
-            { speciesId: 15, level: 15 },
-            { speciesId: 13, level: 16 },
-            { speciesId: 23, level: 18 }
-          ],
+          id: 'marco', name: 'Médico Marco', style: 'nurse', x: 13, y: 23, dir: 'right',
+          action: 'heal',
           lines: [
-            'Então a Dra. Helena mandou você até a cratera? Os cristais de âmbar deste vulcão pertencem aos Caçadores de Âmbar!',
-            'Se quiser acalmar o T-Rex Alfa e encerrar nossa extração, terá que vencer toda a minha equipe de Alfas!'
-          ],
-          afterLines: [
-            'Você acalmou o T-Rex Alfa e provou seu valor como Mestre da Ilha Pangeia. Aceita uma revanche amistosa?'
+            'Este é o último abrigo antes da cratera! Tanto o Rival Leo quanto o Comandante Ignis estão logo adiante.',
+            'Pronto! Sua equipe está 100% restaurada para as batalhas decisivas.'
           ]
         },
         {
-          id: 'sign_volcano', name: 'Placa Vulcânica', style: null, x: 14, y: 10, dir: 'down',
+          id: 'leo_volcano', name: 'Rival Leo (Revanche)', style: 'leo', x: 17, y: 14, dir: 'down',
+          trainerId: 'leo_volcano',
+          trainerName: 'Rival Leo',
+          rewardCredits: 360,
+          rewardFragments: 1,
+          team: [
+            { speciesId: 27, level: 15 },
+            { speciesId: 9,  level: 15 },
+            { speciesId: 6,  level: 16 }
+          ],
           lines: [
-            'CRATERA VULCÂNICA: Dinossauros Adultos e Alfas (Nv. 14–18). Ao norte aguarda o Comandante Ignis.'
+            'Sabia que você chegaria até aqui! Meus companheiros atingiram a forma Adulta treinando nas encostas de basalto.',
+            'Quem vencer agora terá a honra de enfrentar o Comandante Ignis e salvar o Santuário da Cratera!'
+          ],
+          afterLines: [
+            'Que batalha memorável! Você merece liderar o ataque final. Vá em frente e detenha o Comandante Ignis!'
           ]
+        },
+        {
+          id: 'ignis', name: 'Comandante Ignis', style: 'leader', x: 17, y: 3, dir: 'down',
+          trainerId: 'ignis',
+          isBoss: true,
+          trainerName: 'Comandante Ignis',
+          requiresTrainer: 'leo_volcano',
+          requiresMsg: ' O jovem Leo está esperando por você na passarela central do Desfiladeiro! Resolva seu duelo com ele antes de me desafiar.',
+          advanceChapterTo: 6,
+          grantBadgeIgnis: true,
+          rewardCredits: 550,
+          rewardFragments: 2,
+          team: [
+            { speciesId: 15, level: 16 },
+            { speciesId: 13, level: 16 },
+            { speciesId: 20, level: 17 },
+            { speciesId: 6,  level: 18 }
+          ],
+          lines: [
+            'Sou o Comandante Ignis! Com a energia dos cristais da cratera, os Caçadores de Âmbar comandarão todos os Alfas da Ilha Pangeia!',
+            'Mas o T-Rex Alfa Guardião no Santuário logo atrás de mim perdeu o controle... Vença minha elite se acha que pode acalmá-lo!'
+          ],
+          afterLines: [
+            'Você superou toda a minha equipe... Desliguei nossas perfuratrizes! Entre no Santuário ao norte e acalme o T-Rex Alfa Guardião!'
+          ]
+        },
+        {
+          id: 'sign_volcano', name: 'Placa Vulcânica', style: null, x: 23, y: 20, dir: 'down',
+          lines: ['SUL: Floresta Jurássica Densa · NORTE: Comandante Ignis e entrada para o Santuário da Cratera (Cap. 6).']
         }
       ],
       encounters: [
         { speciesId: 15, minLv: 14, maxLv: 17, weight: 16 },
         { speciesId: 13, minLv: 14, maxLv: 17, weight: 16 },
-        { speciesId: 27, minLv: 14, maxLv: 17, weight: 14 },
-        { speciesId: 11, minLv: 14, maxLv: 17, weight: 12 },
-        { speciesId: 25, minLv: 14, maxLv: 16, weight: 10 },
-        { speciesId: 17, minLv: 15, maxLv: 18, weight: 10 },
-        { speciesId: 6,  minLv: 15, maxLv: 17, weight: 8 },
-        { speciesId: 20, minLv: 15, maxLv: 18, weight: 7 },
-        { speciesId: 23, minLv: 16, maxLv: 18, weight: 7 }
+        { speciesId: 27, minLv: 14, maxLv: 17, weight: 15 },
+        { speciesId: 11, minLv: 14, maxLv: 17, weight: 14 },
+        { speciesId: 25, minLv: 14, maxLv: 16, weight: 12 },
+        { speciesId: 17, minLv: 15, maxLv: 17, weight: 10 },
+        { speciesId: 6,  minLv: 15, maxLv: 17, weight: 9 },
+        { speciesId: 9,  minLv: 15, maxLv: 17, weight: 8 }
+      ]
+    },
+
+    // 7. SANTUÁRIO DA CRATERA (34x26 — Cap. 6 & Pós-Jogo)
+    sanctuary: {
+      id: 'sanctuary',
+      name: 'Santuário da Cratera',
+      theme: 'sanctuary',
+      spawn: { x: 16, y: 23, dir: 'up' },
+      grid: parseMap([
+        '##################################',
+        '#qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq#',
+        '#qqAqqqRqqqqqqppppppqqqqqqRqqqAqq#',
+        '#qqqqqqqqqqqqqpqqqqpqqqqqqqqqqqqq#',
+        '#qqaaaaqqqAqqqpqqqqpqqqAqqqaaaaqq#',
+        '#qqaaaaqqqqqqqppppppqqqqqqqaaaaqq#',
+        '#qqaaaaqqqqqqqqqppqqqqqqqqqaaaaqq#',
+        '#qqqqqqqq~~~~qqqppqqq~~~~qqqqqqqq#',
+        '#qqqqqqqq~~~~qqqppqqq~~~~qqqqqqqq#',
+        '#qqRqqqqq~~~~===pp===~~~~qqqqqRqq#',
+        '#qqqqqqqqqqqqqqqppqqqqqqqqqqqqqqq#',
+        '#qqqqaaaaqqqqqqqppqqqqqqqaaaaqqqq#',
+        '#qqqqaaaaqqqAqqqppqqqAqqqaaaaqqqq#',
+        '#qqqqaaaaqqqqqqqppqqqqqqqaaaaqqqq#',
+        '#qqqqqqqqqqqqppppppppqqqqqqqqqqqq#',
+        '#qq~~~~qqqqqqpqqqqqqpqqqqqq~~~~qq#',
+        '#qq~~~~qqqqqqpqqqqqqpqqqqqq~~~~qq#',
+        '#qq~~~~qqqqqqppppppppqqqqqq~~~~qq#',
+        '#qqqqqqqqqqqqqqqppqqqqqqqqqqqqqqq#',
+        '#qqaaaaqqqRqqqqqppqqqqqRqqqaaaaqq#',
+        '#qqaaaaqqqqqqqqqppqqqqqqqqqaaaaqq#',
+        '#qqaaaaqqqqqqqqqppqq!qqqqqqaaaaqq#',
+        '#qqqqqqqqqqqqqqqppqqqqqqqqqqqqqqq#',
+        '#qqAqqqqqqqqqqqqppqqqqqqqqqqqqAqq#',
+        '#qqqqqqqqqqqqqqqppqqqqqqqqqqqqqqq#',
+        '################pp################'
+      ]),
+      warps: [
+        { x: 16, y: 25, targetMap: 'volcano', tx: 17, ty: 1 },
+        { x: 17, y: 25, targetMap: 'volcano', tx: 18, ty: 1 }
+      ],
+      npcs: [
+        {
+          id: 'helena_sanctuary', name: 'Dra. Helena', style: 'helena', x: 14, y: 21, dir: 'right',
+          action: 'heal',
+          lines: [
+            'Conseguimos chegar ao lendário Santuário da Cratera! Olhe como o âmbar puro mantém uma flora pré-histórica intacta aqui dentro.',
+            'Restaurei toda a sua equipe! Suba ao altar central e acalme o T-Rex Alfa Guardião para salvar a Ilha Pangeia!'
+          ]
+        },
+        {
+          id: 'guardian_trex', name: 'T-Rex Alfa Guardião', style: null, dinoSpeciesId: 23, isBoss: true, x: 16, y: 5, dir: 'down',
+          action: 'guardian_trex',
+          lines: []
+        },
+        {
+          id: 'sign_sanctuary', name: 'Monólito do Santuário', style: null, x: 20, y: 21, dir: 'down',
+          lines: ['SANTUÁRIO DA CRATERA: Lar do T-Rex Alfa Guardião e refúgio das espécies Alfas e variantes cromáticas ✦ mais raras da ilha.']
+        }
+      ],
+      // Encontros de nível alto (especialmente recompensadores no Pós-Jogo!)
+      encounters: [
+        { speciesId: 3,  minLv: 17, maxLv: 20, weight: 14 },
+        { speciesId: 6,  minLv: 17, maxLv: 20, weight: 14 },
+        { speciesId: 9,  minLv: 17, maxLv: 20, weight: 14 },
+        { speciesId: 17, minLv: 17, maxLv: 21, weight: 13 },
+        { speciesId: 20, minLv: 18, maxLv: 21, weight: 13 },
+        { speciesId: 23, minLv: 18, maxLv: 22, weight: 12 },
+        { speciesId: 30, minLv: 14, maxLv: 17, weight: 10 },
+        { speciesId: 31, minLv: 19, maxLv: 22, weight: 10 }
       ]
     }
   };
@@ -2375,7 +3086,7 @@
       atk: stats.atk,
       def: stats.def,
       spd: stats.spd,
-      variant: variant || null, // null | 'albino' | 'melanico'
+      variant: variant || null,
       moves: buildMovesFor(speciesId, level)
     };
   }
@@ -2402,14 +3113,20 @@
 
   function createFreshState() {
     return {
-      version: 2,
+      version: 3,
+      worldVersion: 3,
       started: false,
       mapId: 'camp',
-      player: { x: 9, y: 6, dir: 'down' },
+      player: { x: 15, y: 11, dir: 'down' },
       credits: 150,
       fragments: 0,
       collectedFossils: [],
-      storyAct: 1, // 1, 2, 3, 4 (Modo Livre)
+      journalsRead: [],
+      sideQuests: {}, // { [questId]: 'active' | 'done' }
+      swampAlphaCalmed: false,
+      podRescued: false,
+      guardianCalmed: false,
+      storyAct: 1, // Capítulos 1..6 e 7 = Pós-Jogo
       storyCompleted: false,
       badgeIgnis: false,
       defeatedTrainers: [],
@@ -2424,7 +3141,7 @@
       },
       dexSeen: [],
       dexCaught: [],
-      dexVariants: {}, // { [speciesId]: ['albino', 'melanico'] }
+      dexVariants: {},
       savedAt: null
     };
   }
@@ -2447,9 +3164,9 @@
     }
   }
 
-  function advanceStoryAct(targetAct) {
-    if (targetAct > state.storyAct) {
-      state.storyAct = targetAct;
+  function advanceStoryAct(targetChapter) {
+    if (targetChapter > state.storyAct) {
+      state.storyAct = targetChapter;
       updateTopHud();
       saveGame(true);
     }
@@ -2466,17 +3183,48 @@
     }
   }
 
+  // Retrocompatibilidade total com saves v1/v2 de mapas antigos (incluindo 'plateau' -> 'canyon')
   function migrateLoadedState(parsed) {
     const base = createFreshState();
+    const mappedMapId = parsed.mapId === 'plateau' ? 'canyon' : (MAPS[parsed.mapId] ? parsed.mapId : 'camp');
+    const isLegacyWorld = !parsed.worldVersion || parsed.worldVersion < 3;
+    const mapDef = MAPS[mappedMapId];
+
+    let chapter = typeof parsed.storyAct === 'number' ? parsed.storyAct : 1;
+    if (isLegacyWorld) {
+      if (parsed.storyCompleted || parsed.badgeIgnis) chapter = 6; // permite jogar o novo Santuário da Cratera!
+      else if (parsed.storyAct === 3) chapter = 5;
+      else if (parsed.storyAct === 2) chapter = 2;
+    }
+
+    let playerPos = parsed.player;
+    const outOfBounds = !playerPos ||
+      playerPos.y < 0 || playerPos.y >= mapDef.grid.length ||
+      playerPos.x < 0 || playerPos.x >= mapDef.grid[0].length ||
+      SOLID_TILES.has(mapDef.grid[playerPos.y][playerPos.x]);
+
+    if (isLegacyWorld || outOfBounds) {
+      playerPos = { ...mapDef.spawn };
+    }
+
     const merged = {
       ...base,
       ...parsed,
+      version: 3,
+      worldVersion: 3,
+      mapId: mappedMapId,
+      player: playerPos,
       bag: { ...base.bag, ...(parsed.bag || {}) },
       dexVariants: parsed.dexVariants || {},
       collectedFossils: Array.isArray(parsed.collectedFossils) ? parsed.collectedFossils : [],
+      journalsRead: Array.isArray(parsed.journalsRead) ? parsed.journalsRead : [],
+      sideQuests: parsed.sideQuests && typeof parsed.sideQuests === 'object' ? parsed.sideQuests : {},
+      swampAlphaCalmed: Boolean(parsed.swampAlphaCalmed),
+      podRescued: Boolean(parsed.podRescued),
+      guardianCalmed: Boolean(parsed.guardianCalmed),
       fragments: typeof parsed.fragments === 'number' ? parsed.fragments : 0,
-      storyAct: typeof parsed.storyAct === 'number' ? parsed.storyAct : (parsed.badgeIgnis ? 4 : 1),
-      storyCompleted: Boolean(parsed.storyCompleted || parsed.badgeIgnis),
+      storyAct: chapter,
+      storyCompleted: Boolean(parsed.guardianCalmed),
       started: true
     };
     for (const d of [...merged.party, ...merged.storage]) {
@@ -2498,7 +3246,7 @@
 
   function validateSaveData(data) {
     if (!data || typeof data !== 'object') return false;
-    if (!MAPS[data.mapId]) return false;
+    if (!MAPS[data.mapId] && data.mapId !== 'plateau') return false;
     if (!Array.isArray(data.party) || data.party.length === 0) return false;
     if (!data.player || typeof data.player.x !== 'number' || typeof data.player.y !== 'number') return false;
     for (const d of data.party) {
@@ -2508,7 +3256,7 @@
   }
 
   /* ========================================================================
-     7. MOTOR DE EXPLORAÇÃO, DIÁLOGOS, FÓSSEIS E BATALHA POR TURNOS
+     7. MOTOR DE EXPLORAÇÃO, MISSÕES, DIÁRIOS E BATALHA POR TURNOS
      ======================================================================== */
 
   let mode = 'TITLE'; // TITLE | STARTER | EXPLORE | DIALOGUE | TRANSITION | BATTLE | VICTORY
@@ -2518,8 +3266,8 @@
 
   const moveState = {
     moving: false,
-    fromX: 9, fromY: 6,
-    toX: 9, toY: 6,
+    fromX: 15, fromY: 11,
+    toX: 15, toY: 11,
     progress: 0,
     stepCount: 0,
     heldDirs: []
@@ -2545,7 +3293,11 @@
     el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+  }
+
+  function getChapterInfo() {
+    return CHAPTERS.find((c) => c.num === state.storyAct) || CHAPTERS[0];
   }
 
   function updateTopHud() {
@@ -2554,11 +3306,20 @@
     document.getElementById('hud-fragments').textContent = `◆ ${state.fragments} Frag.`;
     document.getElementById('hud-badge').classList.toggle('hidden', !state.badgeIgnis);
 
-    const obj = state.started
-      ? (STORY_OBJECTIVES[state.storyAct] || STORY_OBJECTIVES[1])
-      : { act: 'Ato 1', text: 'Escolha seu primeiro filhote com a Dra. Helena na Ilha Pangeia.' };
-    document.getElementById('objective-act').textContent = obj.act;
-    document.getElementById('objective-text').textContent = obj.text;
+    const ch = state.started
+      ? getChapterInfo()
+      : { act: 'Cap. 1', goal: 'Escolha seu primeiro filhote com a Dra. Helena na Ilha Pangeia.' };
+    document.getElementById('objective-act').textContent = ch.act;
+    document.getElementById('objective-text').textContent = ch.goal;
+
+    const doneQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'done').length;
+    const activeQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'active').length;
+    const sidePill = document.getElementById('objective-side-pill');
+    if (sidePill) {
+      sidePill.textContent = activeQuests > 0
+        ? `${activeQuests} ativa · ${doneQuests}/${SIDE_QUESTS.length} Missões`
+        : `${doneQuests}/${SIDE_QUESTS.length} Missões`;
+    }
   }
 
   function startDialogue(speaker, lines, onComplete = null) {
@@ -2609,6 +3370,19 @@
     return WORLD_FOSSILS.filter((f) => f.mapId === state.mapId && !state.collectedFossils.includes(f.id));
   }
 
+  function getMapJournals() {
+    return WORLD_JOURNALS.filter((j) => j.mapId === state.mapId);
+  }
+
+  function getVisibleMapNpcs(map) {
+    return map.npcs.filter((n) => {
+      if (n.wildQuestTarget === 'q_swamp_alpha' && state.swampAlphaCalmed) return false;
+      if (n.action === 'rescue_pod' && state.podRescued) return false;
+      if (n.action === 'guardian_trex' && state.guardianCalmed) return false;
+      return true;
+    });
+  }
+
   function collectFossil(fossil) {
     state.collectedFossils.push(fossil.id);
     state.fragments += 1;
@@ -2618,6 +3392,136 @@
     showToast(`◆ Fragmento de Âmbar encontrado! (${state.fragments}/${FOSSIL_COST})`);
   }
 
+  function readJournal(journal) {
+    const isNew = !state.journalsRead.includes(journal.id);
+    if (isNew) {
+      state.journalsRead.push(journal.id);
+      state.credits += 40;
+      Sound.fossil();
+      updateTopHud();
+      saveGame(true);
+    } else {
+      Sound.ui();
+    }
+    const extra = isNew
+      ? [`[Registrado no Caderno de Jornada! +40 CR · Diários lidos: ${state.journalsRead.length}/${WORLD_JOURNALS.length}]`]
+      : [];
+    startDialogue(journal.title, [...journal.pages, ...extra]);
+  }
+
+  // Lógica das 4 Missões Secundárias Opcionais
+  function handleSideQuestNpc(npc) {
+    const qid = npc.questId;
+    const status = state.sideQuests[qid] || 'available';
+
+    if (qid === 'q_gentle_giant') {
+      const hasGiant = [10, 11, 16, 17].some((id) => state.dexCaught.includes(id));
+      if (status === 'done') {
+        startDialogue(npc.name, ['Que alegria ver herbívoros majestosos catalogados na sua DinoDex! Cuide bem deles.']);
+      } else if (hasGiant) {
+        state.sideQuests[qid] = 'done';
+        state.bag.amberGold += 2;
+        state.credits += 150;
+        Sound.victory();
+        updateTopHud();
+        saveGame(true);
+        startDialogue(npc.name, [
+          'Incrível! Você registrou um grande herbívoro pré-histórico na sua DinoDex!',
+          'Missão "Gigante Gentil" concluída! Receba 2 Âmbares Dourados e 150 CR como agradecimento.'
+        ]);
+      } else {
+        state.sideQuests[qid] = 'active';
+        updateTopHud();
+        saveGame(true);
+        startDialogue(npc.name, [
+          'Sou fascinado pelos gigantes pacíficos da Ilha Pangeia! Quero estudar um Estegossauro ou um Braquiossauro.',
+          'Missão Secundária ativada: capture um Estegossauro ou Braquiossauro no Vale/Pântano e volte para me mostrar!'
+        ]);
+      }
+      return;
+    }
+
+    if (qid === 'q_amber_samples') {
+      if (status === 'done') {
+        startDialogue(npc.name, ['As inclusões vegetais naqueles fragmentos revelaram pólens de milhões de anos! Muito obrigada!']);
+      } else if (status === 'active' && state.fragments >= 2) {
+        state.fragments -= 2;
+        state.sideQuests[qid] = 'done';
+        state.bag.amberGold += 3;
+        state.bag.superPotion += 2;
+        state.credits += 200;
+        Sound.victory();
+        updateTopHud();
+        saveGame(true);
+        startDialogue(npc.name, [
+          'Perfeito! Esses 2 Fragmentos de Âmbar contêm esporos de samambaias extintas!',
+          'Missão "Amostras Brilhantes" concluída! Receba 3 Âmbares Dourados, 2 Super Poções e 200 CR!'
+        ]);
+      } else {
+        state.sideQuests[qid] = 'active';
+        updateTopHud();
+        saveGame(true);
+        startDialogue(npc.name, [
+          'Estou pesquisando sementes fossilizadas em cristais de resina! Preciso de 2 Fragmentos de Âmbar.',
+          `Você tem ◆ ${state.fragments}/2 no momento. Quando tiver 2 fragmentos sobrando, traga para mim!`
+        ]);
+      }
+      return;
+    }
+
+    if (qid === 'q_swamp_alpha') {
+      if (status === 'done') {
+        startDialogue(npc.name, ['As águas do Pântano voltaram à calmaria! Os cardumes até retornaram às pontes.']);
+      } else if (state.swampAlphaCalmed) {
+        state.sideQuests[qid] = 'done';
+        state.fragments += 2;
+        state.credits += 220;
+        Sound.victory();
+        updateTopHud();
+        saveGame(true);
+        startDialogue(npc.name, [
+          'Você acalmou aquele Espinossauro furioso na margem nordeste! Você salvou nosso posto de pesca!',
+          'Missão "Predador das Águas" concluída! Receba ◆ 2 Fragmentos de Âmbar e 220 CR!'
+        ]);
+      } else {
+        state.sideQuests[qid] = 'active';
+        updateTopHud();
+        saveGame(true);
+        startDialogue(npc.name, [
+          'Socorro, explorador! Um Espinossauro agitado bloqueou o pesqueiro a nordeste daqui (perto dos juncos superiores)!',
+          'Missão Secundária ativada: enfrente o Espinossauro Agitado a nordeste e volte para receber sua recompensa!'
+        ]);
+      }
+      return;
+    }
+
+    if (qid === 'q_lost_diaries') {
+      if (status === 'done') {
+        startDialogue(npc.name, [`Graças a você recuperamos a memória das expedições antigas (${state.journalsRead.length}/${WORLD_JOURNALS.length} diários lidos)!`]);
+      } else if (state.journalsRead.length >= 4) {
+        state.sideQuests[qid] = 'done';
+        state.fragments += 3;
+        state.bag.amberGold += 2;
+        state.credits += 250;
+        Sound.victory();
+        updateTopHud();
+        saveGame(true);
+        startDialogue(npc.name, [
+          `Maravilha! Você já catalogou ${state.journalsRead.length} Diários de Expedição pela Ilha Pangeia!`,
+          'Missão "Memórias de Pangeia" concluída! Receba ◆ 3 Fragmentos de Âmbar, 2 Âmbares Dourados e 250 CR!'
+        ]);
+      } else {
+        state.sideQuests[qid] = 'active';
+        updateTopHud();
+        saveGame(true);
+        startDialogue(npc.name, [
+          'Antigos pesquisadores deixaram Diários de Expedição em pedestais pelos 7 biomas da ilha.',
+          `Missão Secundária ativada: encontre e leia pelo menos 4 Diários (você leu ${state.journalsRead.length}/4) e volte aqui!`
+        ]);
+      }
+    }
+  }
+
   function interactFacing() {
     const map = MAPS[state.mapId];
     const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -2625,26 +3529,89 @@
     const tx = state.player.x + dx;
     const ty = state.player.y + dy;
 
-    // Verifica fóssil à frente
     const fossil = getActiveMapFossils().find((f) => f.x === tx && f.y === ty);
     if (fossil) {
       collectFossil(fossil);
       return;
     }
 
-    // Verifica Laboratório (tile 18) à frente
+    const journal = getMapJournals().find((j) => j.x === tx && j.y === ty);
+    if (journal) {
+      readJournal(journal);
+      return;
+    }
+
     if (map.grid[ty] && map.grid[ty][tx] === 18) {
       openLabModal();
       return;
     }
 
-    const npc = map.npcs.find((n) => n.x === tx && n.y === ty);
+    const npc = getVisibleMapNpcs(map).find((n) => n.x === tx && n.y === ty);
     if (!npc) return;
 
     const opposite = { up: 'down', down: 'up', left: 'right', right: 'left' };
     if (npc.style) npc.dir = opposite[state.player.dir];
 
-    if (npc.storyAdvanceTo) advanceStoryAct(npc.storyAdvanceTo);
+    if (npc.questId) {
+      handleSideQuestNpc(npc);
+      return;
+    }
+
+    if (npc.wildQuestTarget === 'q_swamp_alpha') {
+      if (!state.sideQuests.q_swamp_alpha) state.sideQuests.q_swamp_alpha = 'active';
+      startDialogue(npc.name, npc.lines, () => {
+        triggerBattle({
+          kind: 'wild',
+          onWinFlag: 'swampAlpha',
+          enemyTeam: [createDinoInstance(19, 10)]
+        });
+      });
+      return;
+    }
+
+    if (npc.action === 'rescue_pod') {
+      const defeatedBoth = state.defeatedTrainers.includes('lira') && state.defeatedTrainers.includes('vex');
+      if (!defeatedBoth) {
+        startDialogue('Cápsula Trancada', [
+          'A cápsula de contenção está protegida pelos códigos dos Tenentes Lira e Vex! Derrote ambos logo abaixo primeiro.'
+        ]);
+        return;
+      }
+      state.podRescued = true;
+      state.fragments += 1;
+      const rescued = createDinoInstance(30, 10);
+      markCaught(30);
+      const dest = state.party.length < 6
+        ? (state.party.push(rescued), 'se juntou à sua equipe ativa!')
+        : (state.storage.push(rescued), 'foi enviado em segurança ao Cercado do Acampamento!');
+      advanceStoryAct(5);
+      Sound.evolve();
+      updateTopHud();
+      saveGame(true);
+      startDialogue('Resgate Concluído!', [
+        `Você abriu a cápsula e libertou o raro Quetzalcoatlus Filhote (Nv.10)! Ele ${dest}`,
+        'Você também recuperou ◆ 1 Fragmento de Âmbar! O caminho norte para o Desfiladeiro Vulcânico (Capítulo 5) está liberado!'
+      ]);
+      return;
+    }
+
+    if (npc.action === 'guardian_trex') {
+      startDialogue('T-Rex Alfa Guardião', [
+        'ROOOAAAR!! O colossal T-Rex Alfa Guardião do Santuário ergue a cabeça, ainda agitado pelos tremores recentes da cratera!',
+        'Vença-o em um combate honrado para acalmar seu espírito ancestral e restaurar a paz na Ilha Pangeia!'
+      ], () => {
+        triggerBattle({
+          kind: 'trainer',
+          trainerId: 'guardian_trex',
+          trainerName: 'Guardião Ancestral do Santuário',
+          isFinalGuardian: true,
+          rewardCredits: 600,
+          rewardFragments: 2,
+          enemyTeam: [createDinoInstance(23, 20)]
+        });
+      });
+      return;
+    }
 
     if (npc.action === 'heal') {
       startDialogue(npc.name, npc.lines, () => healFullParty());
@@ -2669,28 +3636,34 @@
     }
     if (npc.action === 'helena') {
       const speciesCaught = new Set(state.dexCaught.map((id) => SPECIES_MAP[id].speciesKey)).size;
+      const ch = getChapterInfo();
       const lines = [
-        `Ótimo trabalho na Ilha Pangeia! Sua DinoDex já registra ${state.dexCaught.length}/${SPECIES_LIST.length} estágios (${speciesCaught}/${TOTAL_SPECIES_COUNT} espécies).`,
+        `Progresso na Ilha Pangeia: ${ch.title}. DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length} estágios (${speciesCaught}/${TOTAL_SPECIES_COUNT} espécies).`,
         state.fragments >= FOSSIL_COST
-          ? `Você possui ${state.fragments} Fragmentos de Âmbar! Vamos abrir meu Laboratório para reviver um dinossauro pré-histórico raro!`
-          : `Você tem ${state.fragments}/${FOSSIL_COST} Fragmentos de Âmbar. Procure cristais brilhantes pelo mapa ou derrote Caçadores de Âmbar para reviver fósseis aqui!`
+          ? `Você trouxe ◆ ${state.fragments} Fragmentos de Âmbar! Vamos abrir o Laboratório para reviver um fóssil raro!`
+          : `Você possui ◆ ${state.fragments}/${FOSSIL_COST} Fragmentos de Âmbar. Colete cristais pelos 7 mapas ou conclua missões secundárias para reviver fósseis!`
       ];
       startDialogue(npc.name, lines, () => openLabModal());
       return;
     }
     if (npc.trainerId) {
+      if (npc.requiresTrainer && !state.defeatedTrainers.includes(npc.requiresTrainer)) {
+        startDialogue(npc.name, [npc.requiresMsg]);
+        return;
+      }
       const alreadyWon = state.defeatedTrainers.includes(npc.trainerId);
       const intro = alreadyWon ? npc.afterLines : npc.lines;
       startDialogue(npc.name, intro, () => {
-        if (!alreadyWon || npc.isBoss) {
+        if (!alreadyWon || (npc.isBoss && state.storyCompleted)) {
           triggerBattle({
             kind: 'trainer',
             trainerId: npc.trainerId,
             trainerName: npc.trainerName,
             isBoss: Boolean(npc.isBoss),
+            grantBadgeIgnis: Boolean(npc.grantBadgeIgnis),
             rewardCredits: npc.rewardCredits,
             rewardFragments: npc.rewardFragments || 0,
-            storyAdvanceTo: npc.storyAdvanceTo || null,
+            advanceChapterTo: npc.advanceChapterTo || null,
             enemyTeam: npc.team.map((t) => createDinoInstance(t.speciesId, t.level))
           });
         }
@@ -2713,7 +3686,17 @@
     if (ny < 0 || ny >= map.grid.length || nx < 0 || nx >= map.grid[0].length) return;
     const tile = map.grid[ny][nx];
     if (SOLID_TILES.has(tile)) return;
-    if (map.npcs.some((n) => n.x === nx && n.y === ny)) return;
+    if (getVisibleMapNpcs(map).some((n) => n.x === nx && n.y === ny)) return;
+    if (getMapJournals().some((j) => j.x === nx && j.y === ny)) return;
+
+    // Verifica bloqueio narrativo antes de pisar no portal
+    const blockedWarp = map.warps.find((w) => w.x === nx && w.y === ny && w.reqChapter && state.storyAct < w.reqChapter);
+    if (blockedWarp) {
+      moveState.heldDirs = [];
+      Sound.back();
+      startDialogue(blockedWarp.blockSpeaker || 'Passagem Bloqueada', [blockedWarp.blockText]);
+      return;
+    }
 
     moveState.moving = true;
     moveState.fromX = state.player.x;
@@ -2732,23 +3715,18 @@
     state.steps += 1;
     companion.end();
 
-    // Coleta fóssil ao pisar sobre ele
     const fossil = getActiveMapFossils().find((f) => f.x === state.player.x && f.y === state.player.y);
-    if (fossil) {
-      collectFossil(fossil);
-    }
+    if (fossil) collectFossil(fossil);
 
     const map = MAPS[state.mapId];
-
-    // Transição entre áreas + avanço de Ato
     const warp = map.warps.find((w) => w.x === state.player.x && w.y === state.player.y);
     if (warp) {
       state.mapId = warp.targetMap;
       state.player.x = warp.tx;
       state.player.y = warp.ty;
       moveState.heldDirs = [];
-      if (state.mapId === 'plateau' && state.storyAct < 2) advanceStoryAct(2);
-      if (state.mapId === 'volcano' && state.storyAct < 3) advanceStoryAct(3);
+      companion.reset(state.mapId, state.player.x, state.player.y);
+      camera.snap = true;
       updateTopHud();
       Sound.ui();
       showToast(`Área: ${MAPS[state.mapId].name}`);
@@ -2756,22 +3734,19 @@
       return;
     }
 
-    // Encontro aleatório no mato alto
     const tile = map.grid[state.player.y][state.player.x];
     if (ENCOUNTER_TILES.has(tile) && map.encounters.length > 0) {
       Sound.stepGrass();
-      if (Math.random() < 0.24) {
-        const wild = rollWildEncounter(map.encounters);
+      if (Math.random() < 0.22) {
+        const bonusChromatic = state.mapId === 'sanctuary' ? CHROMATIC_RATE * 2 : CHROMATIC_RATE;
+        const wild = rollWildEncounter(map.encounters, bonusChromatic);
         moveState.heldDirs = [];
-        triggerBattle({
-          kind: 'wild',
-          enemyTeam: [wild]
-        });
+        triggerBattle({ kind: 'wild', enemyTeam: [wild] });
       }
     }
   }
 
-  function rollWildEncounter(table) {
+  function rollWildEncounter(table, chromaticChance = CHROMATIC_RATE) {
     const total = table.reduce((acc, e) => acc + e.weight, 0);
     let r = Math.random() * total;
     let pick = table[0];
@@ -2781,7 +3756,7 @@
     }
     const level = pick.minLv + Math.floor(Math.random() * (pick.maxLv - pick.minLv + 1));
     let variant = null;
-    if (Math.random() < CHROMATIC_RATE) {
+    if (Math.random() < chromaticChance) {
       variant = Math.random() < 0.5 ? 'albino' : 'melanico';
     }
     return createDinoInstance(pick.speciesId, level, variant);
@@ -2811,9 +3786,12 @@
       trainerId: config.trainerId || null,
       trainerName: config.trainerName || '',
       isBoss: Boolean(config.isBoss),
+      grantBadgeIgnis: Boolean(config.grantBadgeIgnis),
+      isFinalGuardian: Boolean(config.isFinalGuardian),
+      onWinFlag: config.onWinFlag || null,
       rewardCredits: config.rewardCredits || 0,
       rewardFragments: config.rewardFragments || 0,
-      storyAdvanceTo: config.storyAdvanceTo || null,
+      advanceChapterTo: config.advanceChapterTo || null,
       theme: MAPS[state.mapId].theme,
       playerIndex: activeIdx,
       enemyTeam: config.enemyTeam,
@@ -2841,7 +3819,9 @@
 
     const enemySp = SPECIES_MAP[enemy.speciesId];
     let intro;
-    if (battle.kind === 'trainer') {
+    if (battle.isFinalGuardian) {
+      intro = `O lendário ${enemySp.name} Guardião (Nv.${enemy.level}) rugiu no altar do Santuário!`;
+    } else if (battle.kind === 'trainer') {
       intro = `${battle.trainerName} enviou ${enemySp.name} (Nv.${enemy.level})!`;
     } else if (enemy.variant) {
       const vLabel = VARIANT_META[enemy.variant].label;
@@ -2984,7 +3964,7 @@
         }
         if (foundFrag) {
           state.fragments += 1;
-          gainMsgs.push(`◆ Você encontrou 1 Fragmento de Âmbar após a batalha!`);
+          gainMsgs.push('◆ Você encontrou 1 Fragmento de Âmbar após a batalha!');
         }
         updateTopHud();
 
@@ -3072,23 +4052,33 @@
     const msgs = [];
     let showStoryFinale = false;
 
+    if (battle.onWinFlag === 'swampAlpha' && !state.swampAlphaCalmed) {
+      state.swampAlphaCalmed = true;
+      msgs.push('O Espinossauro Agitado se acalmou e mergulhou nas águas profundas! Volte ao Pescador Bento.');
+    }
+
     if (battle.kind === 'trainer') {
       const firstTime = !state.defeatedTrainers.includes(battle.trainerId);
       if (firstTime) state.defeatedTrainers.push(battle.trainerId);
-      if (battle.storyAdvanceTo) advanceStoryAct(battle.storyAdvanceTo);
+      if (battle.advanceChapterTo) advanceStoryAct(battle.advanceChapterTo);
       state.credits += battle.rewardCredits;
       msgs.push(`Você venceu ${battle.trainerName} e ganhou ${battle.rewardCredits} CR!`);
       if (firstTime && battle.rewardFragments > 0) {
         state.fragments += battle.rewardFragments;
-        msgs.push(`Você recuperou ◆ ${battle.rewardFragments} Fragmento(s) de Âmbar dos Caçadores!`);
+        msgs.push(`Você recebeu ◆ ${battle.rewardFragments} Fragmento(s) de Âmbar!`);
       }
-      if (battle.isBoss && !state.storyCompleted) {
+      if (battle.grantBadgeIgnis && !state.badgeIgnis) {
         state.badgeIgnis = true;
+        state.bag.amberGold += 2;
+        msgs.push('Você conquistou a Insígnia Ignis (+2 Âmbares Dourados)! O portão norte para o Santuário da Cratera foi aberto!');
+      }
+      if (battle.isFinalGuardian && !state.guardianCalmed) {
+        state.guardianCalmed = true;
         state.storyCompleted = true;
-        state.storyAct = 4;
+        state.storyAct = 7;
         state.bag.amberGold += 3;
         showStoryFinale = true;
-        msgs.push('O T-Rex Alfa da cratera se acalmou! Você conquistou a Insígnia Ignis e 3 Âmbares Dourados!');
+        msgs.push('O T-Rex Alfa Guardião inclinou a cabeça em respeito! A paz retornou à Ilha Pangeia (+3 Âmbares Dourados)!');
       }
       updateTopHud();
     }
@@ -3119,9 +4109,11 @@
         {
           action: () => {
             state.mapId = 'camp';
-            state.player.x = 4;
-            state.player.y = 3;
-            state.player.dir = 'down';
+            state.player.x = 7;
+            state.player.y = 6;
+            state.player.dir = 'up';
+            companion.reset('camp', 7, 6);
+            camera.snap = true;
             healFullParty();
             updateTopHud();
             endBattle(false);
@@ -3157,7 +4149,7 @@
     if (item.kind === 'capture') {
       if (battle.kind === 'trainer') {
         battle.queue = [
-          { text: 'Você não pode capturar o dinossauro de outro explorador!' },
+          { text: 'Você não pode capturar este dinossauro durante um duelo oficial!' },
           { action: () => openBattleMenu('root') }
         ];
         runNextBattleStep();
@@ -3190,9 +4182,15 @@
             state.storage.push(enemy);
             destMsg = `Equipe cheia! ${formatDinoDisplayName(enemy)} foi enviado ao Cercado do Acampamento.`;
           }
+          const extraSteps = [];
+          if (battle.onWinFlag === 'swampAlpha' && !state.swampAlphaCalmed) {
+            state.swampAlphaCalmed = true;
+            extraSteps.push({ text: 'As águas do Pântano voltaram à calmaria! Fale com o Pescador Bento para receber sua recompensa.' });
+          }
           battle.queue = [
             { text: `Captura bem-sucedida! ${formatDinoDisplayName(enemy)} foi registrado na DinoDex.` },
             { text: destMsg },
+            ...extraSteps,
             { action: () => endBattle(true) }
           ];
           runNextBattleStep();
@@ -3258,7 +4256,7 @@
   function tryRunFromBattle() {
     if (battle.kind === 'trainer') {
       battle.queue = [
-        { text: 'Não é possível fugir de uma batalha contra os Caçadores de Âmbar!' },
+        { text: 'Não é possível fugir de um duelo oficial de expedição!' },
         { action: () => openBattleMenu('root') }
       ];
       runNextBattleStep();
@@ -3281,46 +4279,114 @@
   }
 
   /* ========================================================================
-     8. RENDERIZAÇÃO 16-BIT NO CANVAS (640×480): MAPA PRÉ-RENDERIZADO, ATMOSFERA E BATALHA
+     8. RENDERIZAÇÃO 16-BIT COM CÂMERA CENTRADA NO JOGADOR (100% VIEWPORT)
      ======================================================================== */
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
+  let viewW = CANVAS_W;
+  let viewH = CANVAS_H;
+
+  const camera = {
+    x: 0,
+    y: 0,
+    snap: true
+  };
+
+  let vignetteCanvas = null;
+  const battleBgCache = {};
+  let particleTheme = '';
+
+  function resizeViewportCanvas() {
+    const wrap = canvas.parentElement;
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    if (rect.width < 32 || rect.height < 32) return;
+
+    const aspect = rect.width / rect.height;
+    let w;
+    let h;
+    if (aspect >= 1) {
+      h = 448;
+      w = Math.round(h * aspect);
+      if (w > 896) {
+        w = 896;
+        h = Math.round(w / aspect);
+      }
+    } else {
+      w = 416;
+      h = Math.round(w / aspect);
+      if (h > 672) {
+        h = 672;
+        w = Math.round(h * aspect);
+      }
+    }
+    // Todos os mapas têm no mínimo 32x24 tiles (1024x768 px), garantindo 100% de preenchimento sem bordas escuras
+    w = Math.max(352, Math.min(960, w & ~1));
+    h = Math.max(352, Math.min(704, h & ~1));
+
+    if (w !== viewW || h !== viewH || canvas.width !== w || canvas.height !== h) {
+      viewW = w;
+      viewH = h;
+      canvas.width = w;
+      canvas.height = h;
+      ctx.imageSmoothingEnabled = false;
+      vignetteCanvas = null;
+      Object.keys(battleBgCache).forEach((k) => delete battleBgCache[k]);
+      particleTheme = '';
+      camera.snap = true;
+    }
+  }
+
   /* ---- Helpers de pixel art (sem antialiasing) ---- */
   function pixelCircle(c, cx, cy, r, color) {
     c.fillStyle = color;
-    for (let dy = -r; dy <= r; dy++) {
-      const w = Math.floor(Math.sqrt(r * r - dy * dy + 0.5));
-      c.fillRect(cx - w, cy + dy, w * 2 + 1, 1);
+    const ir = Math.max(1, Math.round(r));
+    const icx = Math.round(cx);
+    const icy = Math.round(cy);
+    for (let dy = -ir; dy <= ir; dy++) {
+      const w = Math.floor(Math.sqrt(ir * ir - dy * dy + 0.5));
+      c.fillRect(icx - w, icy + dy, w * 2 + 1, 1);
     }
   }
 
   function pixelEllipse(c, cx, cy, rx, ry, color) {
     c.fillStyle = color;
-    for (let dy = -ry; dy <= ry; dy++) {
-      const w = Math.floor(rx * Math.sqrt(1 - (dy * dy) / (ry * ry)) + 0.5);
-      c.fillRect(cx - w, cy + dy, w * 2, 1);
+    const irx = Math.max(1, Math.round(rx));
+    const iry = Math.max(1, Math.round(ry));
+    const icx = Math.round(cx);
+    const icy = Math.round(cy);
+    for (let dy = -iry; dy <= iry; dy++) {
+      const w = Math.floor(irx * Math.sqrt(1 - (dy * dy) / (iry * iry)) + 0.5);
+      c.fillRect(icx - w, icy + dy, w * 2, 1);
     }
   }
 
   function makeRidge(peaks, jag, seed) {
-    const hts = new Array(CANVAS_W);
-    for (let x = 0; x < CANVAS_W; x++) {
+    const sx = viewW / 640;
+    const sy = viewH / 480;
+    const hts = new Array(viewW);
+    for (let x = 0; x < viewW; x++) {
       let h = 0;
-      for (const [px, pw, ph] of peaks) h = Math.max(h, ph - (Math.abs(x - px) * ph) / pw);
+      for (const [px, pw, ph] of peaks) {
+        const spx = px * sx;
+        const spw = Math.max(12, pw * sx);
+        const sph = ph * sy;
+        h = Math.max(h, sph - (Math.abs(x - spx) * sph) / spw);
+      }
       hts[x] = Math.max(0, h + (hash2(x >> 3, seed) - 0.5) * jag);
     }
     return hts;
   }
 
   function drawSkyline(c, hts, baseY, lit, shade, capH, capLit, capShade) {
-    for (let x = 0; x < CANVAS_W; x++) {
+    for (let x = 0; x < viewW; x++) {
       const h = hts[x];
       if (h <= 0.5) continue;
       const top = Math.round(baseY - h);
-      const slope = hts[Math.min(CANVAS_W - 1, x + 3)] - hts[Math.max(0, x - 3)];
+      const slope = hts[Math.min(viewW - 1, x + 3)] - hts[Math.max(0, x - 3)];
       c.fillStyle = slope >= 0 ? lit : shade;
       c.fillRect(x, top, 1, Math.round(h) + 2);
       if (capH && h > capH) {
@@ -3332,19 +4398,35 @@
 
   /* ---- Mapa pré-renderizado (2 quadros de animação por mapa) ---- */
   const FRINGE_STYLES = {
-    0: ['#4B9247', '#6BB85D', '#2F6B35'],
-    1: ['#27602C', '#7CCB6C', '#173F1E'],
-    11: ['#A08B69', '#C4B08C', '#6E5B3E'],
+    0:  ['#4B9247', '#6BB85D', '#2F6B35'],
+    1:  ['#27602C', '#7CCB6C', '#173F1E'],
+    11: ['#B07F52', '#D6A878', '#78502C'],
     12: ['#8A7546', '#EBCB6A', '#4E4022'],
     13: ['#3B393E', '#5A565F', '#1F1D22'],
-    15: ['#2E1D1A', '#E06A38', '#150B09']
+    15: ['#2E1D1A', '#E06A38', '#150B09'],
+    19: ['#375E4D', '#60997A', '#1F382E'],
+    21: ['#21473C', '#7ABFA0', '#153028'],
+    24: ['#2F6638', '#5BA660', '#1B4022'],
+    25: ['#1B4726', '#66BA6E', '#102E18'],
+    27: ['#2A6B4A', '#8DF0B4', '#1A4731'],
+    28: ['#498A5C', '#9CE0A6', '#316641']
   };
-  const OBJECT_TILES = new Set([3, 7, 8, 9, 10, 17, 18]);
+
+  const THEME_BASE_GROUND = {
+    valley: 0,
+    swamp: 19,
+    canyon: 11,
+    plateau: 11,
+    forest: 24,
+    volcano: 13,
+    sanctuary: 28
+  };
+
+  const OBJECT_TILES = new Set([3, 7, 8, 9, 10, 17, 18, 22, 23]);
 
   function groundIdFor(tile, theme) {
     if (tile === 8 || tile === 17) return 2;
-    if (tile === 10) return theme === 'plateau' ? 11 : theme === 'volcano' ? 13 : 0;
-    if (OBJECT_TILES.has(tile)) return 0;
+    if (OBJECT_TILES.has(tile)) return THEME_BASE_GROUND[theme] ?? 0;
     return tile;
   }
 
@@ -3394,16 +4476,19 @@
             const nid = groundIdFor(tileAt(x + dx, y + dy), map.theme);
             if (FRINGE_STYLES[nid]) drawFringe(c, x0, y0, side, FRINGE_STYLES[nid], x * 31 + y * 17);
           }
-        } else if (t === 4) {
+        } else if (t === 4 || t === 20) {
+          const isSwampW = t === 20;
           for (const [side, dx, dy] of sides) {
             const nt = tileAt(x + dx, y + dy);
-            if (nt === 4 || nt === 6) continue;
+            if (nt === t || nt === 6) continue;
             for (let i = 0; i < 32; i++) {
               const px = side === 'top' ? [x0 + i, y0] : side === 'bottom' ? [x0 + i, y0 + 30] : side === 'left' ? [x0, y0 + i] : [x0 + 30, y0 + i];
               const w = side === 'top' || side === 'bottom';
-              c.fillStyle = 'rgba(8, 40, 70, 0.28)';
+              c.fillStyle = isSwampW ? 'rgba(10, 32, 28, 0.36)' : 'rgba(8, 40, 70, 0.28)';
               c.fillRect(px[0], px[1], w ? 1 : 2, w ? 2 : 1);
-              c.fillStyle = hash2(i, x + y, 8) > 0.5 ? '#EAF9FF' : '#9ADBF2';
+              c.fillStyle = isSwampW
+                ? (hash2(i, x + y, 8) > 0.5 ? '#8AD4C4' : '#4E9486')
+                : (hash2(i, x + y, 8) > 0.5 ? '#EAF9FF' : '#9ADBF2');
               const off = side === 'top' ? [x0 + i, y0 + 2] : side === 'bottom' ? [x0 + i, y0 + 28] : side === 'left' ? [x0 + 2, y0 + i] : [x0 + 28, y0 + i];
               c.fillRect(off[0], off[1], 1, 1);
             }
@@ -3433,7 +4518,7 @@
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
         const t = map.grid[y][x];
-        if (t === 3) c.drawImage(getTreeSprite((hash2(x, y, 6) * 3) | 0), x * TILE_SIZE, y * TILE_SIZE - 10);
+        if (t === 3) c.drawImage(getTreeSprite((hash2(x, y, 6) * 3) | 0, map.theme), x * TILE_SIZE, y * TILE_SIZE - 10);
         else if (OBJECT_TILES.has(t)) c.drawImage(getObjectTile(t, frame), x * TILE_SIZE, y * TILE_SIZE);
       }
     }
@@ -3449,37 +4534,38 @@
     return layers;
   }
 
-  /* ---- Atmosfera: vinheta, tonalidade e partículas ---- */
-  let vignetteCanvas = null;
+  /* ---- Atmosfera: vinheta, tonalidade e partículas por bioma ---- */
   function getVignette() {
     if (vignetteCanvas) return vignetteCanvas;
-    vignetteCanvas = makeOffscreen(CANVAS_W, CANVAS_H);
+    vignetteCanvas = makeOffscreen(viewW, viewH);
     const c = vignetteCanvas.getContext('2d');
-    const g = c.createRadialGradient(CANVAS_W / 2, CANVAS_H / 2, CANVAS_H * 0.34, CANVAS_W / 2, CANVAS_H / 2, CANVAS_W * 0.68);
+    const g = c.createRadialGradient(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.36, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.72);
     g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(6,10,12,0.42)');
+    g.addColorStop(1, 'rgba(6,10,12,0.38)');
     c.fillStyle = g;
-    c.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    c.fillRect(0, 0, viewW, viewH);
     return vignetteCanvas;
   }
 
   const THEME_TINT = {
-    valley: 'rgba(255, 238, 170, 0.05)',
-    plateau: 'rgba(255, 186, 110, 0.07)',
-    volcano: 'rgba(255, 70, 20, 0.10)'
+    valley:    'rgba(255, 238, 170, 0.05)',
+    swamp:     'rgba(120, 210, 195, 0.09)',
+    canyon:    'rgba(255, 190, 105, 0.08)',
+    forest:    'rgba(40, 120, 65, 0.08)',
+    volcano:   'rgba(255, 70, 20, 0.10)',
+    sanctuary: 'rgba(255, 230, 130, 0.07)'
   };
 
   const particles = [];
-  let particleTheme = '';
 
   function ensureParticles(theme) {
-    if (particleTheme === theme) return;
+    if (particleTheme === theme && particles.length > 0) return;
     particleTheme = theme;
     particles.length = 0;
     const rng = mulberry32(77);
-    const n = theme === 'volcano' ? 38 : theme === 'plateau' ? 26 : 24;
+    const n = theme === 'volcano' ? 36 : theme === 'swamp' ? 22 : theme === 'sanctuary' ? 28 : 24;
     for (let i = 0; i < n; i++) {
-      particles.push({ x: rng() * CANVAS_W, y: rng() * CANVAS_H, s: rng(), p: rng() * 6.28, k: (rng() * 3) | 0 });
+      particles.push({ x: rng() * viewW, y: rng() * viewH, s: rng(), p: rng() * 6.28, k: (rng() * 3) | 0 });
     }
   }
 
@@ -3490,24 +4576,55 @@
       if (theme === 'volcano') {
         q.y -= (16 + q.s * 26) * dt;
         q.x += Math.sin(t * 1.6 + q.p) * 12 * dt;
-        if (q.y < -4) { q.y = CANVAS_H + 4; q.x = Math.random() * CANVAS_W; }
+        if (q.y < -4) { q.y = viewH + 4; q.x = Math.random() * viewW; }
         const a = 0.35 + 0.45 * Math.abs(Math.sin(t * 4 + q.p));
         ctx.globalAlpha = q.k === 2 ? a * 0.55 : a;
         ctx.fillStyle = q.k === 0 ? '#FF9A3C' : q.k === 1 ? '#FFD25A' : '#8A7A80';
         const sz = q.k === 2 ? 3 : 2;
         ctx.fillRect(Math.round(q.x), Math.round(q.y), sz, sz);
-      } else if (theme === 'plateau') {
-        q.x += (20 + q.s * 24) * dt;
+      } else if (theme === 'swamp') {
+        // Faixas sutis de névoa e esporos aquáticos
+        q.x += (10 + q.s * 14) * dt;
+        q.y += Math.sin(t * 0.9 + q.p) * 4 * dt;
+        if (q.x > viewW + 30) { q.x = -30; q.y = Math.random() * viewH; }
+        if (q.k === 0) {
+          ctx.globalAlpha = 0.10 + 0.06 * q.s;
+          ctx.fillStyle = '#B8ECE4';
+          ctx.fillRect(Math.round(q.x), Math.round(q.y), 26, 4);
+        } else {
+          ctx.globalAlpha = 0.38;
+          ctx.fillStyle = '#9CF0D8';
+          ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
+        }
+      } else if (theme === 'canyon') {
+        q.x += (18 + q.s * 22) * dt;
         q.y += Math.sin(t * 1.3 + q.p) * 5 * dt;
-        if (q.x > CANVAS_W + 4) { q.x = -4; q.y = Math.random() * CANVAS_H; }
-        ctx.globalAlpha = 0.28 + 0.3 * q.s;
-        ctx.fillStyle = q.k ? '#F2DCA8' : '#D8BE8A';
-        ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 1);
+        if (q.x > viewW + 4) { q.x = -4; q.y = Math.random() * viewH; }
+        ctx.globalAlpha = 0.32 + 0.32 * q.s;
+        ctx.fillStyle = q.k === 0 ? '#FFE29A' : '#E2BA78';
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
+      } else if (theme === 'forest') {
+        // Vagalumes dourados e folhas sob a copa densa
+        q.x += Math.sin(t * 1.5 + q.p) * 10 * dt + 6 * dt;
+        q.y += (8 + q.s * 9) * dt;
+        if (q.y > viewH + 4) { q.y = -4; q.x = Math.random() * viewW; }
+        if (q.x > viewW + 4) q.x = -4;
+        ctx.globalAlpha = 0.45 + 0.35 * Math.abs(Math.sin(t * 3 + q.p));
+        ctx.fillStyle = q.k === 0 ? '#D8FF8A' : q.k === 1 ? '#78C868' : '#E0A448';
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
+      } else if (theme === 'sanctuary') {
+        // Partículas sagradas de âmbar e turquesa subindo suavemente
+        q.y -= (9 + q.s * 14) * dt;
+        q.x += Math.sin(t * 1.4 + q.p) * 9 * dt;
+        if (q.y < -4) { q.y = viewH + 4; q.x = Math.random() * viewW; }
+        ctx.globalAlpha = 0.45 + 0.4 * Math.abs(Math.sin(t * 3.2 + q.p));
+        ctx.fillStyle = q.k === 0 ? '#FFE878' : q.k === 1 ? '#7AF5E6' : '#FFF8D2';
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
       } else {
         q.x += (12 + q.s * 16) * dt + Math.sin(t * 1.4 + q.p) * 8 * dt;
         q.y += (14 + q.s * 10) * dt;
-        if (q.y > CANVAS_H + 4) { q.y = -4; q.x = Math.random() * CANVAS_W; }
-        if (q.x > CANVAS_W + 4) q.x = -4;
+        if (q.y > viewH + 4) { q.y = -4; q.x = Math.random() * viewW; }
+        if (q.x > viewW + 4) q.x = -4;
         ctx.globalAlpha = 0.7;
         ctx.fillStyle = q.k === 0 ? '#8FCF6A' : q.k === 1 ? '#D9C35A' : '#5EA850';
         const flutter = Math.sin(t * 6 + q.p) > 0;
@@ -3544,7 +4661,6 @@
     const x = tx * TILE_SIZE;
     const y = ty * TILE_SIZE;
     const bob = Math.round(Math.sin(animTick * 4 + tx) * 2);
-    ctx.fillStyle = 'rgba(246, 206, 98, 0.30)';
     pixelEllipse(ctx, x + 16, y + 28, 12, 4, 'rgba(246, 206, 98, 0.30)');
     ctx.drawImage(getFossilSprite(), x, y - 6 + bob);
     const tw = Math.floor(animTick * 3 + tx) % 3;
@@ -3552,8 +4668,23 @@
     const sx = [x + 6, x + 24, x + 14][tw];
     const sy = [y + 4, y + 10, y + 1][tw];
     ctx.fillRect(sx, sy, 2, 2);
-    ctx.fillRect(sx - 1, sy + 0, 4, 1);
-    ctx.fillRect(sx + 0, sy - 1, 1, 4);
+    ctx.fillRect(sx - 1, sy, 4, 1);
+    ctx.fillRect(sx, sy - 1, 1, 4);
+  }
+
+  function drawJournalPedestal(journal) {
+    const x = journal.x * TILE_SIZE;
+    const y = journal.y * TILE_SIZE;
+    const alreadyRead = state.journalsRead.includes(journal.id);
+    pixelEllipse(ctx, x + 16, y + 29, 12, 4, alreadyRead ? 'rgba(90, 190, 120, 0.25)' : 'rgba(246, 206, 98, 0.34)');
+    ctx.drawImage(getJournalSprite(), x, y - 2);
+    if (!alreadyRead) {
+      const bob = Math.round(Math.sin(animTick * 5 + journal.x) * 2);
+      ctx.fillStyle = '#FFF4B8';
+      ctx.fillRect(x + 14, y - 6 + bob, 4, 4);
+      ctx.fillStyle = '#E6A832';
+      ctx.fillRect(x + 15, y - 5 + bob, 2, 2);
+    }
   }
 
   function renderGame(dt) {
@@ -3573,9 +4704,6 @@
   function renderOverworld(dt = 0) {
     const map = MAPS[state.mapId] || MAPS.camp;
     const frame = Math.floor(animTick * 2.5) % 2;
-    ctx.drawImage(getMapLayers(map.id)[frame], 0, 0);
-
-    for (const fossil of getActiveMapFossils()) drawFossilGlow(fossil.x, fossil.y);
 
     const px = moveState.moving
       ? moveState.fromX + (moveState.toX - moveState.fromX) * moveState.progress
@@ -3584,16 +4712,88 @@
       ? moveState.fromY + (moveState.toY - moveState.fromY) * moveState.progress
       : state.player.y;
 
+    // Câmera suave centrada no jogador e limitada às bordas do mapa
+    const mapPxW = map.grid[0].length * TILE_SIZE;
+    const mapPxH = map.grid.length * TILE_SIZE;
+    const maxCamX = Math.max(0, mapPxW - viewW);
+    const maxCamY = Math.max(0, mapPxH - viewH);
+    const targetX = Math.max(0, Math.min(maxCamX, px * TILE_SIZE + 16 - viewW / 2));
+    const targetY = Math.max(0, Math.min(maxCamY, py * TILE_SIZE + 16 - viewH / 2));
+
+    if (camera.snap || dt <= 0) {
+      camera.x = targetX;
+      camera.y = targetY;
+      camera.snap = false;
+    } else {
+      const smooth = 1 - Math.exp(-12 * dt);
+      camera.x += (targetX - camera.x) * smooth;
+      camera.y += (targetY - camera.y) * smooth;
+    }
+
+    const camX = Math.round(camera.x);
+    const camY = Math.round(camera.y);
+    const layer = getMapLayers(map.id)[frame];
+    const sw = Math.min(viewW, layer.width - camX);
+    const sh = Math.min(viewH, layer.height - camY);
+
+    ctx.fillStyle = '#131B16';
+    ctx.fillRect(0, 0, viewW, viewH);
+    ctx.drawImage(layer, camX, camY, sw, sh, 0, 0, sw, sh);
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    for (const fossil of getActiveMapFossils()) drawFossilGlow(fossil.x, fossil.y);
+
     const actors = [];
-    for (const n of map.npcs) {
-      if (!n.style) continue;
+
+    for (const j of getMapJournals()) {
       actors.push({
-        y: n.y * TILE_SIZE,
-        draw: () => ctx.drawImage(getCharacterSprite(n.style, n.dir || 'down', 0), n.x * TILE_SIZE - 8, n.y * TILE_SIZE - 13),
-        boss: n.isBoss,
-        bx: n.x * TILE_SIZE,
-        by: n.y * TILE_SIZE
+        y: j.y * TILE_SIZE,
+        draw: () => drawJournalPedestal(j)
       });
+    }
+
+    const visibleNpcs = getVisibleMapNpcs(map);
+    for (const n of visibleNpcs) {
+      if (n.style) {
+        actors.push({
+          y: n.y * TILE_SIZE,
+          draw: () => ctx.drawImage(getCharacterSprite(n.style, n.dir || 'down', 0), n.x * TILE_SIZE - 8, n.y * TILE_SIZE - 13),
+          boss: n.isBoss,
+          bx: n.x * TILE_SIZE,
+          by: n.y * TILE_SIZE
+        });
+      } else if (n.dinoSpeciesId) {
+        actors.push({
+          y: n.y * TILE_SIZE,
+          boss: n.isBoss,
+          bx: n.x * TILE_SIZE,
+          by: n.y * TILE_SIZE - (n.action === 'guardian_trex' ? 14 : 0),
+          draw: () => {
+            const wx = n.x * TILE_SIZE;
+            const wy = n.y * TILE_SIZE;
+            const bob = Math.round(Math.sin(animTick * 4 + n.x) * 2);
+            if (n.action === 'rescue_pod') {
+              pixelEllipse(ctx, wx + 16, wy + 28, 16, 6, 'rgba(72, 210, 235, 0.30)');
+              ctx.fillStyle = '#39464E';
+              ctx.fillRect(wx + 2, wy + 24, 28, 6);
+              ctx.drawImage(getDinoMapSprite(n.dinoSpeciesId), wx - 8, wy - 16 + bob);
+              ctx.fillStyle = 'rgba(110, 230, 255, 0.22)';
+              ctx.fillRect(wx + 2, wy - 10, 28, 34);
+              ctx.strokeStyle = '#7AF0FF';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(wx + 2, wy - 10, 28, 34);
+            } else if (n.action === 'guardian_trex') {
+              pixelEllipse(ctx, wx + 16, wy + 26, 26, 9, 'rgba(246, 206, 98, 0.34)');
+              ctx.drawImage(getDinoSprite(n.dinoSpeciesId, 'front'), wx - 16, wy - 32 + bob);
+            } else {
+              pixelEllipse(ctx, wx + 16, wy + 27, 17, 6, 'rgba(220, 80, 50, 0.32)');
+              ctx.drawImage(getDinoMapSprite(n.dinoSpeciesId), wx - 8, wy - 14 + bob);
+            }
+          }
+        });
+      }
     }
 
     if (state.started && state.party.length > 0) {
@@ -3646,35 +4846,47 @@
       }
     }
 
-    // Atmosfera
+    ctx.restore();
+
+    // Atmosfera e iluminação em coordenadas de tela
     if (THEME_TINT[map.theme]) {
       ctx.fillStyle = THEME_TINT[map.theme];
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.fillRect(0, 0, viewW, viewH);
     }
     updateDrawParticles(dt, map.theme);
     ctx.drawImage(getVignette(), 0, 0);
 
-    // Dica nítida de interação à frente
+    // Dica contextual de interação à frente
     if (mode === 'EXPLORE') {
       const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
       const [dx, dy] = offsets[state.player.dir] || [0, 1];
       const fx = state.player.x + dx;
       const fy = state.player.y + dy;
-      const hasNpc = map.npcs.some((n) => n.x === fx && n.y === fy);
+      const facingNpc = visibleNpcs.find((n) => n.x === fx && n.y === fy);
       const hasFossil = getActiveMapFossils().some((f) => f.x === fx && f.y === fy);
+      const hasJournal = getMapJournals().some((j) => j.x === fx && j.y === fy);
       const hasLab = map.grid[fy] && map.grid[fy][fx] === 18;
-      if (hasNpc || hasFossil || hasLab) {
-        const label = hasFossil ? 'A: Pegar' : hasLab ? 'A: Lab' : 'A: Falar';
-        const bx = Math.min(CANVAS_W - 118, Math.max(6, Math.round(px * TILE_SIZE) - 36));
-        const by = Math.max(6, Math.round(py * TILE_SIZE) - 34);
+      if (facingNpc || hasFossil || hasJournal || hasLab) {
+        let label = 'A: Falar';
+        if (hasFossil) label = 'A: Pegar';
+        else if (hasJournal) label = 'A: Diário';
+        else if (hasLab) label = 'A: Lab';
+        else if (facingNpc?.action === 'rescue_pod') label = 'A: Salvar';
+        else if (facingNpc?.dinoSpeciesId) label = 'A: Desafiar';
+
+        const screenPx = Math.round(px * TILE_SIZE - camX);
+        const screenPy = Math.round(py * TILE_SIZE - camY);
+        const bw = 122;
+        const bx = Math.min(viewW - bw - 6, Math.max(6, screenPx - 42));
+        const by = Math.max(6, screenPy - 36);
         ctx.fillStyle = 'rgba(20, 25, 28, 0.94)';
-        ctx.fillRect(bx, by, 112, 26);
+        ctx.fillRect(bx, by, bw, 26);
         ctx.strokeStyle = '#E6A832';
         ctx.lineWidth = 2;
-        ctx.strokeRect(bx + 1, by + 1, 110, 24);
+        ctx.strokeRect(bx + 1, by + 1, bw - 2, 24);
         ctx.fillStyle = '#F6CE62';
         ctx.font = 'bold 15px monospace';
-        ctx.fillText(label, bx + 16, by + 18);
+        ctx.fillText(label, bx + 12, by + 18);
       }
     }
   }
@@ -3686,16 +4898,16 @@
     if (t < 0.35) {
       if (Math.floor(t * 20) % 2 === 0) {
         ctx.fillStyle = 'rgba(255, 248, 220, 0.72)';
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        ctx.fillRect(0, 0, viewW, viewH);
       }
     } else {
       const p = Math.min(1, (t - 0.35) / 0.65);
       const bands = 10;
-      const bandH = CANVAS_H / bands;
+      const bandH = viewH / bands;
       ctx.fillStyle = '#121618';
       for (let i = 0; i < bands; i++) {
-        const w = CANVAS_W * p;
-        const x = i % 2 === 0 ? 0 : CANVAS_W - w;
+        const w = viewW * p;
+        const x = i % 2 === 0 ? 0 : viewW - w;
         ctx.fillRect(x, i * bandH, w, bandH + 1);
       }
     }
@@ -3707,15 +4919,34 @@
     }
   }
 
-  /* ---- Cenários de batalha pré-renderizados (uma vez por tema) ---- */
-  const HORIZON = 196;
-  const ENEMY_BASE = { x: 470, y: 214 };
-  const PLAYER_BASE = { x: 178, y: 346 };
-  const battleBgCache = {};
+  /* ---- Cenários de batalha 16-bit para todos os 6 biomas ---- */
+  function getBattleCoords() {
+    return {
+      horizon: Math.round(viewH * 0.41),
+      enemyBase: { x: Math.round(viewW * 0.73), y: Math.round(viewH * 0.445) },
+      playerBase: { x: Math.round(viewW * 0.28), y: Math.round(viewH * 0.72) }
+    };
+  }
 
   function drawPlatform(c, cx, cy, rx, ry, theme, pattern) {
-    const rim = theme === 'volcano' ? '#6A6068' : theme === 'plateau' ? '#DCC592' : '#9BDB7C';
-    const earth = theme === 'volcano' ? '#2A2227' : theme === 'plateau' ? '#7A5B3A' : '#6B4B2B';
+    const rimMap = {
+      valley: '#9BDB7C',
+      swamp: '#6BB59E',
+      canyon: '#E2BE84',
+      forest: '#68B86C',
+      volcano: '#6A6068',
+      sanctuary: '#A8F0BE'
+    };
+    const earthMap = {
+      valley: '#6B4B2B',
+      swamp: '#243D36',
+      canyon: '#7A5432',
+      forest: '#3A2B1C',
+      volcano: '#2A2227',
+      sanctuary: '#3B664A'
+    };
+    const rim = rimMap[theme] || '#9BDB7C';
+    const earth = earthMap[theme] || '#6B4B2B';
     pixelEllipse(c, cx + 4, cy + 14, rx + 8, ry + 3, 'rgba(0,0,0,0.30)');
     pixelEllipse(c, cx, cy + 9, rx, ry, earth);
     pixelEllipse(c, cx, cy + 6, rx, ry, mixHex(earth, '#ffffff', 0.14));
@@ -3724,103 +4955,174 @@
     pixelEllipse(c, cx + 8, cy + 4, Math.round(rx * 0.5), Math.round(ry * 0.4), 'rgba(0,0,0,0.12)');
   }
 
-  function bakeBattleBg(theme) {
-    const cv = makeOffscreen(CANVAS_W, CANVAS_H);
+  function bakeBattleBg(rawTheme) {
+    const theme = rawTheme === 'plateau' ? 'canyon' : (rawTheme || 'valley');
+    const cv = makeOffscreen(viewW, viewH);
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = false;
+    const { horizon, enemyBase, playerBase } = getBattleCoords();
+    const sx = viewW / 640;
+
     const skies = {
-      valley: ['#4E9FCB', '#6DB6D6', '#8FCBDE', '#B2DEE0', '#D2EDDB', '#E6F3D2'],
-      plateau: ['#B8744A', '#CC8B58', '#DDA468', '#EBBE7E', '#F4D79B', '#FAE9BE'],
-      volcano: ['#241012', '#38171A', '#5A2518', '#7E3320', '#A94A26', '#D06A2E']
-    }[theme] || [];
-    const bh = HORIZON / skies.length;
+      valley:    ['#4E9FCB', '#6DB6D6', '#8FCBDE', '#B2DEE0', '#D2EDDB', '#E6F3D2'],
+      swamp:     ['#284D52', '#37676B', '#4A8180', '#639C96', '#84B8AE', '#A9D2C5'],
+      canyon:    ['#A8623A', '#C47A48', '#DA9658', '#EBB572', '#F5D092', '#FCE5B8'],
+      forest:    ['#153726', '#1E4C34', '#296543', '#3A8054', '#539E68', '#78BE82'],
+      volcano:   ['#241012', '#38171A', '#5A2518', '#7E3320', '#A94A26', '#D06A2E'],
+      sanctuary: ['#2D7D8A', '#449BA0', '#67B8B0', '#96D4BE', '#C9E9C8', '#F2F5CE']
+    }[theme] || ['#4E9FCB', '#8FCBDE', '#D2EDDB'];
+
+    const bh = horizon / skies.length;
     skies.forEach((col, i) => {
       c.fillStyle = col;
-      c.fillRect(0, Math.floor(i * bh), CANVAS_W, Math.ceil(bh) + 1);
+      c.fillRect(0, Math.floor(i * bh), viewW, Math.ceil(bh) + 1);
     });
 
     if (theme === 'valley') {
-      pixelCircle(c, 126, 70, 40, 'rgba(255, 244, 190, 0.22)');
-      pixelCircle(c, 126, 70, 30, 'rgba(255, 244, 190, 0.38)');
-      pixelCircle(c, 126, 70, 22, '#FFF6C4');
-      drawSkyline(c, makeRidge([[110, 130, 112], [300, 150, 138], [520, 140, 120], [640, 90, 80]], 8, 3), HORIZON, '#7BAFAE', '#6A9C9E', 86, '#FFFFFF', '#D6E6EE');
-      drawSkyline(c, makeRidge([[40, 110, 70], [240, 130, 84], [420, 120, 66], [600, 130, 78]], 10, 9), HORIZON, '#4F9560', '#3E7E4E');
-      for (let x = -10; x < CANVAS_W + 16; x += 22) {
-        const cy = HORIZON - 4 - ((hash2(x, 1, 4) * 8) | 0);
-        pixelCircle(c, x, cy, 16, '#245E32');
-        pixelCircle(c, x - 3, cy - 3, 12, '#2F7A3A');
-        pixelCircle(c, x - 5, cy - 6, 6, '#4FA350');
+      pixelCircle(c, 126 * sx, 68, 38, 'rgba(255, 244, 190, 0.24)');
+      pixelCircle(c, 126 * sx, 68, 22, '#FFF6C4');
+      drawSkyline(c, makeRidge([[110, 130, 112], [300, 150, 138], [520, 140, 120], [640, 90, 80]], 8, 3), horizon, '#7BAFAE', '#6A9C9E', 84, '#FFFFFF', '#D6E6EE');
+      drawSkyline(c, makeRidge([[40, 110, 70], [240, 130, 84], [420, 120, 66], [600, 130, 78]], 10, 9), horizon, '#4F9560', '#3E7E4E');
+      for (let x = -10; x < viewW + 16; x += 22) {
+        const cy = horizon - 4 - ((hash2(x, 1, 4) * 8) | 0);
+        pixelCircle(c, x, cy, 15, '#245E32');
+        pixelCircle(c, x - 3, cy - 3, 11, '#2F7A3A');
       }
-    } else if (theme === 'plateau') {
-      pixelCircle(c, 470, 96, 54, 'rgba(255, 236, 180, 0.2)');
-      pixelCircle(c, 470, 96, 38, 'rgba(255, 236, 180, 0.4)');
-      pixelCircle(c, 470, 96, 26, '#FFF1C8');
-      drawSkyline(c, makeRidge([[90, 150, 70], [330, 170, 92], [560, 150, 76]], 6, 5), HORIZON, '#D79E72', '#C08860');
-      const mesas = [[24, 130, 74], [210, 170, 96], [410, 120, 66], [540, 90, 56]];
-      for (const [mx, mw, mh] of mesas) {
-        const top = HORIZON - mh;
+    } else if (theme === 'swamp') {
+      pixelCircle(c, 490 * sx, 64, 34, 'rgba(210, 245, 235, 0.22)');
+      pixelCircle(c, 490 * sx, 64, 18, '#E6FAF4');
+      drawSkyline(c, makeRidge([[90, 160, 78], [320, 180, 92], [540, 160, 82]], 7, 14), horizon, '#39625D', '#2B4D49');
+      // Ciprestes pantanosos e neblina baixa no horizonte
+      for (let x = 18; x < viewW; x += 48) {
+        const th = 44 + ((hash2(x, 2, 7) * 26) | 0);
+        c.fillStyle = '#1E3B36';
+        c.fillRect(x, horizon - th, 8, th);
+        c.fillRect(x - 4, horizon - 10, 16, 10);
+        pixelEllipse(c, x + 4, horizon - th, 22, 12, '#28524A');
+        pixelEllipse(c, x + 4, horizon - th - 5, 15, 9, '#397064');
+      }
+      c.fillStyle = 'rgba(185, 232, 222, 0.28)';
+      c.fillRect(0, horizon - 14, viewW, 14);
+    } else if (theme === 'canyon') {
+      pixelCircle(c, 470 * sx, 88, 46, 'rgba(255, 236, 180, 0.24)');
+      pixelCircle(c, 470 * sx, 88, 25, '#FFF1C8');
+      drawSkyline(c, makeRidge([[90, 150, 70], [330, 170, 92], [560, 150, 76]], 6, 5), horizon, '#D79E72', '#C08860');
+      const mesas = [[24, 126, 74], [208, 166, 94], [412, 118, 66], [544, 86, 56]];
+      for (const [mx0, mw0, mh] of mesas) {
+        const mx = Math.round(mx0 * sx);
+        const mw = Math.round(mw0 * sx);
+        const top = horizon - mh;
         const bands = ['#B98258', '#A6714A', '#C58F62', '#9A6A44'];
-        for (let y = top; y < HORIZON + 2; y += 8) {
+        for (let y = top; y < horizon + 2; y += 8) {
           c.fillStyle = bands[((y - top) / 8) % bands.length | 0];
-          c.fillRect(mx, y, mw, Math.min(8, HORIZON + 2 - y));
+          c.fillRect(mx, y, mw, Math.min(8, horizon + 2 - y));
         }
         c.fillStyle = '#D9A774';
         c.fillRect(mx - 2, top - 3, mw + 4, 5);
-        c.fillStyle = '#EAC089';
-        c.fillRect(mx - 2, top - 3, mw + 4, 1);
-        c.fillStyle = 'rgba(0,0,0,0.3)';
-        c.fillRect(mx + mw - 10, top + 2, 10, HORIZON - top);
+      }
+      // Cristais gigantes de âmbar ao fundo
+      for (const cx0 of [168, 392, 530]) {
+        const cxp = Math.round(cx0 * sx);
+        c.fillStyle = '#D98C1E';
+        c.beginPath();
+        c.moveTo(cxp - 10, horizon);
+        c.lineTo(cxp, horizon - 38);
+        c.lineTo(cxp + 10, horizon);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#FFE48A';
+        c.fillRect(cxp - 2, horizon - 30, 3, 22);
+      }
+    } else if (theme === 'forest') {
+      // Feixes suaves de sol filtrados pela mata jurássica fechada
+      c.fillStyle = 'rgba(210, 250, 170, 0.10)';
+      for (const rx0 of [110, 290, 470]) {
+        const rx = Math.round(rx0 * sx);
+        c.beginPath();
+        c.moveTo(rx, 0);
+        c.lineTo(rx + 36, 0);
+        c.lineTo(rx + 84, horizon);
+        c.lineTo(rx + 26, horizon);
+        c.closePath();
+        c.fill();
+      }
+      for (let x = 10; x < viewW; x += 54) {
+        c.fillStyle = '#183622';
+        c.fillRect(x, 18, 16, horizon - 16);
+        c.fillStyle = '#254D31';
+        c.fillRect(x + 2, 18, 5, horizon - 16);
+        pixelCircle(c, x + 8, 26, 28, '#143B20');
+        pixelCircle(c, x + 14, 34, 22, '#215E31');
+      }
+      for (let x = -8; x < viewW + 16; x += 24) {
+        pixelCircle(c, x, horizon - 4, 16, '#1B4D28');
+        pixelCircle(c, x + 4, horizon - 8, 11, '#2F7A3E');
+      }
+    } else if (theme === 'sanctuary') {
+      pixelCircle(c, 320 * sx, 64, 52, 'rgba(255, 246, 180, 0.28)');
+      pixelCircle(c, 320 * sx, 64, 28, '#FFF9D2');
+      drawSkyline(c, makeRidge([[80, 150, 96], [320, 190, 124], [560, 150, 98]], 7, 29), horizon, '#5CA89A', '#478B80');
+      // Monólitos ancestrais e cristais na caldeira
+      for (const mx0 of [120, 250, 390, 520]) {
+        const mx = Math.round(mx0 * sx);
+        c.fillStyle = '#9E8B6E';
+        c.fillRect(mx - 8, horizon - 42, 16, 42);
+        c.fillStyle = '#C7B496';
+        c.fillRect(mx - 8, horizon - 42, 5, 42);
+        c.fillStyle = '#FFE078';
+        c.fillRect(mx - 3, horizon - 28, 6, 6);
       }
     } else {
-      pixelCircle(c, 372, HORIZON - 8, 120, 'rgba(255, 110, 40, 0.10)');
-      pixelCircle(c, 372, HORIZON - 8, 84, 'rgba(255, 110, 40, 0.12)');
-      drawSkyline(c, makeRidge([[60, 130, 56], [200, 120, 70], [560, 130, 76], [620, 90, 60]], 8, 11), HORIZON, '#4A2A2A', '#331C1E');
-      drawSkyline(c, makeRidge([[372, 210, 150]], 14, 17), HORIZON, '#3A2A2E', '#241A1E');
-      // fluxos de lava no vulcão
+      // Volcano
+      const vx = Math.round(372 * sx);
+      pixelCircle(c, vx, horizon - 8, 110, 'rgba(255, 110, 40, 0.12)');
+      drawSkyline(c, makeRidge([[60, 130, 56], [200, 120, 70], [560, 130, 76], [620, 90, 60]], 8, 11), horizon, '#4A2A2A', '#331C1E');
+      drawSkyline(c, makeRidge([[372, 210, 146]], 14, 17), horizon, '#3A2A2E', '#241A1E');
       c.fillStyle = '#E8561E';
       for (let i = 0; i < 4; i++) {
-        let x = 372 + (i - 1.5) * 6;
-        for (let y = HORIZON - 138; y < HORIZON; y += 2) {
+        let x = vx + (i - 1.5) * 6;
+        for (let y = horizon - 134; y < horizon; y += 2) {
           x += (hash2(y, i, 3) - 0.5) * 3 + (i - 1.5) * 0.6;
           c.fillRect(Math.round(x), y, 3, 2);
         }
       }
       c.fillStyle = '#FFC75A';
-      c.fillRect(366, HORIZON - 150, 12, 4);
-      drawSkyline(c, makeRidge([[110, 150, 34], [320, 130, 26], [500, 170, 38]], 6, 23), HORIZON + 6, '#1F1619', '#150F11');
+      c.fillRect(vx - 6, horizon - 146, 12, 4);
+      drawSkyline(c, makeRidge([[110, 150, 34], [320, 130, 26], [500, 170, 38]], 6, 23), horizon + 6, '#1F1619', '#150F11');
     }
 
-    // chão texturizado a partir dos tiles 32×32
-    const gid = theme === 'volcano' ? 13 : theme === 'plateau' ? 11 : 0;
+    const gid = THEME_BASE_GROUND[theme] ?? 0;
     const pattern = c.createPattern(getGroundTile(gid, 0, 1), 'repeat');
     c.fillStyle = pattern;
-    c.fillRect(0, HORIZON, CANVAS_W, CANVAS_H - HORIZON);
-    const haze = theme === 'volcano' ? '#C8622C' : theme === 'plateau' ? '#F4D79B' : '#D2EDDB';
+    c.fillRect(0, horizon, viewW, viewH - horizon);
+
+    const hazeMap = {
+      valley: '#D2EDDB',
+      swamp: '#9FD0C4',
+      canyon: '#F5D092',
+      forest: '#6EB57A',
+      volcano: '#C8622C',
+      sanctuary: '#E4F2C6'
+    };
+    const haze = hazeMap[theme] || '#D2EDDB';
     for (let i = 0; i < 6; i++) {
-      c.globalAlpha = 0.3 - i * 0.045;
+      c.globalAlpha = 0.28 - i * 0.042;
       c.fillStyle = haze;
-      c.fillRect(0, HORIZON + i * 10, CANVAS_W, 10);
+      c.fillRect(0, horizon + i * 10, viewW, 10);
     }
     c.globalAlpha = 1;
     c.fillStyle = 'rgba(0,0,0,0.16)';
-    c.fillRect(0, CANVAS_H - 70, CANVAS_W, 70);
-    if (theme === 'volcano') {
-      c.fillStyle = '#E05B24';
-      for (let i = 0; i < 6; i++) {
-        let x = 30 + i * 108;
-        const y = 240 + ((hash2(i, 5, 2) * 150) | 0);
-        for (let k = 0; k < 6; k++) { x += 4; c.fillRect(x, y + ((k * 3 + i * 2) % 5), 5, 2); }
-      }
-    }
+    c.fillRect(0, viewH - 70, viewW, 70);
 
-    drawPlatform(c, ENEMY_BASE.x, ENEMY_BASE.y, 92, 22, theme, pattern);
-    drawPlatform(c, PLAYER_BASE.x, PLAYER_BASE.y, 108, 26, theme, pattern);
+    drawPlatform(c, enemyBase.x, enemyBase.y, 92, 22, theme, pattern);
+    drawPlatform(c, playerBase.x, playerBase.y, 108, 26, theme, pattern);
     return cv;
   }
 
   function getBattleBg(theme) {
-    if (!battleBgCache[theme]) battleBgCache[theme] = bakeBattleBg(theme);
-    return battleBgCache[theme];
+    const key = `${theme}_${viewW}x${viewH}`;
+    if (!battleBgCache[key]) battleBgCache[key] = bakeBattleBg(theme);
+    return battleBgCache[key];
   }
 
   const cloudCache = [];
@@ -3848,22 +5150,24 @@
   }
 
   function drawBattleBackdropMotion(theme) {
+    const { horizon } = getBattleCoords();
     if (theme === 'volcano') {
+      const vx = Math.round(372 * (viewW / 640));
       const pulse = 0.5 + 0.5 * Math.sin(animTick * 3);
       ctx.fillStyle = `rgba(255, 150, 50, ${0.18 + pulse * 0.22})`;
-      ctx.fillRect(360, HORIZON - 154, 28, 8);
+      ctx.fillRect(vx - 12, horizon - 150, 28, 8);
       for (let i = 0; i < 6; i++) {
         const t = ((animTick * 14 + i * 22) % 130);
         const a = 0.55 - t / 260;
         ctx.globalAlpha = Math.max(0, a);
-        pixelCircle(ctx, 372 + Math.round(Math.sin(animTick + i) * 8) + i * 3 - 8, HORIZON - 156 - Math.round(t), 8 + Math.round(t / 10), '#5A4A50');
+        pixelCircle(ctx, vx + Math.round(Math.sin(animTick + i) * 8) + i * 3 - 8, horizon - 152 - Math.round(t), 8 + Math.round(t / 10), '#5A4A50');
       }
       ctx.globalAlpha = 1;
-    } else {
+    } else if (theme !== 'forest') {
       for (let i = 0; i < 3; i++) {
-        const x = ((i * 230 + animTick * (6 + i * 2.5)) % (CANVAS_W + 160)) - 90;
-        ctx.globalAlpha = theme === 'plateau' ? 0.55 : 0.95;
-        ctx.drawImage(getCloud(i), Math.round(x), 20 + i * 34);
+        const x = ((i * 230 + animTick * (6 + i * 2.5)) % (viewW + 160)) - 90;
+        ctx.globalAlpha = (theme === 'canyon' || theme === 'swamp') ? 0.5 : 0.9;
+        ctx.drawImage(getCloud(i), Math.round(x), 18 + i * 32);
       }
       ctx.globalAlpha = 1;
     }
@@ -3872,6 +5176,7 @@
   function renderBattleScene(dt) {
     const pDino = getActivePlayerDino();
     const eDino = getActiveEnemyDino();
+    const { enemyBase, playerBase } = getBattleCoords();
 
     if (battle.shakeTimer > 0) battle.shakeTimer = Math.max(0, battle.shakeTimer - dt);
     if (battle.flashTimer > 0) battle.flashTimer = Math.max(0, battle.flashTimer - dt);
@@ -3884,34 +5189,38 @@
     ctx.drawImage(getBattleBg(battle.theme), 0, 0);
     drawBattleBackdropMotion(battle.theme);
 
-    // Adversário (64×64 ampliado 2×)
+    const spriteScale = Math.min(1, Math.max(0.76, viewW / 620));
+    const eDrawSize = Math.round(128 * spriteScale);
+    const pDrawSize = Math.round(192 * spriteScale);
+
+    // Adversário (64×64 ampliado)
     const eBob = Math.round(Math.sin(animTick * 4) * 2);
-    const eLunge = battle.lungeTarget === 'enemy' && battle.lungeTimer > 0 ? -24 : 0;
+    const eLunge = battle.lungeTarget === 'enemy' && battle.lungeTimer > 0 ? -22 : 0;
     const eHidden = battle.flashTarget === 'enemy' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
     const eSprite = getDinoSprite(eDino.speciesId, 'front', eDino.variant);
-    const ex = ENEMY_BASE.x - 64;
-    const ey = ENEMY_BASE.y - 114;
+    const ex = Math.round(enemyBase.x - eDrawSize / 2);
+    const ey = Math.round(enemyBase.y - eDrawSize * 0.89);
 
     if (battle.captureAnim) {
       battle.captureAnim.t += dt;
       const ct = battle.captureAnim.t;
       if (ct < 0.45) {
-        ctx.drawImage(eSprite, ex, ey + eBob, 128, 128);
+        ctx.drawImage(eSprite, ex, ey + eBob, eDrawSize, eDrawSize);
         const p = ct / 0.45;
-        const sx = 226 + (ENEMY_BASE.x - 226) * p;
-        const sy = 300 + (ENEMY_BASE.y - 64 - 300) * p - Math.sin(p * Math.PI) * 130;
+        const sx = playerBase.x + (enemyBase.x - playerBase.x) * p;
+        const sy = (playerBase.y - 46) + (enemyBase.y - 60 - (playerBase.y - 46)) * p - Math.sin(p * Math.PI) * 120;
         drawAmberSphere(ctx, sx, sy, battle.captureAnim.itemId === 'amberGold');
       } else {
         const wobble = Math.round(Math.sin((ct - 0.45) * 18) * 6);
-        drawAmberSphere(ctx, ENEMY_BASE.x + wobble, ENEMY_BASE.y - 12, battle.captureAnim.itemId === 'amberGold');
+        drawAmberSphere(ctx, enemyBase.x + wobble, enemyBase.y - 12, battle.captureAnim.itemId === 'amberGold');
       }
     } else if (!eHidden && eDino.hp > 0) {
-      ctx.drawImage(eSprite, ex + eLunge, ey + eBob, 128, 128);
+      ctx.drawImage(eSprite, ex + eLunge, ey + eBob, eDrawSize, eDrawSize);
       if (battle.sparkleTimer > 0) {
         for (let i = 0; i < 7; i++) {
           const ang = animTick * 5 + (i * Math.PI * 2) / 7;
-          const sx = Math.round(ENEMY_BASE.x + Math.cos(ang) * 76);
-          const sy = Math.round(ENEMY_BASE.y - 64 + Math.sin(ang) * 60);
+          const sx = Math.round(enemyBase.x + Math.cos(ang) * 70 * spriteScale);
+          const sy = Math.round(enemyBase.y - 56 * spriteScale + Math.sin(ang) * 54 * spriteScale);
           ctx.fillStyle = i % 2 === 0 ? '#FFE875' : '#FFFFFF';
           ctx.fillRect(sx - 6, sy - 1, 13, 3);
           ctx.fillRect(sx - 1, sy - 6, 3, 13);
@@ -3919,23 +5228,23 @@
       }
     }
 
-    // Jogador (costas 64×64 ampliado 3×) ou cena de evolução
+    // Jogador (costas 64×64 ampliado) ou cena de evolução
     const pBob = Math.round(Math.sin(animTick * 4 + 1.4) * 2);
-    const pLunge = battle.lungeTarget === 'player' && battle.lungeTimer > 0 ? 24 : 0;
+    const pLunge = battle.lungeTarget === 'player' && battle.lungeTimer > 0 ? 22 : 0;
     const pHidden = battle.flashTarget === 'player' && battle.flashTimer > 0 && Math.floor(battle.flashTimer * 24) % 2 === 0;
-    const pxs = PLAYER_BASE.x - 96;
-    const pys = PLAYER_BASE.y - 171;
+    const pxs = Math.round(playerBase.x - pDrawSize / 2);
+    const pys = Math.round(playerBase.y - pDrawSize * 0.89);
 
     if (battle.evolveAnim) {
       battle.evolveAnim.t += dt;
       const showNew = Math.floor(battle.evolveAnim.t * 10) % 2 === 0;
       const evoSprite = getDinoSprite(showNew ? battle.evolveAnim.newId : battle.evolveAnim.oldId, 'back', pDino.variant);
-      const rad = 76 + Math.round(Math.sin(battle.evolveAnim.t * 16) * 10);
-      pixelCircle(ctx, PLAYER_BASE.x, PLAYER_BASE.y - 76, rad, 'rgba(246, 206, 98, 0.35)');
-      pixelCircle(ctx, PLAYER_BASE.x, PLAYER_BASE.y - 76, Math.round(rad * 0.62), 'rgba(255, 246, 200, 0.4)');
-      ctx.drawImage(evoSprite, pxs, pys, 192, 192);
+      const rad = Math.round((74 + Math.sin(battle.evolveAnim.t * 16) * 10) * spriteScale);
+      pixelCircle(ctx, playerBase.x, playerBase.y - 72 * spriteScale, rad, 'rgba(246, 206, 98, 0.35)');
+      pixelCircle(ctx, playerBase.x, playerBase.y - 72 * spriteScale, Math.round(rad * 0.62), 'rgba(255, 246, 200, 0.4)');
+      ctx.drawImage(evoSprite, pxs, pys, pDrawSize, pDrawSize);
     } else if (!pHidden && pDino.hp > 0) {
-      ctx.drawImage(getDinoSprite(pDino.speciesId, 'back', pDino.variant), pxs + pLunge, pys + pBob, 192, 192);
+      ctx.drawImage(getDinoSprite(pDino.speciesId, 'back', pDino.variant), pxs + pLunge, pys + pBob, pDrawSize, pDrawSize);
     }
 
     updateDrawParticles(dt, battle.theme);
@@ -3958,17 +5267,16 @@
     c.fillRect(x - 6, y - 8, 3, 2);
   }
 
-  /* ---- Pré-carga: gera tiles, mapas, sprites e cenários uma única vez ---- */
+  /* ---- Pré-carga progressiva em fatias curtas (< 7ms) para 60 FPS imediatos ---- */
   function preloadGraphics() {
-    // essenciais para a primeira tela (síncrono)
-    getMapLayers('camp');
+    getMapLayers(state.mapId || 'camp');
     getDinoSprite(23, 'front');
     STARTER_IDS.forEach((id) => getDinoIconUrl(id));
     getVignette();
 
     const jobs = [];
     Object.keys(MAPS).forEach((id) => jobs.push(() => getMapLayers(id)));
-    ['valley', 'plateau', 'volcano'].forEach((t) => jobs.push(() => getBattleBg(t)));
+    ['valley', 'swamp', 'canyon', 'forest', 'volcano', 'sanctuary'].forEach((t) => jobs.push(() => getBattleBg(t)));
     Object.keys(CHAR_STYLES).forEach((s) => {
       ['down', 'up', 'left', 'right'].forEach((d) => [0, 1, 2].forEach((f) => jobs.push(() => getCharacterSprite(s, d, f))));
     });
@@ -3979,6 +5287,7 @@
     });
     [0, 1, 2].forEach((i) => jobs.push(() => getCloud(i)));
     jobs.push(() => getFossilSprite());
+    jobs.push(() => getJournalSprite());
 
     const step = () => {
       const t0 = performance.now();
@@ -4102,7 +5411,7 @@
   }
 
   /* ========================================================================
-     9. TELAS DE TÍTULO, INICIAL, VITÓRIA DO ATO 3 E MODAIS
+     9. TELAS DE TÍTULO, INICIAL, EPÍLOGO DO CAP. 6 E MODAIS (JORNADA, DEX, LAB)
      ======================================================================== */
 
   let selectedStarterId = STARTER_IDS[0];
@@ -4163,14 +5472,16 @@
     const starter = createDinoInstance(selectedStarterId, 5);
     state.party.push(starter);
     markCaught(selectedStarterId);
+    companion.reset(state.mapId, state.player.x, state.player.y);
+    camera.snap = true;
     document.getElementById('starter-overlay').classList.add('hidden');
     updateTopHud();
     saveGame(true);
     Sound.capture();
     startDialogue('Dra. Helena', [
-      `Excelente escolha! ${SPECIES_MAP[selectedStarterId].name} será seu companheiro na Ilha Pangeia.`,
-      'Algo estranho deixou os dinossauros do norte muito agitados. Siga para o Vale da Samambaia e investigue com nossa equipe!',
-      'Ah, se encontrar Fragmentos de Âmbar brilhando pelo chão, traga 3 deles ao meu Laboratório para revivermos fósseis raros!'
+      `Excelente escolha! ${SPECIES_MAP[selectedStarterId].name} será seu parceiro pelos 7 biomas da Ilha Pangeia.`,
+      'Capítulo 1 — O Despertar da Ilha: os dinossauros ficaram agitados e os Caçadores de Âmbar fecharam a saída do Vale da Samambaia.',
+      'Explore os Diários de Expedição em pedestais, ajude pesquisadores em missões secundárias e siga ao norte para enfrentar o Batedor Dário!'
     ]);
   }
 
@@ -4178,13 +5489,130 @@
     mode = 'VICTORY';
     const speciesCount = new Set(state.dexCaught.map((id) => SPECIES_MAP[id].speciesKey)).size;
     const variantCount = Object.values(state.dexVariants || {}).reduce((acc, arr) => acc + arr.length, 0);
+    const doneQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'done').length;
     document.getElementById('victory-stats').innerHTML = `
+      Campanha: 6/6 Capítulos Concluídos ★<br>
       DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length} estágios (${speciesCount}/${TOTAL_SPECIES_COUNT} espécies)<br>
-      Equipe ativa: ${state.party.length}/6 · Cercado: ${state.storage.length}<br>
+      Missões Secundárias: ${doneQuests}/${SIDE_QUESTS.length} · Diários de Expedição: ${state.journalsRead.length}/${WORLD_JOURNALS.length}<br>
       Fragmentos de Âmbar: ◆ ${state.fragments} · Variantes ✦ capturadas: ${variantCount}
     `;
     document.getElementById('victory-overlay').classList.remove('hidden');
     Sound.evolve();
+  }
+
+  /* ---- Modal Caderno de Jornada (6 Capítulos, 4 Missões Secundárias, 7 Diários) ---- */
+  let currentJournalTab = 'chapters';
+
+  function openJournalModal(tab = currentJournalTab) {
+    currentJournalTab = tab;
+    renderJournalModal();
+    document.getElementById('modal-journal').showModal();
+  }
+
+  function getSideQuestProgressNote(qid) {
+    if (qid === 'q_gentle_giant') {
+      const ok = [10, 11, 16, 17].some((id) => state.dexCaught.includes(id));
+      return ok ? 'Progresso: Herbívoro gigante registrado! Fale com Artur no Acampamento Base.' : 'Progresso: Capture um Estegossauro ou Braquiossauro.';
+    }
+    if (qid === 'q_amber_samples') {
+      return `Progresso: ◆ ${Math.min(2, state.fragments)}/2 Fragmentos de Âmbar na mochila.`;
+    }
+    if (qid === 'q_swamp_alpha') {
+      return state.swampAlphaCalmed
+        ? 'Progresso: Espinossauro Agitado acalmado! Fale com o Pescador Bento no Pântano.'
+        : 'Progresso: Enfrente o Espinossauro Agitado na margem nordeste do Pântano Nebuloso.';
+    }
+    if (qid === 'q_lost_diaries') {
+      return `Progresso: ${Math.min(4, state.journalsRead.length)}/4 Diários de Expedição lidos (total: ${state.journalsRead.length}/${WORLD_JOURNALS.length}).`;
+    }
+    return '';
+  }
+
+  function renderJournalModal() {
+    document.querySelectorAll('[data-journal-tab]').forEach((btn) => {
+      const active = btn.dataset.journalTab === currentJournalTab;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    const doneQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'done').length;
+    const chapProgress = state.storyCompleted ? '6/6 concluídos (Pós-Jogo)' : `Cap. ${Math.min(6, state.storyAct)}/6`;
+    document.getElementById('journal-subtitle').textContent =
+      `${chapProgress} · ${doneQuests}/${SIDE_QUESTS.length} missões · ${state.journalsRead.length}/${WORLD_JOURNALS.length} diários`;
+
+    const container = document.getElementById('journal-content');
+    container.innerHTML = '';
+
+    if (currentJournalTab === 'chapters') {
+      CHAPTERS.forEach((ch) => {
+        if (ch.num === 7 && !state.storyCompleted) return;
+        const isDone = state.storyCompleted ? ch.num <= 6 : ch.num < state.storyAct;
+        const isCurrent = !isDone && ch.num === state.storyAct;
+        const statusLabel = isDone ? 'Concluído ★' : isCurrent ? 'Atual' : 'Bloqueado';
+        const statusClass = isDone ? 'j-done' : isCurrent ? 'j-active' : 'j-locked';
+
+        const card = document.createElement('article');
+        card.className = `journal-card${isCurrent ? ' active-step' : ''}${(!isDone && !isCurrent) ? ' locked' : ''}`;
+        card.innerHTML = `
+          <div class="journal-card-head">
+            <h3>${ch.title}</h3>
+            <span class="j-status ${statusClass}">${statusLabel}</span>
+          </div>
+          <p>${ch.summary}</p>
+          ${(isCurrent || (ch.num === 7 && state.storyCompleted)) ? `<p><strong>Objetivo:</strong> ${ch.goal}</p>` : ''}
+        `;
+        container.appendChild(card);
+      });
+      return;
+    }
+
+    if (currentJournalTab === 'quests') {
+      SIDE_QUESTS.forEach((q) => {
+        const st = state.sideQuests?.[q.id] || 'available';
+        const statusLabel = st === 'done' ? 'Concluída ★' : st === 'active' ? 'Em Andamento' : 'Disponível';
+        const statusClass = st === 'done' ? 'j-done' : st === 'active' ? 'j-active' : 'j-locked';
+
+        const card = document.createElement('article');
+        card.className = `journal-card${st === 'active' ? ' active-step' : ''}`;
+        card.innerHTML = `
+          <div class="journal-card-head">
+            <h3>${q.title}</h3>
+            <span class="j-status ${statusClass}">${statusLabel}</span>
+          </div>
+          <p><strong>NPC:</strong> ${q.giver}</p>
+          <p>${q.desc}</p>
+          ${st !== 'done' ? `<p><em>${getSideQuestProgressNote(q.id)}</em></p>` : ''}
+          <p><strong>Recompensa:</strong> ${q.rewardText}</p>
+        `;
+        container.appendChild(card);
+      });
+      return;
+    }
+
+    // Aba Diários de Expedição
+    WORLD_JOURNALS.forEach((j, idx) => {
+      const read = state.journalsRead.includes(j.id);
+      const card = document.createElement('article');
+      card.className = `journal-card${read ? '' : ' locked'}`;
+      if (read) {
+        card.innerHTML = `
+          <div class="journal-card-head">
+            <h3>${j.title}</h3>
+            <span class="j-status j-done">Lido ★ (${j.area})</span>
+          </div>
+          ${j.pages.map((pg) => `<p>${pg}</p>`).join('')}
+        `;
+      } else {
+        card.innerHTML = `
+          <div class="journal-card-head">
+            <h3>Diário #${idx + 1} — Registro Não Descoberto</h3>
+            <span class="j-status j-locked">Pendente</span>
+          </div>
+          <p>Procure o pedestal de leitura em: <strong>${j.area}</strong> (+40 CR ao encontrar).</p>
+        `;
+      }
+      container.appendChild(card);
+    });
   }
 
   /* ---- Modal DinoDex ---- */
@@ -4210,7 +5638,7 @@
     });
 
     if (filtered.length === 0) {
-      list.innerHTML = '<p>Nenhuma variante cromática ✦ capturada ainda. Continue explorando o mato alto (chance rara de 1 em 32)!</p>';
+      list.innerHTML = '<p>Nenhuma variante cromática ✦ capturada ainda. Explore o mato alto (1/32, ou chance dobrada no Santuário da Cratera)!</p>';
       return;
     }
 
@@ -4240,7 +5668,7 @@
             ${variantBadges}
           </div>
           <p class="dex-desc">${seen ? sp.desc : `Habitat: ${sp.habitat}`}</p>
-          <p class="dex-desc"><strong>${seen ? evoNote : 'Explore o mato alto ou o Laboratório de Fósseis.'}</strong></p>
+          <p class="dex-desc"><strong>${seen ? evoNote : 'Explore os 7 biomas ou o Laboratório de Fósseis.'}</strong></p>
         </div>
       `;
       list.appendChild(card);
@@ -4501,13 +5929,15 @@
   function openSaveModal() {
     const summary = document.getElementById('save-summary');
     const savedAt = state.savedAt ? new Date(state.savedAt).toLocaleString('pt-BR') : 'Ainda não salvo';
-    const obj = STORY_OBJECTIVES[state.storyAct] || STORY_OBJECTIVES[1];
+    const ch = getChapterInfo();
+    const doneQuests = Object.values(state.sideQuests || {}).filter((s) => s === 'done').length;
     summary.innerHTML = `
-      <strong>Área atual:</strong> ${MAPS[state.mapId].name}<br>
-      <strong>História:</strong> ${obj.act} — ${obj.text}<br>
+      <strong>Bioma atual:</strong> ${MAPS[state.mapId].name}<br>
+      <strong>Campanha:</strong> ${ch.title}<br>
+      <strong>Missões Secundárias:</strong> ${doneQuests}/${SIDE_QUESTS.length} · <strong>Diários:</strong> ${state.journalsRead.length}/${WORLD_JOURNALS.length}<br>
       <strong>Equipe ativa:</strong> ${state.party.length}/6 · <strong>Cercado:</strong> ${state.storage.length} · <strong>Fragmentos:</strong> ◆ ${state.fragments}<br>
       <strong>DinoDex:</strong> ${state.dexCaught.length}/${SPECIES_LIST.length} estágios capturados<br>
-      <strong>Insígnia Ignis:</strong> ${state.badgeIgnis ? 'Conquistada ★' : 'Pendente'}<br>
+      <strong>Insígnia Ignis:</strong> ${state.badgeIgnis ? 'Conquistada ★' : 'Pendente'} · <strong>Santuário:</strong> ${state.guardianCalmed ? 'Em Paz ★' : 'Agitado'}<br>
       <strong>Último save:</strong> ${savedAt}
     `;
     document.getElementById('reset-confirm-row').classList.add('hidden');
@@ -4541,6 +5971,8 @@
           return;
         }
         state = migrateLoadedState(parsed);
+        companion.reset(state.mapId, state.player.x, state.player.y);
+        camera.snap = true;
         saveGame(true);
         updateTopHud();
         document.getElementById('title-overlay').classList.add('hidden');
@@ -4566,19 +5998,23 @@
     return Boolean(document.querySelector('dialog[open]'));
   }
 
+  function resumeFromSaved(saved) {
+    state = saved;
+    companion.reset(state.mapId, state.player.x, state.player.y);
+    camera.snap = true;
+    document.getElementById('title-overlay').classList.add('hidden');
+    mode = 'EXPLORE';
+    updateTopHud();
+    saveGame(true);
+    Sound.ui();
+  }
+
   function handleActionA() {
     if (isAnyDialogOpen()) return;
     if (mode === 'TITLE') {
       const saved = loadRawSave();
-      if (saved) {
-        state = saved;
-        document.getElementById('title-overlay').classList.add('hidden');
-        mode = 'EXPLORE';
-        updateTopHud();
-        Sound.ui();
-      } else {
-        openStarterScreen();
-      }
+      if (saved) resumeFromSaved(saved);
+      else openStarterScreen();
       return;
     }
     if (mode === 'STARTER') {
@@ -4684,6 +6120,9 @@
       return;
     }
     if (!moveState.heldDirs.includes(dir)) moveState.heldDirs.unshift(dir);
+    if (mode === 'EXPLORE' && !moveState.moving && !isAnyDialogOpen()) {
+      tryStartMove(dir);
+    }
   }
 
   function releaseHeldDir(dir) {
@@ -4719,6 +6158,7 @@
       return;
     }
     if (mode === 'EXPLORE') {
+      if (e.code === 'KeyJ') openJournalModal('chapters');
       if (e.code === 'KeyE') openPartyModal('party');
       if (e.code === 'KeyP') openDinoDexModal();
     }
@@ -4730,14 +6170,14 @@
   });
 
   function bindUiEvents() {
+    window.addEventListener('resize', resizeViewportCanvas);
+    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+      new ResizeObserver(() => resizeViewportCanvas()).observe(canvas.parentElement);
+    }
+
     document.getElementById('btn-continue').addEventListener('click', () => {
       const saved = loadRawSave();
-      if (!saved) return;
-      state = saved;
-      document.getElementById('title-overlay').classList.add('hidden');
-      mode = 'EXPLORE';
-      updateTopHud();
-      Sound.ui();
+      if (saved) resumeFromSaved(saved);
     });
 
     document.getElementById('btn-new-game').addEventListener('click', () => {
@@ -4776,11 +6216,20 @@
       });
     });
 
+    document.getElementById('btn-journal').addEventListener('click', () => openJournalModal('chapters'));
+    document.getElementById('objective-side-pill').addEventListener('click', () => openJournalModal('quests'));
     document.getElementById('btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('btn-dex').addEventListener('click', openDinoDexModal);
     document.getElementById('pad-btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('pad-btn-dex').addEventListener('click', openDinoDexModal);
     document.getElementById('btn-save').addEventListener('click', openSaveModal);
+
+    document.querySelectorAll('[data-journal-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentJournalTab = btn.dataset.journalTab;
+        renderJournalModal();
+      });
+    });
 
     const muteBtn = document.getElementById('btn-mute');
     muteBtn.addEventListener('click', () => {
@@ -4804,6 +6253,7 @@
         padEl.classList.add('visible');
         togglePadBtn.setAttribute('aria-pressed', 'true');
       }
+      resizeViewportCanvas();
     });
 
     document.querySelectorAll('.dpad-btn').forEach((btn) => {
@@ -4869,6 +6319,8 @@
     document.getElementById('btn-reset-confirm').addEventListener('click', () => {
       localStorage.removeItem(SAVE_KEY);
       state = createFreshState();
+      companion.reset(state.mapId, state.player.x, state.player.y);
+      camera.snap = true;
       battle = null;
       document.getElementById('battle-ui').classList.add('hidden');
       document.getElementById('dialogue-box').classList.add('hidden');
@@ -4907,6 +6359,7 @@
   }
 
   function init() {
+    resizeViewportCanvas();
     bindUiEvents();
     updateTopHud();
     preloadGraphics();
