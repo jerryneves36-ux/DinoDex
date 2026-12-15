@@ -1,5 +1,7 @@
 # DinoDex — RPG Pré-Histórico 2D
 
+**Jogar agora (GitHub Pages):** https://jerryneves36-ux.github.io/DinoDex/
+
 RPG de navegador completo em pixel art estilo portátil clássico, feito 100% em **HTML5, CSS3 e JavaScript puros**, sem dependências externas em runtime e pronto para funcionar offline como **PWA** no GitHub Pages.
 
 ## Funcionalidades
