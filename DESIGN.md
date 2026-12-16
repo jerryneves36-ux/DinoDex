@@ -15,9 +15,10 @@
 | `--marine` | `#2C7DA0` | Tipo Água, rios, lagos e Bancada de Fósseis |
 | `--rock` | `#8C7A6B` | Tipo Rocha, pedras e molduras internas |
 
-### HUD Limpa de Exploração
-- **Barra superior:** marca **DinoDex • Mundo Infinito**, indicador discreto do ciclo **Dia / Entardecer / Noite** (`☀ Dia` / `🌇 Entardecer` / `🌙 Noite`), créditos (`CR`) e atalhos rápidos (**Equipe**, **DinoDex**, **Save**, **Gamepad** e **Som**).
+### HUD Limpa de Exploração e Navegação
+- **Barra superior:** marca **DinoDex • Mundo Infinito**, indicador do ciclo **Dia / Entardecer / Noite**, indicador de **Clima Dinâmico** (`⛅ Limpo` / `🌧 Chuva` / `🌫 Neblina`), créditos (`CR`) e atalhos rápidos (**Equipe**, **DinoDex**, **Save**, **Gamepad** e **Som**).
 - **Barra de exploração (`.explore-bar`):** exibe **Bioma Atual**, **Coordenadas (`X, Y`)**, **Âmbar (`✦`)**, **Progresso da DinoDex (`DinoDex X/46`)** e o botão rápido **`⌂ Acampamento (0,0)`** (atalho `H`).
+- **Minimapa e Mapa de Exploração (`M`):** minimapa discreto no canto superior direito do `<canvas>` (clicável ou expandido pela tecla `M` / botão `MAPA` no mobile), mostrando biomas explorados (`exploredChunks`), seta direcional verde para o **Acampamento Base `(0, 0)`** e marcadores de pontos de interesse (`poiMarkers`: ninhos, cristais de âmbar e variantes raras `✦`).
 
 ## 2. Remoção Total de Níveis Numéricos e Biologia Natural
 - **Zero Níveis / Zero XP:** não existem `Nv.`, pontos de experiência ou números artificiais no overworld, na batalha, na Equipe ou na DinoDex.
@@ -41,11 +42,14 @@ Todo o visual é pré-renderizado em offscreen canvas em memória (zero imagens 
   - **Pontes de Troncos Estreitas (`2–3` tiles):** faixas transversais estreitas orientadas perpendicularmente ao curso do rio (horizontal ou vertical), ligando uma margem à outra sem preencher trechos longos do rio.
   - **Lava Limpa e Pontual nas Terras Vulcânicas:** lagos de lava reduzidos a poças e fendas pontuais cercadas por amplo solo basáltico caminhável, com remoção total de grades/pontes listradas sobre lava.
   - **Pedra Natural Rachada nos Cânions e Escarpas:** textura orgânica celular de pedra irregular com fissuras, grãos minerais e transição suave com o solo ao redor (arenito nos Cânions de Âmbar e basalto nas Terras Vulcânicas), além de **veios de âmbar coletáveis**.
-- **Ecossistema Vivo, Ciclo Dinâmico (6 min) e Detalhes Interativos:**
-  - **Bandos de Herbívoros:** *Triceratops*, *Estegossauro*, *Parassaurolofo* e *Braquiossauro* surgem em grupos de 2 a 3 indivíduos pastando juntos e se dispersam/recuam quando o jogador corre em sua direção.
-  - **Predadores Territoriais:** *Velociraptor*, *T-Rex*, *Carnotauro*, *Espinossauro*, *Dilofossauro*, *Alossauro* e *Giganotossauro* patrulham seu território, exibem ícone **`!`** acima da cabeça ao avistar o jogador e o perseguem até iniciar batalha ou o jogador deixar o território.
+- **Ecossistema Vivo, Clima Dinâmico, Áudio Ambiental e Vínculo com a Equipe:**
+  - **Clima Dinâmico Natural:** eventos de **chuva leve** (mais frequentes perto de rios, pântanos e florestas, com gotas diagonais, respingos no solo e maior atividade de *Espinossauro* e *Baryonyx* nas margens) e **neblina matinal/noturna** nos pântanos e cânions.
+  - **Áudio Ambiental Procedural (Web Audio API):** camada contínua e não repetitiva sem arquivos externos — brisa suave nas pradarias, água corrente perto de rios, som de chuva durante precipitações e grilos suaves à noite, respeitando o botão **Som: ON/OFF**.
+  - **Dinossauro Companheiro Seguidor:** o primeiro dinossauro ativo da equipe caminha livremente atrás do jogador no overworld com animação de 4 quadros, escala proporcional e ondinhas na água rasa, recolhendo-se automaticamente ao entrar em batalha e atualizando-se ao alternar o líder.
+  - **Bandos de Herbívoros, Predadores Territoriais e Interação entre Espécies:** *Triceratops*, *Estegossauro*, *Parassaurolofo* e *Braquiossauro* surgem em bandos de 2–3 indivíduos; carnívoros patrulham territórios com alerta **`!`** e ocasionalmente perseguem herbívoros menores no mapa; *Braquiossauros* param perto dos rios para beber água.
+  - **Alimentação Natural para Crescimento:** pontos coletáveis de **Frutas/Samambaias** (`berry_bush`, pradarias/florestas) e **Peixes/Caça** (`fish_spot`, margens de rios) permitem alimentar a equipe e acelerar o crescimento biológico (**Filhote → Jovem → Adulto / Alfa**).
   - **Ciclo Dinâmico Dia / Entardecer / Noite (~6 minutos):** Dia quente e dourado com sombras definidas → Entardecer alaranjado com sombras alongadas → Noite azulada leve e legível com **vaga-lumes nas florestas**, **lava e cristais de âmbar brilhando no escuro**, **halo luminoso sutil em variantes `✦`** e maior presença de predadores noturnos (*Velociraptor*, *Dilofossauro*).
-  - **Pegadas, Ninhos com Ovos e Escavações:** rastros de pegadas na areia/lama úmida perto de rios, ninhos com ovos nas clareiras vigiados por um adulto da espécie e pontos de escavação brilhantes no solo (`dugSpots` persistidos em `dinodex_save_v1`) para desenterrar fragmentos de âmbar e suprimentos.
+  - **Pegadas, Ninhos com Ovos, Escavações e Game Feel:** rastros de pegadas na areia/lama úmida, ninhos vigiados por adultos, pontos de escavação brilhantes (`dugSpots`), partículas de poeira nos pés em terra/areia e folhas farfalhando ao atravessar mato alto.
 - **5 Ecossistemas Naturais (20 Espécies × 46 Estágios):**
   1. **Pradarias e Bosques** — *Triceratops*, *Estegossauro*, *Parassaurolofo*, *Compsognato* e *Velociraptor*.
   2. **Rios, Lagos e Pântanos** — *Espinossauro*, *Baryonyx*, *Braquiossauro*, *Plesiossauro* e *Ictiossauro*.

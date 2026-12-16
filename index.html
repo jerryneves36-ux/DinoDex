@@ -21,13 +21,14 @@
           <div class="brand-row">
             <h1 class="brand-title">DinoDex <span class="brand-sub">• Mundo Infinito</span></h1>
             <span id="hud-time" class="pill pill-time phase-day" title="Ciclo dinâmico de Dia, Entardecer e Noite">☀ Dia</span>
+            <span id="hud-weather" class="pill pill-weather weather-clear" title="Clima dinâmico por bioma">Limpo</span>
             <span id="hud-credits" class="pill pill-credits" title="Créditos de Expedição">150 CR</span>
           </div>
         </div>
       </div>
 
       <nav class="bar-actions" aria-label="Menu do jogo">
-        <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (E)">Equipe</button>
+        <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (T)">Equipe</button>
         <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (P)">DinoDex</button>
         <button id="btn-save" class="hud-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">Save</button>
         <button id="btn-toggle-pad" class="hud-btn" type="button" aria-pressed="false" title="Mostrar ou ocultar controles na tela">Gamepad</button>
@@ -52,6 +53,12 @@
         <div class="viewport-wrap">
           <canvas id="game-canvas" width="640" height="480" aria-label="Tela do jogo DinoDex"></canvas>
 
+          <!-- Minimapa discreto no canto (clique ou tecla M para expandir) -->
+          <button id="minimap-btn" class="minimap-widget hidden" type="button" title="Expandir Mapa de Exploração (M)" aria-label="Minimapa de exploração (tecla M)">
+            <canvas id="minimap-canvas" width="124" height="124" aria-hidden="true"></canvas>
+            <span class="minimap-tag">M · MAPA</span>
+          </button>
+
           <!-- Aviso rápido (auto-save, nova área, fóssil, captura) -->
           <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
@@ -65,7 +72,7 @@
                 <button id="btn-continue" class="retro-btn retro-btn-primary hidden" type="button">Continuar Expedição</button>
                 <button id="btn-new-game" class="retro-btn retro-btn-amber" type="button">Nova Expedição</button>
               </div>
-              <p class="title-keys">Teclado: Setas/WASD mover · Enter/Z interagir · H Acampamento · E Equipe · P DinoDex</p>
+              <p class="title-keys">Teclado: Setas/WASD mover · E/Espaço/Enter interagir · M Mapa · H Acampamento · T Equipe · P DinoDex</p>
             </div>
           </section>
 
@@ -187,6 +194,7 @@
       <div class="pad-meta" aria-label="Atalhos rápidos">
         <button id="pad-btn-party" class="pill-pad-btn" type="button">EQUIPE</button>
         <button id="pad-btn-dex" class="pill-pad-btn" type="button">DEX</button>
+        <button id="pad-btn-map" class="pill-pad-btn" type="button">MAPA</button>
       </div>
 
       <div class="ab-cluster" role="group" aria-label="Botões de ação">
@@ -201,6 +209,39 @@
       </div>
     </section>
   </div>
+
+  <!-- Modal Mapa de Exploração Expandido (M) -->
+  <dialog id="modal-map" class="retro-dialog map-dialog" aria-labelledby="map-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="map-title">Mapa de Exploração</h2>
+        <p id="map-subtitle" class="dialog-subtitle">Regiões descobertas · Seta indica direção do Acampamento (0, 0)</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Mapa">✕</button>
+    </div>
+    <div class="dialog-body map-body">
+      <div class="fullmap-frame">
+        <canvas id="fullmap-canvas" width="460" height="360" aria-label="Mapa de exploração expandido"></canvas>
+      </div>
+      <div class="map-legend">
+        <div class="map-legend-group">
+          <strong>Biomas:</strong>
+          <span class="leg-item"><i class="leg-sw" style="background:#4B9A46"></i>Pradarias</span>
+          <span class="leg-item"><i class="leg-sw" style="background:#265F33"></i>Floresta Densa</span>
+          <span class="leg-item"><i class="leg-sw" style="background:#2E7A74"></i>Rios/Pântanos</span>
+          <span class="leg-item"><i class="leg-sw" style="background:#B88552"></i>Cânions</span>
+          <span class="leg-item"><i class="leg-sw" style="background:#543B42"></i>Vulcânico</span>
+        </div>
+        <div class="map-legend-group">
+          <strong>Marcadores:</strong>
+          <span class="leg-item"><i class="leg-dot" style="background:#4FE38A"></i>Acampamento (0,0)</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#FFF2B2"></i>Ninho</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#F5AE24"></i>Âmbar</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#7CF5FF"></i>Raro ✦</span>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
   <!-- Modal DinoDex -->
   <dialog id="modal-dinodex" class="retro-dialog" aria-labelledby="dinodex-title">

@@ -106,6 +106,28 @@
       power: 75,
       price: 70,
       desc: 'Recupera até 75 de HP de um dinossauro ferido.'
+    },
+    berries: {
+      id: 'berries',
+      name: 'Frutas e Samambaias',
+      short: 'Frutas',
+      kind: 'food',
+      diet: 'herbivore',
+      growth: 1,
+      heal: 14,
+      price: 0,
+      desc: 'Alimento natural coletado em pradarias e florestas. Acelera o crescimento biológico (bônus para herbívoros).'
+    },
+    fish: {
+      id: 'fish',
+      name: 'Peixes e Caça Fresca',
+      short: 'Peixe/Caça',
+      kind: 'food',
+      diet: 'carnivore',
+      growth: 1,
+      heal: 16,
+      price: 0,
+      desc: 'Alimento natural coletado perto de rios e margens. Acelera o crescimento biológico (bônus para carnívoros e aquáticos).'
     }
   };
 
@@ -3442,6 +3464,59 @@
       return cv;
     }
 
+    // Ponto de coleta: Frutas & Brotos de Samambaia (Pradarias e Florestas: 38×34 px)
+    if (kind === 'berry_bush') {
+      const p = createPainter(38, 34, { cx: 19, gy: 30, seed: 544 + v * 19, grain: true });
+      p.defFam('leafD', '#184A24', { hi: '#2E763B', sh: '#0B2812' });
+      p.defFam('leafM', '#2F823B', { hi: '#68C456', sh: '#174F22' });
+      p.defFam('leafL', '#5EB84E', { hi: '#DDF682', sh: '#2F7D38' });
+      p.ellipse(12, 22, 8.5, 6.8, 'leafD');
+      p.ellipse(26, 22, 8.5, 6.8, 'leafD');
+      p.ellipse(19, 23, 10.5, 7.6, 'leafM');
+      p.ellipse(14, 15, 7.2, 6.0, 'leafM');
+      p.ellipse(24, 16, 7.2, 5.8, 'leafM');
+      p.ellipse(19, 12, 8.4, 6.2, 'leafL');
+      // Frutinhas silvestres vibrantes (vermelhas/douradas)
+      const bCols = v === 0 ? ['#E8443A', '#FF7862', '#FFD966'] : ['#F29E38', '#FFD966', '#E8443A'];
+      [[10, 18], [15, 12], [20, 15], [25, 13], [27, 20], [16, 22], [22, 23]].forEach(([bx, by], i) => {
+        p.rect(bx, by, 3, 3, bCols[i % bCols.length]);
+        p.dot(bx, by, '#FFF8D6');
+      });
+      p.outline(ci('#102614'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(8, 16, 12, 0.30)';
+      cc.beginPath(); cc.ellipse(19, 30, 15, 4.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Ponto de coleta: Cardume de Peixes / Caça na margem de rios (32×32 px)
+    if (kind === 'fish_spot') {
+      const cv = makeOffscreen(32, 32);
+      const c = cv.getContext('2d');
+      // Ondinhas claras ao redor do cardume
+      c.strokeStyle = 'rgba(220, 250, 255, 0.65)';
+      c.lineWidth = 1;
+      c.beginPath(); c.ellipse(16, 17, 12, 6.5, 0, 0, Math.PI * 2); c.stroke();
+      // Dois peixes prateados/dourados visíveis na água rasa
+      const drawFish = (fx, fy, col, hi) => {
+        c.fillStyle = '#18364A';
+        c.fillRect(fx - 1, fy, 8, 4);
+        c.fillStyle = col;
+        c.fillRect(fx, fy + 1, 6, 2);
+        c.fillRect(fx + 6, fy, 2, 4); // cauda
+        c.fillStyle = hi;
+        c.fillRect(fx + 1, fy + 1, 3, 1);
+      };
+      drawFish(7, 13, '#6CD2EB', '#E8FCFF');
+      drawFish(16, 18, '#F2B84B', '#FFF5C4');
+      tileCache.set(key, cv);
+      return cv;
+    }
+
     // Juncos e taboas de margem com pontas iluminadas
     const cv = makeOffscreen(34, 38);
     const c = cv.getContext('2d');
@@ -3568,6 +3643,14 @@
   const Sound = (() => {
     let ctx = null;
     let muted = false;
+    let ambientReady = false;
+    let ambientMaster = null;
+    let breezeGain = null;
+    let riverGain = null;
+    let rainGain = null;
+    let breezeFilter = null;
+    let cricketTimer = 1.6;
+    let ambientClock = 0;
 
     function ensureContext() {
       if (muted) return null;
@@ -3578,6 +3661,54 @@
       }
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       return ctx;
+    }
+
+    function ensureAmbientGraph() {
+      if (ambientReady || muted || !ctx || ctx.state !== 'running') return;
+      try {
+        // Buffer de ruído suave em loop (2s) compartilhado entre brisa, água corrente e chuva
+        const len = Math.max(22050, Math.floor(ctx.sampleRate * 2));
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.06 * white) / 1.06;
+          data[i] = Math.max(-1, Math.min(1, last * 2.4 + white * 0.22));
+        }
+
+        ambientMaster = ctx.createGain();
+        ambientMaster.gain.setValueAtTime(muted ? 0 : 1, ctx.currentTime);
+        ambientMaster.connect(ctx.destination);
+
+        const makeNoiseBed = (filterType, freq, q) => {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+          const filter = ctx.createBiquadFilter();
+          filter.type = filterType;
+          filter.frequency.setValueAtTime(freq, ctx.currentTime);
+          filter.Q.setValueAtTime(q, ctx.currentTime);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ambientMaster);
+          src.start();
+          return { filter, gain };
+        };
+
+        const b = makeNoiseBed('bandpass', 420, 0.9);
+        const r = makeNoiseBed('bandpass', 780, 1.3);
+        const rn = makeNoiseBed('bandpass', 1850, 0.7);
+        breezeFilter = b.filter;
+        breezeGain = b.gain;
+        riverGain = r.gain;
+        rainGain = rn.gain;
+        ambientReady = true;
+      } catch {
+        ambientReady = false;
+      }
     }
 
     function tone(freq, duration, type = 'square', gainVal = 0.08, delay = 0) {
@@ -3596,12 +3727,80 @@
       osc.stop(now + duration + 0.01);
     }
 
+    function playCricketChirp() {
+      if (muted || !ctx || ctx.state !== 'running') return;
+      const base = 3900 + Math.random() * 550;
+      const pulses = 2 + ((Math.random() * 2) | 0);
+      for (let i = 0; i < pulses; i++) {
+        tone(base + i * 35, 0.045, 'sine', 0.011, i * 0.075);
+      }
+    }
+
+    function updateAmbient(dt, env) {
+      if (muted) {
+        if (ambientMaster && ctx) {
+          ambientMaster.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+        }
+        return;
+      }
+      if (!ctx || ctx.state !== 'running') return;
+      ensureAmbientGraph();
+      if (!ambientReady) return;
+
+      ambientClock += dt;
+      const now = ctx.currentTime;
+      const active = env && env.explore;
+      ambientMaster.gain.setTargetAtTime(active ? 1 : 0.18, now, 0.25);
+
+      const rainAmt = active ? Math.max(0, Math.min(1, env.rain || 0)) : 0;
+      const riverAmt = active ? Math.max(0, Math.min(1, env.nearWater || 0)) : 0;
+      const windWave = 0.65 + 0.35 * Math.sin(ambientClock * 0.42) * Math.cos(ambientClock * 0.19);
+      const isOpenBiome = env && (env.biome === 'meadow' || env.biome === 'canyon' || env.biome === 'camp' || env.biome === 'forest');
+      const breezeTarget = active ? (isOpenBiome ? 0.022 : 0.012) * windWave : 0.0001;
+      const riverTarget = active ? 0.0001 + riverAmt * 0.044 : 0.0001;
+      const rainTarget = active ? 0.0001 + rainAmt * 0.052 : 0.0001;
+
+      breezeFilter.frequency.setTargetAtTime(340 + windWave * 210, now, 0.35);
+      breezeGain.gain.setTargetAtTime(breezeTarget, now, 0.3);
+      riverGain.gain.setTargetAtTime(riverTarget, now, 0.28);
+      rainGain.gain.setTargetAtTime(rainTarget, now, 0.35);
+
+      // Grilos noturnos suaves e não repetitivos (pausados durante chuva forte ou no vulcão)
+      if (active && env.isNight && rainAmt < 0.35 && env.biome !== 'volcano') {
+        cricketTimer -= dt;
+        if (cricketTimer <= 0) {
+          playCricketChirp();
+          cricketTimer = 2.1 + Math.random() * 3.4;
+        }
+      }
+    }
+
     return {
       isMuted: () => muted,
-      setMuted: (val) => { muted = Boolean(val); },
+      setMuted: (val) => {
+        muted = Boolean(val);
+        if (ambientMaster && ctx) {
+          ambientMaster.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.05);
+        }
+      },
+      unlock: () => {
+        ensureContext();
+        ensureAmbientGraph();
+      },
+      updateAmbient,
       stepGrass: () => {
-        tone(175, 0.04, 'triangle', 0.05, 0);
-        tone(225, 0.03, 'triangle', 0.04, 0.03);
+        tone(175, 0.04, 'triangle', 0.045, 0);
+        tone(225, 0.03, 'triangle', 0.035, 0.03);
+      },
+      forage: () => {
+        tone(523, 0.06, 'triangle', 0.07, 0);
+        tone(659, 0.07, 'triangle', 0.07, 0.055);
+        tone(784, 0.09, 'sine', 0.07, 0.11);
+      },
+      eat: () => {
+        tone(340, 0.05, 'triangle', 0.07, 0);
+        tone(440, 0.06, 'triangle', 0.07, 0.07);
+        tone(587, 0.09, 'sine', 0.08, 0.14);
       },
       ui: () => tone(540, 0.05, 'square', 0.05),
       back: () => tone(320, 0.06, 'square', 0.05),
@@ -3830,11 +4029,21 @@
           return { ground: bridgeVertical ? 31 : 6, biome, solid: false, prop: null, water: false, shallow: false };
         }
 
-        // Margens de água rasa são SEMPRE atravessáveis; rios também têm vaus rasos frequentes
+        // Margens de água rasa são SEMPRE atravessáveis; rios também têm vaus rasos frequentes e cardumes pescáveis
         const fordNoise = fbm2D(tx * 0.085, ty * 0.085, seed + 809, 2);
         const periodicFord = isRiverDeep && (Math.abs(tx % 22) <= 2 || Math.abs(ty % 22) <= 2);
         if (isRiverShallow || isLakeShallow || (isRiverDeep && (fordNoise > 0.48 || periodicFord))) {
-          return { ground: 30, biome, solid: false, prop: null, water: true, shallow: true };
+          let fishProp = null;
+          let forageKey = null;
+          if ((isRiverShallow || isLakeShallow) && hashInt2(tx, ty, seed + 1013) < 0.042) {
+            const fKey = `${tx},${ty}`;
+            const taken = state.foragedSpots && state.foragedSpots.includes(fKey);
+            if (!taken) {
+              forageKey = fKey;
+              fishProp = { kind: 'fish_spot', tx, ty, key: fKey, forageKind: 'fish', v: (rSub * 3) | 0, theme };
+            }
+          }
+          return { ground: 30, biome, solid: false, prop: fishProp, forageKey, forageKind: forageKey ? 'fish' : null, water: true, shallow: true };
         }
 
         // Apenas o miolo profundo escuro bloqueia passagem terrestre
@@ -3921,6 +4130,19 @@
       const nestPool = biome === 'forest' ? [37, 39] : biome === 'swamp' ? [17, 20] : biome === 'canyon' ? [13, 27] : [3, 11, 33];
       const guardSpeciesId = nestPool[(hashInt2(tx, ty, seed + 991) * nestPool.length) | 0];
       return { ground, biome, solid: true, prop: { kind: 'nest', tx, ty, v, theme, guardSpeciesId }, nestGuardId: guardSpeciesId, water: false, shallow: false };
+    }
+
+    // 5d. Pontos de coleta natural: Frutas & Brotos de Samambaia (Pradarias e Floresta Densa)
+    if (dist >= 10 && (biome === 'meadow' || biome === 'forest') && hashInt2(tx, ty, seed + 1031) < 0.020) {
+      const fKey = `${tx},${ty}`;
+      const taken = state.foragedSpots && state.foragedSpots.includes(fKey);
+      if (!taken) {
+        return {
+          ground, biome, solid: false,
+          prop: { kind: 'berry_bush', tx, ty, key: fKey, forageKind: 'berries', v, theme },
+          forageKey: fKey, forageKind: 'berries', water: false, shallow: false
+        };
+      }
     }
 
     // 6. Natureza variada por bioma (árvores grandes, carvalhos, salgueiros, araucárias, samambaias arbóreas, secas e suculentas)
@@ -4084,6 +4306,416 @@
     }
   }
 
+  function removeForageSpotAt(tx, ty) {
+    const key = `${tx},${ty}`;
+    if (!Array.isArray(state.foragedSpots)) state.foragedSpots = [];
+    if (!state.foragedSpots.includes(key)) state.foragedSpots.push(key);
+    const { cx, cy } = worldToChunk(tx, ty);
+    const ch = chunkCache.get(chunkKey(cx, cy));
+    if (ch) {
+      const lx = tx - cx * CHUNK_SIZE;
+      const ly = ty - cy * CHUNK_SIZE;
+      ch.cells[ly][lx].prop = null;
+      ch.cells[ly][lx].forageKey = null;
+      ch.cells[ly][lx].forageKind = null;
+      ch.props = ch.props.filter((p) => !((p.kind === 'berry_bush' || p.kind === 'fish_spot') && p.tx === tx && p.ty === ty));
+    }
+  }
+
+  /* ---- Clima Dinâmico Natural (Chuva Leve e Neblina por Bioma e Hora do Dia) ---- */
+  const weatherState = {
+    current: 'clear',        // 'clear' | 'rain' | 'fog'
+    rainIntensity: 0,        // 0..1
+    fogIntensity: 0,         // 0..1
+    evalTimer: 0,
+    forcedWeather: null,     // usado opcionalmente para estabilizar eventos climáticos
+    drops: [],
+    splashes: [],
+    rainSplashTick: 0,
+    lastHudKey: ''
+  };
+
+  function ensureRainDrops() {
+    if (weatherState.drops.length > 0) return;
+    const rng = mulberry32(9091);
+    for (let i = 0; i < 64; i++) {
+      weatherState.drops.push({
+        x: rng() * 960,
+        y: rng() * 704,
+        len: 8 + rng() * 7,
+        speed: 310 + rng() * 140
+      });
+    }
+  }
+
+  function measureNearWater(tx, ty) {
+    let waterHits = 0;
+    let total = 0;
+    for (let dy = -5; dy <= 5; dy += 2) {
+      for (let dx = -5; dx <= 5; dx += 2) {
+        total += 1;
+        const c = getWorldTileData(tx + dx, ty + dy);
+        if (c && c.water) waterHits += 1;
+      }
+    }
+    return Math.min(1, waterHits / Math.max(1, total * 0.35));
+  }
+
+  function updateHudWeatherIndicator() {
+    const label = weatherState.rainIntensity > 0.25
+      ? '🌧 Chuva'
+      : weatherState.fogIntensity > 0.25
+        ? '🌫 Neblina'
+        : '⛅ Limpo';
+    const cls = weatherState.rainIntensity > 0.25
+      ? 'weather-rain'
+      : weatherState.fogIntensity > 0.25
+        ? 'weather-fog'
+        : 'weather-clear';
+    if (cls === weatherState.lastHudKey) return;
+    weatherState.lastHudKey = cls;
+    const el = document.getElementById('hud-weather');
+    if (!el) return;
+    el.textContent = label;
+    el.classList.remove('weather-clear', 'weather-rain', 'weather-fog');
+    el.classList.add(cls);
+  }
+
+  function updateWeather(dt, biome, nearWater, timeInfo) {
+    weatherState.evalTimer -= dt;
+    if (weatherState.evalTimer <= 0) {
+      weatherState.evalTimer = 18;
+      if (weatherState.forcedWeather) {
+        weatherState.current = weatherState.forcedWeather;
+      } else {
+        // Ondas naturais determinísticas ligadas ao tempo e bioma
+        const wave = Math.sin((animTick + dayTimeOffset) * 0.032 + getWorldSeed() * 0.001) * 0.5 + 0.5;
+        const wetBias = (biome === 'swamp' ? 0.34 : biome === 'forest' ? 0.24 : biome === 'meadow' ? 0.12 : 0) + nearWater * 0.22;
+        const isMistHour = timeInfo.phase === 'dawn' || timeInfo.phase === 'night';
+        const isMistBiome = biome === 'swamp' || biome === 'canyon';
+
+        if (biome === 'volcano') {
+          weatherState.current = 'clear';
+        } else if (wave + wetBias > 0.86) {
+          weatherState.current = 'rain';
+        } else if (isMistHour && isMistBiome && wave > 0.34) {
+          weatherState.current = 'fog';
+        } else {
+          weatherState.current = 'clear';
+        }
+      }
+    }
+
+    const targetRain = weatherState.current === 'rain' ? 0.85 : 0;
+    const targetFog = weatherState.current === 'fog' ? 0.85 : (weatherState.current === 'rain' && biome === 'swamp' ? 0.32 : 0);
+    const lerp = Math.min(1, dt * 1.15);
+    weatherState.rainIntensity += (targetRain - weatherState.rainIntensity) * lerp;
+    weatherState.fogIntensity += (targetFog - weatherState.fogIntensity) * lerp;
+    updateHudWeatherIndicator();
+  }
+
+  function drawWeatherOverlay(dt, timeInfo) {
+    // 1. Neblina matinal/noturna suave nos pântanos e cânions
+    if (weatherState.fogIntensity > 0.03) {
+      const f = weatherState.fogIntensity;
+      ctx.save();
+      ctx.fillStyle = timeInfo.phase === 'night'
+        ? `rgba(170, 204, 218, ${(f * 0.14).toFixed(3)})`
+        : `rgba(222, 238, 232, ${(f * 0.18).toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+      for (let i = 0; i < 6; i++) {
+        const bandW = 240 + (i % 3) * 90;
+        const mx = ((animTick * (10 + i * 3.2) + i * 173) % (viewW + bandW)) - bandW;
+        const my = Math.round(((i + 0.5) / 6) * viewH + Math.sin(animTick * 0.6 + i) * 14);
+        ctx.fillStyle = timeInfo.phase === 'night'
+          ? `rgba(195, 224, 236, ${(f * 0.13).toFixed(3)})`
+          : `rgba(240, 248, 244, ${(f * 0.17).toFixed(3)})`;
+        ctx.fillRect(Math.round(mx), my, bandW, 18 + (i % 2) * 10);
+        ctx.fillRect(Math.round(mx + 28), my + 5, bandW - 56, 10);
+      }
+      ctx.restore();
+    }
+
+    // 2. Chuva leve: céu levemente escurecido + gotas diagonais + respingos no chão
+    if (weatherState.rainIntensity > 0.03) {
+      ensureRainDrops();
+      const r = weatherState.rainIntensity;
+      ctx.save();
+      ctx.fillStyle = `rgba(16, 30, 52, ${(r * 0.17).toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      ctx.strokeStyle = `rgba(198, 234, 255, ${(0.26 + r * 0.42).toFixed(2)})`;
+      ctx.lineWidth = 1;
+      const count = Math.max(12, Math.round(weatherState.drops.length * r));
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const d = weatherState.drops[i];
+        d.x -= d.speed * 0.24 * dt;
+        d.y += d.speed * dt;
+        if (d.y > viewH + 12) {
+          d.y = -10 - Math.random() * 24;
+          d.x = Math.random() * (viewW + 120);
+        }
+        if (d.x < -20) d.x = viewW + 20;
+        const rx = Math.round(d.x);
+        const ry = Math.round(d.y);
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 3, ry + d.len);
+      }
+      ctx.stroke();
+
+      // Respingos sutis de gotas atingindo o chão
+      weatherState.rainSplashTick += dt * r * 26;
+      while (weatherState.rainSplashTick >= 1 && weatherState.splashes.length < 22) {
+        weatherState.rainSplashTick -= 1;
+        weatherState.splashes.push({
+          x: Math.random() * viewW,
+          y: Math.random() * viewH,
+          t: 0,
+          dur: 0.28 + Math.random() * 0.16
+        });
+      }
+      for (let i = weatherState.splashes.length - 1; i >= 0; i--) {
+        const sp = weatherState.splashes[i];
+        sp.t += dt;
+        if (sp.t >= sp.dur) {
+          weatherState.splashes.splice(i, 1);
+          continue;
+        }
+        const u = sp.t / sp.dur;
+        const rad = 2 + u * 5;
+        ctx.strokeStyle = `rgba(218, 244, 255, ${(0.55 * (1 - u) * r).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(Math.round(sp.x), Math.round(sp.y), rad, Math.max(1, rad * 0.42), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ---- Minimapa, Mapa Expandido (M) e Marcadores de Exploração ---- */
+  const MINIMAP_COLORS = {
+    camp: '#B68E56',
+    meadow: '#4B9A46',
+    forest: '#245E32',
+    swamp: '#2E7A74',
+    canyon: '#B88552',
+    volcano: '#4D3840',
+    water: '#3388B2',
+    shallow: '#5DC2CC',
+    lava: '#EB5E28'
+  };
+  const miniChunkCache = new Map();
+  let minimapLastRedraw = 0;
+
+  function recordExploredChunk(cx, cy) {
+    if (!state.started) return;
+    if (!Array.isArray(state.exploredChunks)) state.exploredChunks = [];
+    const k = `${cx},${cy}`;
+    if (!state.exploredChunks.includes(k)) {
+      state.exploredChunks.push(k);
+      if (state.exploredChunks.length > 600) state.exploredChunks.shift();
+    }
+  }
+
+  function registerPoiMarker(type, tx, ty, label = '') {
+    if (!state.started) return;
+    if (!Array.isArray(state.poiMarkers)) state.poiMarkers = [];
+    const key = `${type}:${tx},${ty}`;
+    if (state.poiMarkers.some((m) => m.k === key)) return;
+    state.poiMarkers.push({ k: key, type, x: tx, y: ty, label });
+    if (state.poiMarkers.length > 260) state.poiMarkers.shift();
+  }
+
+  function removePoiMarker(type, tx, ty) {
+    if (!Array.isArray(state.poiMarkers)) return;
+    const key = `${type}:${tx},${ty}`;
+    state.poiMarkers = state.poiMarkers.filter((m) => m.k !== key);
+  }
+
+  // Gera sprite 8×8 de um chunk (1 pixel por 2×2 tiles) para renderização ultraleve do minimapa
+  function getMiniChunkCanvas(cx, cy) {
+    const key = `${getWorldSeed()}_${cx}_${cy}`;
+    if (miniChunkCache.has(key)) return miniChunkCache.get(key);
+    const cv = makeOffscreen(8, 8);
+    const c = cv.getContext('2d');
+    const ox = cx * CHUNK_SIZE;
+    const oy = cy * CHUNK_SIZE;
+    for (let sy = 0; sy < 8; sy++) {
+      for (let sx = 0; sx < 8; sx++) {
+        const cell = sampleWorldTile(ox + sx * 2, oy + sy * 2);
+        const col = cell.lava
+          ? MINIMAP_COLORS.lava
+          : cell.shallow
+            ? MINIMAP_COLORS.shallow
+            : cell.water
+              ? MINIMAP_COLORS.water
+              : (MINIMAP_COLORS[cell.biome] || MINIMAP_COLORS.meadow);
+        c.fillStyle = col;
+        c.fillRect(sx, sy, 1, 1);
+      }
+    }
+    miniChunkCache.set(key, cv);
+    return cv;
+  }
+
+  function drawMapOnCanvas(targetCanvas, viewChunksRadius, showCoordsOverlay = false) {
+    if (!targetCanvas || !state.started) return;
+    const mc = targetCanvas.getContext('2d');
+    const w = targetCanvas.width;
+    const h = targetCanvas.height;
+    mc.imageSmoothingEnabled = false;
+
+    mc.fillStyle = '#0D1317';
+    mc.fillRect(0, 0, w, h);
+
+    // Grade sutil de névoa de guerra
+    mc.fillStyle = 'rgba(255,255,255,0.03)';
+    for (let gx = 0; gx < w; gx += 16) mc.fillRect(gx, 0, 1, h);
+    for (let gy = 0; gy < h; gy += 16) mc.fillRect(0, gy, w, 1);
+
+    const pxTile = state.player.x + 0.5;
+    const pyTile = state.player.y + 0.5;
+    const tilesSpanX = viewChunksRadius * 2 * CHUNK_SIZE;
+    const scale = w / tilesSpanX; // pixels por tile
+    const toScreenX = (tx) => Math.round(w / 2 + (tx - pxTile) * scale);
+    const toScreenY = (ty) => Math.round(h / 2 + (ty - pyTile) * scale);
+
+    // 1. Chunks explorados
+    const explored = Array.isArray(state.exploredChunks) ? state.exploredChunks : [];
+    const chunkDrawSize = Math.ceil(CHUNK_SIZE * scale);
+    for (const ck of explored) {
+      const [cxStr, cyStr] = ck.split(',');
+      const cx = Number(cxStr);
+      const cy = Number(cyStr);
+      const sx = toScreenX(cx * CHUNK_SIZE);
+      const sy = toScreenY(cy * CHUNK_SIZE);
+      if (sx + chunkDrawSize < -4 || sx > w + 4 || sy + chunkDrawSize < -4 || sy > h + 4) continue;
+      mc.drawImage(getMiniChunkCanvas(cx, cy), sx, sy, chunkDrawSize, chunkDrawSize);
+    }
+
+    // 2. Pontos de interesse descobertos (ninhos, âmbar, raros ✦)
+    const pois = Array.isArray(state.poiMarkers) ? state.poiMarkers : [];
+    for (const m of pois) {
+      const mx = toScreenX(m.x + 0.5);
+      const my = toScreenY(m.y + 0.5);
+      if (mx < 4 || mx > w - 4 || my < 4 || my > h - 4) continue;
+      if (m.type === 'nest') {
+        mc.fillStyle = '#1E1A12'; mc.fillRect(mx - 3, my - 3, 6, 6);
+        mc.fillStyle = '#FFF2B2'; mc.fillRect(mx - 2, my - 2, 4, 4);
+      } else if (m.type === 'amber') {
+        mc.fillStyle = '#2B1806'; mc.fillRect(mx - 3, my - 3, 6, 6);
+        mc.fillStyle = '#F5AE24'; mc.fillRect(mx - 2, my - 2, 4, 4);
+      } else if (m.type === 'rare') {
+        mc.fillStyle = '#0D2630'; mc.fillRect(mx - 4, my - 4, 8, 8);
+        mc.fillStyle = '#7CF5FF'; mc.fillRect(mx - 3, my - 1, 6, 2); mc.fillRect(mx - 1, my - 3, 2, 6);
+        mc.fillStyle = '#FFFFFF'; mc.fillRect(mx - 1, my - 1, 2, 2);
+      }
+    }
+
+    // 3. Dinossauros raros ✦ ativos nos chunks atuais (piscando em tempo real)
+    for (const d of getActiveWildDinos()) {
+      if (!d.variant) continue;
+      const dx = toScreenX(d.x);
+      const dy = toScreenY(d.y);
+      if (dx < 4 || dx > w - 4 || dy < 4 || dy > h - 4) continue;
+      mc.fillStyle = '#7CF5FF';
+      mc.fillRect(dx - 3, dy - 1, 7, 2);
+      mc.fillRect(dx - 1, dy - 3, 2, 7);
+      mc.fillStyle = '#FFFFFF';
+      mc.fillRect(dx - 1, dy - 1, 2, 2);
+    }
+
+    // 4. Acampamento Base (0, 0) ou seta direcional na borda se estiver fora do quadro
+    const campX = toScreenX(0);
+    const campY = toScreenY(0);
+    if (campX >= 8 && campX <= w - 8 && campY >= 8 && campY <= h - 8) {
+      mc.fillStyle = '#0E2416';
+      mc.fillRect(campX - 5, campY - 5, 10, 10);
+      mc.fillStyle = '#4FE38A';
+      mc.fillRect(campX - 3, campY - 3, 6, 6);
+      mc.fillStyle = '#FFF7D6';
+      mc.fillRect(campX - 1, campY - 1, 2, 2);
+    } else {
+      // Seta apontando para o Acampamento Base (0, 0)
+      const ang = Math.atan2(-pyTile, -pxTile);
+      const pad = 11;
+      const rx = w / 2 - pad;
+      const ry = h / 2 - pad;
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+      const tEdge = Math.min(Math.abs(rx / (cos || 0.0001)), Math.abs(ry / (sin || 0.0001)));
+      const ax = w / 2 + cos * tEdge;
+      const ay = h / 2 + sin * tEdge;
+      mc.save();
+      mc.translate(ax, ay);
+      mc.rotate(ang);
+      mc.fillStyle = '#0E2416';
+      mc.beginPath(); mc.moveTo(8, 0); mc.lineTo(-5, -6); mc.lineTo(-5, 6); mc.closePath(); mc.fill();
+      mc.fillStyle = '#4FE38A';
+      mc.beginPath(); mc.moveTo(6, 0); mc.lineTo(-4, -4); mc.lineTo(-4, 4); mc.closePath(); mc.fill();
+      mc.restore();
+    }
+
+    // 5. Jogador no centro
+    const cx = Math.round(w / 2);
+    const cy = Math.round(h / 2);
+    mc.fillStyle = '#14181C';
+    mc.fillRect(cx - 4, cy - 4, 8, 8);
+    mc.fillStyle = '#FFFFFF';
+    mc.fillRect(cx - 3, cy - 3, 6, 6);
+    mc.fillStyle = '#E8422C';
+    mc.fillRect(cx - 2, cy - 2, 4, 4);
+
+    if (showCoordsOverlay) {
+      const distCamp = Math.round(Math.hypot(state.player.x, state.player.y));
+      mc.fillStyle = 'rgba(14, 20, 24, 0.85)';
+      mc.fillRect(8, 8, 224, 22);
+      mc.fillStyle = '#F6CE62';
+      mc.font = 'bold 12px monospace';
+      mc.fillText(`Pos (${state.player.x}, ${state.player.y}) · Base: ${distCamp}m`, 14, 23);
+    }
+  }
+
+  function updateMinimapVisibility() {
+    const el = document.getElementById('minimap-btn');
+    if (!el) return;
+    const show = state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE');
+    el.classList.toggle('hidden', !show);
+  }
+
+  function renderMinimap(force = false) {
+    updateMinimapVisibility();
+    if (!state.started || (mode !== 'EXPLORE' && mode !== 'DIALOGUE')) return;
+    if (!force && animTick - minimapLastRedraw < 0.18) return;
+    minimapLastRedraw = animTick;
+    drawMapOnCanvas(document.getElementById('minimap-canvas'), 3.2, false);
+    const mapDialog = document.getElementById('modal-map');
+    if (mapDialog && mapDialog.open) {
+      drawMapOnCanvas(document.getElementById('fullmap-canvas'), 7.5, true);
+    }
+  }
+
+  function openMapModal() {
+    if (!state.started) return;
+    const dlg = document.getElementById('modal-map');
+    if (!dlg) return;
+    if (dlg.open) {
+      dlg.close();
+      Sound.back();
+      return;
+    }
+    const sub = document.getElementById('map-subtitle');
+    const exploredCount = Array.isArray(state.exploredChunks) ? state.exploredChunks.length : 0;
+    const poiCount = Array.isArray(state.poiMarkers) ? state.poiMarkers.length : 0;
+    if (sub) {
+      sub.textContent = `${exploredCount} setores descobertos · ${poiCount} marcadores · Seta verde indica o Acampamento (0, 0)`;
+    }
+    Sound.ui();
+    dlg.showModal();
+    drawMapOnCanvas(document.getElementById('fullmap-canvas'), 7.5, true);
+  }
+
   // Tabelas exclusivas de fauna por ecossistema/bioma e distância de (0, 0) (Filhote → Jovem → Adulto/Alfa)
   const WILD_POOLS = {
     near: {
@@ -4125,6 +4757,7 @@
 
   function clearWorldChunks() {
     chunkCache.clear();
+    miniChunkCache.clear();
   }
 
   function isTileSolidWorld(tx, ty) {
@@ -4152,6 +4785,7 @@
   function removeAmberNodeAt(tx, ty) {
     const key = `${tx},${ty}`;
     if (!state.minedAmber.includes(key)) state.minedAmber.push(key);
+    removePoiMarker('amber', tx, ty);
     const { cx, cy } = worldToChunk(tx, ty);
     const ch = chunkCache.get(chunkKey(cx, cy));
     if (ch) {
@@ -4401,9 +5035,14 @@
       const ecoKey = isRiparian ? 'swamp' : cell.biome;
       const pool = WILD_POOLS[tier][ecoKey] || WILD_POOLS[tier].meadow;
 
-      // À noite, maior presença de predadores noturnos (Velociraptor e Dilofossauro) em pradarias e florestas
+      // À noite, maior presença de predadores noturnos (Velociraptor e Dilofossauro) em pradarias e florestas;
+      // Durante chuva, maior atividade de semiaquáticos (Espinossauro e Baryonyx) nas margens e pântanos
+      const isRaining = weatherState.rainIntensity > 0.25;
       let speciesId;
-      if (isNight && !isRiparian && (cell.biome === 'meadow' || cell.biome === 'forest') && rng() < 0.36) {
+      if (isRaining && (isRiparian || cell.biome === 'swamp') && rng() < 0.45) {
+        const rainPool = tier === 'near' ? [18, 34] : tier === 'mid' ? [19, 35] : [20, 35];
+        speciesId = rainPool[(rng() * rainPool.length) | 0];
+      } else if (isNight && !isRiparian && (cell.biome === 'meadow' || cell.biome === 'forest') && rng() < 0.36) {
         const nocPool = NOCTURNAL_PREDATORS[tier] || NOCTURNAL_PREDATORS.mid;
         speciesId = nocPool[(rng() * nocPool.length) | 0];
       } else {
@@ -4511,12 +5150,26 @@
     return ch;
   }
 
-  // Mantém apenas os 3x3 chunks ativos ao redor da câmera para memória baixa e 60 FPS constantes
+  // Mantém apenas os 3x3 chunks ativos ao redor da câmera e atualiza exploração + marcadores do minimapa
   function ensureActiveChunks(camCx, camCy) {
     const active = [];
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
-        active.push(getChunk(camCx + dx, camCy + dy));
+        const ch = getChunk(camCx + dx, camCy + dy);
+        active.push(ch);
+        if (state.started) {
+          recordExploredChunk(ch.cx, ch.cy);
+          if (!ch.poiScanned) {
+            ch.poiScanned = true;
+            for (const p of ch.props) {
+              if (p.kind === 'nest') registerPoiMarker('nest', p.tx, p.ty);
+              else if (p.kind === 'amber_node') registerPoiMarker('amber', p.tx, p.ty);
+            }
+            for (const d of ch.dinos) {
+              if (d.variant) registerPoiMarker('rare', Math.floor(d.x), Math.floor(d.y), SPECIES_MAP[d.speciesId].speciesName);
+            }
+          }
+        }
       }
     }
     for (const [key, ch] of chunkCache.entries()) {
@@ -4546,7 +5199,9 @@
     }
   }
 
-  // IA ecológica: bandos de herbívoros (pastagem e fuga em grupo), predadores territoriais (alerta ! + perseguição) e patrulha natural
+  // IA ecológica: bandos de herbívoros, predadores territoriais (!), predação natural entre espécies, saurópodes bebendo água e atividade na chuva
+  const SMALL_PREY_KEYS = new Set(['compsognato', 'parassaurolofo', 'triceratops', 'iguanodonte', 'paquicefalossauro']);
+
   function updateWildDinos(dt, playerX, playerY) {
     if (encounterCooldown > 0) encounterCooldown = Math.max(0, encounterCooldown - dt);
     if (mode !== 'EXPLORE' || !state.started) return;
@@ -4555,155 +5210,236 @@
     const pCenterY = playerY + 0.5;
     const playerOutsideCamp = Math.hypot(pCenterX, pCenterY) > 7.8;
     const playerRunning = moveState.moving || moveState.heldDirs.length > 0;
+    const allActive = getActiveWildDinos();
+    const isRaining = weatherState.rainIntensity > 0.25;
 
     // Coleta bandos que entraram em alerta de fuga para dispersarem juntos
     const panickedHerds = new Set();
-    for (const ch of chunkCache.values()) {
-      for (const d of ch.dinos) {
-        if (!d.isHerbivoreHerd || !d.herdId) continue;
-        const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
-        if (distP < 4.2 && playerRunning) {
-          panickedHerds.add(d.herdId);
-        }
+    for (const d of allActive) {
+      if (!d.isHerbivoreHerd || !d.herdId) continue;
+      const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
+      if (distP < 4.2 && playerRunning) {
+        panickedHerds.add(d.herdId);
       }
     }
 
-    for (const ch of chunkCache.values()) {
-      for (const d of ch.dinos) {
-        const sp = SPECIES_MAP[d.speciesId];
-        const isFlyer = FLYING.has(sp.speciesKey);
-        const isAqua  = AQUATIC.has(sp.speciesKey);
-        const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
-        const distToPlayer = Math.hypot(d.x - pCenterX, d.y - pCenterY);
-        const distHome = Math.hypot(d.x - d.homeX, d.y - d.homeY);
+    for (const d of allActive) {
+      const sp = SPECIES_MAP[d.speciesId];
+      const isFlyer = FLYING.has(sp.speciesKey);
+      const isAqua  = AQUATIC.has(sp.speciesKey);
+      const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
+      const isSauropod = sp.speciesKey === 'braquiossauro';
+      const distToPlayer = Math.hypot(d.x - pCenterX, d.y - pCenterY);
+      const distHome = Math.hypot(d.x - d.homeX, d.y - d.homeY);
 
-        if (d.alertTimer > 0) d.alertTimer = Math.max(0, d.alertTimer - dt);
-        if (d.fleeTimer > 0) d.fleeTimer = Math.max(0, d.fleeTimer - dt);
+      if (d.alertTimer > 0) d.alertTimer = Math.max(0, d.alertTimer - dt);
+      if (d.fleeTimer > 0) d.fleeTimer = Math.max(0, d.fleeTimer - dt);
+      if (d.drinkTimer > 0) d.drinkTimer = Math.max(0, d.drinkTimer - dt);
 
-        // A. Comportamento de Bandos de Herbívoros (recuam e se dispersam se o jogador correr na direção deles)
-        if (d.isHerbivoreHerd && !d.isNestGuard) {
-          const triggerFlee = (d.herdId && panickedHerds.has(d.herdId)) || (distToPlayer < 3.6 && playerRunning);
-          if (triggerFlee && encounterCooldown <= 0.5) {
-            d.fleeTimer = Math.max(d.fleeTimer, 2.0);
-            d.aiState = 'flee';
-          }
-          if (d.fleeTimer > 0 && d.aiState === 'flee') {
-            const awayAng = Math.atan2(d.y - pCenterY, d.x - pCenterX) + Math.sin(d.phase) * 0.35;
-            const fleeSpeed = d.scale > 1.8 ? 1.55 : 2.15;
-            d.vx = Math.cos(awayAng) * fleeSpeed;
-            d.vy = Math.sin(awayAng) * fleeSpeed;
-            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-          } else if (d.aiState === 'flee') {
+      // A. Comportamento de Bandos de Herbívoros (recuam e se dispersam se o jogador correr na direção deles)
+      if (d.isHerbivoreHerd && !d.isNestGuard) {
+        const triggerFlee = (d.herdId && panickedHerds.has(d.herdId)) || (distToPlayer < 3.6 && playerRunning);
+        if (triggerFlee && encounterCooldown <= 0.5) {
+          d.fleeTimer = Math.max(d.fleeTimer, 2.0);
+          d.fleeFromX = pCenterX;
+          d.fleeFromY = pCenterY;
+          d.aiState = 'flee';
+        }
+      }
+
+      if (d.aiState === 'flee') {
+        if (d.fleeTimer > 0) {
+          const fx = d.fleeFromX ?? pCenterX;
+          const fy = d.fleeFromY ?? pCenterY;
+          const awayAng = Math.atan2(d.y - fy, d.x - fx) + Math.sin(d.phase) * 0.32;
+          const fleeSpeed = d.scale > 1.8 ? 1.55 : 2.15;
+          d.vx = Math.cos(awayAng) * fleeSpeed;
+          d.vy = Math.sin(awayAng) * fleeSpeed;
+          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+        } else {
+          d.aiState = 'idle';
+          d.aiTimer = 1.2 + Math.random() * 1.8;
+          d.vx = 0;
+          d.vy = 0;
+        }
+      }
+
+      // B. Comportamento de Predadores Territoriais (patrulha → alerta ! → perseguição ao jogador OU caça ocasional de herbívoros menores)
+      if (d.isPredator && !isAqua && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
+        const inSight = distToPlayer < 5.6 && distHome < 8.8;
+        const keepChase = d.aiState === 'chase' && distToPlayer < 7.8 && distHome < 10.2;
+        if (inSight && d.aiState !== 'chase') {
+          d.aiState = 'chase';
+          d.preyTargetId = null;
+          d.alertTimer = 0.9; // Ícone ! rápido acima da cabeça
+          d.aiTimer = 0.4;
+        } else if (keepChase) {
+          const chaseAng = Math.atan2(pCenterY - d.y, pCenterX - d.x);
+          const chaseSpeed = (d.scale > 1.75 ? 1.95 : 2.30) * (isRaining && isSemi ? 1.12 : 1);
+          d.vx = Math.cos(chaseAng) * chaseSpeed;
+          d.vy = Math.sin(chaseAng) * chaseSpeed;
+          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+        } else if (d.aiState === 'chase') {
+          d.aiState = 'walk';
+          d.aiTimer = 2.0;
+          const backAng = Math.atan2(d.homeY - d.y, d.homeX - d.x);
+          d.vx = Math.cos(backAng) * 1.3;
+          d.vy = Math.sin(backAng) * 1.3;
+          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+        }
+      } else if (d.aiState === 'chase') {
+        d.aiState = 'idle';
+        d.aiTimer = 1.2;
+        d.vx = 0;
+        d.vy = 0;
+      }
+
+      // B2. Interação entre espécies: predadores (T-Rex, Velociraptor, etc.) perseguem ocasionalmente herbívoros menores
+      if (d.isPredator && !isAqua && d.aiState !== 'chase') {
+        if (d.aiState === 'hunt_prey') {
+          const prey = allActive.find((o) => o.id === d.preyTargetId);
+          const preyDist = prey ? Math.hypot(prey.x - d.x, prey.y - d.y) : 99;
+          if (!prey || preyDist > 8.5 || distHome > 9.5 || d.aiTimer <= 0) {
             d.aiState = 'idle';
-            d.aiTimer = 1.2 + Math.random() * 1.8;
+            d.preyTargetId = null;
+            d.aiTimer = 1.8 + Math.random() * 2.2;
+            d.vx = 0;
+            d.vy = 0;
+          } else {
+            d.aiTimer -= dt;
+            const ang = Math.atan2(prey.y - d.y, prey.x - d.x);
+            const spHunt = d.scale > 1.7 ? 1.65 : 2.05;
+            d.vx = Math.cos(ang) * spHunt;
+            d.vy = Math.sin(ang) * spHunt;
+            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            if (preyDist < 4.5 && !prey.isNestGuard) {
+              prey.aiState = 'flee';
+              prey.fleeTimer = Math.max(prey.fleeTimer || 0, 1.8);
+              prey.fleeFromX = d.x;
+              prey.fleeFromY = d.y;
+            }
+          }
+        } else if (d.aiState === 'idle' && Math.random() < dt * 0.18) {
+          const prey = allActive.find((o) =>
+            o.id !== d.id &&
+            !o.isPredator &&
+            !o.isNestGuard &&
+            o.scale < d.scale * 1.15 &&
+            SMALL_PREY_KEYS.has(SPECIES_MAP[o.speciesId].speciesKey) &&
+            Math.hypot(o.x - d.x, o.y - d.y) < 6.5
+          );
+          if (prey) {
+            d.aiState = 'hunt_prey';
+            d.preyTargetId = prey.id;
+            d.aiTimer = 3.2;
+          }
+        }
+      }
+
+      // B3. Interação com rios: Saurópodes (Braquiossauro) param perto da água para beber
+      if (isSauropod && d.aiState !== 'flee') {
+        if (d.aiState === 'drink') {
+          d.vx = 0;
+          d.vy = 0;
+          if (d.drinkTimer <= 0) {
+            d.aiState = 'idle';
+            d.aiTimer = 1.8 + Math.random() * 2.0;
+          }
+        } else if (d.aiState === 'idle' && Math.random() < dt * 0.25) {
+          const tx = Math.floor(d.x);
+          const ty = Math.floor(d.y);
+          let foundWater = null;
+          for (const [wx, wy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
+            const wc = getWorldTileData(tx + wx, ty + wy);
+            if (wc && wc.water) {
+              foundWater = { x: tx + wx + 0.5, y: ty + wy + 0.5 };
+              break;
+            }
+          }
+          if (foundWater) {
+            d.aiState = 'drink';
+            d.drinkTimer = 3.4 + Math.random() * 2.2;
+            d.drinkWaterX = foundWater.x;
+            d.drinkWaterY = foundWater.y;
+            if (Math.abs(foundWater.x - d.x) > 0.2) d.faceRight = foundWater.x > d.x;
+          }
+        }
+      }
+
+      // C. Patrulha / pastagem padrão (quando não está perseguindo, fugindo, caçando ou bebendo água)
+      if (d.aiState !== 'chase' && d.aiState !== 'flee' && d.aiState !== 'hunt_prey' && d.aiState !== 'drink') {
+        d.aiTimer -= dt;
+        if (d.aiTimer <= 0) {
+          if (d.aiState === 'idle') {
+            d.aiState = 'walk';
+            const rainBoost = (isRaining && isSemi) ? 1.25 : 1.0;
+            d.aiTimer = (1.1 + Math.random() * 2.1) * rainBoost;
+            const anchorX = d.herdId ? d.herdX : d.homeX;
+            const anchorY = d.herdId ? d.herdY : d.homeY;
+            const maxRadius = d.isNestGuard ? 3.2 : d.herdId ? 4.4 : 8.0;
+            const toAnchorDist = Math.hypot(anchorX - d.x, anchorY - d.y);
+            const angle = toAnchorDist > maxRadius
+              ? Math.atan2(anchorY - d.y, anchorX - d.x) + (Math.random() - 0.5) * 0.9
+              : Math.random() * Math.PI * 2;
+            const baseSpeed = (isFlyer ? 1.85 : d.scale > 1.7 ? 0.85 : d.scale < 0.9 ? 1.55 : 1.2) * rainBoost;
+            d.vx = Math.cos(angle) * baseSpeed;
+            d.vy = Math.sin(angle) * baseSpeed;
+            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          } else {
+            d.aiState = 'idle';
+            const idleScale = (isRaining && isSemi) ? 0.65 : 1.0;
+            d.aiTimer = (1.4 + Math.random() * 2.6) * idleScale;
             d.vx = 0;
             d.vy = 0;
           }
         }
+      }
 
-        // B. Comportamento de Predadores Territoriais (patrulha → alerta ! → perseguição no território)
-        if (d.isPredator && !isAqua && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
-          const inSight = distToPlayer < 5.6 && distHome < 8.8;
-          const keepChase = d.aiState === 'chase' && distToPlayer < 7.8 && distHome < 10.2;
-          if (inSight && d.aiState !== 'chase') {
-            d.aiState = 'chase';
-            d.alertTimer = 0.9; // Ícone ! rápido acima da cabeça
-            d.aiTimer = 0.4;
-          } else if (keepChase) {
-            const chaseAng = Math.atan2(pCenterY - d.y, pCenterX - d.x);
-            const chaseSpeed = d.scale > 1.75 ? 1.95 : 2.30;
-            d.vx = Math.cos(chaseAng) * chaseSpeed;
-            d.vy = Math.sin(chaseAng) * chaseSpeed;
-            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-          } else if (d.aiState === 'chase') {
-            // Jogador saiu do território: predador retorna à sua toca/território
-            d.aiState = 'walk';
-            d.aiTimer = 2.0;
-            const backAng = Math.atan2(d.homeY - d.y, d.homeX - d.x);
-            d.vx = Math.cos(backAng) * 1.3;
-            d.vy = Math.sin(backAng) * 1.3;
-            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-          }
-        } else if (d.aiState === 'chase') {
-          d.aiState = 'idle';
-          d.aiTimer = 1.2;
-          d.vx = 0;
-          d.vy = 0;
-        }
+      if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'hunt_prey') {
+        const nx = d.x + d.vx * dt;
+        const ny = d.y + d.vy * dt;
+        const distCamp = Math.hypot(nx, ny);
+        const ntx = Math.floor(nx);
+        const nty = Math.floor(ny);
+        const tile = getWorldTileData(ntx, nty);
+        const blockedByCamp = distCamp < 8.2;
+        const blockedByTerrain = !isFlyer && (
+          isAqua ? !tile.water : isSemi ? (tile.solid && !tile.shallow) : (tile.solid || tile.water)
+        );
 
-        // C. Patrulha / pastagem padrão (quando não está perseguindo nem fugindo)
-        if (d.aiState !== 'chase' && d.aiState !== 'flee') {
-          d.aiTimer -= dt;
-          if (d.aiTimer <= 0) {
-            if (d.aiState === 'idle') {
-              d.aiState = 'walk';
-              d.aiTimer = 1.1 + Math.random() * 2.1;
-              const anchorX = d.herdId ? d.herdX : d.homeX;
-              const anchorY = d.herdId ? d.herdY : d.homeY;
-              const maxRadius = d.isNestGuard ? 3.2 : d.herdId ? 4.4 : 8.0;
-              const toAnchorDist = Math.hypot(anchorX - d.x, anchorY - d.y);
-              const angle = toAnchorDist > maxRadius
-                ? Math.atan2(anchorY - d.y, anchorX - d.x) + (Math.random() - 0.5) * 0.9
-                : Math.random() * Math.PI * 2;
-              const baseSpeed = isFlyer ? 1.85 : d.scale > 1.7 ? 0.85 : d.scale < 0.9 ? 1.55 : 1.2;
-              d.vx = Math.cos(angle) * baseSpeed;
-              d.vy = Math.sin(angle) * baseSpeed;
-              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-            } else {
+        if (blockedByCamp || blockedByTerrain) {
+          if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'hunt_prey') {
+            const tileX = getWorldTileData(Math.floor(d.x + d.vx * dt), Math.floor(d.y));
+            const tileY = getWorldTileData(Math.floor(d.x), Math.floor(d.y + d.vy * dt));
+            const canX = isFlyer || (isSemi ? !(tileX.solid && !tileX.shallow) : !(tileX.solid || tileX.water));
+            const canY = isFlyer || (isSemi ? !(tileY.solid && !tileY.shallow) : !(tileY.solid || tileY.water));
+            if (canX && Math.hypot(d.x + d.vx * dt, d.y) >= 8.2) {
+              d.x += d.vx * dt;
+            } else if (canY && Math.hypot(d.x, d.y + d.vy * dt) >= 8.2) {
+              d.y += d.vy * dt;
+            } else if (d.aiState === 'flee' || d.aiState === 'hunt_prey') {
+              d.fleeTimer = 0;
+              d.preyTargetId = null;
               d.aiState = 'idle';
-              d.aiTimer = 1.4 + Math.random() * 2.6;
-              d.vx = 0;
-              d.vy = 0;
-            }
-          }
-        }
-
-        if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee') {
-          const nx = d.x + d.vx * dt;
-          const ny = d.y + d.vy * dt;
-          const distCamp = Math.hypot(nx, ny);
-          const ntx = Math.floor(nx);
-          const nty = Math.floor(ny);
-          const tile = getWorldTileData(ntx, nty);
-          const blockedByCamp = distCamp < 8.2;
-          const blockedByTerrain = !isFlyer && (
-            isAqua ? !tile.water : isSemi ? (tile.solid && !tile.shallow) : (tile.solid || tile.water)
-          );
-
-          if (blockedByCamp || blockedByTerrain) {
-            if (d.aiState === 'chase' || d.aiState === 'flee') {
-              // Tenta deslizar em um dos eixos ao contornar árvores/rochas
-              const tileX = getWorldTileData(Math.floor(d.x + d.vx * dt), Math.floor(d.y));
-              const tileY = getWorldTileData(Math.floor(d.x), Math.floor(d.y + d.vy * dt));
-              const canX = isFlyer || (isSemi ? !(tileX.solid && !tileX.shallow) : !(tileX.solid || tileX.water));
-              const canY = isFlyer || (isSemi ? !(tileY.solid && !tileY.shallow) : !(tileY.solid || tileY.water));
-              if (canX && Math.hypot(d.x + d.vx * dt, d.y) >= 8.2) {
-                d.x += d.vx * dt;
-              } else if (canY && Math.hypot(d.x, d.y + d.vy * dt) >= 8.2) {
-                d.y += d.vy * dt;
-              } else if (d.aiState === 'flee') {
-                d.fleeTimer = 0;
-                d.aiState = 'idle';
-              }
-            } else {
-              d.vx = -d.vx;
-              d.vy = -d.vy;
-              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-              d.aiTimer = Math.min(d.aiTimer, 0.5);
             }
           } else {
-            d.x = nx;
-            d.y = ny;
+            d.vx = -d.vx;
+            d.vy = -d.vy;
+            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            d.aiTimer = Math.min(d.aiTimer, 0.5);
           }
+        } else {
+          d.x = nx;
+          d.y = ny;
         }
+      }
 
-        // Verifica colisão da base/pés com o jogador para iniciar batalha ao encostar
-        if (encounterCooldown <= 0 && !isAnyDialogOpen()) {
-          const hitDist = Math.hypot(d.x - pCenterX, d.y - pCenterY);
-          if (hitDist < d.footRadius + 0.34) {
-            startWildDinoEncounter(d);
-            return;
-          }
+      // Verifica colisão da base/pés com o jogador para iniciar batalha ao encostar
+      if (encounterCooldown <= 0 && !isAnyDialogOpen()) {
+        const hitDist = Math.hypot(d.x - pCenterX, d.y - pCenterY);
+        if (hitDist < d.footRadius + 0.34) {
+          startWildDinoEncounter(d);
+          return;
         }
       }
     }
@@ -4815,6 +5551,9 @@
       fragments: 0,
       minedAmber: [],
       dugSpots: [],
+      foragedSpots: [],
+      exploredChunks: [],
+      poiMarkers: [],
       steps: 0,
       party: [],
       storage: [],
@@ -4822,7 +5561,9 @@
         amber: 8,
         amberGold: 1,
         potion: 5,
-        superPotion: 1
+        superPotion: 1,
+        berries: 2,
+        fish: 2
       },
       dexSeen: [],
       dexCaught: [],
@@ -4903,6 +5644,9 @@
       fragments: typeof parsed.fragments === 'number' ? parsed.fragments : 0,
       minedAmber: Array.isArray(parsed.minedAmber) ? parsed.minedAmber : [],
       dugSpots: Array.isArray(parsed.dugSpots) ? parsed.dugSpots : [],
+      foragedSpots: Array.isArray(parsed.foragedSpots) ? parsed.foragedSpots : [],
+      exploredChunks: Array.isArray(parsed.exploredChunks) ? parsed.exploredChunks : [],
+      poiMarkers: Array.isArray(parsed.poiMarkers) ? parsed.poiMarkers : [],
       steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
       party: Array.isArray(parsed.party) ? parsed.party.map(sanitizeDino).filter(Boolean) : [],
       storage: Array.isArray(parsed.storage) ? parsed.storage.map(sanitizeDino).filter(Boolean) : [],
@@ -5161,6 +5905,57 @@
     saveGame(true);
   }
 
+  function forageSpotAt(tx, ty, forageKind) {
+    removeForageSpotAt(tx, ty);
+    if (forageKind === 'fish') {
+      state.bag.fish = (state.bag.fish || 0) + 2;
+      showToast(`Pesca/Caça coletada! +2 Peixes/Caça (${state.bag.fish} na mochila — use na Equipe)`);
+    } else {
+      state.bag.berries = (state.bag.berries || 0) + 2;
+      showToast(`Colheita natural! +2 Frutas/Samambaias (${state.bag.berries} na mochila — use na Equipe)`);
+    }
+    Sound.forage();
+    updateTopHud();
+    saveGame(true);
+  }
+
+  // Alimentação natural na Equipe: acelera o crescimento biológico (Filhote → Jovem → Adulto / Alfa) + leve recuperação
+  const CARNIVORE_DIET = new Set(['velociraptor', 'trex', 'carnotauro', 'espinossauro', 'baryonyx', 'dilofossauro', 'alossauro', 'giganotossauro', 'plesiossauro', 'ictiossauro', 'pteranodon', 'quetzalcoatlus', 'compsognato']);
+
+  function feedDino(dino, foodId) {
+    const item = ITEMS[foodId];
+    if (!item || item.kind !== 'food' || (state.bag[foodId] || 0) <= 0) return;
+    const sp = SPECIES_MAP[dino.speciesId];
+    const isCarn = CARNIVORE_DIET.has(sp.speciesKey);
+    const preferred = (foodId === 'fish' && isCarn) || (foodId === 'berries' && !isCarn);
+    const growthGain = preferred ? 2 : 1;
+
+    state.bag[foodId] -= 1;
+    dino.hp = Math.min(dino.maxHp, dino.hp + item.heal);
+    Sound.eat();
+
+    if (sp.evolveTo && sp.growthThreshold) {
+      dino.growth = (dino.growth || 0) + growthGain;
+      if (dino.growth >= sp.growthThreshold) {
+        const nextId = sp.evolveTo;
+        dino.speciesId = nextId;
+        dino.growth = 0;
+        dino.moves = buildMovesFor(nextId);
+        recalcDino(dino, true);
+        markCaught(nextId, dino.variant);
+        Sound.evolve();
+        updateTopHud();
+        showToast(`Crescimento natural! Tornou-se ${formatDinoDisplayName(dino)}!`);
+      } else {
+        showToast(`${sp.speciesName} adorou ${item.short}${preferred ? ' (dieta ideal!)' : ''}! Crescimento avançou.`);
+      }
+    } else {
+      showToast(`${sp.speciesName} recuperou +${item.heal} HP com ${item.short}!`);
+    }
+    saveGame(true);
+    renderPartyModal();
+  }
+
   function triggerCampAction(action) {
     if (action === 'heal') {
       healFullParty();
@@ -5229,6 +6024,16 @@
       return;
     }
 
+    // 3b2. Ponto de coleta natural: Frutas/Samambaias ou Peixes/Caça (sob os pés ou à frente)
+    if (underCell && underCell.forageKey) {
+      forageSpotAt(state.player.x, state.player.y, underCell.forageKind);
+      return;
+    }
+    if (cell && cell.forageKey) {
+      forageSpotAt(fx, fy, cell.forageKind);
+      return;
+    }
+
     // 3c. Ninho com ovos à frente (registra espécie na DinoDex e exibe nota ecológica)
     if (cell && cell.prop && cell.prop.kind === 'nest') {
       const sp = SPECIES_MAP[cell.prop.guardSpeciesId];
@@ -5283,10 +6088,49 @@
     moveState.toY = ny;
     moveState.progress = 0;
     moveState.stepCount += 1;
+    spawnStepParticles(moveState.fromX, moveState.fromY, getWorldTileData(moveState.fromX, moveState.fromY));
     companion.begin(moveState.fromX, moveState.fromY);
   }
 
   let lastBiomeId = 'camp';
+  const stepFx = [];
+
+  function spawnStepParticles(tx, ty, cell) {
+    if (!cell || cell.water) return;
+    const footX = tx * TILE_SIZE + 16;
+    const footY = ty * TILE_SIZE + 28;
+    const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush'));
+    const isDusty = cell.ground === 2 || cell.ground === 29 || cell.ground === 11 || cell.ground === 13;
+    if (hasFoliage) {
+      for (let i = 0; i < 4; i++) {
+        stepFx.push({
+          kind: 'leaf',
+          x: footX + (Math.random() - 0.5) * 14,
+          y: footY - 4 + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 32,
+          vy: -18 - Math.random() * 20,
+          t: 0,
+          dur: 0.42 + Math.random() * 0.16,
+          col: i % 2 === 0 ? '#7ED466' : '#4C9E48'
+        });
+      }
+    } else if (isDusty) {
+      const dustCol = cell.ground === 29 ? '#E8D5A0' : cell.ground === 13 ? '#6E6670' : '#D4B483';
+      for (let i = 0; i < 3; i++) {
+        stepFx.push({
+          kind: 'dust',
+          x: footX + (Math.random() - 0.5) * 10,
+          y: footY + (Math.random() - 0.5) * 4,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -8 - Math.random() * 10,
+          t: 0,
+          dur: 0.34 + Math.random() * 0.14,
+          col: dustCol
+        });
+      }
+    }
+    if (stepFx.length > 40) stepFx.splice(0, stepFx.length - 40);
+  }
 
   function finishStep() {
     state.player.x = moveState.toX;
@@ -5297,7 +6141,9 @@
 
     const cell = getWorldTileData(state.player.x, state.player.y);
     if (cell) {
-      if (cell.shallow || cell.ground === 1 || cell.ground === 12 || cell.ground === 15 || cell.ground === 21 || cell.ground === 25) {
+      const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush'));
+      if (hasFoliage) spawnStepParticles(state.player.x, state.player.y, cell);
+      if (cell.shallow || hasFoliage || cell.ground === 1 || cell.ground === 12 || cell.ground === 15 || cell.ground === 21 || cell.ground === 25) {
         Sound.stepGrass();
       }
       if (cell.biome !== lastBiomeId) {
@@ -5308,6 +6154,7 @@
     }
 
     updateTopHud();
+    renderMinimap(true);
     if (state.steps % 30 === 0) saveGame(true);
   }
 
@@ -6108,9 +6955,10 @@
     ctx.globalAlpha = 1;
   }
 
-  /* ---- Dinossauro companheiro (48×48) que segue o jogador no mapa ---- */
+  /* ---- Dinossauro companheiro (48×48) que segue o jogador no mapa e se recolhe em batalha ---- */
   const companion = {
     mapId: '', x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, moving: false, faceRight: false,
+    leadUid: '', swapPulse: 0,
     reset(mapId, x, y) {
       this.mapId = mapId; this.x = x; this.y = y; this.moving = false;
     },
@@ -6121,13 +6969,26 @@
     },
     end() {
       if (this.moving) { this.x = this.toX; this.y = this.toY; this.moving = false; }
+    },
+    notifyLeaderChanged() {
+      this.swapPulse = 0.45;
     }
   };
+
+  function getActiveLeadCompanion() {
+    if (!state.party || state.party.length === 0) return null;
+    return state.party.find((d) => d.hp > 0) || state.party[0];
+  }
 
   function syncCompanion() {
     const far = Math.abs(companion.x - state.player.x) + Math.abs(companion.y - state.player.y) > 2;
     if (companion.mapId !== 'world' || (far && !moveState.moving)) {
       companion.reset('world', state.player.x, state.player.y);
+    }
+    const lead = getActiveLeadCompanion();
+    if (lead && lead.uid !== companion.leadUid) {
+      companion.leadUid = lead.uid;
+      companion.swapPulse = 0.45;
     }
   }
 
@@ -6141,6 +7002,8 @@
       renderOverworld(dt);
       renderTransitionOverlay(dt);
     } else if (mode === 'BATTLE' && battle) {
+      updateMinimapVisibility();
+      Sound.updateAmbient(dt, { explore: false });
       renderBattleScene(dt);
     }
   }
@@ -6252,7 +7115,7 @@
       ctx.drawImage(ch.canvases[frame], wx, wy);
     }
 
-    // 1b. Detalhes planos no solo (pegadas na areia/lama e pontos de escavação brilhantes)
+    // 1b. Detalhes planos no solo (pegadas na areia/lama, cardumes na água rasa e pontos de escavação brilhantes)
     const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_oak', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern']);
     const TREE_SCALES = [0.93, 1.0, 1.07];
     const actors = [];
@@ -6266,6 +7129,17 @@
         if (p.kind === 'footprints') {
           const spr = getNaturePropSprite('footprints', p.v, p.theme);
           ctx.drawImage(spr, sx, sy);
+          continue;
+        }
+        if (p.kind === 'fish_spot') {
+          const spr = getNaturePropSprite('fish_spot', p.v, p.theme);
+          const bob = Math.round(Math.sin(animTick * 3.8 + p.tx + p.ty) * 1.6);
+          ctx.drawImage(spr, sx + bob, sy);
+          const spPulse = 0.5 + 0.5 * Math.sin(animTick * 4.8 + p.tx * 2);
+          if (spPulse > 0.55) {
+            ctx.fillStyle = '#E8FCFF';
+            ctx.fillRect(sx + 15 + bob, sy + 12, 2, 2);
+          }
           continue;
         }
         if (p.kind === 'dig_spot') {
@@ -6298,13 +7172,16 @@
               const glow = 0.22 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.1;
               pixelEllipse(ctx, sx + 16, sy + 27, 15, 5, `rgba(246, 206, 98, ${glow.toFixed(2)})`);
               ctx.drawImage(getObjectTile(22, frame), sx, sy - 2);
-            } else if (p.kind === 'grass_tuft') {
-              const spr = getNaturePropSprite('grass_tuft', p.v, p.theme);
-              const sway = Math.round(Math.sin(animTick * 2.2 + p.tx * 0.7 + p.ty * 0.5) * 1.1);
+            } else if (p.kind === 'grass_tuft' || p.kind === 'flower_bush' || p.kind === 'berry_bush' || p.kind === 'reeds') {
+              const spr = getNaturePropSprite(p.kind, p.v, p.theme);
+              const nearP = Math.hypot(px - p.tx, py - p.ty) < 1.15;
+              const rustle = nearP ? Math.sin(animTick * 18 + p.tx) * 2.4 : Math.sin(animTick * 2.2 + p.tx * 0.7 + p.ty * 0.5) * 1.1;
+              const sway = Math.round(rustle);
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 4;
-              ctx.drawImage(spr, 0, 0, spr.width, 16, sx + ox + sway, sy + oy, spr.width, 16);
-              ctx.drawImage(spr, 0, 16, spr.width, spr.height - 16, sx + ox, sy + oy + 16, spr.width, spr.height - 16);
+              const oy = TILE_SIZE - spr.height + (p.kind === 'grass_tuft' ? 4 : 2);
+              const split = Math.max(8, Math.round(spr.height * 0.58));
+              ctx.drawImage(spr, 0, 0, spr.width, split, sx + ox + sway, sy + oy, spr.width, split);
+              ctx.drawImage(spr, 0, split, spr.width, spr.height - split, sx + ox, sy + oy + split, spr.width, spr.height - split);
             } else if (SWAY_TREES.has(p.kind)) {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const sc = p.kind === 'tree_fern' ? 1.0 : TREE_SCALES[(Math.abs(p.tx * 7 + p.ty * 13 + (p.v || 0))) % 3];
@@ -6359,7 +7236,7 @@
       ctx.fillRect(bx + 8, by + 18, 2, 3);
     };
 
-    // 4. Dinossauros vivos andando, pastando, fugindo em bando ou patrulhando/perseguindo
+    // 4. Dinossauros vivos andando, pastando, fugindo em bando, caçando presas, bebendo água ou patrulhando/perseguindo
     for (const ch of activeChunks) {
       for (const d of ch.dinos) {
         const fx = d.x * TILE_SIZE;
@@ -6368,12 +7245,25 @@
         const isFlyer = FLYING.has(SPECIES_MAP[d.speciesId].speciesKey);
         const shRx = Math.round((isFlyer ? 10 : 15) * d.scale);
         const shRy = Math.max(3, Math.round((isFlyer ? 3 : 5) * d.scale));
-        const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee';
+        const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'hunt_prey';
         actors.push({
           y: fy,
           shadow: [fx, fy, shRx, shRy],
           draw: () => {
-            drawWorldDino(d.speciesId, d.variant, fx, fy, d.faceRight, d.scale, d.phase, isMoving);
+            const drinkDip = d.aiState === 'drink' ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3) : 0;
+            drawWorldDino(d.speciesId, d.variant, fx, fy + drinkDip, d.faceRight, d.scale, d.phase, isMoving);
+            if (d.aiState === 'drink' && d.drinkWaterX !== undefined) {
+              const wx = d.drinkWaterX * TILE_SIZE;
+              const wy = d.drinkWaterY * TILE_SIZE;
+              const rp = (animTick * 1.9 + d.phase) % 1;
+              ctx.save();
+              ctx.strokeStyle = `rgba(232, 252, 255, ${(0.75 * (1 - rp)).toFixed(2)})`;
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.ellipse(Math.round(wx), Math.round(wy), 5 + rp * 11, 2 + rp * 4, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
             if (d.alertTimer > 0 || d.aiState === 'chase') {
               const topY = fy - Math.round(48 * d.scale * 0.85);
               drawPredatorAlert(fx, topY, d.alertTimer > 0 || (Math.floor(animTick * 6) % 2 === 0));
@@ -6411,32 +7301,45 @@
       ctx.restore();
     };
 
-    // 5. Dinossauro acompanhante do jogador (escala realista proporcional)
+    // 5. Dinossauro acompanhante do jogador (escala realista proporcional; recolhe-se automaticamente ao entrar em batalha)
     let compGlowPos = null;
-    if (state.started && state.party.length > 0) {
+    if (companion.swapPulse > 0) companion.swapPulse = Math.max(0, companion.swapPulse - dt);
+    const activeLead = getActiveLeadCompanion();
+    const showCompanion = state.started && activeLead && mode !== 'BATTLE';
+    if (showCompanion) {
       syncCompanion();
-      const lead = state.party[0];
+      const lead = activeLead;
       let cx = companion.x;
       let cy = companion.y;
       if (companion.moving) {
         cx = companion.fromX + (companion.toX - companion.fromX) * moveState.progress;
         cy = companion.fromY + (companion.toY - companion.fromY) * moveState.progress;
       }
-      const compScale = getDinoVisualScale(lead.speciesId);
+      // Recolhimento suave ao entrar na transição de batalha
+      const retractFactor = mode === 'TRANSITION'
+        ? Math.max(0.05, 1 - Math.min(1, transitionState.timer / 0.35))
+        : 1;
+      const compScale = getDinoVisualScale(lead.speciesId) * retractFactor;
       const isFlyer = FLYING.has(SPECIES_MAP[lead.speciesId].speciesKey);
       const compCell = getWorldTileData(Math.round(cx), Math.round(cy));
       const compInShallow = !isFlyer && Boolean(compCell && compCell.shallow);
       const footX = cx * TILE_SIZE + 16;
       const footY = cy * TILE_SIZE + 30;
-      if (lead.variant) compGlowPos = { x: footX, y: footY - Math.round(22 * compScale), r: Math.round(28 * compScale), variant: lead.variant };
-      actors.push({
-        y: footY - 1,
-        shadow: compInShallow ? null : [footX, footY, Math.round((isFlyer ? 9 : 14) * compScale), Math.max(3, Math.round((isFlyer ? 3 : 4.5) * compScale))],
-        draw: () => {
-          drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving);
-          if (compInShallow) drawWaterRipples(footX, footY + 1, Math.max(0.85, compScale * 0.9), companion.moving);
-        }
-      });
+      if (lead.variant && retractFactor > 0.3) compGlowPos = { x: footX, y: footY - Math.round(22 * compScale), r: Math.round(28 * compScale), variant: lead.variant };
+      if (retractFactor > 0.08) {
+        actors.push({
+          y: footY - 1,
+          shadow: compInShallow ? null : [footX, footY, Math.round((isFlyer ? 9 : 14) * compScale), Math.max(3, Math.round((isFlyer ? 3 : 4.5) * compScale))],
+          draw: () => {
+            drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving);
+            if (compInShallow) drawWaterRipples(footX, footY + 1, Math.max(0.85, compScale * 0.9), companion.moving);
+            if (companion.swapPulse > 0 || mode === 'TRANSITION') {
+              const a = mode === 'TRANSITION' ? 0.55 : (companion.swapPulse / 0.45) * 0.55;
+              pixelEllipse(ctx, footX, footY - 14, Math.round(18 * compScale), Math.round(14 * compScale), `rgba(255, 224, 120, ${a.toFixed(2)})`);
+            }
+          }
+        });
+      }
     }
 
     // 6. Personagem Jogador (referência 1.0x = 48px — com ondinhas brancas nos pés ao caminhar em água rasa)
@@ -6472,11 +7375,39 @@
     }
     for (const a of actors) a.draw();
 
+    // 6b. Partículas sutis de poeira nos pés (terra/areia) e folhinhas ao atravessar mato alto
+    for (let i = stepFx.length - 1; i >= 0; i--) {
+      const pf = stepFx[i];
+      pf.t += dt;
+      if (pf.t >= pf.dur) {
+        stepFx.splice(i, 1);
+        continue;
+      }
+      pf.x += pf.vx * dt;
+      pf.y += pf.vy * dt;
+      pf.vy += (pf.kind === 'leaf' ? 42 : 12) * dt;
+      const alpha = Math.max(0, 1 - pf.t / pf.dur);
+      ctx.globalAlpha = pf.kind === 'leaf' ? alpha * 0.9 : alpha * 0.68;
+      ctx.fillStyle = pf.col;
+      const sz = pf.kind === 'leaf' ? 3 : 2;
+      ctx.fillRect(Math.round(pf.x), Math.round(pf.y), sz, sz);
+    }
+    ctx.globalAlpha = 1;
+
     ctx.restore();
 
-    // 7. Atmosfera do bioma + ciclo dinâmico de 6 minutos (Dia quente, Entardecer alaranjado, Noite azulada legível)
+    // 7. Atmosfera do bioma + ciclo dinâmico de 6 minutos + clima natural (chuva leve e neblina)
     const currentBiomeDef = getBiomeDefAt(state.player.x, state.player.y);
     const currentTheme = currentBiomeDef.theme;
+    const nearWaterAmt = measureNearWater(state.player.x, state.player.y);
+    updateWeather(dt, currentBiomeDef.id, nearWaterAmt, timeInfo);
+    Sound.updateAmbient(dt, {
+      explore: state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE'),
+      biome: currentBiomeDef.id,
+      nearWater: nearWaterAmt,
+      rain: weatherState.rainIntensity,
+      isNight: timeInfo.phase === 'night'
+    });
     if (THEME_TINT[currentTheme]) {
       ctx.fillStyle = THEME_TINT[currentTheme];
       ctx.fillRect(0, 0, viewW, viewH);
@@ -6568,8 +7499,10 @@
       ctx.restore();
     }
 
+    drawWeatherOverlay(dt, timeInfo);
     updateDrawParticles(dt, currentTheme);
     ctx.drawImage(getVignette(), 0, 0);
+    renderMinimap(false);
 
     // Dica contextual de interação sob os pés ou à frente
     if (mode === 'EXPLORE') {
@@ -6583,19 +7516,24 @@
       const cell = getWorldTileData(fx, fy);
       const hasAmber = Boolean(cell && cell.amberKey);
       const hasDig = Boolean((underCell && underCell.digKey) || (cell && cell.digKey));
+      const forageKind = (underCell && underCell.forageKey) ? underCell.forageKind : (cell && cell.forageKey) ? cell.forageKind : null;
       const hasNest = Boolean(cell && cell.prop && cell.prop.kind === 'nest');
       const hasTracks = Boolean((underCell && underCell.trackSpecies) || (cell && cell.trackSpecies));
 
-      if (npc || struct || hasAmber || hasDig || hasNest || hasTracks) {
+      if (npc || struct || hasAmber || hasDig || forageKind || hasNest || hasTracks) {
         const label = hasAmber
-          ? 'A: Minerar'
+          ? 'E: Minerar'
           : hasDig
-            ? 'A: Escavar'
-            : hasNest
-              ? 'A: Ninho'
-              : hasTracks
-                ? 'A: Pegadas'
-                : (npc ? npc.label : struct.label);
+            ? 'E: Escavar'
+            : forageKind === 'fish'
+              ? 'E: Pescar'
+              : forageKind === 'berries'
+                ? 'E: Colher'
+                : hasNest
+                  ? 'E: Ninho'
+                  : hasTracks
+                    ? 'E: Pegadas'
+                    : (npc ? npc.label : struct.label);
         const screenPx = Math.round(px * TILE_SIZE - camX);
         const screenPy = Math.round(py * TILE_SIZE - camY);
         const bw = 132;
@@ -7635,11 +8573,32 @@
           btnLead.addEventListener('click', () => {
             const [picked] = state.party.splice(idx, 1);
             state.party.unshift(picked);
+            companion.notifyLeaderChanged();
             Sound.ui();
             saveGame(true);
             renderPartyModal();
           });
           actions.appendChild(btnLead);
+        }
+
+        if ((state.bag.berries || 0) > 0) {
+          const btnBerries = document.createElement('button');
+          btnBerries.type = 'button';
+          btnBerries.className = 'mini-btn mini-btn-feed';
+          btnBerries.textContent = `🌿 Frutas (${state.bag.berries})`;
+          btnBerries.title = 'Alimentar com Frutas/Samambaias para acelerar o crescimento natural';
+          btnBerries.addEventListener('click', () => feedDino(d, 'berries'));
+          actions.appendChild(btnBerries);
+        }
+
+        if ((state.bag.fish || 0) > 0) {
+          const btnFish = document.createElement('button');
+          btnFish.type = 'button';
+          btnFish.className = 'mini-btn mini-btn-feed-meat';
+          btnFish.textContent = `🐟 Peixe (${state.bag.fish})`;
+          btnFish.title = 'Alimentar com Peixes/Caça para acelerar o crescimento natural';
+          btnFish.addEventListener('click', () => feedDino(d, 'fish'));
+          actions.appendChild(btnFish);
         }
 
         if (d.hp < d.maxHp && state.bag.potion > 0) {
@@ -7953,7 +8912,14 @@
   };
 
   window.addEventListener('keydown', (e) => {
+    Sound.unlock();
     if (isAnyDialogOpen()) {
+      const mapDlg = document.getElementById('modal-map');
+      if (e.code === 'KeyM' && mapDlg && mapDlg.open) {
+        e.preventDefault();
+        openMapModal();
+        return;
+      }
       if (e.code === 'Escape' || e.code === 'KeyX') handleActionB();
       return;
     }
@@ -7963,7 +8929,7 @@
       if (!e.repeat || mode === 'EXPLORE') pushHeldDir(dir);
       return;
     }
-    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') {
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ' || e.code === 'KeyE') {
       e.preventDefault();
       handleActionA();
       return;
@@ -7974,8 +8940,9 @@
       return;
     }
     if (mode === 'EXPLORE') {
+      if (e.code === 'KeyM') openMapModal();
       if (e.code === 'KeyH') returnToCamp();
-      if (e.code === 'KeyE') openPartyModal('party');
+      if (e.code === 'KeyT') openPartyModal('party');
       if (e.code === 'KeyP') openDinoDexModal();
     }
   });
@@ -8027,11 +8994,17 @@
       });
     });
 
+    window.addEventListener('pointerdown', () => Sound.unlock(), { passive: true });
+
     document.getElementById('btn-return-camp').addEventListener('click', returnToCamp);
     document.getElementById('btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('btn-dex').addEventListener('click', openDinoDexModal);
     document.getElementById('pad-btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('pad-btn-dex').addEventListener('click', openDinoDexModal);
+    const padMapBtn = document.getElementById('pad-btn-map');
+    if (padMapBtn) padMapBtn.addEventListener('click', openMapModal);
+    const miniMapBtn = document.getElementById('minimap-btn');
+    if (miniMapBtn) miniMapBtn.addEventListener('click', openMapModal);
     document.getElementById('btn-save').addEventListener('click', openSaveModal);
 
     const muteBtn = document.getElementById('btn-mute');

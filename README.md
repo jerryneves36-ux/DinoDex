@@ -9,7 +9,8 @@ Jogo **sandbox de exploração livre em mundo aberto infinito** em pixel art 16-
 - **Mundo Infinito por Chunks (`16×16` tiles) com `worldSeed` Determinística:** explore em todas as direções sem história linear ou bloqueios. Apenas os `3×3` chunks ao redor da câmera ficam ativos em memória (60 FPS em offscreen canvas) e a `seed` salva garante que o terreno permaneça idêntico ao retornar.
 - **Acampamento Base Fixo `(0, 0)`:** clareira segura na origem com **Dra. Helena**, **Centro de Cura**, **Bancada de Reviver Fósseis** (3 Fragmentos de Âmbar `✦` = 1 filhote raro), **Loja de Expedição**, fogueira e **Cercado**, além do botão rápido **`⌂ Acampamento (0,0)`** (tecla `H`).
 - **Natureza 16-bit Variada por Bioma, Água Rasa Atravessável e Lava Pontual:** catálogo expandido de árvores e flora em offscreen canvas (carvalhos antigos, arbustos floridos, araucárias, samambaias arbóreas gigantes, palmeiras inclinadas, salgueiros pendentes, árvores secas retorcidas e suculentas) com Y-sorting, rios sinuosos com **água rasa atravessável** e **pontes estreitas (2–3 tiles)**, escarpas de **pedra natural rachada** e poças pontuais de lava limpa nas Terras Vulcânicas.
-- **Ecossistema Vivo (Bandos, Predadores Territoriais, Pegadas, Ninhos e Escavações):** herbívoros (*Triceratops*, *Estegossauro*, *Parassaurolofo*, *Braquiossauro*) pastam em bandos de 2–3 indivíduos e recuam se o jogador correr em sua direção; carnívoros patrulham seu território, entram em alerta (`!`) e perseguem o jogador; margens de rios trazem **pegadas**, clareiras escondem **ninhos com ovos** vigiados por adultos e o solo possui **pontos de escavação brilhantes** para desenterrar âmbar e suprimentos.
+- **Clima Dinâmico, Minimapa (`M`) e Áudio Ambiental Procedural:** eventos naturais de **chuva leve** (gotas diagonais, respingos e maior atividade de *Espinossauro* e *Baryonyx*) e **neblina matinal/noturna** nos pântanos/cânions; **minimapa expansível (`M`)** com biomas explorados, direção do Acampamento `(0,0)` e marcadores de ninhos, âmbar e raros `✦`; e **áudio ambiental Web Audio API** (brisa, água corrente, chuva e grilos noturnos) respeitando o botão de Mute.
+- **Companheiro Seguidor, Alimentação Natural e Ecossistema Vivo:** o primeiro dinossauro ativo da equipe segue o jogador pelo mapa (com ondinhas na água e recolhimento automático em batalha); colete **Frutas/Samambaias** e **Peixes/Caça** no mapa para alimentar a equipe e acelerar o crescimento biológico (**Filhote → Jovem → Adulto / Alfa**); observe bandos de herbívoros, predadores territoriais (`!`) que também caçam presas menores, *Braquiossauros* bebendo água nos rios, pegadas, ninhos com ovos, escavações e partículas de poeira/folhas nos passos.
 - **Ciclo Dinâmico de Dia, Entardecer e Noite (~6 min):** indicador discreto na barra superior (`☀ Dia` / `🌇 Entardecer` / `🌙 Noite`), sombras alongadas ao entardecer e noite azulada legível com vaga-lumes nas florestas, brilho na lava e nos cristais de âmbar, halo luminoso em variantes `✦` e maior presença de predadores noturnos (*Velociraptor*, *Dilofossauro*).
 - **Dinossauros Vivos Animados (4 Quadros) com Silhuetas Exclusivas em 5 Ecossistemas:** 20 espécies e 46 estágios com desenho procedural individualizado por espécie (sem molde genérico), escala realista (`0.7x–2.5x`), ciclos de passos/voo/nado animados, flip horizontal e variantes **Albinas** e **Melânicas `✦`** com brilho no mapa:
   - **Pradarias e Bosques:** *Triceratops*, *Estegossauro*, *Parassaurolofo*, *Compsognato* e *Velociraptor*.
@@ -21,19 +22,19 @@ Jogo **sandbox de exploração livre em mundo aberto infinito** em pixel art 16-
 - **Save Automático & Backup:** persistência em `localStorage` (`dinodex_save_v1`, `version: 5`, retrocompatível com saves anteriores), com **Exportar/Importar `.json`** e **Novo Jogo**.
 
 ## Controles
-- **Desktop:** `Setas`/`WASD` mover · `Enter`/`Z`/`Espaço` interagir/confirmar (`A`) · `Esc`/`X` voltar (`B`) · `H` Acampamento `(0,0)` · `E` Equipe · `P` DinoDex.
-- **Celular / Touch:** D-Pad direcional e botões grandes `A` e `B` (`>= 48px`), exibidos automaticamente em telas touch ou alternáveis pelo botão **Gamepad**.
+- **Desktop:** `Setas`/`WASD` mover · `E`/`Espaço`/`Enter`/`Z` interagir/confirmar (`A`) · `M` abrir/fechar Mapa Expandido · `Esc`/`X` voltar (`B`) · `H` Acampamento `(0,0)` · `T` Equipe · `P` DinoDex.
+- **Celular / Touch:** D-Pad direcional, atalhos `EQUIPE`, `DEX` e `MAPA` e botões grandes `A` e `B` (`>= 48px`), exibidos automaticamente em telas touch ou alternáveis pelo botão **Gamepad**.
 
 ## Estrutura do Save (`dinodex_save_v1`)
 Salvo automaticamente no `localStorage` sob a chave `dinodex_save_v1` (`version: 5`, migrando saves `v1–v4` automaticamente):
 - `worldSeed` (inteiro determinístico do mundo infinito)
 - `player` (`x`, `y`, `dir` em coordenadas livres)
-- `credits`, `fragments`, `minedAmber` (chaves `"x,y"` dos veios de âmbar coletados), `dugSpots` (chaves `"x,y"` dos pontos de escavação já coletados), `steps`
+- `credits`, `fragments`, `minedAmber`, `dugSpots`, `foragedSpots` (pontos coletados no mundo), `exploredChunks` e `poiMarkers` (minimapa/mapa expandido), `steps`
 - `party` (até 6 dinos biológicos com `speciesId`, `growth`, `hp`, `maxHp`, `atk`, `def`, `spd`, `variant`, `moves` — sem `level`/`xp`) e `storage` (Cercado)
-- `bag` (`amber`, `amberGold`, `potion`, `superPotion`)
+- `bag` (`amber`, `amberGold`, `potion`, `superPotion`, `berries`, `fish`)
 - `dexSeen`, `dexCaught` (IDs `1–46`) e `dexVariants`
 
 ## Como Executar Localmente e Publicar no GitHub Pages
 1. **Localmente:** execute `python -m http.server 8080` na raiz e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). Todos os caminhos de `manifest.webmanifest` e `sw.js` são relativos (`./`).
-   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v11`).
+   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v12`).
