@@ -124,11 +124,18 @@ label.file-btn:focus-within {
 .brand-title {
   margin: 0;
   font-family: var(--font-retro);
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   font-weight: 900;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--amber-bright);
   line-height: 1;
+}
+
+.brand-sub {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--parchment-dim);
+  letter-spacing: 0.02em;
 }
 
 .status-pills {
@@ -610,7 +617,7 @@ label.file-btn:focus-within {
 /* Cards de Status estilo GBA sobre a arena */
 .battle-hud-card {
   position: absolute;
-  width: min(46%, 320px);
+  width: min(48%, 376px);
   padding: 8px 10px;
   background: rgba(242, 232, 207, 0.97);
   color: var(--ink);
@@ -641,20 +648,24 @@ label.file-btn:focus-within {
 
 .bhud-name {
   font-family: var(--font-retro);
-  font-size: clamp(0.95rem, 1.9vw, 1.12rem);
+  font-size: clamp(0.82rem, 1.5vw, 0.96rem);
   font-weight: 900;
   color: var(--ink);
-  line-height: 1.1;
+  line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.bhud-lv {
+.bhud-size {
   font-family: var(--font-retro);
-  font-size: clamp(0.9rem, 1.7vw, 1.05rem);
+  font-size: clamp(0.76rem, 1.45vw, 0.88rem);
   font-weight: 900;
   color: #364043;
+  background: rgba(140, 122, 107, 0.22);
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(21, 27, 29, 0.28);
   flex-shrink: 0;
 }
 
@@ -703,21 +714,6 @@ label.file-btn:focus-within {
   font-weight: 900;
   color: var(--ink);
   white-space: nowrap;
-}
-
-.bhud-xp-track {
-  height: 6px;
-  background: #1E2428;
-  border: 1px solid var(--border-dark);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.bhud-xp-fill {
-  height: 100%;
-  width: 0%;
-  background: #3B97C9;
-  transition: width 0.3s ease-out;
 }
 
 /* Painel inferior de batalha */
@@ -1286,9 +1282,10 @@ label.file-btn:focus-within {
 .bar-fill-hp.mid { background: #E6A832; }
 .bar-fill-hp.low { background: #D94E34; }
 
-.bar-fill-xp {
+.bar-fill-growth {
   height: 100%;
-  background: #3B97C9;
+  background: linear-gradient(90deg, var(--jungle-bright), var(--amber));
+  transition: width 0.3s ease-out;
 }
 
 .party-card-actions {
@@ -1525,18 +1522,18 @@ label.file-btn:focus-within {
     font-size: 0.78rem;
   }
 
-  .bhud-lv,
+  .bhud-size,
   .bhud-hp-num,
   .bhud-hp-label {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
   }
 
   .bhud-bar-track {
     height: 8px;
   }
 
-  .bhud-xp-track {
-    height: 4px;
+  .brand-sub {
+    display: none;
   }
 
   .type-badge,

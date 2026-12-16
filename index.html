@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1E2428">
-  <meta name="description" content="DinoDex — Jogo sandbox 16-bit de exploração livre em mundo aberto infinito gerado proceduralmente, com biomas orgânicos, dinossauros vivos, fósseis, variantes raras e crescimento natural.">
-  <title>DinoDex — Exploração Pré-Histórica Infinita</title>
+  <meta name="description" content="DinoDex — Jogo sandbox 16-bit de exploração livre em mundo aberto infinito gerado proceduralmente, com biomas orgânicos, dinossauros vivos animados, crescimento biológico sem níveis e DinoDex ecológica.">
+  <title>DinoDex • Mundo Infinito</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -19,7 +19,7 @@
         <span class="brand-mark" aria-hidden="true"></span>
         <div class="brand-info">
           <div class="brand-row">
-            <h1 class="brand-title">DinoDex</h1>
+            <h1 class="brand-title">DinoDex <span class="brand-sub">• Mundo Infinito</span></h1>
             <span id="hud-credits" class="pill pill-credits" title="Créditos de Expedição">150 CR</span>
           </div>
         </div>
@@ -39,10 +39,10 @@
       <div class="explore-stats">
         <span id="hud-biome" class="pill pill-area" title="Bioma atual">Acampamento Base</span>
         <span id="hud-coords" class="pill pill-coords" title="Coordenadas no mundo infinito">X: 0, Y: 0</span>
-        <span id="hud-fragments" class="pill pill-fragments" title="Fragmentos de Âmbar minerados para reviver fósseis">◆ 0 Âmbar</span>
-        <span id="hud-dex-progress" class="pill pill-dex" title="Progresso da DinoDex (estágios capturados)">Dex 0/46</span>
+        <span id="hud-fragments" class="pill pill-fragments" title="Fragmentos de Âmbar coletados para reviver fósseis">✦ 0 Âmbar</span>
+        <span id="hud-dex-progress" class="pill pill-dex" title="Progresso da DinoDex (estágios catalogados)">DinoDex 0/46</span>
       </div>
-      <button id="btn-return-camp" class="explore-camp-btn" type="button" title="Voltar imediatamente ao Acampamento Base (0, 0) [H]">⌂ Acampamento</button>
+      <button id="btn-return-camp" class="explore-camp-btn" type="button" title="Voltar imediatamente ao Acampamento Base (0, 0) [H]">⌂ Acampamento (0,0)</button>
     </div>
 
     <!-- Moldura da tela principal (proporção exata 4:3, zero faixas pretas) -->
@@ -97,8 +97,8 @@
             <!-- Card de Status Inimigo (canto superior esquerdo) -->
             <div id="battle-hud-enemy" class="battle-hud-card battle-hud-enemy" aria-label="Status do dinossauro adversário">
               <div class="bhud-top">
-                <span id="bhud-enemy-name" class="bhud-name">Triceratops</span>
-                <span id="bhud-enemy-lv" class="bhud-lv">Nv.5</span>
+                <span id="bhud-enemy-name" class="bhud-name">Triceratops [Filhote]</span>
+                <span id="bhud-enemy-size" class="bhud-size">Pequeno</span>
               </div>
               <div class="bhud-badges">
                 <span id="bhud-enemy-type" class="type-badge type-planta">Planta</span>
@@ -108,15 +108,15 @@
               <div class="bhud-hp-row">
                 <span class="bhud-hp-label">HP</span>
                 <div class="bhud-bar-track"><div id="bhud-enemy-hp-bar" class="bhud-hp-fill"></div></div>
-                <span id="bhud-enemy-hp-text" class="bhud-hp-num">28/28</span>
+                <span id="bhud-enemy-hp-text" class="bhud-hp-num">36/36</span>
               </div>
             </div>
 
             <!-- Card de Status do Jogador (canto médio-inferior direito) -->
             <div id="battle-hud-player" class="battle-hud-card battle-hud-player" aria-label="Status do seu dinossauro ativo">
               <div class="bhud-top">
-                <span id="bhud-player-name" class="bhud-name">Triceratops</span>
-                <span id="bhud-player-lv" class="bhud-lv">Nv.5</span>
+                <span id="bhud-player-name" class="bhud-name">Triceratops [Filhote]</span>
+                <span id="bhud-player-size" class="bhud-size">Pequeno</span>
               </div>
               <div class="bhud-badges">
                 <span id="bhud-player-type" class="type-badge type-planta">Planta</span>
@@ -126,10 +126,7 @@
               <div class="bhud-hp-row">
                 <span class="bhud-hp-label">HP</span>
                 <div class="bhud-bar-track"><div id="bhud-player-hp-bar" class="bhud-hp-fill"></div></div>
-                <span id="bhud-player-hp-text" class="bhud-hp-num">28/28</span>
-              </div>
-              <div class="bhud-xp-track" title="Experiência para o próximo nível">
-                <div id="bhud-player-xp-bar" class="bhud-xp-fill"></div>
+                <span id="bhud-player-hp-text" class="bhud-hp-num">36/36</span>
               </div>
             </div>
 
@@ -208,8 +205,8 @@
   <dialog id="modal-dinodex" class="retro-dialog" aria-labelledby="dinodex-title">
     <div class="dialog-header">
       <div>
-        <h2 id="dinodex-title">DinoDex — Catálogo Pré-Histórico</h2>
-        <p id="dinodex-summary" class="dialog-subtitle">0/46 estágios capturados · 0/20 espécies</p>
+        <h2 id="dinodex-title">DinoDex — Catálogo Ecológico</h2>
+        <p id="dinodex-summary" class="dialog-subtitle">0/46 estágios catalogados · 0/20 espécies</p>
       </div>
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar DinoDex">✕</button>
     </div>
@@ -245,7 +242,7 @@
     <div class="dialog-header">
       <div>
         <h2 id="lab-title">Bancada de Reviver Fósseis</h2>
-        <p id="lab-fragments" class="dialog-subtitle">Fragmentos de Âmbar: 0 (3 fragmentos = 1 filhote raro)</p>
+        <p id="lab-fragments" class="dialog-subtitle">Fragmentos de Âmbar: ✦ 0 (3 fragmentos = 1 filhote raro)</p>
       </div>
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Bancada de Fósseis">✕</button>
     </div>

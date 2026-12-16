@@ -1,14 +1,14 @@
 /* ==========================================================================
-   DinoDex — RPG Clássico 2D Top-Down em Pixel Art 16-bit (JavaScript Puro)
+   DinoDex • Mundo Infinito — Sandbox Biológico 16-bit (JavaScript Puro)
    Arquitetura em módulos internos:
-   1. Constantes, Tipos Elementais, Itens, Variantes Cromáticas e Golpes
-   2. Catálogo das 13 Espécies × 31 Estágios (Filhote -> Jovem -> Adulto/Alfa)
-   3. Gráficos 16-bit pré-renderizados: sprites 64x64/48x48 em 4 tons e tiles 32x32
+   1. Constantes, Tipos Elementais, Itens, Variantes Cromáticas ✦ e Golpes
+   2. Catálogo das 20 Espécies × 46 Estágios Biológicos (Filhote → Jovem → Adulto / Alfa)
+   3. Gráficos 16-bit em Offscreen Canvas: dinos animados (4 quadros) e árvores grandes (68×96 a 96×128)
    4. Áudio 8-bit Sintetizado (Web Audio API)
-   5. Mundo Expandido (7 Biomas Interconectados), 6 Capítulos, Diários e Missões
-   6. Estado Global, Save Automático (dinodex_save_v1) e Retrocompatibilidade
-   7. Motor de Exploração, Missões, Diários, Batalha por Turnos e Evolução
-   8. Câmera Suave Centrada no Jogador (100% Viewport), 6 Arenas, UI e Controles
+   5. Mundo Infinito por Chunks (16×16) com Seed Determinística, Biomas Orgânicos e IA Viva
+   6. Instâncias Biológicas (sem níveis/XP), Estado Global e Save (dinodex_save_v1 v5)
+   7. Motor de Exploração Livre, Batalha por Turnos e Crescimento Biológico
+   8. Câmera Suave Sem Limites, Y-Sorting 2.5D, Arenas, HUD e Controles
    ========================================================================== */
 
 (() => {
@@ -131,7 +131,8 @@
   };
 
   /* ========================================================================
-     2. CATÁLOGO DAS 13 ESPÉCIES × 31 ESTÁGIOS DE CRESCIMENTO NATURAL
+     2. CATÁLOGO DAS 20 ESPÉCIES × 46 ESTÁGIOS DE CRESCIMENTO BIOLÓGICO
+        (Sem níveis numéricos: Filhote → Jovem → Adulto / Alfa)
      ======================================================================== */
 
   const SPECIES_LIST = [
@@ -141,8 +142,8 @@
       name: 'Triceratops Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'planta', starter: true,
       base: { hp: 46, atk: 44, def: 50, spd: 36 }, catchRate: 0.78,
-      evolveTo: 2, evolveLevel: 8,
-      learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'chicote' }, { lv: 6, move: 'folhaNavalha' }],
+      evolveTo: 2, growthThreshold: 3,
+      moves: ['investida', 'chicote', 'folhaNavalha'],
       habitat: 'Pradarias e Bosques',
       desc: 'Filhote curioso com pequenos brotos de chifres e gola flexível.',
       palette: { main: '#4FA663', dark: '#2A6338', light: '#8AD992', accent: '#E8D595', belly: '#D8E8B8' }
@@ -152,19 +153,19 @@
       name: 'Triceratops Jovem', stage: 'jovem', stageLabel: 'Jovem',
       type: 'planta',
       base: { hp: 66, atk: 64, def: 72, spd: 48 }, catchRate: 0.48,
-      evolveTo: 3, evolveLevel: 14,
-      learnset: [{ lv: 1, move: 'chicote' }, { lv: 1, move: 'folhaNavalha' }, { lv: 10, move: 'chifrada' }],
+      evolveTo: 3, growthThreshold: 5,
+      moves: ['chicote', 'folhaNavalha', 'chifrada'],
       habitat: 'Pradarias e Bosques',
       desc: 'Já possui gola firme com pontas ósseas e chifres frontais definidos.',
       palette: { main: '#3C8C52', dark: '#1D4D2B', light: '#74C77E', accent: '#F0D075', belly: '#C7DCAA' }
     },
     {
       id: 3, speciesKey: 'triceratops', speciesName: 'Triceratops',
-      name: 'Triceratops Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      name: 'Triceratops Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
       type: 'planta',
       base: { hp: 92, atk: 88, def: 98, spd: 62 }, catchRate: 0.26,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'folhaNavalha' }, { lv: 1, move: 'chifrada' }, { lv: 14, move: 'tempJurassica' }, { lv: 16, move: 'impactoSismo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['folhaNavalha', 'chifrada', 'tempJurassica', 'impactoSismo'],
       habitat: 'Pradarias e Bosques',
       desc: 'Líder de manada com três chifres enormes, gola blindada e marcas de batalha.',
       palette: { main: '#296E42', dark: '#143B22', light: '#5CB373', accent: '#F6C244', belly: '#B8CFA0' }
@@ -176,8 +177,8 @@
       name: 'Velociraptor Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'fogo', starter: true,
       base: { hp: 40, atk: 50, def: 36, spd: 56 }, catchRate: 0.78,
-      evolveTo: 5, evolveLevel: 8,
-      learnset: [{ lv: 1, move: 'arranhao' }, { lv: 1, move: 'brasa' }, { lv: 6, move: 'garraFogo' }],
+      evolveTo: 5, growthThreshold: 3,
+      moves: ['arranhao', 'brasa', 'garraFogo'],
       habitat: 'Pradarias e Bosques',
       desc: 'Ágil e inquieto, aquece a plumagem alaranjada antes de dar saltos curtos.',
       palette: { main: '#E0683C', dark: '#963214', light: '#F79F63', accent: '#F6CE62', belly: '#F4DFB4' }
@@ -187,8 +188,8 @@
       name: 'Velociraptor Jovem', stage: 'jovem', stageLabel: 'Jovem',
       type: 'fogo',
       base: { hp: 58, atk: 74, def: 52, spd: 80 }, catchRate: 0.48,
-      evolveTo: 6, evolveLevel: 14,
-      learnset: [{ lv: 1, move: 'brasa' }, { lv: 1, move: 'garraFogo' }, { lv: 10, move: 'mergulhoIgneo' }],
+      evolveTo: 6, growthThreshold: 5,
+      moves: ['brasa', 'garraFogo', 'mergulhoIgneo'],
       habitat: 'Pradarias e Bosques',
       desc: 'Caçador veloz de listras dorsais escuras e garras em foice aquecidas.',
       palette: { main: '#D44D2B', dark: '#80200D', light: '#F5854E', accent: '#F8D458', belly: '#ECD2A4' }
@@ -198,8 +199,8 @@
       name: 'Velociraptor Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'fogo',
       base: { hp: 80, atk: 98, def: 68, spd: 106 }, catchRate: 0.26,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 14, move: 'furiaMagma' }, { lv: 16, move: 'caudaFerro' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['garraFogo', 'mergulhoIgneo', 'furiaMagma', 'caudaFerro'],
       habitat: 'Pradarias e Bosques',
       desc: 'Predador no auge com penacho flamejante, garras longas e cicatriz no focinho.',
       palette: { main: '#B8331B', dark: '#691408', light: '#EB683A', accent: '#FFD24C', belly: '#E5C48F' }
@@ -211,8 +212,8 @@
       name: 'Plesiossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'agua', starter: true,
       base: { hp: 48, atk: 42, def: 46, spd: 44 }, catchRate: 0.78,
-      evolveTo: 8, evolveLevel: 8,
-      learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'jatoAgua' }, { lv: 6, move: 'mordidaMar' }],
+      evolveTo: 8, growthThreshold: 3,
+      moves: ['investida', 'jatoAgua', 'mordidaMar'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Filhote dócil de pescoço flexível que desliza por riachos cristalinos.',
       palette: { main: '#4698BE', dark: '#1F5878', light: '#87D2ED', accent: '#E8F4FA', belly: '#CBEAF4' }
@@ -222,8 +223,8 @@
       name: 'Plesiossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
       type: 'agua',
       base: { hp: 68, atk: 62, def: 66, spd: 64 }, catchRate: 0.48,
-      evolveTo: 9, evolveLevel: 14,
-      learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 10, move: 'ondaCretacea' }],
+      evolveTo: 9, growthThreshold: 5,
+      moves: ['jatoAgua', 'mordidaMar', 'ondaCretacea'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Suas quatro nadadeiras já vencem correntezas fortes com facilidade.',
       palette: { main: '#2F7FA6', dark: '#164561', light: '#6BC0E3', accent: '#D6F0FF', belly: '#BBE0F0' }
@@ -233,8 +234,8 @@
       name: 'Plesiossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'agua',
       base: { hp: 96, atk: 84, def: 88, spd: 82 }, catchRate: 0.26,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 14, move: 'turbilhao' }, { lv: 16, move: 'caudaFerro' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['mordidaMar', 'ondaCretacea', 'turbilhao', 'caudaFerro'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Majestoso guardião aquático com barbatanas estriadas e crista marinha.',
       palette: { main: '#1E638A', dark: '#0E334A', light: '#54AAD4', accent: '#F2DC83', belly: '#A8D4E8' }
@@ -246,8 +247,8 @@
       name: 'Estegossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'rocha',
       base: { hp: 50, atk: 42, def: 56, spd: 32 }, catchRate: 0.74,
-      evolveTo: 11, evolveLevel: 11,
-      learnset: [{ lv: 1, move: 'cabecada' }, { lv: 1, move: 'lancaPedra' }, { lv: 8, move: 'caudaFerro' }],
+      evolveTo: 11, growthThreshold: 4,
+      moves: ['cabecada', 'lancaPedra', 'caudaFerro'],
       habitat: 'Pradarias e Bosques',
       desc: 'Pequenas placas triangulares despontam no dorso para regular o calor.',
       palette: { main: '#9C8A6E', dark: '#594A35', light: '#CFC0A3', accent: '#D97B48', belly: '#E2D6BE' }
@@ -257,8 +258,8 @@
       name: 'Estegossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'rocha',
       base: { hp: 88, atk: 78, def: 96, spd: 52 }, catchRate: 0.30,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'lancaPedra' }, { lv: 1, move: 'caudaFerro' }, { lv: 12, move: 'impactoSismo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['lancaPedra', 'caudaFerro', 'impactoSismo'],
       habitat: 'Pradarias e Bosques',
       desc: 'Placas dorsais imponentes e quatro espinhos afiados na ponta da cauda.',
       palette: { main: '#7E6D53', dark: '#423625', light: '#B5A386', accent: '#E69238', belly: '#CFC1A5' }
@@ -270,8 +271,8 @@
       name: 'Anquilossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'rocha',
       base: { hp: 52, atk: 44, def: 62, spd: 28 }, catchRate: 0.70,
-      evolveTo: 13, evolveLevel: 12,
-      learnset: [{ lv: 1, move: 'cabecada' }, { lv: 1, move: 'lancaPedra' }, { lv: 9, move: 'caudaFerro' }],
+      evolveTo: 13, growthThreshold: 4,
+      moves: ['cabecada', 'lancaPedra', 'caudaFerro'],
       habitat: 'Cânions de Âmbar',
       desc: 'Carapaça ainda arredondada, mas já consegue rebater pequenas pedras.',
       palette: { main: '#8A7B70', dark: '#4A3F38', light: '#BFB1A6', accent: '#E0B85A', belly: '#D8CFC5' }
@@ -281,8 +282,8 @@
       name: 'Anquilossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'rocha',
       base: { hp: 94, atk: 84, def: 112, spd: 44 }, catchRate: 0.28,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'lancaPedra' }, { lv: 1, move: 'caudaFerro' }, { lv: 13, move: 'impactoSismo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['lancaPedra', 'caudaFerro', 'impactoSismo'],
       habitat: 'Cânions de Âmbar',
       desc: 'Fortaleza viva com armadura espinhosa completa e clava caudal destruidora.',
       palette: { main: '#695C54', dark: '#332B26', light: '#9E8E84', accent: '#F0BC42', belly: '#C2B8AE' }
@@ -294,8 +295,8 @@
       name: 'Pteranodon Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'fogo',
       base: { hp: 42, atk: 46, def: 36, spd: 58 }, catchRate: 0.74,
-      evolveTo: 15, evolveLevel: 11,
-      learnset: [{ lv: 1, move: 'arranhao' }, { lv: 1, move: 'brasa' }, { lv: 8, move: 'garraFogo' }],
+      evolveTo: 15, growthThreshold: 4,
+      moves: ['arranhao', 'brasa', 'garraFogo'],
       habitat: 'Cânions de Âmbar',
       desc: 'Plana baixo entre as samambaias treinando mergulhos rápidos.',
       palette: { main: '#D97C3E', dark: '#8A3F16', light: '#F7B470', accent: '#F6D86B', belly: '#F2DFC0' }
@@ -305,10 +306,10 @@
       name: 'Pteranodon Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'fogo',
       base: { hp: 78, atk: 86, def: 64, spd: 104 }, catchRate: 0.30,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 13, move: 'furiaMagma' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['garraFogo', 'mergulhoIgneo', 'furiaMagma'],
       habitat: 'Cânions de Âmbar',
-      desc: 'Domina correntes térmicas vulcânicas com enorme envergadura e crista afiada.',
+      desc: 'Domina correntes térmicas com enorme envergadura e crista afiada.',
       palette: { main: '#C44D24', dark: '#6E210A', light: '#F2884D', accent: '#FFE066', belly: '#EAC99E' }
     },
 
@@ -318,8 +319,8 @@
       name: 'Braquiossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'planta',
       base: { hp: 58, atk: 40, def: 50, spd: 30 }, catchRate: 0.66,
-      evolveTo: 17, evolveLevel: 12,
-      learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'chicote' }, { lv: 8, move: 'folhaNavalha' }],
+      evolveTo: 17, growthThreshold: 4,
+      moves: ['investida', 'chicote', 'folhaNavalha'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Filhote gentil que se alimenta dos brotos mais altos do vale.',
       palette: { main: '#65A86E', dark: '#34693D', light: '#9ED9A3', accent: '#DCE88E', belly: '#E2EED0' }
@@ -329,21 +330,21 @@
       name: 'Braquiossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'planta',
       base: { hp: 114, atk: 80, def: 94, spd: 48 }, catchRate: 0.25,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'folhaNavalha' }, { lv: 1, move: 'chifrada' }, { lv: 13, move: 'tempJurassica' }, { lv: 15, move: 'impactoSismo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['folhaNavalha', 'chifrada', 'tempJurassica', 'impactoSismo'],
       habitat: 'Rios, Lagos e Pântanos',
-      desc: 'Colosso pacífico cujo pisão faz tremer todo o vale pré-histórico.',
+      desc: 'Colosso pacífico cujo pescoço se eleva acima das copas das árvores.',
       palette: { main: '#428A52', dark: '#1E4C28', light: '#7EC489', accent: '#E8D86A', belly: '#CFE0B8' }
     },
 
-    // 8. Espinossauro (Água — 3 estágios / também revivível no Laboratório)
+    // 8. Espinossauro (Água — 3 estágios / também revivível na Bancada de Fósseis)
     {
       id: 18, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
       name: 'Espinossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'agua', fossil: true,
       base: { hp: 48, atk: 52, def: 42, spd: 46 }, catchRate: 0.65,
-      evolveTo: 19, evolveLevel: 9,
-      learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 7, move: 'ondaCretacea' }],
+      evolveTo: 19, growthThreshold: 3,
+      moves: ['jatoAgua', 'mordidaMar', 'ondaCretacea'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Pequena vela dorsal colorida que corta a superfície dos rios.',
       palette: { main: '#3E8F9C', dark: '#1B4E59', light: '#79CAD4', accent: '#E89B48', belly: '#C9E6E8' }
@@ -353,32 +354,32 @@
       name: 'Espinossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
       type: 'agua',
       base: { hp: 70, atk: 76, def: 60, spd: 68 }, catchRate: 0.42,
-      evolveTo: 20, evolveLevel: 15,
-      learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 12, move: 'turbilhao' }],
+      evolveTo: 20, growthThreshold: 5,
+      moves: ['mordidaMar', 'ondaCretacea', 'turbilhao'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Focinho alongado e vela serrilhada temidos por predadores fluviais.',
       palette: { main: '#2B7787', dark: '#133F4A', light: '#5FB5C4', accent: '#F08832', belly: '#B8DCE0' }
     },
     {
       id: 20, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
-      name: 'Espinossauro Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      name: 'Espinossauro Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
       type: 'agua',
       base: { hp: 98, atk: 106, def: 82, spd: 88 }, catchRate: 0.22,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'ondaCretacea' }, { lv: 1, move: 'turbilhao' }, { lv: 15, move: 'caudaFerro' }, { lv: 17, move: 'impactoSismo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['ondaCretacea', 'turbilhao', 'caudaFerro', 'impactoSismo'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Soberano anfíbio com vela colossal azul-dourada e mandíbula esmagadora.',
       palette: { main: '#1C5B6E', dark: '#0B2E3B', light: '#4B99B0', accent: '#F6B838', belly: '#A4CFD6' }
     },
 
-    // 9. T-Rex (Fogo — 3 estágios / também revivível no Laboratório)
+    // 9. T-Rex (Fogo — 3 estágios / também revivível na Bancada de Fósseis)
     {
       id: 21, speciesKey: 'trex', speciesName: 'T-Rex',
       name: 'T-Rex Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'fogo', fossil: true,
       base: { hp: 50, atk: 56, def: 44, spd: 44 }, catchRate: 0.62,
-      evolveTo: 22, evolveLevel: 9,
-      learnset: [{ lv: 1, move: 'arranhao' }, { lv: 1, move: 'brasa' }, { lv: 7, move: 'garraFogo' }],
+      evolveTo: 22, growthThreshold: 3,
+      moves: ['arranhao', 'brasa', 'garraFogo'],
       habitat: 'Terras Vulcânicas',
       desc: 'Cabeça grande e rugido estridente, sempre pronto para desafiar rivais.',
       palette: { main: '#C9543B', dark: '#782414', light: '#F08D70', accent: '#F5C452', belly: '#F0D9B5' }
@@ -388,21 +389,21 @@
       name: 'T-Rex Jovem', stage: 'jovem', stageLabel: 'Jovem',
       type: 'fogo',
       base: { hp: 74, atk: 84, def: 64, spd: 66 }, catchRate: 0.40,
-      evolveTo: 23, evolveLevel: 15,
-      learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 12, move: 'caudaFerro' }],
+      evolveTo: 23, growthThreshold: 5,
+      moves: ['garraFogo', 'mergulhoIgneo', 'caudaFerro'],
       habitat: 'Terras Vulcânicas',
       desc: 'Ágil, musculoso e marcado por listras de caça ao longo do dorso.',
       palette: { main: '#B03A24', dark: '#61170B', light: '#E37154', accent: '#F8BA38', belly: '#E6CAA0' }
     },
     {
       id: 23, speciesKey: 'trex', speciesName: 'T-Rex',
-      name: 'T-Rex Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      name: 'T-Rex Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
       type: 'fogo',
       base: { hp: 104, atk: 114, def: 86, spd: 86 }, catchRate: 0.20,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'mergulhoIgneo' }, { lv: 1, move: 'furiaMagma' }, { lv: 15, move: 'impactoSismo' }, { lv: 17, move: 'garraFogo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['mergulhoIgneo', 'furiaMagma', 'impactoSismo', 'garraFogo'],
       habitat: 'Terras Vulcânicas',
-      desc: 'Rei supremo da cratera com crista óssea, dentes expostos e cicatriz antiga.',
+      desc: 'Rei supremo das terras vulcânicas com cabeça massiva, dentes expostos e cicatriz antiga.',
       palette: { main: '#8F2316', dark: '#450C06', light: '#CC4E39', accent: '#FFD048', belly: '#D9B686' }
     },
 
@@ -412,10 +413,10 @@
       name: 'Compsognato Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'planta',
       base: { hp: 38, atk: 42, def: 34, spd: 60 }, catchRate: 0.85,
-      evolveTo: 25, evolveLevel: 9,
-      learnset: [{ lv: 1, move: 'investida' }, { lv: 1, move: 'chicote' }, { lv: 7, move: 'folhaNavalha' }],
+      evolveTo: 25, growthThreshold: 3,
+      moves: ['investida', 'chicote', 'folhaNavalha'],
       habitat: 'Pradarias e Bosques',
-      desc: 'Pequenino e veloz, se camufla entre as folhas do Vale da Samambaia.',
+      desc: 'Pequenino e veloz, se camufla entre as samambaias das pradarias.',
       palette: { main: '#72B854', dark: '#3A7026', light: '#ADE890', accent: '#F2E072', belly: '#E6F2C4' }
     },
     {
@@ -423,8 +424,8 @@
       name: 'Compsognato Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'planta',
       base: { hp: 68, atk: 76, def: 58, spd: 102 }, catchRate: 0.36,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'folhaNavalha' }, { lv: 1, move: 'chifrada' }, { lv: 12, move: 'tempJurassica' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['folhaNavalha', 'chifrada', 'tempJurassica'],
       habitat: 'Pradarias e Bosques',
       desc: 'Líder de bando com crista folhosa vibrante e ataques relâmpago.',
       palette: { main: '#4B9639', dark: '#23541A', light: '#87D171', accent: '#F6CC46', belly: '#D4E8AE' }
@@ -436,8 +437,8 @@
       name: 'Paquicefalossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'rocha',
       base: { hp: 46, atk: 50, def: 48, spd: 46 }, catchRate: 0.72,
-      evolveTo: 27, evolveLevel: 11,
-      learnset: [{ lv: 1, move: 'cabecada' }, { lv: 1, move: 'lancaPedra' }, { lv: 8, move: 'caudaFerro' }],
+      evolveTo: 27, growthThreshold: 4,
+      moves: ['cabecada', 'lancaPedra', 'caudaFerro'],
       habitat: 'Cânions de Âmbar',
       desc: 'Treina cabeçadas contra troncos para endurecer o topo do crânio.',
       palette: { main: '#A68868', dark: '#614A34', light: '#D6B998', accent: '#E8C476', belly: '#EADBC8' }
@@ -447,8 +448,8 @@
       name: 'Paquicefalossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'rocha',
       base: { hp: 82, atk: 94, def: 86, spd: 76 }, catchRate: 0.30,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'lancaPedra' }, { lv: 1, move: 'caudaFerro' }, { lv: 13, move: 'impactoSismo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['lancaPedra', 'caudaFerro', 'impactoSismo'],
       habitat: 'Cânions de Âmbar',
       desc: 'Cúpula craniana maciça rodeada por coroa de pontas capaz de partir basalto.',
       palette: { main: '#826449', dark: '#453120', light: '#B89877', accent: '#F6BA42', belly: '#DAC6B0' }
@@ -460,8 +461,8 @@
       name: 'Ictiossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'agua',
       base: { hp: 44, atk: 44, def: 40, spd: 58 }, catchRate: 0.80,
-      evolveTo: 29, evolveLevel: 10,
-      learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 8, move: 'ondaCretacea' }],
+      evolveTo: 29, growthThreshold: 4,
+      moves: ['jatoAgua', 'mordidaMar', 'ondaCretacea'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Nadador hidrodinâmico de olhos grandes que salta sobre as águas.',
       palette: { main: '#4A89C4', dark: '#204C78', light: '#8AC3F2', accent: '#D8F2FF', belly: '#DCF0FA' }
@@ -471,34 +472,34 @@
       name: 'Ictiossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'agua',
       base: { hp: 78, atk: 82, def: 70, spd: 104 }, catchRate: 0.32,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 12, move: 'turbilhao' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['mordidaMar', 'ondaCretacea', 'turbilhao'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Cortador de ondas com barbatana dorsal alta e velocidade impressionante.',
       palette: { main: '#2B68A4', dark: '#12355E', light: '#67A5E0', accent: '#F2E07A', belly: '#C4E2F5' }
     },
 
-    // 13. Quetzalcoatlus Ancestral (Fogo — Exclusivo do Laboratório de Fósseis!)
+    // 13. Quetzalcoatlus Ancestral (Fogo — Também revivível na Bancada de Fósseis!)
     {
       id: 30, speciesKey: 'quetzalcoatlus', speciesName: 'Quetzalcoatlus',
       name: 'Quetzalcoatlus Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'fogo', fossil: true,
       base: { hp: 54, atk: 58, def: 46, spd: 64 }, catchRate: 0.45,
-      evolveTo: 31, evolveLevel: 13,
-      learnset: [{ lv: 1, move: 'brasa' }, { lv: 1, move: 'garraFogo' }, { lv: 9, move: 'mergulhoIgneo' }],
+      evolveTo: 31, growthThreshold: 4,
+      moves: ['brasa', 'garraFogo', 'mergulhoIgneo'],
       habitat: 'Cânions de Âmbar',
       desc: 'Lendário réptil alado revivido de âmbar ancestral; exibe crista real dourada.',
       palette: { main: '#B84C72', dark: '#6E223D', light: '#E683A4', accent: '#FFD24C', belly: '#F5DFC6' }
     },
     {
       id: 31, speciesKey: 'quetzalcoatlus', speciesName: 'Quetzalcoatlus',
-      name: 'Quetzalcoatlus Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      name: 'Quetzalcoatlus Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
       type: 'fogo',
       base: { hp: 96, atk: 108, def: 82, spd: 116 }, catchRate: 0.20,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 13, move: 'furiaMagma' }, { lv: 16, move: 'impactoSismo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['garraFogo', 'mergulhoIgneo', 'furiaMagma', 'impactoSismo'],
       habitat: 'Cânions de Âmbar',
-      desc: 'Soberano absoluto dos céus da Ilha Pangeia com envergadura colossal e brilho solar.',
+      desc: 'Soberano absoluto dos céus com envergadura colossal e brilho solar.',
       palette: { main: '#962E55', dark: '#4F122A', light: '#D15C85', accent: '#FFE066', belly: '#EDD2B0' }
     },
 
@@ -508,8 +509,8 @@
       name: 'Parassaurolofo Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'planta',
       base: { hp: 48, atk: 42, def: 44, spd: 52 }, catchRate: 0.82,
-      evolveTo: 33, evolveLevel: 11,
-      learnset: [{ lv: 1, move: 'folhaAfiada' }, { lv: 1, move: 'investida' }, { lv: 8, move: 'chicoteCipo' }],
+      evolveTo: 33, growthThreshold: 4,
+      moves: ['investida', 'chicote', 'folhaNavalha'],
       habitat: 'Pradarias e Bosques',
       desc: 'Herbívoro ágil cuja crista tubular começa a ecoar chamados suaves na pradaria.',
       palette: { main: '#5E9954', dark: '#2D592B', light: '#93CC7E', accent: '#E8A83C', belly: '#E8DFB8' }
@@ -519,10 +520,10 @@
       name: 'Parassaurolofo Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'planta',
       base: { hp: 86, atk: 76, def: 78, spd: 88 }, catchRate: 0.34,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'chicoteCipo' }, { lv: 1, move: 'terremotoFolha' }, { lv: 12, move: 'investidaChifre' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['chicote', 'folhaNavalha', 'chifrada', 'tempJurassica'],
       habitat: 'Pradarias e Bosques',
-      desc: 'Líder de manada com crista ressonante longa capaz de alertar toda a pradaria.',
+      desc: 'Líder de manada com crista tubular longa voltada para trás capaz de alertar toda a pradaria.',
       palette: { main: '#3D7E42', dark: '#1D4724', light: '#74B86E', accent: '#F2BC46', belly: '#DFD2A6' }
     },
 
@@ -532,8 +533,8 @@
       name: 'Baryonyx Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'agua',
       base: { hp: 48, atk: 54, def: 42, spd: 54 }, catchRate: 0.72,
-      evolveTo: 35, evolveLevel: 12,
-      learnset: [{ lv: 1, move: 'jatoAgua' }, { lv: 1, move: 'mordidaMar' }, { lv: 9, move: 'ondaCretacea' }],
+      evolveTo: 35, growthThreshold: 4,
+      moves: ['jatoAgua', 'mordidaMar', 'ondaCretacea'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Pescador semiaquático de focinho estreito e garras curvas que patrulha vaus rasos.',
       palette: { main: '#3E7B8C', dark: '#1E4552', light: '#78B6C4', accent: '#D9A74A', belly: '#D4E4DC' }
@@ -543,8 +544,8 @@
       name: 'Baryonyx Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'agua',
       base: { hp: 86, atk: 96, def: 74, spd: 88 }, catchRate: 0.30,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'mordidaMar' }, { lv: 1, move: 'ondaCretacea' }, { lv: 13, move: 'turbilhao' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['mordidaMar', 'ondaCretacea', 'turbilhao', 'caudaFerro'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Caçador incansável de margens e rios rasos armado com garras pesadas em gancho.',
       palette: { main: '#285F70', dark: '#13323D', light: '#5FA0B2', accent: '#E8B84E', belly: '#C2D8D0' }
@@ -556,8 +557,8 @@
       name: 'Dilofossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'planta',
       base: { hp: 42, atk: 52, def: 38, spd: 60 }, catchRate: 0.76,
-      evolveTo: 37, evolveLevel: 11,
-      learnset: [{ lv: 1, move: 'folhaAfiada' }, { lv: 1, move: 'arranhao' }, { lv: 8, move: 'chicoteCipo' }],
+      evolveTo: 37, growthThreshold: 4,
+      moves: ['arranhao', 'chicote', 'folhaNavalha'],
       habitat: 'Floresta Densa',
       desc: 'Predador esguio da mata fechada com cristas duplas vibrantes que abrem em alerta.',
       palette: { main: '#3B7A4B', dark: '#1C4527', light: '#70B578', accent: '#E65C3A', belly: '#DCE6B8' }
@@ -567,8 +568,8 @@
       name: 'Dilofossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'planta',
       base: { hp: 76, atk: 92, def: 68, spd: 98 }, catchRate: 0.34,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'chicoteCipo' }, { lv: 1, move: 'terremotoFolha' }, { lv: 12, move: 'garraFogo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['folhaNavalha', 'chifrada', 'garraFogo', 'tempJurassica'],
       habitat: 'Floresta Densa',
       desc: 'Emboscador veloz sob as samambaias gigantes, famoso pelas cristas duplas escarlates.',
       palette: { main: '#26613A', dark: '#12361F', light: '#589C68', accent: '#F26B38', belly: '#CDDAA4' }
@@ -580,8 +581,8 @@
       name: 'Iguanodonte Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'planta',
       base: { hp: 52, atk: 46, def: 50, spd: 44 }, catchRate: 0.78,
-      evolveTo: 39, evolveLevel: 12,
-      learnset: [{ lv: 1, move: 'folhaAfiada' }, { lv: 1, move: 'investida' }, { lv: 9, move: 'pedregulho' }],
+      evolveTo: 39, growthThreshold: 4,
+      moves: ['investida', 'chicote', 'cabecada'],
       habitat: 'Floresta Densa',
       desc: 'Herbívoro robusto que já exibe pequenos esporões nos polegares para defesa.',
       palette: { main: '#6B8A42', dark: '#395220', light: '#9EC26B', accent: '#C9B37E', belly: '#E4DFC2' }
@@ -591,8 +592,8 @@
       name: 'Iguanodonte Adulto', stage: 'adulto', stageLabel: 'Adulto',
       type: 'planta',
       base: { hp: 94, atk: 84, def: 88, spd: 72 }, catchRate: 0.32,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'chicoteCipo' }, { lv: 1, move: 'terremotoFolha' }, { lv: 12, move: 'impactoSismo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['folhaNavalha', 'chifrada', 'caudaFerro', 'impactoSismo'],
       habitat: 'Floresta Densa',
       desc: 'Sentinela pesado das florestas densas capaz de repelir carnívoros com seus esporões.',
       palette: { main: '#4E7030', dark: '#273D16', light: '#82A854', accent: '#DEC88E', belly: '#D6CFAF' }
@@ -604,8 +605,8 @@
       name: 'Alossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'rocha',
       base: { hp: 46, atk: 56, def: 42, spd: 56 }, catchRate: 0.68,
-      evolveTo: 41, evolveLevel: 10,
-      learnset: [{ lv: 1, move: 'pedregulho' }, { lv: 1, move: 'arranhao' }, { lv: 8, move: 'esmagarRocha' }],
+      evolveTo: 41, growthThreshold: 3,
+      moves: ['cabecada', 'arranhao', 'lancaPedra'],
       habitat: 'Floresta Densa',
       desc: 'Caçador ágil de cristas oculares marcadas que persegue presas entre as árvores.',
       palette: { main: '#5B6E7D', dark: '#2E3C47', light: '#8EA3B4', accent: '#D9643A', belly: '#D8D4C5' }
@@ -615,19 +616,19 @@
       name: 'Alossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
       type: 'rocha',
       base: { hp: 72, atk: 84, def: 64, spd: 78 }, catchRate: 0.42,
-      evolveTo: 42, evolveLevel: 16,
-      learnset: [{ lv: 1, move: 'esmagarRocha' }, { lv: 1, move: 'garraFogo' }, { lv: 12, move: 'impactoSismo' }],
+      evolveTo: 42, growthThreshold: 5,
+      moves: ['lancaPedra', 'garraFogo', 'caudaFerro'],
       habitat: 'Floresta Densa',
       desc: 'Predador territorial que patrulha trilhas sombreadas na floresta jurássica.',
       palette: { main: '#475A6B', dark: '#212E3A', light: '#7A90A4', accent: '#E87338', belly: '#CCC7B6' }
     },
     {
       id: 42, speciesKey: 'alossauro', speciesName: 'Alossauro',
-      name: 'Alossauro Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      name: 'Alossauro Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
       type: 'rocha',
       base: { hp: 98, atk: 112, def: 84, spd: 96 }, catchRate: 0.22,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'esmagarRocha' }, { lv: 1, move: 'impactoSismo' }, { lv: 15, move: 'furiaMagma' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['caudaFerro', 'impactoSismo', 'mergulhoIgneo', 'furiaMagma'],
       habitat: 'Floresta Densa',
       desc: 'Predador dominante da Floresta Densa, temido pela velocidade e mordida precisa.',
       palette: { main: '#354657', dark: '#17222D', light: '#647C91', accent: '#F58438', belly: '#C2BCAA' }
@@ -639,21 +640,21 @@
       name: 'Carnotauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
       type: 'fogo',
       base: { hp: 48, atk: 58, def: 44, spd: 62 }, catchRate: 0.62,
-      evolveTo: 44, evolveLevel: 13,
-      learnset: [{ lv: 1, move: 'brasa' }, { lv: 1, move: 'investida' }, { lv: 9, move: 'garraFogo' }],
+      evolveTo: 44, growthThreshold: 4,
+      moves: ['brasa', 'investida', 'garraFogo'],
       habitat: 'Terras Vulcânicas',
       desc: 'Velocista das terras quentes com pequenos chifres frontais nascendo acima dos olhos.',
       palette: { main: '#B8422C', dark: '#6E2014', light: '#E67355', accent: '#F2C14E', belly: '#EBD3B5' }
     },
     {
       id: 44, speciesKey: 'carnotauro', speciesName: 'Carnotauro',
-      name: 'Carnotauro Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      name: 'Carnotauro Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
       type: 'fogo',
       base: { hp: 92, atk: 110, def: 78, spd: 108 }, catchRate: 0.22,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'mergulhoIgneo' }, { lv: 14, move: 'furiaMagma' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['garraFogo', 'mergulhoIgneo', 'furiaMagma', 'impactoSismo'],
       habitat: 'Terras Vulcânicas',
-      desc: 'Touro carnívoro de chifres robustos que dispara como uma flecha sobre o basalto.',
+      desc: 'Touro carnívoro de chifres curtos e robustos que dispara como uma flecha sobre o basalto.',
       palette: { main: '#9C2D1B', dark: '#54140B', light: '#D4563B', accent: '#FFD25A', belly: '#DEC2A2' }
     },
 
@@ -663,19 +664,19 @@
       name: 'Giganotossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
       type: 'fogo',
       base: { hp: 78, atk: 90, def: 70, spd: 74 }, catchRate: 0.34,
-      evolveTo: 46, evolveLevel: 17,
-      learnset: [{ lv: 1, move: 'garraFogo' }, { lv: 1, move: 'esmagarRocha' }, { lv: 13, move: 'mergulhoIgneo' }],
+      evolveTo: 46, growthThreshold: 5,
+      moves: ['garraFogo', 'lancaPedra', 'mergulhoIgneo'],
       habitat: 'Terras Vulcânicas',
       desc: 'Colosso carnívoro de escamas vulcânicas que rivaliza com o próprio T-Rex.',
       palette: { main: '#5E4B45', dark: '#2E2320', light: '#8F7870', accent: '#E85D2C', belly: '#D4C3B4' }
     },
     {
       id: 46, speciesKey: 'giganotossauro', speciesName: 'Giganotossauro',
-      name: 'Giganotossauro Alfa', stage: 'alfa', stageLabel: 'Alfa',
+      name: 'Giganotossauro Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
       type: 'fogo',
       base: { hp: 114, atk: 124, def: 92, spd: 86 }, catchRate: 0.16,
-      evolveTo: null, evolveLevel: null,
-      learnset: [{ lv: 1, move: 'mergulhoIgneo' }, { lv: 1, move: 'furiaMagma' }, { lv: 16, move: 'impactoSismo' }],
+      evolveTo: null, growthThreshold: null,
+      moves: ['mergulhoIgneo', 'furiaMagma', 'impactoSismo', 'caudaFerro'],
       habitat: 'Terras Vulcânicas',
       desc: 'Titã supremo das Terras Vulcânicas cuja mandíbula colossal estremece o solo.',
       palette: { main: '#423330', dark: '#1E1615', light: '#735E58', accent: '#FF6E30', belly: '#C4B1A0' }
@@ -683,12 +684,12 @@
   ];
 
   const SPECIES_MAP = Object.fromEntries(SPECIES_LIST.map((s) => [s.id, s]));
-  const TOTAL_SPECIES_COUNT = new Set(SPECIES_LIST.map((s) => s.speciesKey)).size; // 13 espécies
+  const TOTAL_SPECIES_COUNT = new Set(SPECIES_LIST.map((s) => s.speciesKey)).size; // 20 espécies
   const STARTER_IDS = [1, 4, 7];
   const LAB_RECIPES = [
-    { speciesId: 30, tag: 'Exclusivo de Fóssil', note: 'Lendário alado ancestral que evolui para Quetzalcoatlus Alfa (Nv. 13).' },
-    { speciesId: 18, tag: 'Raro dos Rios', note: 'Predador anfíbio de 3 estágios que cresce até Espinossauro Alfa (Nv. 15).' },
-    { speciesId: 21, tag: 'Predador Ápice', note: 'Rei pré-histórico de 3 estágios que cresce até T-Rex Alfa (Nv. 15).' }
+    { speciesId: 30, tag: 'Fóssil Alado', note: 'Pterossauro ancestral que cresce até Quetzalcoatlus [Alfa Adulto].' },
+    { speciesId: 18, tag: 'Raro dos Rios', note: 'Predador semiaquático de 3 estágios: Filhote → Jovem → Alfa Adulto.' },
+    { speciesId: 21, tag: 'Predador Ápice', note: 'Rei pré-histórico de 3 estágios: Filhote → Jovem → Alfa Adulto.' }
   ];
 
   /* ========================================================================
@@ -1013,27 +1014,28 @@
   const SPECIES_SCALE = { compsognato: 0.88, braquiossauro: 0.94, trex: 1, anquilossauro: 0.98 };
 
   // Escala proporcional realista no overworld em relação ao personagem humano (1.0x = 48px)
+  // Filhotes (0.70x–0.85x), Jovens (1.10x–1.35x), Adultos/Alfas (1.65x–2.00x) e Gigantes (2.20x–2.50x)
   const DINO_WORLD_SCALES = {
-    1: 0.82,  2: 1.28,  3: 1.78, // Triceratops (Filhote → Jovem → Alfa)
-    4: 0.78,  5: 1.12,  6: 1.28, // Velociraptor (Filhote → Jovem → Adulto)
-    7: 0.82,  8: 1.28,  9: 1.78, // Plesiossauro (Filhote → Jovem → Alfa)
-    10: 0.82, 11: 1.72,          // Estegossauro (Filhote → Adulto)
-    12: 0.84, 13: 1.70,          // Anquilossauro (Filhote → Adulto)
-    14: 0.78, 15: 1.32,          // Pteranodon (Filhote → Adulto)
-    16: 1.08, 17: 2.42,          // Braquiossauro (Filhote → Gigante Adulto)
-    18: 0.84, 19: 1.38, 20: 1.95,// Espinossauro (Filhote → Jovem → Alfa)
-    21: 0.85, 22: 1.40, 23: 2.00,// T-Rex (Filhote → Jovem → Alfa)
+    1: 0.80,  2: 1.24,  3: 1.80, // Triceratops (Filhote → Jovem → Alfa Adulto)
+    4: 0.76,  5: 1.12,  6: 1.32, // Velociraptor (Filhote → Jovem → Adulto)
+    7: 0.82,  8: 1.26,  9: 1.78, // Plesiossauro (Filhote → Jovem → Adulto)
+    10: 0.80, 11: 1.74,          // Estegossauro (Filhote → Adulto)
+    12: 0.82, 13: 1.72,          // Anquilossauro (Filhote → Adulto)
+    14: 0.78, 15: 1.34,          // Pteranodon (Filhote → Adulto)
+    16: 0.85, 17: 2.46,          // Braquiossauro (Filhote → Gigante Adulto)
+    18: 0.84, 19: 1.34, 20: 1.96,// Espinossauro (Filhote → Jovem → Alfa Adulto)
+    21: 0.85, 22: 1.35, 23: 2.00,// T-Rex (Filhote → Jovem → Alfa Adulto)
     24: 0.70, 25: 0.84,          // Compsognato (Filhote → Adulto)
-    26: 0.78, 27: 1.24,          // Paquicefalossauro (Filhote → Adulto)
+    26: 0.78, 27: 1.26,          // Paquicefalossauro (Filhote → Adulto)
     28: 0.80, 29: 1.30,          // Ictiossauro (Filhote → Adulto)
-    30: 0.85, 31: 1.85,          // Quetzalcoatlus (Filhote → Adulto)
-    32: 0.84, 33: 1.62,          // Parassaurolofo (Filhote → Adulto)
-    34: 0.84, 35: 1.64,          // Baryonyx (Filhote → Adulto)
-    36: 0.80, 37: 1.34,          // Dilofossauro (Filhote → Adulto)
-    38: 0.84, 39: 1.58,          // Iguanodonte (Filhote → Adulto)
-    40: 0.84, 41: 1.36, 42: 1.84,// Alossauro (Filhote → Jovem → Alfa)
-    43: 0.84, 44: 1.76,          // Carnotauro (Filhote → Alfa)
-    45: 1.44, 46: 2.08           // Giganotossauro (Jovem → Alfa)
+    30: 0.85, 31: 1.90,          // Quetzalcoatlus (Filhote → Alfa Adulto)
+    32: 0.82, 33: 1.68,          // Parassaurolofo (Filhote → Adulto)
+    34: 0.84, 35: 1.68,          // Baryonyx (Filhote → Adulto)
+    36: 0.78, 37: 1.35,          // Dilofossauro (Filhote → Adulto)
+    38: 0.84, 39: 1.66,          // Iguanodonte (Filhote → Adulto)
+    40: 0.84, 41: 1.34, 42: 1.86,// Alossauro (Filhote → Jovem → Alfa Adulto)
+    43: 0.84, 44: 1.80,          // Carnotauro (Filhote → Alfa Adulto)
+    45: 1.35, 46: 2.00           // Giganotossauro (Jovem → Alfa Adulto)
   };
 
   function getDinoVisualScale(speciesId) {
@@ -1071,19 +1073,24 @@
   }
 
   function drawTriceratops(c) {
-    const { p, pal, back, sc, alfa, u, hs, big } = c;
+    const { p, pal, back, sc, alfa, u, hs, big, st } = c;
     const fr = [0.58, 0.82, 1][sc];
-    p.capsule(44, 41, 5.4, 54, 46, 3.4, 'body');
-    p.capsule(54, 46, 3.4, 61, 51, 1.3, 'body');
-    p.capsule(46, 46, 5, 47, 56, 3.8, 'limb');
-    p.capsule(28, 46, 4.8, 28, 56, 3.6, 'limb');
-    p.ellipse(35, 40, 17, 11.2, 'body', { belly: true });
+    const legA = st * 3.0;
+    const legB = -st * 3.0;
+    const liftA = st > 0 ? 1.8 : 0;
+    const liftB = st < 0 ? 1.8 : 0;
+    p.capsule(44, 41, 5.4, 54, 46 + st * 1.1, 3.4, 'body');
+    p.capsule(54, 46 + st * 1.1, 3.4, 61, 51 + st * 1.8, 1.3, 'body');
+    // patas distantes
+    p.capsule(46, 46, 5, 47 + legB, 56 - liftB, 3.8, 'limb');
+    p.capsule(28, 46, 4.8, 28 + legA, 56 - liftA, 3.6, 'limb');
+    p.ellipse(35, 40 - Math.abs(st) * 0.5, 17, 11.2, 'body', { belly: true });
     if (sc >= 1) {
       for (let i = 0; i < 4 + sc; i++) p.capsule(25 + i * 4.6, 31.6, 0.9, 26.5 + i * 4.6, 37, 0.6, 'limb');
     }
     // gola óssea com borda de espinhos
     const fx = 17;
-    const fy = 31;
+    const fy = 31 + st * 0.6;
     const frx = 8.8 * fr + 0.8;
     const fry = 11.4 * fr + 0.8;
     p.ellipse(fx, fy, frx, fry, 'acc');
@@ -1103,49 +1110,54 @@
       }
     }
     // chifre distante, cabeça e chifres
-    const brow = tipOf([13, 36], [5, 25], u);
-    p.capsule(15, 36.5, 1.8, brow[0] + 3, brow[1] + 1, 0.5, 'limb');
-    p.ellipse(12, 41, 8.3 * hs, 6.6 * hs, 'body');
-    p.capsule(6.6, 43.6, 3.4 * hs, 2.6, 45.6, 2 * hs, 'acc');
-    p.capsule(13, 36, 2.3, brow[0], brow[1], 0.55, 'acc');
-    const nose = tipOf([7, 41], [1.2, 36.4], u);
-    p.capsule(7.4, 41.4, 2.2, nose[0], nose[1], 0.5, 'acc');
+    const hyOff = st * 0.6;
+    const brow = tipOf([13, 36 + hyOff], [5, 25 + hyOff], u);
+    p.capsule(15, 36.5 + hyOff, 1.8, brow[0] + 3, brow[1] + 1, 0.5, 'limb');
+    p.ellipse(12, 41 + hyOff, 8.3 * hs, 6.6 * hs, 'body');
+    p.capsule(6.6, 43.6 + hyOff, 3.4 * hs, 2.6, 45.6 + hyOff, 2 * hs, 'acc');
+    p.capsule(13, 36 + hyOff, 2.3, brow[0], brow[1], 0.55, 'acc');
+    const nose = tipOf([7, 41 + hyOff], [1.2, 36.4 + hyOff], u);
+    p.capsule(7.4, 41.4 + hyOff, 2.2, nose[0], nose[1], 0.5, 'acc');
     if (!back) {
-      p.eye(11.4, 38.2, big, pal.eye);
-      p.rect(3.4, 47.2, 5, 0.8, OUTLINE);
-      if (sc >= 1) p.rect(9.6, 36.6, 3.6, 0.9, OUTLINE);
+      p.eye(11.4, 38.2 + hyOff, big, pal.eye);
+      p.rect(3.4, 47.2 + hyOff, 5, 0.8, OUTLINE);
+      if (sc >= 1) p.rect(9.6, 36.6 + hyOff, 3.6, 0.9, OUTLINE);
     }
-    // perna e pata próximas
-    p.ellipse(41, 46, 7.4, 8.4, 'body');
-    p.capsule(41, 50, 4.6, 41.5, 56, 3.8, 'limb');
-    p.ellipse(40.5, 56.4, 5.2, 2.2, 'limb');
-    p.ellipse(25, 46, 5.8, 6.8, 'body');
-    p.capsule(25, 50, 4, 24.5, 56, 3.4, 'limb');
-    p.ellipse(24, 56.4, 4.6, 2.1, 'limb');
+    // perna e pata próximas animadas
+    p.ellipse(41 + legA * 0.3, 46, 7.4, 8.4, 'body');
+    p.capsule(41 + legA * 0.3, 50, 4.6, 41.5 + legA, 56 - liftA, 3.8, 'limb');
+    p.ellipse(40.5 + legA, 56.4 - liftA, 5.2, 2.2, 'limb');
+    p.ellipse(25 + legB * 0.3, 46, 5.8, 6.8, 'body');
+    p.capsule(25 + legB * 0.3, 50, 4, 24.5 + legB, 56 - liftB, 3.4, 'limb');
+    p.ellipse(24 + legB, 56.4 - liftB, 4.6, 2.1, 'limb');
     for (let i = 0; i < 3; i++) {
-      p.dot(37.8 + i * 2.4, 57.6, 'bone');
-      p.dot(21.6 + i * 2.2, 57.6, 'bone');
+      p.dot(37.8 + legA + i * 2.4, 57.6 - liftA, 'bone');
+      p.dot(21.6 + legB + i * 2.2, 57.6 - liftB, 'bone');
     }
     if (alfa) {
       p.capsule(24, 33, 0.8, 30, 40, 0.8, 'bone');
-      p.dot(8.4, 40.2, '#f0b69c');
-      p.dot(9.6, 41.4, '#f0b69c');
-      p.dot(10.6, 42.4, '#f0b69c');
+      p.dot(8.4, 40.2 + hyOff, '#f0b69c');
+      p.dot(9.6, 41.4 + hyOff, '#f0b69c');
+      p.dot(10.6, 42.4 + hyOff, '#f0b69c');
     }
   }
 
   function drawStegosaurus(c) {
-    const { p, pal, back, sc, alfa, u, hs, big } = c;
-    p.capsule(47, 42, 5.2, 56, 44, 3.4, 'body');
-    p.capsule(56, 44, 3.4, 61, 41, 1.6, 'body');
+    const { p, pal, back, sc, alfa, u, hs, big, st } = c;
+    const legA = st * 2.8;
+    const legB = -st * 2.8;
+    const liftA = st > 0 ? 1.8 : 0;
+    const liftB = st < 0 ? 1.8 : 0;
+    p.capsule(47, 42, 5.2, 56, 44 + st * 1.2, 3.4, 'body');
+    p.capsule(56, 44 + st * 1.2, 3.4, 61, 41 + st * 2.0, 1.6, 'body');
     if (sc >= 1) {
       const L = 8 * u;
-      p.capsule(55.5, 43, 1.6, 55, 43 - L, 0.5, 'acc');
-      p.capsule(59, 41.6, 1.5, 61.6, 41.6 - L * 0.86, 0.5, 'acc');
-      if (sc === 2) p.capsule(57.2, 43.4, 1.4, 62.2, 36, 0.5, 'acc');
+      p.capsule(55.5, 43 + st * 1.2, 1.6, 55, 43 + st * 1.2 - L, 0.5, 'acc');
+      p.capsule(59, 41.6 + st * 1.6, 1.5, 61.6, 41.6 + st * 1.6 - L * 0.86, 0.5, 'acc');
+      if (sc === 2) p.capsule(57.2, 43.4 + st * 1.4, 1.4, 62.2, 36 + st * 1.6, 0.5, 'acc');
     }
-    p.capsule(47, 46, 5, 47.5, 56, 3.8, 'limb');
-    p.capsule(24, 47, 4, 23.5, 56, 3.2, 'limb');
+    p.capsule(47, 46, 5, 47.5 + legB, 56 - liftB, 3.8, 'limb');
+    p.capsule(24, 47, 4, 23.5 + legA, 56 - liftA, 3.2, 'limb');
     const ytop = (x) => 41 - 10.8 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 35) / 16.5, 2)));
     const xs = sc === 0 ? [27, 33, 39, 45] : sc === 1 ? [24, 29.5, 35, 40.5, 46] : [22, 27, 32, 37, 42, 47];
     const hmul = [0.42, 0.74, 1][sc];
@@ -1156,45 +1168,51 @@
       p.poly([[x - 3.3, yb + 2], [x - 0.4, yb - H], [x + 3.4, yb + 2]], 'limb');
       p.poly([[x - 2.4 + 1.6, yb + 2], [x + 0.6, yb - H * 0.88], [x + 3.2 + 1.6, yb + 2]], 'acc');
     });
-    p.ellipse(35, 41, 16.5, 10.8, 'body', { belly: true });
+    p.ellipse(35, 41 - Math.abs(st) * 0.5, 16.5, 10.8, 'body', { belly: true });
     if (sc >= 1) for (let i = 0; i < 5; i++) p.capsule(27 + i * 4, 33, 0.8, 28 + i * 4, 38.4, 0.6, 'limb');
-    p.capsule(21, 42, 5.4, 15, 46, 4.4, 'body');
-    p.ellipse(11.5, 46.6, 5.6 * hs, 4.5 * hs, 'body');
-    p.capsule(7.6, 47.9, 2.8 * hs, 4.2, 49, 1.7 * hs, 'acc');
+    const hyOff = st * 0.7;
+    p.capsule(21, 42, 5.4, 15, 46 + hyOff, 4.4, 'body');
+    p.ellipse(11.5, 46.6 + hyOff, 5.6 * hs, 4.5 * hs, 'body');
+    p.capsule(7.6, 47.9 + hyOff, 2.8 * hs, 4.2, 49 + hyOff, 1.7 * hs, 'acc');
     if (!back) {
-      p.eye(10.6, 44.4, big, pal.eye);
-      p.rect(3.6, 50.2, 4, 0.8, OUTLINE);
+      p.eye(10.6, 44.4 + hyOff, big, pal.eye);
+      p.rect(3.6, 50.2 + hyOff, 4, 0.8, OUTLINE);
     }
-    p.ellipse(43, 47, 7.2, 8, 'body');
-    p.capsule(43, 51, 4.4, 43.5, 56, 3.6, 'limb');
-    p.ellipse(42, 56.4, 5, 2.2, 'limb');
-    p.ellipse(25.5, 46.4, 5.6, 6.5, 'body');
-    p.capsule(25.5, 50, 3.8, 25, 56, 3.2, 'limb');
-    p.ellipse(24, 56.4, 4.4, 2, 'limb');
+    p.ellipse(43 + legA * 0.3, 47, 7.2, 8, 'body');
+    p.capsule(43 + legA * 0.3, 51, 4.4, 43.5 + legA, 56 - liftA, 3.6, 'limb');
+    p.ellipse(42 + legA, 56.4 - liftA, 5, 2.2, 'limb');
+    p.ellipse(25.5 + legB * 0.3, 46.4, 5.6, 6.5, 'body');
+    p.capsule(25.5 + legB * 0.3, 50, 3.8, 25 + legB, 56 - liftB, 3.2, 'limb');
+    p.ellipse(24 + legB, 56.4 - liftB, 4.4, 2, 'limb');
     for (let i = 0; i < 3; i++) {
-      p.dot(39.6 + i * 2.4, 57.6, 'bone');
-      p.dot(21.8 + i * 2.2, 57.6, 'bone');
+      p.dot(39.6 + legA + i * 2.4, 57.6 - liftA, 'bone');
+      p.dot(21.8 + legB + i * 2.2, 57.6 - liftB, 'bone');
     }
     if (alfa) {
       p.poly([[24, 38], [22, 32], [27, 37]], 'acc');
-      p.dot(9.4, 46.6, '#f0b69c');
-      p.dot(10.4, 47.6, '#f0b69c');
+      p.dot(9.4, 46.6 + hyOff, '#f0b69c');
+      p.dot(10.4, 47.6 + hyOff, '#f0b69c');
     }
   }
 
   function drawAnkylosaurus(c) {
-    const { p, pal, back, sc, alfa, u, hs, big } = c;
+    const { p, pal, back, sc, alfa, u, hs, big, st } = c;
     const cl = [0.6, 0.82, 1][sc];
-    p.capsule(45, 46, 4.4, 56, 48, 2.8, 'limb');
-    p.ellipse(59.4, 48, 4.8 * cl + 0.6, 4.4 * cl + 0.6, 'acc');
+    const legA = st * 2.4;
+    const legB = -st * 2.4;
+    const liftA = st > 0 ? 1.5 : 0;
+    const liftB = st < 0 ? 1.5 : 0;
+    const tailY = st * 1.4;
+    p.capsule(45, 46, 4.4, 56, 48 + tailY, 2.8, 'limb');
+    p.ellipse(59.4, 48 + tailY, 4.8 * cl + 0.6, 4.4 * cl + 0.6, 'acc');
     if (sc >= 1) {
-      p.poly([[57, 44], [59, 40 - sc], [61, 44]], 'bone');
-      p.poly([[57, 52], [59, 56 + sc * 0.5], [61, 52]], 'bone');
+      p.poly([[57, 44 + tailY], [59, 40 - sc + tailY], [61, 44 + tailY]], 'bone');
+      p.poly([[57, 52 + tailY], [59, 56 + sc * 0.5 + tailY], [61, 52 + tailY]], 'bone');
     }
-    p.capsule(44, 50, 4.2, 44, 56, 3.4, 'limb');
-    p.capsule(24, 50, 4, 24, 56, 3.2, 'limb');
-    p.ellipse(35, 44, 19.4, 10.8, 'limb');
-    p.ellipse(35, 41.8, 17.4, 9.2, 'body');
+    p.capsule(44, 50, 4.2, 44 + legB, 56 - liftB, 3.4, 'limb');
+    p.capsule(24, 50, 4, 24 + legA, 56 - liftA, 3.2, 'limb');
+    p.ellipse(35, 44 - Math.abs(st) * 0.4, 19.4, 10.8, 'limb');
+    p.ellipse(35, 41.8 - Math.abs(st) * 0.4, 17.4, 9.2, 'body');
     // placas ósseas em fileiras
     const rows = sc === 0 ? 4 : sc === 1 ? 6 : 8;
     for (let i = 0; i < rows; i++) {
@@ -1210,12 +1228,12 @@
         p.poly([[x, y - 1.6], [x + dir * (3 + 3 * u), y + 0.4], [x, y + 1.8]], 'bone');
       });
     }
-    p.ellipse(41, 50, 6.2, 6.2, 'body');
-    p.capsule(41, 52, 4.2, 41, 56, 3.5, 'limb');
-    p.ellipse(40.5, 56.4, 4.8, 2.1, 'limb');
-    p.ellipse(25, 49, 5.4, 5.8, 'body');
-    p.capsule(25, 52, 3.8, 25, 56, 3.3, 'limb');
-    p.ellipse(24, 56.4, 4.4, 2, 'limb');
+    p.ellipse(41 + legA * 0.25, 50, 6.2, 6.2, 'body');
+    p.capsule(41 + legA * 0.25, 52, 4.2, 41 + legA, 56 - liftA, 3.5, 'limb');
+    p.ellipse(40.5 + legA, 56.4 - liftA, 4.8, 2.1, 'limb');
+    p.ellipse(25 + legB * 0.25, 49, 5.4, 5.8, 'body');
+    p.capsule(25 + legB * 0.25, 52, 3.8, 25 + legB, 56 - liftB, 3.3, 'limb');
+    p.ellipse(24 + legB, 56.4 - liftB, 4.4, 2, 'limb');
     p.capsule(21, 46, 5, 15, 48.4, 4.2, 'body');
     p.ellipse(12.6, 48.4, 6.2 * hs, 4.6 * hs, 'body');
     p.ellipse(12.4, 45.8, 4.6 * hs, 2 * hs, 'acc');
@@ -1225,23 +1243,71 @@
       p.rect(5.4, 51.2, 4.6, 0.8, OUTLINE);
     }
     for (let i = 0; i < 3; i++) {
-      p.dot(37.4 + i * 2.2, 57.6, 'bone');
-      p.dot(21.8 + i * 2.2, 57.6, 'bone');
+      p.dot(37.4 + legA + i * 2.2, 57.6 - liftA, 'bone');
+      p.dot(21.8 + legB + i * 2.2, 57.6 - liftB, 'bone');
     }
     if (alfa) p.dot(8.6, 46.6, '#f0b69c');
   }
 
+  // Parassaurolofo quadrúpede elegante com crista tubular longa curvada para trás
+  function drawParasaurolophus(c) {
+    const { p, pal, back, sc, hs, big, st } = c;
+    const legA = st * 3.1;
+    const legB = -st * 3.1;
+    const liftA = st > 0 ? 1.8 : 0;
+    const liftB = st < 0 ? 1.8 : 0;
+    // cauda longa de equilíbrio
+    p.capsule(44, 41, 5.2, 54, 42 + st * 1.1, 3.2, 'body');
+    p.capsule(54, 42 + st * 1.1, 3.2, 62, 44 + st * 1.8, 1.2, 'body');
+    // patas distantes
+    p.capsule(44, 46, 4.8, 44 + legB, 56 - liftB, 3.3, 'limb');
+    p.capsule(27, 46, 4.0, 26.5 + legA, 56 - liftA, 2.8, 'limb');
+    // corpo arqueado de hadrossauro
+    p.ellipse(36, 40 - Math.abs(st) * 0.5, 15.2, 10.0, 'body', { belly: true });
+    // pescoço esguio arqueado para frente
+    const hyOff = st * 0.8;
+    p.capsule(25, 36, 4.8, 19, 28 + hyOff, 3.9, 'body');
+    p.capsule(19, 28 + hyOff, 3.9, 15.5, 24 + hyOff, 3.4, 'body');
+    // crista tubular característica curvada para trás
+    const cLen = 7.5 + sc * 5.2;
+    p.capsule(16.5, 22 + hyOff, 2.4, 17 + cLen, 13.5 - sc * 2.2 + hyOff, 1.5, 'acc');
+    // cabeça e bico de pato
+    p.ellipse(14.8, 24.4 + hyOff, 5.4 * hs, 4.0 * hs, 'body');
+    p.capsule(11.6, 25.8 + hyOff, 3.0 * hs, 5.8, 27.6 + hyOff, 2.2 * hs, 'acc');
+    p.capsule(11.6, 27.6 + hyOff, 1.7 * hs, 6.8, 28.8 + hyOff, 1.2 * hs, 'limb');
+    if (!back) {
+      p.eye(14.2, 22.8 + hyOff, big, pal.eye);
+      p.rect(6.2, 28.8 + hyOff, 4.4, 0.7, OUTLINE);
+    }
+    // pernas próximas (traseira mais forte, dianteira esguia)
+    p.ellipse(41.5 + legA * 0.3, 46, 6.8, 8.2, 'body');
+    p.capsule(41.5 + legA * 0.3, 50, 4.2, 41.5 + legA, 56 - liftA, 3.3, 'limb');
+    p.ellipse(40.5 + legA, 56.4 - liftA, 4.8, 2.1, 'limb');
+    p.ellipse(25.5 + legB * 0.3, 46.5, 5.0, 6.2, 'body');
+    p.capsule(25.5 + legB * 0.3, 50, 3.4, 24.8 + legB, 56 - liftB, 2.7, 'limb');
+    p.ellipse(24 + legB, 56.4 - liftB, 4.0, 1.9, 'limb');
+    for (let i = 0; i < 3; i++) {
+      p.dot(38 + legA + i * 2.2, 57.6 - liftA, 'bone');
+      p.dot(22 + legB + i * 1.9, 57.6 - liftB, 'bone');
+    }
+  }
+
   function drawBrachiosaurus(c) {
-    const { p, pal, back, sc, alfa, hs, big } = c;
-    const nk = [0.48, 0.74, 1][sc];
-    p.capsule(48, 42.4, 5.4, 56, 46.6, 3.2, 'body');
-    p.capsule(56, 46.6, 3.2, 61.6, 51, 1.2, 'body');
-    p.capsule(46, 46, 5.2, 46, 56, 4.2, 'limb');
-    p.capsule(29, 46, 5, 28.5, 56, 4, 'limb');
-    p.ellipse(38, 41, 13.4, 9.6, 'body', { belly: true });
-    // pescoço longo em curva
+    const { p, pal, back, sc, alfa, hs, big, st } = c;
+    const nk = [0.54, 0.78, 1.08][sc];
+    const legA = st * 2.5;
+    const legB = -st * 2.5;
+    const liftA = st > 0 ? 1.5 : 0;
+    const liftB = st < 0 ? 1.5 : 0;
+    p.capsule(48, 42.4, 5.4, 56, 46.6 + st * 1.0, 3.2, 'body');
+    p.capsule(56, 46.6 + st * 1.0, 3.2, 61.6, 51 + st * 1.6, 1.2, 'body');
+    p.capsule(46, 46, 5.2, 46 + legB, 56 - liftB, 4.2, 'limb');
+    p.capsule(29, 46, 5, 28.5 + legA, 56 - liftA, 4, 'limb');
+    p.ellipse(38, 41 - Math.abs(st) * 0.4, 13.4, 9.6, 'body', { belly: true });
+    // pescoço colossal elevando-se alto acima das copas das árvores
     const base = [29, 36];
-    const N = [[28, 37, 6.2], [23.6, 28, 4.9], [19.4, 18.4, 4], [16.4, 11, 3.3]];
+    const swayX = st * 1.4;
+    const N = [[28, 37, 6.2], [23.2 + swayX * 0.3, 26, 4.8], [18.8 + swayX * 0.7, 15.5, 3.8], [15.4 + swayX, 7.5, 3.1]];
     for (let i = 0; i < N.length - 1; i++) {
       const a = N[i];
       const b = N[i + 1];
@@ -1251,8 +1317,8 @@
       );
     }
     const hd = N[N.length - 1];
-    const hx = base[0] + (hd[0] - base[0]) * nk - 3.6;
-    const hy = base[1] + (hd[1] - base[1]) * nk - 2.4;
+    const hx = base[0] + (hd[0] - base[0]) * nk - 3.4;
+    const hy = base[1] + (hd[1] - base[1]) * nk - 2.0;
     p.ellipse(hx, hy, 4.8 * hs, 3.6 * hs, 'body');
     p.ellipse(hx + 0.6, hy - 3.2 * hs, 2.5 * hs, 2.2 * hs, 'acc');
     p.capsule(hx - 2, hy + 0.8, 2.6 * hs, hx - 5.6, hy + 1.8, 1.8 * hs, 'body');
@@ -1260,27 +1326,34 @@
       p.eye(hx - 0.2, hy - 1.4, big, pal.eye);
       p.rect(hx - 6.6, hy + 3.2, 4.6, 0.8, OUTLINE);
     }
-    p.ellipse(45, 47.6, 6.6, 8, 'body');
-    p.capsule(45, 51, 5.2, 45, 56, 4.4, 'limb');
-    p.ellipse(44, 56.4, 5.4, 2.2, 'limb');
-    p.ellipse(28.6, 47, 6.2, 7.6, 'body');
-    p.capsule(28.6, 51, 4.8, 28.4, 56, 4, 'limb');
-    p.ellipse(27.4, 56.4, 5, 2.1, 'limb');
+    p.ellipse(45 + legA * 0.25, 47.6, 6.6, 8, 'body');
+    p.capsule(45 + legA * 0.25, 51, 5.2, 45 + legA, 56 - liftA, 4.4, 'limb');
+    p.ellipse(44 + legA, 56.4 - liftA, 5.4, 2.2, 'limb');
+    p.ellipse(28.6 + legB * 0.25, 47, 6.2, 7.6, 'body');
+    p.capsule(28.6 + legB * 0.25, 51, 4.8, 28.4 + legB, 56 - liftB, 4, 'limb');
+    p.ellipse(27.4 + legB, 56.4 - liftB, 5, 2.1, 'limb');
     for (let i = 0; i < 3; i++) {
-      p.dot(41.6 + i * 2.6, 57.6, 'bone');
-      p.dot(24.4 + i * 2.4, 57.6, 'bone');
+      p.dot(41.6 + legA + i * 2.6, 57.6 - liftA, 'bone');
+      p.dot(24.4 + legB + i * 2.4, 57.6 - liftB, 'bone');
     }
     if (sc >= 1) for (let i = 0; i < 4; i++) p.capsule(30 + i * 4.8, 32.4, 1, 31 + i * 4.8, 39, 0.7, 'limb');
     if (alfa) p.dot(hx - 1.6, hy + 0.4, '#f0b69c');
   }
 
-  /* Terópodes bípedes: Velociraptor, T-Rex, Compsognato, Espinossauro, Paquicefalossauro */
+  /* Terópodes bípedes animados (4 quadros): Velociraptor, T-Rex, Carnotauro, Espinossauro, etc. */
   function drawTheropod(c, cfg) {
-    const { p, pal, back, sc, u, hs, big, alfa } = c;
+    const { p, pal, back, sc, u, hs, big, alfa, st } = c;
     const T = cfg.tail;
-    const [bx, by, brx, bry] = cfg.body;
+    const [bx, by0, brx, bry] = cfg.body;
+    const by = by0 - Math.abs(st) * 0.9;
     const L = cfg.leg;
     const th = cfg.thigh;
+    const nearStep = st * 4.4;
+    const farStep = -st * 4.4;
+    const nearLift = st > 0 ? 2.4 : 0;
+    const farLift = st < 0 ? 2.4 : 0;
+    const tailWag = st * 1.7;
+
     if (cfg.sail) {
       const xs = [];
       for (let i = 0; i < 8; i++) xs.push(bx - brx * 0.62 + (i * brx * 1.3) / 7);
@@ -1290,34 +1363,48 @@
       p.poly([...pts, ...xs.slice().reverse().map((x) => [x, top(x) + 2.4])], 'acc');
       xs.forEach((x, i) => p.capsule(x, top(x) + 2, 1.1, x, pts[i][1], 0.55, 'limb'));
     }
-    for (let i = 0; i < T.length - 1; i++) p.capsule(T[i][0], T[i][1], T[i][2], T[i + 1][0], T[i + 1][1], T[i + 1][2], 'body');
-    const tip = T[T.length - 1];
+    for (let i = 0; i < T.length - 1; i++) {
+      const w0 = (i / (T.length - 1)) * tailWag;
+      const w1 = ((i + 1) / (T.length - 1)) * tailWag;
+      p.capsule(T[i][0], T[i][1] + w0, T[i][2], T[i + 1][0], T[i + 1][1] + w1, T[i + 1][2], 'body');
+    }
+    const tip = [T[T.length - 1][0], T[T.length - 1][1] + tailWag];
     if (cfg.tailFin && sc >= 1) p.poly([[tip[0] - 7, tip[1]], [tip[0] + 1.6, tip[1] - 8 * u], [tip[0] + 2.6, tip[1] + 6 * u]], 'acc');
     if (cfg.plume && sc >= 1) {
       p.capsule(tip[0] - 5, tip[1] + 0.4, 1.4, tip[0] + 1.6, tip[1] - 6, 0.5, 'acc');
       p.capsule(tip[0] - 5, tip[1] + 1, 1.4, tip[0] + 2.6, tip[1] - 1.6, 0.5, 'acc');
       p.capsule(tip[0] - 4, tip[1] + 1.6, 1.3, tip[0] + 2.2, tip[1] + 3.6, 0.5, 'acc');
     }
-    p.capsule(th[0] + L.farDx - 1, th[1] + 2, L.r1, L.ankleX + L.farDx, L.ankleY, L.r2, 'limb');
-    p.capsule(L.ankleX + L.farDx, L.ankleY + 0.8, L.r2, L.ankleX + L.farDx - L.foot, L.ankleY + 1.6, L.r2 * 0.7, 'limb');
+    // perna distante animada
+    const farAnkX = L.ankleX + L.farDx + farStep;
+    const farAnkY = L.ankleY - farLift;
+    p.capsule(th[0] + L.farDx - 1 + farStep * 0.25, th[1] + 2, L.r1, farAnkX, farAnkY, L.r2, 'limb');
+    p.capsule(farAnkX, farAnkY + 0.8, L.r2, farAnkX - L.foot, farAnkY + 1.6, L.r2 * 0.7, 'limb');
+    // tronco
     p.ellipse(bx, by, brx, bry, 'body', { belly: true });
     if (cfg.stripes && sc >= 1) {
       for (let i = 0; i < 2 + sc; i++) p.capsule(bx - 6 + i * 4.4, by - bry * 0.85, 0.95, bx - 5 + i * 4.4, by + bry * 0.1, 0.65, 'limb');
     }
-    p.ellipse(th[0], th[1], th[2], th[3], 'body');
-    p.capsule(th[0] - 1, th[1] + th[3] * 0.4, L.r1, L.ankleX, L.ankleY, L.r2, 'limb');
-    p.capsule(L.ankleX, L.ankleY + 0.8, L.r2, L.ankleX - L.foot, L.ankleY + 1.6, L.r2 * 0.7, 'limb');
-    p.rect(L.ankleX - L.foot - 1.6, L.ankleY + 0.6, 1.8, 1.2, 'bone');
-    p.rect(L.ankleX - L.foot - 0.6, L.ankleY + 2.4, 1.8, 1, 'bone');
-    if (cfg.sickle) p.capsule(L.ankleX - L.foot + 2.2, L.ankleY - 1.4, 1.3, L.ankleX - L.foot - 3, L.ankleY - 5.8, 0.4, 'bone');
+    // perna próxima animada
+    const nearAnkX = L.ankleX + nearStep;
+    const nearAnkY = L.ankleY - nearLift;
+    p.ellipse(th[0] + nearStep * 0.25, th[1] - Math.abs(st) * 0.5, th[2], th[3], 'body');
+    p.capsule(th[0] - 1 + nearStep * 0.25, th[1] + th[3] * 0.4, L.r1, nearAnkX, nearAnkY, L.r2, 'limb');
+    p.capsule(nearAnkX, nearAnkY + 0.8, L.r2, nearAnkX - L.foot, nearAnkY + 1.6, L.r2 * 0.7, 'limb');
+    p.rect(nearAnkX - L.foot - 1.6, nearAnkY + 0.6, 1.8, 1.2, 'bone');
+    p.rect(nearAnkX - L.foot - 0.6, nearAnkY + 2.4, 1.8, 1, 'bone');
+    if (cfg.sickle) p.capsule(nearAnkX - L.foot + 2.2, nearAnkY - 1.4, 1.3, nearAnkX - L.foot - 3, nearAnkY - 5.8, 0.4, 'bone');
+    // pescoço e cabeça
+    const hBob = -Math.abs(st) * 0.9;
     const N = cfg.neck;
-    for (let i = 0; i < N.length - 1; i++) p.capsule(N[i][0], N[i][1], N[i][2], N[i + 1][0], N[i + 1][1], N[i + 1][2], 'body');
-    const [hx, hy, hrx, hry] = cfg.head;
+    for (let i = 0; i < N.length - 1; i++) p.capsule(N[i][0], N[i][1] + hBob, N[i][2], N[i + 1][0], N[i + 1][1] + hBob, N[i + 1][2], 'body');
+    const [hx, hy0, hrx, hry] = cfg.head;
+    const hy = hy0 + hBob;
     p.ellipse(hx, hy, hrx * hs, hry * hs, 'body');
     const s = cfg.snout;
-    p.capsule(s[0], s[1], s[2] * hs, s[3], s[4], s[5] * hs, 'body');
+    p.capsule(s[0], s[1] + hBob, s[2] * hs, s[3], s[4] + hBob, s[5] * hs, 'body');
     const j = cfg.jaw;
-    p.capsule(j[0], j[1], j[2] * hs, j[3], j[4], j[5] * hs, 'limb');
+    p.capsule(j[0], j[1] + hBob, j[2] * hs, j[3], j[4] + hBob, j[5] * hs, 'limb');
     if (cfg.dome) {
       p.ellipse(hx - 0.4, hy - 4.6 * hs, 5.8 * hs, 3.8 * hs, 'acc');
       for (let i = 0; i < 4; i++) p.dot(hx - 5.4 + i * 3, hy - 1.4 * hs, 'bone');
@@ -1333,21 +1420,21 @@
       p.poly([[hx + 2, hy - 6.8 * hs], [hx + 4.6, hy - 12.6], [hx + 6, hy - 6]], 'acc');
     }
     const A = cfg.arm;
-    p.capsule(A[0], A[1], A[2], A[3], A[4], A[5], 'limb');
-    p.dot(A[3] - 1, A[4] + 1.2, 'bone');
-    p.dot(A[3] - 2, A[4] + 0.6, 'bone');
+    p.capsule(A[0], A[1] + hBob * 0.5, A[2], A[3], A[4] + hBob * 0.5, A[5], 'limb');
+    p.dot(A[3] - 1, A[4] + 1.2 + hBob * 0.5, 'bone');
+    p.dot(A[3] - 2, A[4] + 0.6 + hBob * 0.5, 'bone');
     if (!back) {
-      p.eye(cfg.eye[0], cfg.eye[1], big, pal.eye);
-      if (sc >= 1) p.rect(cfg.eye[0] - 1.6, cfg.eye[1] - 2, 4.4 + (alfa ? 1 : 0), 1, OUTLINE);
+      p.eye(cfg.eye[0], cfg.eye[1] + hBob, big, pal.eye);
+      if (sc >= 1) p.rect(cfg.eye[0] - 1.6, cfg.eye[1] - 2 + hBob, 4.4 + (alfa ? 1 : 0), 1, OUTLINE);
       for (let i = 0; i <= cfg.teeth; i++) {
         const t = (i + 0.5) / (cfg.teeth + 1);
         const x = lerp(s[0], s[3], t);
-        const y = lerp(s[1], s[4], t) + lerp(s[2], s[5], t) * 0.78 * hs;
+        const y = lerp(s[1], s[4], t) + hBob + lerp(s[2], s[5], t) * 0.78 * hs;
         p.rect(x, y, 0.9, i % 2 ? 1.3 : 1.9, '#f4efe0');
         p.dot(x + 0.2, y - 0.8, OUTLINE);
       }
     }
-    if (alfa && cfg.scar) p.capsule(cfg.scar[0], cfg.scar[1], 0.5, cfg.scar[0] + 3, cfg.scar[1] + 2.6, 0.5, 'bone');
+    if (alfa && cfg.scar) p.capsule(cfg.scar[0], cfg.scar[1] + hBob, 0.5, cfg.scar[0] + 3, cfg.scar[1] + 2.6 + hBob, 0.5, 'bone');
   }
 
   const THEROPOD = {
@@ -1433,46 +1520,55 @@
     }
   };
 
-  /* Pterossauros: Pteranodon e Quetzalcoatlus (asas abertas, crista e bico longo) */
+  /* Pterossauros animados (batimento completo de asas em 4 quadros): Pteranodon e Quetzalcoatlus */
   function drawFlyer(c, quetz) {
-    const { p, pal, back, sc, alfa, hs, big } = c;
+    const { p, pal, back, sc, alfa, hs, big, st } = c;
     const wf = [0.62, 0.84, 1][sc] * (quetz ? 1.06 : 1);
     const sh = [33, 33];
-    const W = (pts) => pts.map(([x, y]) => [sh[0] + (x - sh[0]) * wf, sh[1] + (y - sh[1]) * wf]);
+    // st = 0 (neutro), +1 (asas altas), -1 (asas batendo para baixo)
+    const flapY = st * -9.5;
+    const W = (pts) => pts.map(([x, y]) => {
+      const rx = sh[0] + (x - sh[0]) * wf;
+      const distRatio = Math.min(1, Math.abs(x - sh[0]) / 26);
+      const ry = sh[1] + (y - sh[1]) * wf + flapY * distRatio;
+      return [rx, ry];
+    });
+    const bodyY = st * 1.4;
     p.poly(W([[38, 32], [43, 20], [52, 9], [61, 10], [56, 15], [58, 22], [51, 24], [53, 30], [45, 31], [41, 36]]), 'limb');
     const fb = W([[38, 32], [54, 12]]);
     p.capsule(fb[0][0], fb[0][1], 1.8, fb[1][0], fb[1][1], 0.9, 'limb');
-    p.capsule(46, 41, 1.8, 47.4, 49, 1, 'limb');
-    p.capsule(42, 40.4, 2.2, 49.6, 44.6, 1, 'body');
-    p.ellipse(36, 38, 7.2, 5.2, 'body', { belly: true });
-    p.capsule(35, 42, 1.9, 36.4, 50, 1, 'limb');
+    p.capsule(46, 41 + bodyY, 1.8, 47.4, 49 + bodyY, 1, 'limb');
+    p.capsule(42, 40.4 + bodyY, 2.2, 49.6, 44.6 + bodyY, 1, 'body');
+    p.ellipse(36, 38 + bodyY, 7.2, 5.2, 'body', { belly: true });
+    p.capsule(35, 42 + bodyY, 1.9, 36.4, 50 + bodyY, 1, 'limb');
     p.poly(W([[34, 33], [28, 22], [16, 9], [5, 7], [9, 13], [7, 19], [14, 22], [11, 29], [21, 29], [24, 36]]), 'body');
     const nb = W([[33, 33], [16, 10]]);
     p.capsule(nb[0][0], nb[0][1], 2, nb[1][0], nb[1][1], 1, 'acc');
-    p.capsule(31, 35, 3.1, 24, 29, 2.6, 'body');
-    p.ellipse(21, 27, 4.2 * hs, 3.2 * hs, 'body');
+    p.capsule(31, 35 + bodyY, 3.1, 24, 29 + bodyY, 2.6, 'body');
+    p.ellipse(21, 27 + bodyY, 4.2 * hs, 3.2 * hs, 'body');
     const crestScale = quetz ? 1.35 : 1;
-    p.poly([[22, 24.4], [31 + 3 * (crestScale - 1) * 3, 18.4 - 5 * (crestScale - 1)], [27.4, 24], [24, 29]], quetz ? 'bone' : 'acc');
-    if (quetz && sc >= 1) p.poly([[20, 24], [26, 12 - sc * 1.4], [25, 24.6]], 'acc');
-    p.capsule(19, 27.8, 2.3 * hs, 4.4, 30.6, 0.9, 'acc');
-    p.capsule(19, 29.4, 1.4 * hs, 7, 31.8, 0.7, 'limb');
+    p.poly([[22, 24.4 + bodyY], [31 + 3 * (crestScale - 1) * 3, 18.4 - 5 * (crestScale - 1) + bodyY], [27.4, 24 + bodyY], [24, 29 + bodyY]], quetz ? 'bone' : 'acc');
+    if (quetz && sc >= 1) p.poly([[20, 24 + bodyY], [26, 12 - sc * 1.4 + bodyY], [25, 24.6 + bodyY]], 'acc');
+    p.capsule(19, 27.8 + bodyY, 2.3 * hs, 4.4, 30.6 + bodyY, 0.9, 'acc');
+    p.capsule(19, 29.4 + bodyY, 1.4 * hs, 7, 31.8 + bodyY, 0.7, 'limb');
     if (!back) {
-      p.eye(20.4, 25.4, big, pal.eye);
-      p.rect(5.2, 31.6, 3.4, 0.7, OUTLINE);
+      p.eye(20.4, 25.4 + bodyY, big, pal.eye);
+      p.rect(5.2, 31.6 + bodyY, 3.4, 0.7, OUTLINE);
     }
-    if (alfa) p.capsule(21, 30, 0.6, 24, 32.6, 0.6, 'bone');
+    if (alfa) p.capsule(21, 30 + bodyY, 0.6, 24, 32.6 + bodyY, 0.6, 'bone');
   }
 
-  /* Aquáticos: Plesiossauro e Ictiossauro (com marolas) */
+  /* Aquáticos animados (nadadeiras remando em 4 quadros): Plesiossauro e Ictiossauro */
   function drawPlesiosaur(c) {
-    const { p, pal, back, sc, alfa, hs, big } = c;
+    const { p, pal, back, sc, alfa, hs, big, st } = c;
     const nk = [0.52, 0.78, 1][sc];
-    p.poly([[44, 48], [55, 55], [60, 57], [52, 57], [42, 52]], 'limb');
-    p.capsule(50, 42, 3.6, 60, 46, 1.2, 'body');
+    const fin = st * 3.4;
+    p.poly([[44, 48], [55 + fin, 55 - fin * 0.5], [60 + fin, 57 - fin * 0.4], [52 + fin * 0.5, 57], [42, 52]], 'limb');
+    p.capsule(50, 42, 3.6, 60, 46 + st * 2.0, 1.2, 'body');
     p.ellipse(38, 43, 14, 7.8, 'body', { belly: true });
-    p.poly([[28, 46], [17, 53], [13, 57], [21, 56], [31, 51]], 'limb');
+    p.poly([[28, 46], [17 - fin, 53 + fin * 0.5], [13 - fin, 57 + fin * 0.3], [21 - fin * 0.5, 56], [31, 51]], 'limb');
     const base = [30, 38];
-    const N = [[29, 38, 4.4], [23, 31, 3.8], [19, 23, 3.3], [17, 15, 2.9]];
+    const N = [[29, 38, 4.4], [23 + st * 0.8, 31, 3.8], [19 + st * 1.4, 23, 3.3], [17 + st * 1.8, 15, 2.9]];
     for (let i = 0; i < N.length - 1; i++) {
       const a = N[i];
       const b = N[i + 1];
@@ -1499,14 +1595,15 @@
   }
 
   function drawIchthyosaur(c) {
-    const { p, pal, back, sc, alfa, u, hs, big } = c;
-    p.poly([[56, 36], [63, 27], [61, 36], [63, 45]], 'limb');
-    p.capsule(50, 38, 3.4, 58, 36, 1.6, 'body');
+    const { p, pal, back, sc, alfa, u, hs, big, st } = c;
+    const wag = st * 2.8;
+    p.poly([[56, 36 + wag * 0.4], [63, 27 + wag], [61, 36 + wag * 0.6], [63, 45 + wag]], 'limb');
+    p.capsule(50, 38, 3.4, 58, 36 + wag * 0.4, 1.6, 'body');
     p.poly([[34, 32], [39 + u, 21 - u * 3], [45, 32]], 'acc');
     p.ellipse(36, 38, 16, 6.8, 'body', { belly: true });
     p.capsule(22, 38.4, 3.6, 7, 40.6, 1.3, 'body');
     p.capsule(22, 40.4, 2, 9, 42.4, 0.9, 'limb');
-    p.poly([[30, 42], [26, 51], [34, 46]], 'limb');
+    p.poly([[30, 42], [26 - st * 2.5, 51 + st * 1.2], [34, 46]], 'limb');
     if (sc >= 1) p.poly([[44, 34], [47, 29], [49, 35]], 'acc');
     if (!back) {
       p.eye(19.6, 36, big, pal.eye);
@@ -1520,6 +1617,7 @@
     estegossauro: (c) => drawStegosaurus(c),
     anquilossauro: (c) => drawAnkylosaurus(c),
     braquiossauro: (c) => drawBrachiosaurus(c),
+    parassaurolofo: (c) => drawParasaurolophus(c),
     velociraptor: (c) => drawTheropod(c, THEROPOD.velociraptor),
     trex: (c) => drawTheropod(c, THEROPOD.trex),
     compsognato: (c) => drawTheropod(c, THEROPOD.compsognato),
@@ -1529,24 +1627,6 @@
     quetzalcoatlus: (c) => drawFlyer(c, true),
     plesiossauro: (c) => drawPlesiosaur(c),
     ictiossauro: (c) => drawIchthyosaur(c),
-    parassaurolofo: (c) => {
-      drawTheropod(c, {
-        body: [34, 37, 11.4, 7.6],
-        tail: [[43, 37, 5], [53, 38, 3.2], [62, 40, 1.2]],
-        thigh: [37, 45.5, 6.8, 7.8],
-        leg: { ankleX: 33, ankleY: 54.6, r1: 3.8, r2: 2.5, foot: 5.6, farDx: 4.5 },
-        neck: [[27, 33, 4.6], [22, 26, 4.0]],
-        head: [17, 24, 6.2, 4.6],
-        snout: [15.5, 25.6, 3.6, 8, 27.6, 2.8],
-        jaw: [14.5, 28.4, 2, 8.8, 29.6, 1.5],
-        arm: [27, 39.5, 2.0, 22, 45, 1.4],
-        eye: [16.4, 22],
-        teeth: 0
-      });
-      // Crista tubular longa curvada para trás (assinatura do Parassaurolofo)
-      const len = 7 + c.sc * 4.5;
-      c.p.capsule(18, 22, 2.3, 18 + len, 15 - c.sc * 2.2, 1.5, 'acc');
-    },
     baryonyx: (c) => {
       drawTheropod(c, {
         tailFin: true,
@@ -1672,7 +1752,9 @@
   const FLYING = new Set(['pteranodon', 'quetzalcoatlus']);
   const SEMI_AQUATIC = new Set(['espinossauro', 'baryonyx']);
 
-  function renderDinoCanvas(speciesId, view, variant, size) {
+  const WALK_STRIDES = [0, 1, 0, -1];
+
+  function renderDinoCanvas(speciesId, view, variant, size, walkFrame = 0, omitShadow = false) {
     const sp = SPECIES_MAP[speciesId];
     const pal = getEffectivePalette(speciesId, variant);
     const sc = STAGE_INDEX[sp.stage];
@@ -1688,7 +1770,8 @@
       alfa: sp.stage === 'alfa',
       u: [0.45, 0.75, 1][sc],
       hs: [1.3, 1.14, 1][sc],
-      big: sc === 0
+      big: sc === 0,
+      st: WALK_STRIDES[walkFrame & 3]
     };
     DINO_DRAWERS[sp.speciesKey](ctxD);
     p.outline();
@@ -1697,17 +1780,17 @@
     const aquatic = AQUATIC.has(sp.speciesKey);
     const cc = cv.getContext('2d');
     if (aquatic) {
-      // marolas ao redor do corpo aquático
-      cc.strokeStyle = 'rgba(210, 240, 255, 0.55)';
+      // marolas animadas ao redor do corpo aquático
+      const rBoost = (walkFrame & 1) ? 1.5 : 0;
+      cc.strokeStyle = 'rgba(210, 240, 255, 0.58)';
       cc.lineWidth = Math.max(1, k);
       cc.beginPath();
-      cc.ellipse(32 * k, 57 * k, 24 * g * k, 3.4 * g * k, 0, 0, Math.PI * 2);
+      cc.ellipse(32 * k, 57 * k, (24 + rBoost) * g * k, (3.4 + rBoost * 0.2) * g * k, 0, 0, Math.PI * 2);
       cc.stroke();
-      addGroundShadow(cv, 32 * k, 57.4 * k, 25 * g * k, 3.8 * g * k, 0.22);
-    } else if (flyer) {
-      addGroundShadow(cv, 32 * k, 57.4 * k, 14 * g * k, 2.4 * g * k, 0.2);
-    } else {
-      addGroundShadow(cv, 32 * k, 57.6 * k, 25 * g * k, 3.6 * g * k, 0.32);
+      if (!omitShadow) addGroundShadow(cv, 32 * k, 57.4 * k, 25 * g * k, 3.8 * g * k, 0.22);
+    } else if (!omitShadow) {
+      if (flyer) addGroundShadow(cv, 32 * k, 57.4 * k, 14 * g * k, 2.4 * g * k, 0.2);
+      else addGroundShadow(cv, 32 * k, 57.6 * k, 25 * g * k, 3.6 * g * k, 0.32);
     }
     return cv;
   }
@@ -1716,14 +1799,19 @@
   function getDinoSprite(speciesId, view = 'front', variant = null) {
     const key = `${speciesId}_${view}_${variant || 'normal'}_64`;
     if (spriteCache.has(key)) return spriteCache.get(key);
-    const cv = renderDinoCanvas(speciesId, view, variant, 64);
+    const cv = renderDinoCanvas(speciesId, view, variant, 64, 0, false);
     spriteCache.set(key, cv);
     return cv;
   }
 
-  // Sprite de mapa em alta nitidez 64×64 (reutiliza o sprite frontal para escalar até 2.5x sem perda)
-  function getDinoMapSprite(speciesId, variant = null) {
-    return getDinoSprite(speciesId, 'front', variant);
+  // Sprite de mapa em alta nitidez 64×64 com 4 quadros de animação em offscreen canvas (60 FPS)
+  function getDinoMapSprite(speciesId, variant = null, walkFrame = 0) {
+    const f = walkFrame & 3;
+    const key = `map_${speciesId}_${variant || 'normal'}_f${f}`;
+    if (spriteCache.has(key)) return spriteCache.get(key);
+    const cv = renderDinoCanvas(speciesId, 'front', variant, 64, f, true);
+    spriteCache.set(key, cv);
+    return cv;
   }
 
   function getDinoIconUrl(speciesId, variant = null) {
@@ -2171,22 +2259,47 @@
     for (let i = 0; i < 3; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 5 + ((rng() * 5) | 0), 2);
   }
 
+  // Ponte de troncos naturais sobre rios e pântanos (casca texturizada, cipós e musgo solar)
   function paintBridge(c, v, frame) {
     paintWater(c, v, frame);
-    c.fillStyle = 'rgba(0,0,0,0.3)';
-    c.fillRect(0, 6, 32, 24);
-    c.fillStyle = '#7A4E28';
+    // Sombra suave dos troncos na água abaixo
+    c.fillStyle = 'rgba(6, 20, 32, 0.36)';
+    c.fillRect(0, 7, 32, 23);
+    // Dois troncos longitudinais de apoio
+    c.fillStyle = '#3B2210';
     c.fillRect(0, 4, 32, 24);
+    // Pranchas de troncos roliços naturais lado a lado
     for (let x = 0; x < 32; x += 8) {
-      c.fillStyle = '#B07A44'; c.fillRect(x + 1, 5, 6, 22);
-      c.fillStyle = '#C9945A'; c.fillRect(x + 1, 5, 6, 2);
-      c.fillStyle = '#5A3818'; c.fillRect(x + 7, 5, 1, 22);
-      c.fillStyle = '#8C5C30'; c.fillRect(x + 3, 11, 1, 6);
-      c.fillStyle = '#3a2410'; c.fillRect(x + 2, 7, 1, 1); c.fillRect(x + 2, 24, 1, 1);
+      const wobble = (x === 8 || x === 24) ? 1 : 0;
+      c.fillStyle = '#523018';
+      c.fillRect(x, 4 + wobble, 8, 24 - wobble);
+      c.fillStyle = '#7A4C28';
+      c.fillRect(x + 1, 5 + wobble, 6, 22 - wobble);
+      c.fillStyle = '#A87140';
+      c.fillRect(x + 1, 5 + wobble, 6, 4);
+      c.fillStyle = '#D1A068';
+      c.fillRect(x + 2, 6 + wobble, 4, 2);
+      // Veios da casca
+      c.fillStyle = '#472812';
+      c.fillRect(x + 3, 12, 1, 8);
+      c.fillRect(x + 5, 16, 1, 6);
+      c.fillRect(x + 7, 5, 1, 22);
     }
-    c.fillStyle = '#4A2E14';
-    c.fillRect(0, 4, 32, 2);
-    c.fillRect(0, 26, 32, 2);
+    // Cipós naturais amarrando as extremidades dos troncos
+    c.fillStyle = '#2A5928';
+    c.fillRect(0, 5, 32, 2);
+    c.fillRect(0, 25, 32, 2);
+    c.fillStyle = '#68B04A';
+    c.fillRect(3, 5, 5, 1);
+    c.fillRect(19, 5, 6, 1);
+    c.fillRect(10, 25, 5, 1);
+    // Tufinho de musgo natural iluminado
+    if (v === 0) {
+      c.fillStyle = '#3B8A40';
+      c.fillRect(6, 6, 5, 3);
+      c.fillStyle = '#B8E874';
+      c.fillRect(7, 6, 3, 1);
+    }
   }
 
   // Ponte de basalto sobre lava
@@ -2279,82 +2392,110 @@
     return cv;
   }
 
-  // Árvore 16-bit HD-2D maior e frondosa (48x64): casca com ranhuras, múltiplos aglomerados de folhas, luz dourada no topo e sombra ampla
-  function getTreeSprite(v = 0, theme = 'valley') {
-    const key = `tree_hd_${theme}_${v}`;
+  // Árvores 16-bit grandes e imponentes (76×108 frondosa e 96×128 colossal de floresta; 2×3 tiles visuais)
+  function getTreeSprite(v = 0, theme = 'valley', giant = false) {
+    const key = `tree_big_${giant ? 'giant' : 'leaf'}_${theme}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
-    const p = createPainter(48, 64, { cx: 24, gy: 60, seed: 44 + v * 17, grain: true });
+    const W = giant ? 96 : 76;
+    const H = giant ? 128 : 108;
+    const cx = W / 2;
+    const gy = H - 6;
+    const sc = giant ? 1.22 : 1.0;
+    const p = createPainter(W, H, { cx, gy, seed: 44 + v * 17 + (giant ? 31 : 0), grain: true });
+
     if (theme === 'swamp') {
-      p.defFam('bark', '#4A382C', { hi: '#735A46', sh: '#241B15' });
-      p.defFam('leafD', '#133830', { hi: '#22594C', sh: '#0A211C' });
-      p.defFam('leafM', '#235E4E', { hi: '#468C74', sh: '#143B31' });
-      p.defFam('leafL', '#4B9478', { hi: '#B0E6B8', sh: '#286653' });
+      p.defFam('bark', '#4A382C', { hi: '#785E48', sh: '#241B15' });
+      p.defFam('moss', '#2E725C', { hi: '#82CCA8', sh: '#153B30' });
+      p.defFam('leafD', '#10322B', { hi: '#1F5246', sh: '#081D18' });
+      p.defFam('leafM', '#215A4B', { hi: '#448C74', sh: '#12382E' });
+      p.defFam('leafL', '#489678', { hi: '#B8ECBA', sh: '#266652' });
     } else if (theme === 'forest') {
-      p.defFam('bark', '#4E301B', { hi: '#7E5130', sh: '#26160B' });
-      p.defFam('leafD', '#0E3619', { hi: '#1C572B', sh: '#071F0E' });
-      p.defFam('leafM', '#1D5C2B', { hi: '#3C8E46', sh: '#103B1A' });
-      p.defFam('leafL', '#4CA34D', { hi: '#C9EB78', sh: '#246B30' });
+      p.defFam('bark', '#4E2F1A', { hi: '#825432', sh: '#24140A' });
+      p.defFam('moss', '#2C7536', { hi: '#9BE074', sh: '#153F1B' });
+      p.defFam('leafD', '#0C3216', { hi: '#1A5228', sh: '#061B0B' });
+      p.defFam('leafM', '#1A5828', { hi: '#3B8C45', sh: '#0E3818' });
+      p.defFam('leafL', '#4AA64C', { hi: '#D6F282', sh: '#23692E' });
     } else {
-      p.defFam('bark', '#633E22', { hi: '#946239', sh: '#301C0E' });
-      p.defFam('leafD', '#184A24', { hi: '#2B7036', sh: '#0D2B14' });
-      p.defFam('leafM', '#2E7C36', { hi: '#59AD4D', sh: '#184F22' });
-      p.defFam('leafL', '#65B84F', { hi: '#E6F282', sh: '#35853B' });
+      p.defFam('bark', '#633E22', { hi: '#9C683D', sh: '#2E1A0C' });
+      p.defFam('moss', '#3B8A3E', { hi: '#BCEB78', sh: '#1C4D20' });
+      p.defFam('leafD', '#164622', { hi: '#296E34', sh: '#0B2612' });
+      p.defFam('leafM', '#2D7B35', { hi: '#59AD4D', sh: '#174C21' });
+      p.defFam('leafL', '#65B84E', { hi: '#F2F48A', sh: '#33833A' });
     }
 
-    // Tronco robusto com raízes e ranhuras verticais da casca
-    p.capsule(24, 58, 5.4, 24, 38, 4.2, 'bark');
-    p.capsule(21, 57, 3.2, 15, 60, 2.0, 'bark');
-    p.capsule(27, 57, 3.2, 33, 60, 2.0, 'bark');
-    // Ranhuras verticais de textura na casca
-    for (let y = 41; y <= 57; y += 2) {
-      p.dot(22, y, '#2B190C');
-      p.dot(25, y + 1, '#946239');
-      p.dot(27, y, '#301C0E');
+    // Tronco maciço com raízes espraiadas e galhos de sustentação
+    const baseY = gy - 2;
+    const topTrunkY = baseY - 34 * sc;
+    p.capsule(cx, baseY, 8.6 * sc, cx, topTrunkY, 6.4 * sc, 'bark');
+    p.capsule(cx - 4 * sc, baseY - 2, 5.0 * sc, cx - 15 * sc, baseY + 1, 2.8 * sc, 'bark');
+    p.capsule(cx + 4 * sc, baseY - 2, 5.0 * sc, cx + 15 * sc, baseY + 1, 2.8 * sc, 'bark');
+    p.capsule(cx, baseY - 1, 4.4 * sc, cx + (v % 2 ? 6 : -6) * sc, baseY + 2, 2.4 * sc, 'bark');
+    // Galhos primários entrando na copa
+    p.capsule(cx - 2 * sc, topTrunkY + 5 * sc, 4.0 * sc, cx - 16 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
+    p.capsule(cx + 2 * sc, topTrunkY + 5 * sc, 4.0 * sc, cx + 16 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
+
+    // Textura vertical detalhada na casca + musgo na base
+    for (let y = Math.round(topTrunkY + 2); y <= Math.round(baseY - 1); y += 2) {
+      p.dot(cx - 3.5 * sc, y, '#2B190C');
+      p.dot(cx - 1.0 * sc, y + 1, '#A47044');
+      p.dot(cx + 2.5 * sc, y, '#301C0E');
+      p.dot(cx + 4.5 * sc, y + 1, '#24140A');
+    }
+    p.ellipse(cx - 7 * sc, baseY - 1, 4.6 * sc, 2.4 * sc, 'moss');
+    p.ellipse(cx + 8 * sc, baseY - 1, 3.8 * sc, 2.0 * sc, 'moss');
+
+    // Camada 1: sombra profunda inferior da copa larga
+    const cyMid = topTrunkY - 14 * sc;
+    p.ellipse(cx - 18 * sc, cyMid + 14 * sc, 16 * sc, 12 * sc, 'leafD');
+    p.ellipse(cx + 18 * sc, cyMid + 14 * sc, 16 * sc, 12 * sc, 'leafD');
+    p.ellipse(cx, cyMid + 17 * sc, 22 * sc, 13 * sc, 'leafD');
+
+    // Camada 2: massa central volumosa em aglomerados irregulares
+    p.ellipse(cx - 21 * sc, cyMid + 3 * sc, 15 * sc, 13 * sc, 'leafM');
+    p.ellipse(cx + 21 * sc, cyMid + 4 * sc, 15 * sc, 13 * sc, 'leafM');
+    p.ellipse(cx - 8 * sc, cyMid + 5 * sc, 17 * sc, 14 * sc, 'leafM');
+    p.ellipse(cx + 9 * sc, cyMid + 6 * sc, 16 * sc, 13 * sc, 'leafM');
+
+    // Camada 3: copas superiores banhadas por luz solar dourada quente
+    p.ellipse(cx - 14 * sc, cyMid - 9 * sc, 14 * sc, 11.5 * sc, 'leafL');
+    p.ellipse(cx + 12 * sc, cyMid - 8 * sc, 13 * sc, 10.5 * sc, 'leafM');
+    p.ellipse(cx - 2 * sc, cyMid - 16 * sc, 16 * sc, 12 * sc, 'leafL');
+    p.ellipse(cx - 6 * sc, cyMid - 21 * sc, 10 * sc, 7.5 * sc, 'leafL');
+    if (giant) {
+      p.ellipse(cx + 6 * sc, cyMid - 20 * sc, 9.5 * sc, 7.0 * sc, 'leafL');
     }
 
-    // Camada inferior de sombra densa da copa
-    p.ellipse(15, 34, 11.5, 9.5, 'leafD');
-    p.ellipse(33, 34, 11.5, 9.5, 'leafD');
-    p.ellipse(24, 37, 13.5, 8.8, 'leafD');
-
-    // Aglomerados intermediários de folhas
-    p.ellipse(13, 25, 10.5, 9.0, 'leafM');
-    p.ellipse(35, 25, 10.5, 9.0, 'leafM');
-    p.ellipse(24, 24, 14.5, 11.5, 'leafM');
-
-    // Aglomerados superiores banhados por luz solar quente/dourada
-    p.ellipse(16, 17, 9.5, 8.2, 'leafL');
-    p.ellipse(31, 18, 8.8, 7.6, 'leafM');
-    p.ellipse(23, 12, 10.5, 8.0, 'leafL');
-    p.ellipse(20, 9.5, 6.2, 4.6, 'leafL');
-
-    // Pontos de destaque solar dourado nas folhas do topo e sombra funda embaixo
-    const sunCol = theme === 'swamp' ? '#C4F0B8' : '#F4F084';
-    const shCol = theme === 'swamp' ? '#0C241E' : '#103018';
-    for (let i = 0; i < 14; i++) {
-      p.dot(11 + ((i * 7 + v * 3) % 24), 7 + ((i * 5) % 13), sunCol);
-      p.dot(9 + ((i * 9 + v * 5) % 30), 30 + ((i * 3) % 11), shCol);
+    // Pontos de destaque solar dourado no topo e fendas escuras nas folhas inferiores
+    const sunCol = theme === 'swamp' ? '#C4F0B8' : '#FFF49A';
+    const shCol = theme === 'swamp' ? '#0A201A' : '#0E2C15';
+    for (let i = 0; i < (giant ? 28 : 22); i++) {
+      const sx = cx - 22 * sc + ((i * 11 + v * 5) % Math.round(40 * sc));
+      const sy = cyMid - 24 * sc + ((i * 7) % Math.round(18 * sc));
+      p.dot(sx, sy, sunCol);
+      p.dot(cx - 24 * sc + ((i * 13 + v * 3) % Math.round(48 * sc)), cyMid + 8 * sc + ((i * 5) % Math.round(15 * sc)), shCol);
     }
-    p.outline(ci('#102815'));
+
+    p.outline(ci('#0E2413'));
     const cv = p.toCanvas();
     const cc = cv.getContext('2d');
     cc.globalCompositeOperation = 'destination-over';
-    // Sombra projetada ampla e profunda no chão
+    // Sombra ampla e densa projetada no solo (efeito 16-bit de copa larga)
     cc.fillStyle = 'rgba(8, 16, 12, 0.34)';
-    cc.beginPath(); cc.ellipse(26, 60, 20, 6.2, 0, 0, Math.PI * 2); cc.fill();
+    cc.beginPath(); cc.ellipse(cx + 4, gy + 1, 31 * sc, 9.5 * sc, 0, 0, Math.PI * 2); cc.fill();
     cc.fillStyle = 'rgba(8, 16, 12, 0.22)';
-    cc.beginPath(); cc.ellipse(24, 60, 13, 4.0, 0, 0, Math.PI * 2); cc.fill();
+    cc.beginPath(); cc.ellipse(cx + 1, gy + 1, 20 * sc, 6.2 * sc, 0, 0, Math.PI * 2); cc.fill();
     cc.globalCompositeOperation = 'source-over';
     tileCache.set(key, cv);
     return cv;
   }
 
-  // Sprites 16-bit HD-2D de flora, capim em leque orgânico, rochas facetadas com musgo e juncos
+  // Sprites 16-bit HD-2D de flora, árvores imponentes, capim em leque orgânico, rochas facetadas e juncos
   function getNaturePropSprite(kind, v = 0, theme = 'valley') {
     const key = `nat_hd_${kind}_${theme}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
 
-    if (kind === 'tree_leaf') return getTreeSprite(v, theme);
+    if (kind === 'tree_leaf') return getTreeSprite(v, theme, false);
+    if (kind === 'tree_giant') return getTreeSprite(v, theme, true);
 
     // Tufos de capim orgânicos em forma de leque (40x28 — transborda levemente para quebrar a grade!)
     if (kind === 'grass_tuft') {
@@ -2403,78 +2544,97 @@
       return cv;
     }
 
+    // Pinheiro / Araucária Jurássica Alta (72×112 px, 2×3 tiles visuais)
     if (kind === 'tree_pine') {
-      const p = createPainter(42, 62, { cx: 21, gy: 59, seed: 84 + v * 13, grain: true });
-      p.defFam('bark', '#54351E', { hi: '#825532', sh: '#2A180C' });
-      const dark = theme === 'swamp' ? '#12362F' : '#0F3620';
-      const mid  = theme === 'swamp' ? '#1E5448' : '#1E5E38';
-      const lit  = theme === 'swamp' ? '#3E8774' : '#469A52';
-      p.defFam('pineD', dark, { hi: mid, sh: '#081F13' });
+      const p = createPainter(72, 112, { cx: 36, gy: 106, seed: 84 + v * 13, grain: true });
+      p.defFam('bark', '#54351E', { hi: '#8C5C36', sh: '#28160A' });
+      const dark = theme === 'swamp' ? '#10342D' : '#0D331E';
+      const mid  = theme === 'swamp' ? '#1D5447' : '#1C5B36';
+      const lit  = theme === 'swamp' ? '#3E8A76' : '#489E54';
+      p.defFam('pineD', dark, { hi: mid, sh: '#071D11' });
       p.defFam('pineM', mid,  { hi: lit, sh: dark });
-      p.defFam('pineL', lit,  { hi: '#D4F084', sh: mid });
-      p.capsule(21, 58, 4.4, 21, 41, 3.2, 'bark');
-      for (let y = 43; y <= 57; y += 2) p.dot(20, y, '#2A180C');
-      p.poly([[21, 28], [39, 47], [3, 47]], 'pineD');
-      p.poly([[21, 19], [36, 37], [6, 37]], 'pineM');
-      p.poly([[21, 11], [33, 27], [9, 27]], 'pineM');
-      p.poly([[21, 3],  [29, 17], [13, 17]], 'pineL');
-      p.poly([[21, 4],  [25, 13], [16, 13]], 'pineL');
-      for (let i = 0; i < 8; i++) p.dot(17 + ((i * 3) % 9), 6 + ((i * 4) % 16), '#EBF490');
-      p.outline(ci('#0C2114'));
+      p.defFam('pineL', lit,  { hi: '#E6F58C', sh: mid });
+      p.capsule(36, 104, 7.2, 36, 72, 5.2, 'bark');
+      p.capsule(32, 103, 3.8, 24, 106, 2.2, 'bark');
+      p.capsule(40, 103, 3.8, 48, 106, 2.2, 'bark');
+      for (let y = 75; y <= 102; y += 2) {
+        p.dot(34, y, '#28160A');
+        p.dot(37, y + 1, '#8C5C36');
+      }
+      // 5 camadas amplas de folhagem de conífera com luz solar dourada no topo
+      p.poly([[36, 56], [68, 86], [4, 86]], 'pineD');
+      p.poly([[36, 42], [63, 70], [9, 70]], 'pineM');
+      p.poly([[36, 28], [58, 54], [14, 54]], 'pineM');
+      p.poly([[36, 16], [51, 38], [21, 38]], 'pineL');
+      p.poly([[36, 5],  [45, 24], [27, 24]], 'pineL');
+      for (let i = 0; i < 16; i++) {
+        p.dot(26 + ((i * 5) % 18), 9 + ((i * 6) % 28), '#F4F696');
+      }
+      p.outline(ci('#0B1F13'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
       cc.fillStyle = 'rgba(8, 16, 12, 0.34)';
-      cc.beginPath(); cc.ellipse(23, 59, 17, 5.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.beginPath(); cc.ellipse(39, 106, 28, 8.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
+    // Palmeira / Cicadácea Jurássica Alta (68×96 px, 2×3 tiles visuais)
     if (kind === 'tree_palm') {
-      const p = createPainter(44, 58, { cx: 22, gy: 55, seed: 124 + v * 11, grain: true });
-      p.defFam('trunk', '#8C6036', { hi: '#C2905B', sh: '#4E3118' });
-      p.defFam('frond', theme === 'canyon' ? '#4C7E38' : '#328E46', { hi: '#C9EB78', sh: '#1A4A24' });
-      p.defFam('coco', '#5C3A1E', { hi: '#8A5A32', sh: '#2E1A0B' });
-      const bend = v % 2 === 0 ? 3.5 : -3.5;
-      p.capsule(22, 54, 4.0, 22 + bend, 36, 3.1, 'trunk');
-      p.capsule(22 + bend, 36, 3.1, 22, 19, 2.4, 'trunk');
-      p.capsule(22, 19, 2.8, 5, 26, 1.5, 'frond');
-      p.capsule(22, 19, 2.8, 39, 26, 1.5, 'frond');
-      p.capsule(22, 18, 2.8, 8, 11, 1.6, 'frond');
-      p.capsule(22, 18, 2.8, 36, 11, 1.6, 'frond');
-      p.capsule(22, 16, 2.5, 22, 4, 1.4, 'frond');
-      p.ellipse(20, 20, 2.4, 2.4, 'coco');
-      p.ellipse(24, 20, 2.4, 2.4, 'coco');
-      p.outline(ci('#142A15'));
+      const p = createPainter(68, 96, { cx: 34, gy: 91, seed: 124 + v * 11, grain: true });
+      p.defFam('trunk', '#8C6036', { hi: '#C99660', sh: '#4A2E16' });
+      p.defFam('frondD', theme === 'canyon' ? '#3B682B' : '#1E6934', { hi: '#4A8C3C', sh: '#113B1C' });
+      p.defFam('frond', theme === 'canyon' ? '#568C3E' : '#38964A', { hi: '#E2F282', sh: '#1C5226' });
+      p.defFam('coco', '#5C3A1E', { hi: '#8C5C34', sh: '#2E1A0B' });
+      const bend = v % 2 === 0 ? 6.5 : -6.5;
+      p.capsule(34, 90, 6.2, 34 + bend, 62, 4.6, 'trunk');
+      p.capsule(34 + bend, 62, 4.6, 34, 30, 3.6, 'trunk');
+      // Anéis da casca
+      for (let y = 36; y <= 84; y += 6) {
+        p.rect(31 + (y > 50 ? bend * 0.45 : bend * 0.25), y, 6, 1, '#4A2E16');
+      }
+      // Frondes inferiores e superiores arqueadas
+      p.capsule(34, 31, 4.2, 6, 44, 2.0, 'frondD');
+      p.capsule(34, 31, 4.2, 62, 44, 2.0, 'frondD');
+      p.capsule(34, 29, 4.2, 8, 22, 2.2, 'frond');
+      p.capsule(34, 29, 4.2, 60, 22, 2.2, 'frond');
+      p.capsule(34, 27, 4.0, 18, 9, 2.2, 'frond');
+      p.capsule(34, 27, 4.0, 50, 9, 2.2, 'frond');
+      p.capsule(34, 25, 3.6, 34, 5, 2.0, 'frond');
+      p.ellipse(31, 32, 3.2, 3.2, 'coco');
+      p.ellipse(37, 32, 3.2, 3.2, 'coco');
+      p.outline(ci('#122814'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
       cc.fillStyle = 'rgba(8, 16, 12, 0.30)';
-      cc.beginPath(); cc.ellipse(24, 55, 15, 4.4, 0, 0, Math.PI * 2); cc.fill();
+      cc.beginPath(); cc.ellipse(37, 91, 24, 6.8, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
+    // Samambaia Gigante Pré-Histórica (54×56 px)
     if (kind === 'tree_fern') {
-      const p = createPainter(40, 42, { cx: 20, gy: 40, seed: 164 + v * 9, grain: true });
+      const p = createPainter(54, 56, { cx: 27, gy: 53, seed: 164 + v * 9, grain: true });
       p.defFam('stem', '#4E3622', { hi: '#7A5838', sh: '#26190F' });
-      p.defFam('fernD', '#1A542B', { hi: '#328244', sh: '#0E2E17' });
-      p.defFam('fernL', '#4CA84E', { hi: '#D6F080', sh: '#266B32' });
-      p.capsule(20, 39, 3.6, 20, 24, 2.8, 'stem');
-      p.capsule(20, 24, 3.0, 4, 22, 1.5, 'fernD');
-      p.capsule(20, 24, 3.0, 36, 22, 1.5, 'fernD');
-      p.capsule(20, 23, 3.0, 7, 11, 1.7, 'fernL');
-      p.capsule(20, 23, 3.0, 33, 11, 1.7, 'fernL');
-      p.capsule(20, 21, 3.0, 20, 5, 1.6, 'fernL');
-      p.ellipse(20, 21, 5.2, 3.8, 'fernL');
+      p.defFam('fernD', '#185028', { hi: '#328244', sh: '#0D2C16' });
+      p.defFam('fernL', '#4EA84E', { hi: '#E4F484', sh: '#256A31' });
+      p.capsule(27, 52, 4.8, 27, 32, 3.6, 'stem');
+      p.capsule(27, 32, 3.8, 5, 31, 1.8, 'fernD');
+      p.capsule(27, 32, 3.8, 49, 31, 1.8, 'fernD');
+      p.capsule(27, 30, 3.8, 8, 15, 2.1, 'fernL');
+      p.capsule(27, 30, 3.8, 46, 15, 2.1, 'fernL');
+      p.capsule(27, 27, 3.6, 27, 6, 2.0, 'fernL');
+      p.ellipse(27, 28, 7.2, 5.2, 'fernL');
       p.outline(ci('#0E2B14'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
       cc.fillStyle = 'rgba(8, 16, 12, 0.28)';
-      cc.beginPath(); cc.ellipse(21, 40, 15, 4.0, 0, 0, Math.PI * 2); cc.fill();
+      cc.beginPath(); cc.ellipse(28, 53, 20, 5.4, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -2762,11 +2922,11 @@
     { x: 4,  y: 1,  tile: 10, action: 'sign',     label: 'A: Placa',    name: 'Placa do Acampamento' }
   ];
 
-  // Equipe de apoio do Acampamento Base (serviços rápidos sem diálogos longos)
+  // Equipe de apoio do Acampamento Base (Dra. Helena, Centro de Cura e Loja de Expedição)
   const CAMP_NPCS = [
-    { id: 'camp_nurse',    name: 'Centro de Cura',             x: -3, y: -2, dir: 'down', style: 'nurse',    action: 'heal', label: 'A: Curar' },
-    { id: 'camp_fossil',   name: 'Bancada de Fósseis',         x: 0,  y: -2, dir: 'down', style: 'helena',   action: 'lab',  label: 'A: Fósseis' },
-    { id: 'camp_merchant', name: 'Loja de Suprimentos',        x: 3,  y: -2, dir: 'down', style: 'merchant', action: 'shop', label: 'A: Loja' }
+    { id: 'camp_nurse',    name: 'Centro de Cura',      x: -3, y: -2, dir: 'down', style: 'nurse',    action: 'heal', label: 'A: Curar' },
+    { id: 'camp_fossil',   name: 'Dra. Helena',         x: 0,  y: -2, dir: 'down', style: 'helena',   action: 'lab',  label: 'A: Dra. Helena' },
+    { id: 'camp_merchant', name: 'Loja de Expedição',   x: 3,  y: -2, dir: 'down', style: 'merchant', action: 'shop', label: 'A: Loja' }
   ];
 
   const CAMP_STRUCT_MAP = new Map(CAMP_STRUCTURES.map((s) => [`${s.x},${s.y}`, s]));
@@ -2852,8 +3012,11 @@
         return { ground: 2, biome: 'camp', solid: true, prop: { kind: 'struct', tile: struct.tile, tx, ty, action: struct.action }, water: false, shallow: false };
       }
       if (isBorder && !gateOpen) {
-        const treeKind = (Math.abs(tx + ty) % 3 === 0) ? 'tree_pine' : 'tree_leaf';
-        return { ground: 0, biome: 'camp', solid: true, prop: { kind: treeKind, tx, ty, v: Math.abs(tx * 3 + ty) % 3, theme: 'valley' }, water: false, shallow: false };
+        if ((tx + ty) % 2 === 0) {
+          const treeKind = (Math.abs(tx + ty) % 4 === 0) ? 'tree_pine' : 'tree_leaf';
+          return { ground: 0, biome: 'camp', solid: true, prop: { kind: treeKind, tx, ty, v: Math.abs(tx * 3 + ty) % 3, theme: 'valley' }, water: false, shallow: false };
+        }
+        return { ground: 0, biome: 'camp', solid: false, prop: { kind: 'grass_tuft', tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' }, water: false, shallow: false };
       }
       return { ground: onPath ? 2 : 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
     }
@@ -2920,16 +3083,24 @@
     else if (biome === 'canyon') ground = 11;
     else if (biome === 'volcano') ground = 13;
 
-    // 4. Paredões rochosos orgânicos em Cânion e Terras Vulcânicas
+    // 4. Paredões rochosos orgânicos em Cânion e Terras Vulcânicas (com veios de âmbar coletáveis nas bordas dos paredões)
     if ((biome === 'canyon' || biome === 'volcano') && dist >= 14) {
       const cliffN = fbm2D(tx * 0.072, ty * 0.072, seed + 619, 2);
       if (cliffN > 0.745) {
+        // Veios de âmbar incrustados nos paredões de rocha do Cânion de Âmbar
+        if (biome === 'canyon' && cliffN < 0.79 && hashInt2(tx, ty, seed + 953) < 0.22) {
+          const key = `${tx},${ty}`;
+          const mined = state.minedAmber && state.minedAmber.includes(key);
+          if (!mined) {
+            return { ground: 5, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key, inRock: true }, amberKey: key, water: false, shallow: false };
+          }
+        }
         return { ground: 5, biome, solid: true, prop: null, water: false, shallow: false };
       }
     }
 
-    // 5. Cristais de âmbar mineráveis no chão (mais comuns no Cânion e Terras Vulcânicas)
-    const amberChance = biome === 'canyon' ? 0.020 : biome === 'volcano' ? 0.012 : 0.0035;
+    // 5. Veios/cristais de âmbar mineráveis no chão (mais comuns no Cânion e Terras Vulcânicas)
+    const amberChance = biome === 'canyon' ? 0.022 : biome === 'volcano' ? 0.012 : 0.0035;
     if (dist >= 12 && hashInt2(tx, ty, seed + 919) < amberChance) {
       const key = `${tx},${ty}`;
       const mined = state.minedAmber && state.minedAmber.includes(key);
@@ -2938,25 +3109,33 @@
       }
     }
 
-    // 6. Natureza variada (árvores frondosas, pinheiros, palmeiras, samambaias gigantes, troncos, pedras e juncos)
+    // 6. Natureza variada (árvores grandes 2×3 tiles, pinheiros, palmeiras, samambaias gigantes, troncos, pedras e juncos)
+    // Espaçamento orgânico em grade alternada para árvores grandes não sobreporem troncos
+    const canPlaceBigTree = ((tx & 1) === 0 && (ty & 1) === 0);
     const cluster = fbm2D(tx * 0.11, ty * 0.11, seed + 223, 2);
     const v = (rSub * 3) | 0;
 
     if (biome === 'meadow') {
-      if (cluster > 0.59 && rMain < 0.22) {
-        const kind = rSub < 0.55 ? 'tree_leaf' : rSub < 0.80 ? 'tree_pine' : 'tree_fern';
+      if (canPlaceBigTree && cluster > 0.56 && rMain < 0.42) {
+        const kind = rSub < 0.58 ? 'tree_leaf' : rSub < 0.84 ? 'tree_pine' : 'tree_fern';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.965) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain > 0.945) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
-      if (cluster < 0.46 && rMain < 0.30) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      if (!canPlaceBigTree && cluster > 0.62 && rMain < 0.09) {
+        return { ground, biome, solid: true, prop: { kind: 'tree_fern', tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (rMain > 0.968) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.946) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (cluster < 0.48 && rMain < 0.30) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'forest') {
-      if (cluster > 0.52 && rMain < 0.28) {
-        const kind = rSub < 0.36 ? 'tree_leaf' : rSub < 0.66 ? 'tree_pine' : rSub < 0.84 ? 'tree_fern' : 'tree_palm';
+      if (canPlaceBigTree && cluster > 0.46 && rMain < 0.54) {
+        const kind = rSub < 0.34 ? 'tree_giant' : rSub < 0.62 ? 'tree_leaf' : rSub < 0.86 ? 'tree_pine' : 'tree_palm';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (!canPlaceBigTree && rMain < 0.12) {
+        return { ground, biome, solid: true, prop: { kind: 'tree_fern', tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.955) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (rMain > 0.935) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
@@ -2965,8 +3144,8 @@
     }
 
     if (biome === 'swamp') {
-      if (cluster > 0.56 && rMain < 0.20) {
-        const kind = rSub < 0.58 ? 'tree_leaf' : 'tree_fern';
+      if (canPlaceBigTree && cluster > 0.52 && rMain < 0.38) {
+        const kind = rSub < 0.62 ? 'tree_leaf' : 'tree_fern';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.90 && rMain <= 0.965) {
@@ -2979,7 +3158,7 @@
 
     if (biome === 'canyon') {
       if (rMain < 0.055) {
-        const kind = rSub < 0.65 ? 'boulder' : 'tree_palm';
+        const kind = (canPlaceBigTree && rSub >= 0.60) ? 'tree_palm' : 'boulder';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.975) {
@@ -3070,8 +3249,9 @@
     if (ch) {
       const lx = tx - cx * CHUNK_SIZE;
       const ly = ty - cy * CHUNK_SIZE;
-      ch.solid[ly][lx] = false;
-      ch.cells[ly][lx].solid = false;
+      const wasInRock = Boolean(ch.cells[ly][lx].prop && ch.cells[ly][lx].prop.inRock);
+      ch.solid[ly][lx] = wasInRock;
+      ch.cells[ly][lx].solid = wasInRock;
       ch.cells[ly][lx].prop = null;
       ch.cells[ly][lx].amberKey = null;
       ch.props = ch.props.filter((p) => !(p.kind === 'amber_node' && p.tx === tx && p.ty === ty));
@@ -3243,20 +3423,6 @@
       }
       if (dinos.some((d) => Math.hypot(d.x - tx, d.y - ty) < 3.4)) continue;
 
-      let minLv = 3;
-      let maxLv = 6;
-      if (tier === 'near') {
-        minLv = 3 + Math.floor(dist / 8);
-        maxLv = minLv + 3;
-      } else if (tier === 'mid') {
-        minLv = 9 + Math.floor((dist - 28) / 5);
-        maxLv = minLv + 4;
-      } else {
-        minLv = Math.min(30, 18 + Math.floor((dist - 62) / 6));
-        maxLv = Math.min(36, minLv + 5);
-      }
-      const level = minLv + ((rng() * (maxLv - minLv + 1)) | 0);
-
       // Chance de variante cromática (Terras Vulcânicas favorecem variantes Melânicas ✦)
       let variant = null;
       if (cell.biome === 'volcano') {
@@ -3269,7 +3435,6 @@
       dinos.push({
         id: `${chunk.cx}_${chunk.cy}_${dinos.length}_${speciesId}`,
         speciesId,
-        level,
         variant,
         x: tx + 0.5,
         y: ty + 0.5,
@@ -3432,7 +3597,7 @@
   function startWildDinoEncounter(worldDino) {
     if (mode !== 'EXPLORE') return;
     moveState.heldDirs = [];
-    const wildInst = createDinoInstance(worldDino.speciesId, worldDino.level, worldDino.variant);
+    const wildInst = createDinoInstance(worldDino.speciesId, worldDino.variant);
     const biomeDef = getBiomeDefAt(Math.floor(worldDino.x), Math.floor(worldDino.y));
     triggerBattle({
       kind: 'wild',
@@ -3443,51 +3608,62 @@
   }
 
   /* ========================================================================
-     6. INSTÂNCIAS DE DINOSSAUROS, ESTADO GLOBAL E SAVE (dinodex_save_v1)
+     6. INSTÂNCIAS BIOLÓGICAS DE DINOSSAUROS, ESTADO GLOBAL E SAVE (dinodex_save_v1)
      ======================================================================== */
 
-  function calcStats(speciesId, level) {
-    const b = SPECIES_MAP[speciesId].base;
+  const STAGE_BIO_MULT = {
+    filhote: { hp: 0.78, stat: 0.65, growthYield: 1, rewardCr: 22 },
+    jovem:   { hp: 1.05, stat: 0.90, growthYield: 2, rewardCr: 42 },
+    adulto:  { hp: 1.32, stat: 1.12, growthYield: 3, rewardCr: 68 },
+    alfa:    { hp: 1.48, stat: 1.24, growthYield: 3, rewardCr: 95 }
+  };
+
+  function getSizeCategory(speciesId) {
+    const sc = getDinoVisualScale(speciesId);
+    if (sc < 0.95) return 'Pequeno';
+    if (sc < 1.45) return 'Médio';
+    if (sc < 2.15) return 'Grande';
+    return 'Colossal';
+  }
+
+  function calcStats(speciesId) {
+    const sp = SPECIES_MAP[speciesId];
+    const b = sp.base;
+    const m = STAGE_BIO_MULT[sp.stage] || STAGE_BIO_MULT.filhote;
     return {
-      maxHp: Math.floor(((b.hp * 2) * level) / 50) + level + 14,
-      atk:   Math.floor(((b.atk * 2) * level) / 50) + 7,
-      def:   Math.floor(((b.def * 2) * level) / 50) + 7,
-      spd:   Math.floor(((b.spd * 2) * level) / 50) + 7
+      maxHp: Math.round(b.hp * m.hp + 16),
+      atk:   Math.round(b.atk * m.stat),
+      def:   Math.round(b.def * m.stat),
+      spd:   Math.round(b.spd * m.stat)
     };
   }
 
-  function xpForNextLevel(level) {
-    return Math.floor(20 + level * level * 4.5);
-  }
-
-  function buildMovesFor(speciesId, level) {
+  function buildMovesFor(speciesId) {
     const sp = SPECIES_MAP[speciesId];
-    const learned = sp.learnset.filter((m) => m.lv <= level).map((m) => m.move);
-    const unique = [...new Set(learned)].slice(-4);
-    if (unique.length === 0) unique.push('investida');
-    return unique.map((id) => ({ id, pp: MOVES[id].pp, maxPp: MOVES[id].pp }));
+    const valid = (sp.moves || []).filter((id) => Boolean(MOVES[id])).slice(0, 4);
+    if (valid.length === 0) valid.push('investida');
+    return valid.map((id) => ({ id, pp: MOVES[id].pp, maxPp: MOVES[id].pp }));
   }
 
-  function createDinoInstance(speciesId, level, variant = null) {
-    const stats = calcStats(speciesId, level);
+  function createDinoInstance(speciesId, variant = null) {
+    const stats = calcStats(speciesId);
     return {
       uid: `d_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       speciesId,
-      level,
-      xp: 0,
+      growth: 0,
       hp: stats.maxHp,
       maxHp: stats.maxHp,
       atk: stats.atk,
       def: stats.def,
       spd: stats.spd,
       variant: variant || null,
-      moves: buildMovesFor(speciesId, level)
+      moves: buildMovesFor(speciesId)
     };
   }
 
   function recalcDino(dino, keepRatio = false) {
     const oldMax = dino.maxHp || 1;
-    const stats = calcStats(dino.speciesId, dino.level);
+    const stats = calcStats(dino.speciesId);
     const diff = stats.maxHp - oldMax;
     dino.maxHp = stats.maxHp;
     dino.atk = stats.atk;
@@ -3498,11 +3674,15 @@
     } else {
       dino.hp = Math.min(dino.maxHp, dino.hp);
     }
+    if (!Array.isArray(dino.moves) || dino.moves.length === 0 || dino.moves.some((m) => !MOVES[m.id])) {
+      dino.moves = buildMovesFor(dino.speciesId);
+    }
   }
 
+  // Formato biológico padronizado sem níveis: ex. "Triceratops [Filhote]" ou "T-Rex [Alfa Adulto] ✦"
   function formatDinoDisplayName(dino) {
     const sp = SPECIES_MAP[dino.speciesId];
-    return dino.variant ? `${sp.name} ✦` : sp.name;
+    return `${sp.speciesName} [${sp.stageLabel}]${dino.variant ? ' ✦' : ''}`;
   }
 
   function generateWorldSeed() {
@@ -3511,8 +3691,8 @@
 
   function createFreshState() {
     return {
-      version: 4,
-      worldVersion: 4,
+      version: 5,
+      worldVersion: 5,
       worldSeed: generateWorldSeed(),
       started: false,
       player: { x: 0, y: 2, dir: 'down' },
@@ -3564,7 +3744,7 @@
     }
   }
 
-  // Retrocompatibilidade com saves anteriores (v1/v2/v3): preserva equipe, DinoDex, mochila e fragmentos
+  // Retrocompatibilidade com saves anteriores (v1–v4): migra para biologia sem níveis preservando seed, equipe, DinoDex e âmbar
   function migrateLoadedState(parsed) {
     const base = createFreshState();
     const isSandboxSave = parsed.worldVersion >= 4 && typeof parsed.worldSeed === 'number';
@@ -3574,10 +3754,32 @@
       ? { x: Math.round(parsed.player.x), y: Math.round(parsed.player.y), dir: parsed.player.dir || 'down' }
       : { x: 0, y: 2, dir: 'down' };
 
+    const sanitizeDino = (raw) => {
+      const sp = SPECIES_MAP[raw.speciesId];
+      if (!sp) return null;
+      const stats = calcStats(raw.speciesId);
+      const ratio = raw.maxHp > 0 ? Math.max(0, Math.min(1, raw.hp / raw.maxHp)) : 1;
+      const cleanMoves = Array.isArray(raw.moves) && raw.moves.length > 0 && raw.moves.every((m) => MOVES[m.id])
+        ? raw.moves.map((m) => ({ id: m.id, pp: Math.min(MOVES[m.id].pp, Math.max(0, m.pp ?? MOVES[m.id].pp)), maxPp: MOVES[m.id].pp }))
+        : buildMovesFor(raw.speciesId);
+      return {
+        uid: raw.uid || `d_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        speciesId: raw.speciesId,
+        growth: typeof raw.growth === 'number' ? Math.max(0, raw.growth) : 0,
+        hp: raw.hp <= 0 ? 0 : Math.max(1, Math.round(stats.maxHp * ratio)),
+        maxHp: stats.maxHp,
+        atk: stats.atk,
+        def: stats.def,
+        spd: stats.spd,
+        variant: raw.variant || null,
+        moves: cleanMoves
+      };
+    };
+
     const merged = {
       ...base,
-      version: 4,
-      worldVersion: 4,
+      version: 5,
+      worldVersion: 5,
       worldSeed,
       started: true,
       player: playerPos,
@@ -3585,17 +3787,14 @@
       fragments: typeof parsed.fragments === 'number' ? parsed.fragments : 0,
       minedAmber: Array.isArray(parsed.minedAmber) ? parsed.minedAmber : [],
       steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
-      party: Array.isArray(parsed.party) ? parsed.party : [],
-      storage: Array.isArray(parsed.storage) ? parsed.storage : [],
+      party: Array.isArray(parsed.party) ? parsed.party.map(sanitizeDino).filter(Boolean) : [],
+      storage: Array.isArray(parsed.storage) ? parsed.storage.map(sanitizeDino).filter(Boolean) : [],
       bag: { ...base.bag, ...(parsed.bag || {}) },
       dexSeen: Array.isArray(parsed.dexSeen) ? parsed.dexSeen : [],
       dexCaught: Array.isArray(parsed.dexCaught) ? parsed.dexCaught : [],
       dexVariants: parsed.dexVariants || {},
       savedAt: parsed.savedAt || null
     };
-    for (const d of [...merged.party, ...merged.storage]) {
-      if (typeof d.variant === 'undefined') d.variant = null;
-    }
     return merged;
   }
 
@@ -3615,7 +3814,7 @@
     if (!Array.isArray(data.party) || data.party.length === 0) return false;
     if (!data.player || typeof data.player.x !== 'number' || typeof data.player.y !== 'number') return false;
     for (const d of data.party) {
-      if (!SPECIES_MAP[d.speciesId] || typeof d.level !== 'number') return false;
+      if (!d || !SPECIES_MAP[d.speciesId]) return false;
     }
     return true;
   }
@@ -3672,8 +3871,8 @@
     if (creditsEl) creditsEl.textContent = `${state.credits} CR`;
     if (biomeEl) biomeEl.textContent = biomeDef.name;
     if (coordsEl) coordsEl.textContent = `X: ${state.player.x}, Y: ${state.player.y}`;
-    if (fragEl) fragEl.textContent = `◆ ${state.fragments} Âmbar`;
-    if (dexEl) dexEl.textContent = `Dex ${state.dexCaught.length}/${SPECIES_LIST.length}`;
+    if (fragEl) fragEl.textContent = `✦ ${state.fragments} Âmbar`;
+    if (dexEl) dexEl.textContent = `DinoDex ${state.dexCaught.length}/${SPECIES_LIST.length}`;
   }
 
   function returnToCamp() {
@@ -3749,7 +3948,7 @@
     state.fragments += 1;
     Sound.fossil();
     updateTopHud();
-    showToast(`Cristal minerado! ◆ +1 Fragmento de Âmbar (${state.fragments} no total)`);
+    showToast(`Veio de âmbar coletado! ✦ +1 Fragmento (${state.fragments} no total)`);
     saveGame(true);
   }
 
@@ -3925,10 +4124,10 @@
 
     if (enemy.variant) Sound.chromatic();
 
-    const enemySp = SPECIES_MAP[enemy.speciesId];
+    const enemyTitle = formatDinoDisplayName(enemy);
     const intro = enemy.variant
-      ? `✦ RARO! Um ${enemySp.name} ${VARIANT_META[enemy.variant].label} (Nv.${enemy.level}) surgiu na sua frente!`
-      : `Um ${enemySp.name} selvagem (Nv.${enemy.level}) surgiu na sua frente!`;
+      ? `✦ RARO! Um ${enemyTitle} (${VARIANT_META[enemy.variant].label}) surgiu no território!`
+      : `Um ${enemyTitle} selvagem apareceu na sua frente!`;
 
     enqueueBattleSteps([
       { text: intro },
@@ -3979,8 +4178,8 @@
     const defSp = SPECIES_MAP[defender.speciesId];
     const mult = getTypeMultiplier(move.type, defSp.type);
     const stab = atkSp.type === move.type ? 1.15 : 1.0;
-    const base = (((2 * attacker.level) / 5 + 2) * move.power * (attacker.atk / Math.max(1, defender.def))) / 18 + 2;
-    const variance = 0.88 + Math.random() * 0.16;
+    const base = (move.power * 0.42) * (attacker.atk / Math.max(12, defender.def)) + 4;
+    const variance = 0.90 + Math.random() * 0.20;
     return { dmg: Math.max(1, Math.round(base * mult * stab * variance)), mult };
   }
 
@@ -4046,61 +4245,54 @@
 
   function handleEnemyFaint() {
     const enemy = getActiveEnemyDino();
+    const enemySp = SPECIES_MAP[enemy.speciesId];
+    const enemyBio = STAGE_BIO_MULT[enemySp.stage] || STAGE_BIO_MULT.filhote;
     const pDino = getActivePlayerDino();
-    const xpGain = Math.round((enemy.level * 14) * (battle.kind === 'trainer' ? 1.35 : 1.0));
-    const creditGain = battle.kind === 'wild' ? Math.max(15, enemy.level * 6) : 0;
-    const foundFrag = battle.kind === 'wild' && Math.random() < 0.15;
+    const creditGain = enemyBio.rewardCr;
+    const foundFrag = Math.random() < (enemySp.stage === 'alfa' ? 0.35 : enemySp.stage === 'adulto' ? 0.24 : 0.15);
 
-    const steps = [{ text: `${formatDinoDisplayName(enemy)} adversário foi derrotado!` }];
+    const steps = [{ text: `${formatDinoDisplayName(enemy)} recuou para o território!` }];
 
     steps.push({
       action: () => {
-        pDino.xp += xpGain;
-        const gainMsgs = [`${formatDinoDisplayName(pDino)} ganhou ${xpGain} XP!`];
+        const gainMsgs = [];
+        const curSp = SPECIES_MAP[pDino.speciesId];
+        let shouldGrow = false;
+
+        if (curSp.evolveTo && curSp.growthThreshold) {
+          pDino.growth = (pDino.growth || 0) + enemyBio.growthYield;
+          if (pDino.growth >= curSp.growthThreshold) {
+            shouldGrow = true;
+          } else {
+            gainMsgs.push(`${formatDinoDisplayName(pDino)} se fortaleceu com o encontro e está amadurecendo!`);
+          }
+        }
+
         if (creditGain > 0) {
           state.credits += creditGain;
-          gainMsgs.push(`Você coletou ${creditGain} CR em fósseis.`);
+          gainMsgs.push(`Você coletou ${creditGain} CR em amostras de campo.`);
         }
         if (foundFrag) {
           state.fragments += 1;
-          gainMsgs.push('◆ Você encontrou 1 Fragmento de Âmbar após a batalha!');
+          gainMsgs.push('✦ Você encontrou 1 Fragmento de Âmbar no terreno!');
         }
         updateTopHud();
 
-        const levelSteps = gainMsgs.map((t) => ({ text: t }));
-
-        while (pDino.xp >= xpForNextLevel(pDino.level) && pDino.level < 30) {
-          pDino.xp -= xpForNextLevel(pDino.level);
-          pDino.level += 1;
-          recalcDino(pDino, true);
-          Sound.victory();
-          levelSteps.push({ text: `${formatDinoDisplayName(pDino)} subiu para o nível ${pDino.level}!` });
-
-          const curSp = SPECIES_MAP[pDino.speciesId];
-          for (const entry of curSp.learnset) {
-            if (entry.lv === pDino.level && !pDino.moves.some((m) => m.id === entry.move)) {
-              const mv = MOVES[entry.move];
-              if (pDino.moves.length < 4) pDino.moves.push({ id: mv.id, pp: mv.pp, maxPp: mv.pp });
-              else pDino.moves[0] = { id: mv.id, pp: mv.pp, maxPp: mv.pp };
-              levelSteps.push({ text: `${curSp.name} aprendeu ${mv.name}!` });
-            }
-          }
-
-          if (curSp.evolveTo && pDino.level >= curSp.evolveLevel) {
-            const oldId = pDino.speciesId;
-            const newId = curSp.evolveTo;
-            levelSteps.push({ action: () => triggerEvolutionInBattle(pDino, oldId, newId) });
-          }
+        const nextSteps = gainMsgs.map((t) => ({ text: t }));
+        if (shouldGrow) {
+          const oldId = pDino.speciesId;
+          const newId = curSp.evolveTo;
+          nextSteps.push({ action: () => triggerEvolutionInBattle(pDino, oldId, newId) });
         }
 
-        levelSteps.push({
+        nextSteps.push({
           action: () => {
             if (battle.enemyIndex + 1 < battle.enemyTeam.length) {
               battle.enemyIndex += 1;
               const nextE = getActiveEnemyDino();
               markSeen(nextE.speciesId);
               battle.queue.unshift(
-                { text: `${battle.trainerName} enviou ${SPECIES_MAP[nextE.speciesId].name} (Nv.${nextE.level})!` },
+                { text: `${formatDinoDisplayName(nextE)} entrou na arena!` },
                 { action: () => openBattleMenu('root') }
               );
               runNextBattleStep();
@@ -4110,7 +4302,7 @@
           }
         });
 
-        battle.queue = levelSteps;
+        battle.queue = nextSteps;
         runNextBattleStep();
       }
     });
@@ -4125,23 +4317,18 @@
     Sound.evolve();
     battle.phase = 'EVOLVE';
     battle.evolveAnim = { t: 0, duration: 1.8, oldId, newId, dino };
-    battle.message = `O quê?! ${oldSp.name} está crescendo...`;
+    battle.message = `Olhe! ${oldSp.speciesName} [${oldSp.stageLabel}] está crescendo naturalmente...`;
     renderBattleUi();
 
     setTimeout(() => {
       if (!battle) return;
       dino.speciesId = newId;
+      dino.growth = 0;
+      dino.moves = buildMovesFor(newId);
       recalcDino(dino, true);
       markCaught(newId, dino.variant);
-      for (const entry of newSp.learnset) {
-        if (entry.lv <= dino.level && !dino.moves.some((m) => m.id === entry.move)) {
-          const mv = MOVES[entry.move];
-          if (dino.moves.length < 4) dino.moves.push({ id: mv.id, pp: mv.pp, maxPp: mv.pp });
-          else dino.moves[0] = { id: mv.id, pp: mv.pp, maxPp: mv.pp };
-        }
-      }
       battle.evolveAnim = null;
-      battle.queue.unshift({ text: `Incrível! ${oldSp.name} cresceu e se tornou ${newSp.name}!` });
+      battle.queue.unshift({ text: `Crescimento biológico completo! Tornou-se ${formatDinoDisplayName(dino)}!` });
       runNextBattleStep();
     }, 1800);
   }
@@ -4149,13 +4336,10 @@
   function concludeBattleVictory() {
     Sound.victory();
     if (battle.worldDinoId) removeWildDinoById(battle.worldDinoId);
-    const enemy = getActiveEnemyDino();
-    const bonusCr = enemy ? Math.max(15, Math.round(enemy.level * 4)) : 20;
-    state.credits += bonusCr;
     updateTopHud();
 
     battle.queue = [
-      { text: `Vitória! Você recebeu +${bonusCr} CR pela pesquisa de campo.` },
+      { text: 'Encontro concluído! A pesquisa ecológica foi registrada.' },
       { action: () => endBattle(true) }
     ];
     runNextBattleStep();
@@ -4451,22 +4635,7 @@
     }
   }
 
-  /* ---- Mapa pré-renderizado (2 quadros de animação por mapa) ---- */
-  const FRINGE_STYLES = {
-    0:  ['#4B9247', '#6BB85D', '#2F6B35'],
-    1:  ['#27602C', '#7CCB6C', '#173F1E'],
-    11: ['#B07F52', '#D6A878', '#78502C'],
-    12: ['#8A7546', '#EBCB6A', '#4E4022'],
-    13: ['#3B393E', '#5A565F', '#1F1D22'],
-    15: ['#2E1D1A', '#E06A38', '#150B09'],
-    19: ['#375E4D', '#60997A', '#1F382E'],
-    21: ['#21473C', '#7ABFA0', '#153028'],
-    24: ['#2F6638', '#5BA660', '#1B4022'],
-    25: ['#1B4726', '#66BA6E', '#102E18'],
-    27: ['#2A6B4A', '#8DF0B4', '#1A4731'],
-    28: ['#498A5C', '#9CE0A6', '#316641']
-  };
-
+  /* ---- Decoração do solo e temas base para chunks e arenas de batalha ---- */
   const THEME_BASE_GROUND = {
     valley: 0,
     swamp: 19,
@@ -4476,116 +4645,6 @@
     volcano: 13,
     sanctuary: 28
   };
-
-  const OBJECT_TILES = new Set([3, 7, 8, 9, 10, 17, 18, 22, 23]);
-
-  function groundIdFor(tile, theme) {
-    if (tile === 8 || tile === 17) return 2;
-    if (OBJECT_TILES.has(tile)) return THEME_BASE_GROUND[theme] ?? 0;
-    return tile;
-  }
-
-  function drawFringe(c, x0, y0, side, style, seed) {
-    const [base, tip, dark] = style;
-    const put = (i, d, col) => {
-      c.fillStyle = col;
-      if (side === 'top') c.fillRect(x0 + i, y0 + d, 1, 1);
-      else if (side === 'bottom') c.fillRect(x0 + i, y0 + 31 - d, 1, 1);
-      else if (side === 'left') c.fillRect(x0 + d, y0 + i, 1, 1);
-      else c.fillRect(x0 + 31 - d, y0 + i, 1, 1);
-    };
-    for (let i = 0; i < 32; i++) {
-      const depth = 2 + ((hash2(i, seed, side.length) * 4) | 0) + (hash2(i, seed + 1, 9) > 0.86 ? 2 : 0);
-      for (let d = 0; d < depth; d++) put(i, d, base);
-      put(i, depth - 1, dark);
-      if (hash2(i, seed + 2, 4) > 0.55) put(i, Math.max(0, depth - 2), tip);
-    }
-  }
-
-  const mapLayerCache = new Map();
-
-  function bakeMapFrame(map, frame) {
-    const rows = map.grid.length;
-    const cols = map.grid[0].length;
-    const cv = makeOffscreen(cols * TILE_SIZE, rows * TILE_SIZE);
-    const c = cv.getContext('2d');
-    c.imageSmoothingEnabled = false;
-    const tileAt = (x, y) => (y < 0 || x < 0 || y >= rows || x >= cols ? 5 : map.grid[y][x]);
-
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        const gid = groundIdFor(map.grid[y][x], map.theme);
-        const v = (hash2(x, y, 3) * 3) | 0;
-        c.drawImage(getGroundTile(gid, frame, v), x * TILE_SIZE, y * TILE_SIZE);
-      }
-    }
-    bakeDecor(c, map, rows, cols);
-
-    const sides = [['top', 0, -1], ['bottom', 0, 1], ['left', -1, 0], ['right', 1, 0]];
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        const t = map.grid[y][x];
-        const x0 = x * TILE_SIZE;
-        const y0 = y * TILE_SIZE;
-        if (t === 2) {
-          for (const [side, dx, dy] of sides) {
-            const nid = groundIdFor(tileAt(x + dx, y + dy), map.theme);
-            if (FRINGE_STYLES[nid]) drawFringe(c, x0, y0, side, FRINGE_STYLES[nid], x * 31 + y * 17);
-          }
-        } else if (t === 4 || t === 20) {
-          const isSwampW = t === 20;
-          for (const [side, dx, dy] of sides) {
-            const nt = tileAt(x + dx, y + dy);
-            if (nt === t || nt === 6) continue;
-            for (let i = 0; i < 32; i++) {
-              const px = side === 'top' ? [x0 + i, y0] : side === 'bottom' ? [x0 + i, y0 + 30] : side === 'left' ? [x0, y0 + i] : [x0 + 30, y0 + i];
-              const w = side === 'top' || side === 'bottom';
-              c.fillStyle = isSwampW ? 'rgba(10, 32, 28, 0.36)' : 'rgba(8, 40, 70, 0.28)';
-              c.fillRect(px[0], px[1], w ? 1 : 2, w ? 2 : 1);
-              c.fillStyle = isSwampW
-                ? (hash2(i, x + y, 8) > 0.5 ? '#8AD4C4' : '#4E9486')
-                : (hash2(i, x + y, 8) > 0.5 ? '#EAF9FF' : '#9ADBF2');
-              const off = side === 'top' ? [x0 + i, y0 + 2] : side === 'bottom' ? [x0 + i, y0 + 28] : side === 'left' ? [x0 + 2, y0 + i] : [x0 + 28, y0 + i];
-              c.fillRect(off[0], off[1], 1, 1);
-            }
-          }
-        } else if (t === 5) {
-          if (tileAt(x, y - 1) !== 5) {
-            c.fillStyle = '#B2A598';
-            c.fillRect(x0, y0, 32, 3);
-            c.fillStyle = '#E0D6C8';
-            c.fillRect(x0, y0, 32, 1);
-          }
-          if (tileAt(x, y + 1) !== 5) {
-            c.fillStyle = 'rgba(0,0,0,0.38)';
-            c.fillRect(x0, y0 + 27, 32, 5);
-            c.fillStyle = '#1F1B18';
-            c.fillRect(x0, y0 + 31, 32, 1);
-          }
-        } else if (t !== 14 && tileAt(x, y - 1) === 5) {
-          c.fillStyle = 'rgba(0,0,0,0.22)';
-          c.fillRect(x0, y0, 32, 5);
-          c.fillStyle = 'rgba(0,0,0,0.12)';
-          c.fillRect(x0, y0 + 5, 32, 4);
-        }
-      }
-    }
-
-    // Apenas objetos baixos (barracas, terminal, laboratório...) ficam no mapa pré-renderizado.
-    // Árvores, cristais e pilares são desenhados com Y-sorting (veja getMapProps).
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        const t = map.grid[y][x];
-        if (DYNAMIC_TILES.has(t)) continue;
-        if (OBJECT_TILES.has(t)) c.drawImage(getObjectTile(t, frame), x * TILE_SIZE, y * TILE_SIZE);
-      }
-    }
-    return cv;
-  }
-
-  /* ---- Decoração do solo (flores, pedrinhas, raízes, ossos...) e sombras de árvores ---- */
-  const DYNAMIC_TILES = new Set([3, 22, 23]);
-  const DECOR_BASE_TILES = new Set([0, 19, 24, 28, 11, 13]);
 
   const DECOR_TABLE = {
     valley:    [['flower', 0.12], ['tuft', 0.08], ['pebble', 0.06], ['bone', 0.015]],
@@ -4636,14 +4695,12 @@
       rect(0, 1, 4, 2, col);
       rect(0, 1, 2, 1, mixHex(col, '#ffffff', 0.4));
       if (r > 0.4) { rect(6, 3, 3, 2, mixHex(col, '#000000', 0.2)); rect(6, 3, 2, 1, mixHex(col, '#ffffff', 0.3)); }
-    } else if (kind === 'bone') {
+    } else if (kind === 'bone' || kind === 'bones') {
       rect(-4, 4, 12, 1, 'rgba(0,0,0,0.22)');
       if (r > 0.5) {
-        // fêmur
         rect(-5, 1, 10, 2, '#EFE6C8'); rect(-6, 0, 2, 4, '#EFE6C8'); rect(4, 0, 2, 4, '#EFE6C8');
         rect(-5, 3, 10, 1, '#BDB190');
       } else {
-        // costelas
         rect(-1, -2, 2, 7, '#D9CFAF');
         for (let i = -2; i <= 2; i += 2) {
           if (i === 0) continue;
@@ -4654,13 +4711,13 @@
       rect(0, 3, 10, 1, 'rgba(0,0,0,0.2)');
       rect(0, 1, 4, 2, '#4A3320'); rect(4, 2, 3, 2, '#4A3320'); rect(7, 3, 3, 2, '#4A3320'); rect(3, 3, 2, 3, '#4A3320');
       rect(0, 1, 4, 1, '#6E4C2F'); rect(4, 2, 3, 1, '#6E4C2F');
-    } else if (kind === 'mushroom') {
+    } else if (kind === 'mushroom' || kind === 'shroom') {
       const cap = r > 0.5 ? '#D94E34' : '#8FB8F2';
       rect(-1, 5, 6, 1, 'rgba(0,0,0,0.22)');
       rect(1, 2, 2, 3, '#E8DDC0');
       rect(-1, 0, 6, 2, cap); rect(0, -1, 4, 1, cap);
       rect(0, 0, 1, 1, '#FFFFFF'); rect(3, 1, 1, 1, '#FFFFFF');
-    } else if (kind === 'leaves') {
+    } else if (kind === 'leaves' || kind === 'leaf') {
       rect(0, 0, 3, 2, '#C97A34'); rect(4, 2, 3, 1, '#E0A448'); rect(-2, 3, 3, 2, '#8C5A2A'); rect(6, -1, 2, 2, '#B86A2A');
     } else if (kind === 'crack') {
       if (theme === 'volcano') {
@@ -4676,88 +4733,6 @@
       rect(-1, 5, 7, 1, 'rgba(0,0,0,0.25)');
       rect(0, 0, 2, 5, '#5CD8CC'); rect(2, 2, 2, 3, '#E8C050'); rect(0, 0, 1, 2, '#FFFFFF');
     }
-  }
-
-  function bakeDecor(c, map, rows, cols) {
-    const table = DECOR_TABLE[map.theme] || DECOR_TABLE.valley;
-    const noDecor = new Set();
-    for (const w of map.warps) noDecor.add(`${w.x},${w.y}`);
-    noDecor.add(`${map.spawn.x},${map.spawn.y}`);
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        const t = map.grid[y][x];
-        if (t === 3) {
-          // sombra projetada suave e deslocada das árvores
-          c.fillStyle = 'rgba(0,0,0,0.20)';
-          c.beginPath();
-          c.ellipse(x * TILE_SIZE + 23, y * TILE_SIZE + 31, 17, 6, 0, 0, Math.PI * 2);
-          c.fill();
-          continue;
-        }
-        if (!DECOR_BASE_TILES.has(t) || noDecor.has(`${x},${y}`)) continue;
-        const roll = hash2(x, y, 41);
-        let acc = 0;
-        for (const [kind, prob] of table) {
-          acc += prob;
-          if (roll < acc) {
-            const px = x * TILE_SIZE + 6 + ((hash2(x, y, 43) * 18) | 0);
-            const py = y * TILE_SIZE + 6 + ((hash2(x, y, 47) * 16) | 0);
-            paintDecor(c, kind, px, py, map.theme, hash2(x, y, 53));
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  /* ---- Objetos altos (árvores, cristais, pilares) com Y-sorting + ondas da água ---- */
-  const mapPropsCache = new Map();
-  function getMapProps(map) {
-    let entry = mapPropsCache.get(map.id);
-    if (entry) return entry;
-    const props = [];
-    const water = [];
-    for (let y = 0; y < map.grid.length; y++) {
-      for (let x = 0; x < map.grid[0].length; x++) {
-        const t = map.grid[y][x];
-        if (DYNAMIC_TILES.has(t)) props.push({ x, y, t, v: (hash2(x, y, 6) * 3) | 0 });
-        else if (t === 4 || t === 20) water.push({ x, y, swamp: t === 20 });
-      }
-    }
-    entry = { props, water };
-    mapPropsCache.set(map.id, entry);
-    return entry;
-  }
-
-  function drawWaterWaves(map, camX, camY) {
-    const { water } = getMapProps(map);
-    const t = animTick;
-    const x0v = camX - TILE_SIZE;
-    const x1v = camX + viewW;
-    const y0v = camY - TILE_SIZE;
-    const y1v = camY + viewH;
-    for (const w of water) {
-      const wx = w.x * TILE_SIZE;
-      const wy = w.y * TILE_SIZE;
-      if (wx < x0v || wx > x1v || wy < y0v || wy > y1v) continue;
-      const ph = (t * 10 + w.x * 7 + w.y * 11) % 24;
-      ctx.fillStyle = w.swamp ? 'rgba(170, 235, 220, 0.32)' : 'rgba(255, 255, 255, 0.38)';
-      ctx.fillRect(wx + (ph | 0), wy + 7 + ((w.x * 5 + w.y) % 3) * 6, 8, 1);
-      ctx.fillRect(wx + (((ph + 12) % 24) | 0), wy + 19 + ((w.y * 3 + w.x) % 2) * 5, 6, 1);
-      if (Math.sin(t * 2.2 + w.x * 1.7 + w.y * 2.3) > 0.93) {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(wx + 8 + ((w.x * 13) % 14), wy + 6 + ((w.y * 7) % 16), 2, 2);
-      }
-    }
-  }
-
-  function getMapLayers(mapId) {
-    let layers = mapLayerCache.get(mapId);
-    if (!layers) {
-      layers = [bakeMapFrame(MAPS[mapId], 0), bakeMapFrame(MAPS[mapId], 1)];
-      mapLayerCache.set(mapId, layers);
-    }
-    return layers;
   }
 
   /* ---- Atmosfera: vinheta, tonalidade e partículas por bioma ---- */
@@ -4927,15 +4902,21 @@
     }
   }
 
-  // Desenha um dinossauro no overworld com escala realista em relação ao humano (1.0x = 48px) e brilho ✦ se cromático
+  // Desenha um dinossauro animado (4 quadros) no overworld com escala realista (1.0x = 48px), voo aéreo e brilho ✦ se cromático
   function drawWorldDino(speciesId, variant, footPxX, footPxY, faceRight, scale, phase, walking) {
-    const sprite = getDinoMapSprite(speciesId, variant);
     const sp = SPECIES_MAP[speciesId];
     const flyer = FLYING.has(sp.speciesKey);
+    const aquatic = AQUATIC.has(sp.speciesKey);
+    const walkFrame = (flyer || aquatic)
+      ? (Math.floor(animTick * (flyer ? 7.2 : 4.2) + phase * 2) & 3)
+      : (walking ? (Math.floor(animTick * 7.6 + phase * 2) & 3) : 0);
+    const sprite = getDinoMapSprite(speciesId, variant, walkFrame);
     const drawSize = Math.round(48 * scale);
     const bob = flyer
-      ? Math.round(Math.sin(animTick * 4.5 + phase) * 3) - Math.round(8 * scale)
-      : (walking ? Math.round(Math.abs(Math.sin(animTick * 9 + phase)) * -3) : Math.round(Math.sin(animTick * 2.6 + phase) * 0.9));
+      ? Math.round(Math.sin(animTick * 4.5 + phase) * 3.5) - Math.round(22 * scale)
+      : aquatic
+        ? Math.round(Math.sin(animTick * 3.2 + phase) * 1.6)
+        : (walking ? Math.round(Math.abs(Math.sin(animTick * 7.6 + phase)) * -2) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.8));
 
     const dx = Math.round(footPxX - drawSize / 2);
     const dy = Math.round(footPxY - drawSize * 0.89 + bob);
@@ -5028,12 +5009,12 @@
 
     const actors = [];
 
-    // 2. Props naturais e estruturas (árvores, pinheiros, palmeiras, samambaias, troncos, pedras, cristais de âmbar)
+    // 2. Props naturais e estruturas (árvores grandes 2×3 tiles, pinheiros, palmeiras, samambaias, troncos, pedras, veios de âmbar)
     for (const ch of activeChunks) {
       for (const p of ch.props) {
         const sx = p.tx * TILE_SIZE;
         const sy = p.ty * TILE_SIZE;
-        if (sx < camX - 48 || sx > camX + viewW + 48 || sy < camY - 64 || sy > camY + viewH + 64) continue;
+        if (sx < camX - 110 || sx > camX + viewW + 110 || sy < camY - 140 || sy > camY + viewH + 140) continue;
         actors.push({
           y: sy + 30,
           draw: () => {
@@ -5050,11 +5031,11 @@
               const oy = TILE_SIZE - spr.height + 4;
               ctx.drawImage(spr, 0, 0, spr.width, 16, sx + ox + sway, sy + oy, spr.width, 16);
               ctx.drawImage(spr, 0, 16, spr.width, spr.height - 16, sx + ox, sy + oy + 16, spr.width, spr.height - 16);
-            } else if (p.kind === 'tree_leaf' || p.kind === 'tree_pine' || p.kind === 'tree_palm' || p.kind === 'tree_fern') {
+            } else if (p.kind === 'tree_giant' || p.kind === 'tree_leaf' || p.kind === 'tree_pine' || p.kind === 'tree_palm' || p.kind === 'tree_fern') {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const sway = Math.round(Math.sin(animTick * 1.4 + p.tx * 0.9 + p.ty * 0.5));
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 2;
+              const oy = TILE_SIZE - spr.height + 4;
               const split = Math.round(spr.height * 0.68);
               ctx.drawImage(spr, 0, 0, spr.width, split, sx + ox + sway, sy + oy, spr.width, split);
               ctx.drawImage(spr, 0, split, spr.width, spr.height - split, sx + ox, sy + oy + split, spr.width, spr.height - split);
@@ -5829,18 +5810,18 @@
 
   function updateBattleHudCards() {
     if (!battle) return;
-    const fillCard = (prefix, dino, showXp) => {
+    const fillCard = (prefix, dino) => {
       const sp = SPECIES_MAP[dino.speciesId];
       const nameEl = document.getElementById(`bhud-${prefix}-name`);
-      const lvEl = document.getElementById(`bhud-${prefix}-lv`);
+      const sizeEl = document.getElementById(`bhud-${prefix}-size`);
       const typeEl = document.getElementById(`bhud-${prefix}-type`);
       const stageEl = document.getElementById(`bhud-${prefix}-stage`);
       const varEl = document.getElementById(`bhud-${prefix}-variant`);
       const hpBar = document.getElementById(`bhud-${prefix}-hp-bar`);
       const hpText = document.getElementById(`bhud-${prefix}-hp-text`);
 
-      nameEl.textContent = dino.variant ? `${sp.speciesName} ✦` : sp.speciesName;
-      lvEl.textContent = `Nv.${dino.level}`;
+      nameEl.textContent = formatDinoDisplayName(dino);
+      if (sizeEl) sizeEl.textContent = getSizeCategory(dino.speciesId);
       typeEl.textContent = TYPES[sp.type].label;
       typeEl.className = `type-badge type-${sp.type}`;
       stageEl.textContent = sp.stageLabel;
@@ -5856,16 +5837,10 @@
       hpBar.style.width = `${pct}%`;
       hpBar.className = `bhud-hp-fill${pct > 50 ? '' : pct > 22 ? ' mid' : ' low'}`;
       hpText.textContent = `${dino.hp}/${dino.maxHp}`;
-
-      if (showXp) {
-        const xpNext = xpForNextLevel(dino.level);
-        const xpPct = Math.max(0, Math.min(100, Math.round((dino.xp / xpNext) * 100)));
-        document.getElementById('bhud-player-xp-bar').style.width = `${xpPct}%`;
-      }
     };
 
-    fillCard('enemy', getActiveEnemyDino(), false);
-    fillCard('player', getActivePlayerDino(), true);
+    fillCard('enemy', getActiveEnemyDino());
+    fillCard('player', getActivePlayerDino());
   }
 
   function renderBattleUi() {
@@ -5931,7 +5906,7 @@
         btn.type = 'button';
         btn.className = `battle-party-item${idx === battle.focusIndex ? ' focused' : ''}`;
         btn.disabled = d.hp <= 0 || idx === battle.playerIndex;
-        btn.innerHTML = `<span>${formatDinoDisplayName(d)} Nv.${d.level}${idx === battle.playerIndex ? ' (Ativo)' : ''}</span><span>HP ${d.hp}/${d.maxHp}</span>`;
+        btn.innerHTML = `<span>${formatDinoDisplayName(d)} · ${getSizeCategory(d.speciesId)}${idx === battle.playerIndex ? ' (Ativo)' : ''}</span><span>HP ${d.hp}/${d.maxHp}</span>`;
         btn.addEventListener('click', () => switchBattleDino(idx));
         list.appendChild(btn);
       });
@@ -5978,10 +5953,10 @@
       btn.innerHTML = `
         <img src="${getDinoIconUrl(id)}" alt="${sp.name}">
         <div>
-          <div class="starter-name">${sp.name}</div>
+          <div class="starter-name">${sp.speciesName} [${sp.stageLabel}]</div>
           <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
-          <span class="stage-badge">${sp.stageLabel}</span>
-          <div class="starter-stats">HP ${sp.base.hp} · ATQ ${sp.base.atk} · VEL ${sp.base.spd}</div>
+          <span class="stage-badge">${getSizeCategory(id)}</span>
+          <div class="starter-stats">Habitat: ${sp.habitat}</div>
         </div>
       `;
       btn.addEventListener('click', () => {
@@ -5997,7 +5972,7 @@
     state = createFreshState();
     state.started = true;
     clearWorldChunks();
-    const starter = createDinoInstance(selectedStarterId, 5);
+    const starter = createDinoInstance(selectedStarterId);
     state.party.push(starter);
     markCaught(selectedStarterId);
     companion.reset('world', state.player.x, state.player.y);
@@ -6007,7 +5982,7 @@
     updateTopHud();
     saveGame(true);
     Sound.capture();
-    showToast(`${SPECIES_MAP[selectedStarterId].name} entrou para sua equipe! Explore livremente!`);
+    showToast(`${formatDinoDisplayName(starter)} entrou para sua equipe! Explore livremente!`);
   }
 
   let currentDexFilter = 'all';
@@ -6042,7 +6017,7 @@
       const variants = state.dexVariants?.[sp.id] || [];
       const previewVariant = (currentDexFilter === 'variant' && variants[0]) ? variants[0] : (variants[0] && caught ? variants[0] : null);
       const nextSp = sp.evolveTo ? SPECIES_MAP[sp.evolveTo] : null;
-      const evoNote = nextSp ? `Cresce no Nv.${sp.evolveLevel} → ${nextSp.name}` : 'Estágio final de crescimento';
+      const evoNote = nextSp ? `Crescimento natural: ${sp.stageLabel} → ${nextSp.stageLabel}` : 'Estágio adulto/alfa completo';
       const variantBadges = variants.map((v) => `<span class="variant-badge ${VARIANT_META[v].badgeClass}">✦ ${VARIANT_META[v].label}</span>`).join('');
 
       const card = document.createElement('article');
@@ -6053,17 +6028,17 @@
         </div>
         <div class="dex-info">
           <div class="dex-name-row">
-            <span class="dex-name">#${String(sp.id).padStart(2, '0')} ${seen ? sp.name : '???'}</span>
+            <span class="dex-name">#${String(sp.id).padStart(2, '0')} ${seen ? `${sp.speciesName} [${sp.stageLabel}]` : '???'}</span>
             <span>${caught ? '★' : seen ? '○' : ''}</span>
           </div>
           <div class="dex-meta">
             <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
-            <span class="stage-badge">${sp.stageLabel}</span>
+            <span class="stage-badge">${sp.stageLabel} · ${getSizeCategory(sp.id)}</span>
             ${variantBadges}
           </div>
-          <p class="dex-desc"><strong>Habitat:</strong> ${(seen || caught) ? sp.habitat : 'Desconhecido'}</p>
-          <p class="dex-desc">${seen ? sp.desc : 'Explore todos os biomas do mundo aberto para registrar esta espécie.'}</p>
-          <p class="dex-desc"><strong>${seen ? evoNote : 'Estágio e evolução revelados ao avistar ou capturar.'}</strong></p>
+          <p class="dex-desc"><strong>Habitat:</strong> ${(seen || caught) ? sp.habitat : '???'}</p>
+          <p class="dex-desc">${seen ? sp.desc : 'Explore os biomas do mundo infinito para avistar e catalogar esta espécie.'}</p>
+          <p class="dex-desc"><strong>${seen ? evoNote : 'Crescimento biológico revelado ao avistar ou capturar.'}</strong></p>
         </div>
       `;
       list.appendChild(card);
@@ -6078,7 +6053,7 @@
 
   function renderLabModal() {
     document.getElementById('lab-fragments').textContent =
-      `Fragmentos de Âmbar: ◆ ${state.fragments} (${FOSSIL_COST} fragmentos revivem 1 dinossauro pré-histórico raro)`;
+      `Fragmentos de Âmbar: ✦ ${state.fragments} (${FOSSIL_COST} fragmentos revivem 1 filhote pré-histórico raro)`;
     const list = document.getElementById('lab-list');
     list.innerHTML = '';
 
@@ -6090,12 +6065,12 @@
         <div class="shop-row-left">
           <img src="${getDinoIconUrl(sp.id)}" alt="${sp.name}">
           <div>
-            <h3>${sp.name} <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span></h3>
+            <h3>${sp.speciesName} [${sp.stageLabel}] <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span></h3>
             <p><strong>${rec.tag}:</strong> ${rec.note}</p>
           </div>
         </div>
         <button class="retro-btn retro-btn-amber" type="button" ${state.fragments < FOSSIL_COST ? 'disabled' : ''}>
-          Reviver (◆ ${FOSSIL_COST})
+          Reviver (✦ ${FOSSIL_COST})
         </button>
       `;
       row.querySelector('button').addEventListener('click', () => reviveFossil(sp.id));
@@ -6107,7 +6082,7 @@
     if (state.fragments < FOSSIL_COST) return;
     state.fragments -= FOSSIL_COST;
     const variant = Math.random() < CHROMATIC_RATE ? (Math.random() < 0.5 ? 'albino' : 'melanico') : null;
-    const revived = createDinoInstance(speciesId, 6, variant);
+    const revived = createDinoInstance(speciesId, variant);
     markCaught(speciesId, variant);
 
     let dest;
@@ -6125,8 +6100,8 @@
     renderLabModal();
     document.getElementById('modal-lab').close();
     startDialogue('Dra. Helena', [
-      `Extração concluída! ${formatDinoDisplayName(revived)} (Nv.6) foi revivido do âmbar ancestral e ${dest}`,
-      'Ele já foi catalogado na sua DinoDex. Cuide bem dele para vê-lo crescer até o estágio Alfa!'
+      `Extração concluída! ${formatDinoDisplayName(revived)} foi revivido do âmbar ancestral e ${dest}`,
+      'Ele já foi catalogado na sua DinoDex. Explore e enfrente outros dinossauros para acompanhá-lo crescer até o estágio Alfa Adulto!'
     ]);
   }
 
@@ -6165,10 +6140,15 @@
       }
       state.party.forEach((d, idx) => {
         const sp = SPECIES_MAP[d.speciesId];
+        const nextSp = sp.evolveTo ? SPECIES_MAP[sp.evolveTo] : null;
         const hpPct = Math.round((d.hp / d.maxHp) * 100);
         const hpClass = hpPct > 50 ? '' : hpPct > 22 ? ' mid' : ' low';
-        const xpNext = xpForNextLevel(d.level);
-        const xpPct = Math.min(100, Math.round((d.xp / xpNext) * 100));
+        const growthPct = nextSp && sp.growthThreshold
+          ? Math.min(100, Math.round(((d.growth || 0) / sp.growthThreshold) * 100))
+          : 100;
+        const growthLabel = nextSp
+          ? `Crescimento: ${sp.stageLabel} → ${nextSp.stageLabel}`
+          : 'Maturidade biológica completa';
         const varHtml = d.variant ? `<span class="variant-badge ${VARIANT_META[d.variant].badgeClass}">✦ ${VARIANT_META[d.variant].label}</span>` : '';
 
         const card = document.createElement('article');
@@ -6179,15 +6159,15 @@
             <div>
               <strong>${formatDinoDisplayName(d)}</strong> ${idx === 0 ? '(Líder)' : ''}<br>
               <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
-              <span class="stage-badge">${sp.stageLabel} · Nv.${d.level}</span>
+              <span class="stage-badge">${getSizeCategory(d.speciesId)}</span>
               ${varHtml}
             </div>
           </div>
           <div class="party-bars">
-            <div>HP: ${d.hp}/${d.maxHp} · ATQ ${d.atk} · DEF ${d.def} · VEL ${d.spd}</div>
+            <div>HP: ${d.hp}/${d.maxHp} · Força ${d.atk} · Defesa ${d.def} · Velocidade ${d.spd}</div>
             <div class="bar-track"><div class="bar-fill-hp${hpClass}" style="width:${hpPct}%"></div></div>
-            <div>XP: ${d.xp}/${xpNext}${sp.evolveTo ? ` · Cresce Nv.${sp.evolveLevel}` : ' · Máx.'}</div>
-            <div class="bar-track"><div class="bar-fill-xp" style="width:${xpPct}%"></div></div>
+            <div>${growthLabel}</div>
+            <div class="bar-track"><div class="bar-fill-growth" style="width:${growthPct}%"></div></div>
           </div>
           <div class="party-card-actions"></div>
         `;
@@ -6256,7 +6236,7 @@
             <div>
               <strong>${formatDinoDisplayName(d)}</strong><br>
               <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
-              <span class="stage-badge">${sp.stageLabel} · Nv.${d.level}</span>
+              <span class="stage-badge">${getSizeCategory(d.speciesId)}</span>
               ${varHtml}
             </div>
           </div>
@@ -6328,7 +6308,7 @@
     summary.innerHTML = `
       <strong>Bioma atual:</strong> ${biomeDef.name} (X: ${state.player.x}, Y: ${state.player.y})<br>
       <strong>Seed do Mundo:</strong> #${state.worldSeed}<br>
-      <strong>Equipe ativa:</strong> ${state.party.length}/6 · <strong>Cercado:</strong> ${state.storage.length} · <strong>Âmbar:</strong> ◆ ${state.fragments}<br>
+      <strong>Equipe ativa:</strong> ${state.party.length}/6 · <strong>Cercado:</strong> ${state.storage.length} · <strong>Âmbar:</strong> ✦ ${state.fragments}<br>
       <strong>DinoDex:</strong> ${state.dexCaught.length}/${SPECIES_LIST.length} estágios capturados<br>
       <strong>Último save:</strong> ${savedAt}
     `;

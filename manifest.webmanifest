@@ -1,7 +1,7 @@
 {
-  "name": "DinoDex — RPG Pré-Histórico",
+  "name": "DinoDex • Mundo Infinito",
   "short_name": "DinoDex",
-  "description": "RPG clássico 2D em pixel art de exploração, batalha por turnos, captura e evolução de dinossauros.",
+  "description": "Sandbox 16-bit de exploração livre em mundo aberto infinito, crescimento biológico sem níveis, ecossistema vivo e DinoDex ecológica.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
