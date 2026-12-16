@@ -62,20 +62,17 @@ Todo o visual é pré-renderizado em offscreen canvas em memória (zero imagens 
   4. **Cânions de Âmbar** — *Anquilossauro*, *Paquicefalossauro*, *Pteranodon* e *Quetzalcoatlus*.
   5. **Terras Vulcânicas** — *T-Rex*, *Carnotauro* e *Giganotossauro* (chance elevada de **Alfas** e variantes **Melânicas `✦`**).
 
-## 4. Dinossauros Vivos Animados (4 Quadros), Silhuetas Exclusivas e Escala Real
-- **Rotinas Procedurais Individuais (Sem Molde Genérico, 4 Quadros em Offscreen Canvas):**
-  - **T-Rex:** crânio massivo e largo, mandíbula pesada com dentes salientes, tronco robusto e listras escuras no dorso.
-  - **Velociraptor e Compsognato:** postura baixa e horizontal, focinho fino, cauda longa e reta para trás, garra curva erguida nos pés e manchas pintadas.
-  - **Carnotauro:** focinho curto e alto, **dois chifres de touro bem visíveis** acima dos olhos e braços diminutos.
-  - **Espinossauro:** focinho alongado estilo crocodilo e **vela dorsal semicircular alta e larga** com raios ósseos e faixas coloridas.
-  - **Dilofossauro:** corpo esguio e **duas cristas curvas paralelas** no topo da cabeça.
-  - **Triceratops:** escudo ósseo grande na nuca com borda ondulada e **3 chifres frontais** bem destacados.
-  - **Estegossauro:** dorso arqueado, **duas fileiras alternadas de placas dorsais** contrastantes e 4 espigões caudais.
-  - **Anquilossauro:** silhueta baixa, larga e couraçada com espinhos laterais e **clava óssea redonda** na ponta da cauda.
-  - **Parassaurolofo:** **crista tubular longa** curvada para trás da cabeça e cauda achatada lateralmente.
-  - **Braquiossauro:** pescoço muito longo erguido verticalmente, ombros altos e cauda longa descendente.
-  - **Pteranodon e Quetzalcoatlus:** asas membranosas largas com 4 quadros reais de batimento de asas, bico longo, crista craniana destacada e sombra projetada separada abaixo no chão.
-  - **Aquáticos (*Plesiossauro* e *Ictiossauro*):** remada de nadadeiras e marolas animadas.
-- **Escala Realista (Humano = `1.0x` / `48px`):** Filhotes (`0.70x–0.85x`), Jovens (`1.10x–1.35x`), Adultos/Alfas (`1.65x–2.00x`) e Gigantes (`2.20x–2.50x`).
-- **Variantes Cromáticas `✦`:** Albinas e Melânicas exibem partículas de brilho `✦` no overworld e na batalha.
+## 4. Dinossauros Vivos Animados (4 Quadros), Anatomia 16-bit Dedicada e 46 Estágios
+- **Anatomia 16-bit Orgânica Individualizada (Zero Molde Genérico, 4 Quadros em Offscreen Canvas, Unificada em Overworld, Batalha e DinoDex):**
+  - Olhos proporcionais e expressivos (compactos com brilho nos Filhotes; estreitos com sobrancelha definida e íris colorida nos Jovens, Adultos e Alfas — íris rubi em Albinos e brasa em Melânicos) e sombreamento limpo em 3 tons.
+  - **Grandes Predadores e Terópodes:** **T-Rex** (postura horizontal equilibrada pela cauda, crânio quadrado massivo e dentes proporcionais), **Giganotossauro** (crânio angular e fileira contínua de espinhos dorsais), **Carnotauro** (focinho curto de touro com dois chifres exatamente acima dos olhos), **Alossauro** (esguio com cristas oculares triangulares), **Velociraptor / Compsognato** (postura baixa horizontal, cauda reta longa, garra em foice e plumas) e **Dilofossauro** (duas cristas curvas paralelas e gola colorida nos estágios maiores).
+  - **Semiaquáticos:** **Espinossauro** (focinho crocodiliano longo e vela dorsal semicircular com raios ósseos crescendo por estágio) e **Baryonyx** (corpo baixo, crista baixa e garra pesada em gancho).
+  - **Herbívoros, Blindados e Saurópodes:** **Triceratops** (gola ondulada e 3 chifres crescendo por estágio), **Estegossauro** (2 fileiras alternadas de placas e 4 espigões caudais), **Anquilossauro** (tanque blindado com espinhos laterais e clava caudal), **Parassaurolofo** (crista tubular curvada para trás), **Braquiossauro** (ombros altos e pescoço muito longo), **Paquicefalossauro** (domo craniano alto com coroa de nódulos) e **Iguanodonte** (bico herbívoro e esporão branco no polegar).
+  - **Aquáticos (*Plesiossauro* e *Ictiossauro*):** corpo hidrodinâmico nadando sempre dentro de rios e lagos, 4 nadadeiras remando em sincronia e marolas animadas (nunca andando em terra como bípedes).
+  - **Aéreos (*Pteranodon* e *Quetzalcoatlus*):** asas membranosas largas em 4 quadros de batimento, bico longo, crista craniana progressiva e sombra alada separada no chão.
+- **Progressão Visual dos 46 Estágios, Aura Alfa (`✦`) e Escala Real (`Explorador = 1.0x / 48px`):**
+  - **Filhotes (`0.56x–0.74x`):** proporções fofas, olhos curiosos, chifres/placas/vela pequenos, comportamento pacífico — alta frequência perto do Acampamento `(0, 0)` e ao redor de ninhos.
+  - **Jovens (`0.98x–1.18x`) e Adultos (`1.24x–1.82x`):** anatomia intermediária e completa crescendo progressivamente, distribuídos em distâncias médias e bandos familiares.
+  - **Alfas / Gigantes (`2.00x–2.42x`):** detalhes extras de veterano, cores intensas e leve aura dourada `✦` no overworld, na batalha e na DinoDex, predominando em regiões distantes e biomas extremos.
+- **Variantes Cromáticas `✦` Unificadas:** paletas especiais **Albina** (pérola/marfim + olhos rubi) e **Melânica** (obsidiana/grafite + detalhes dourados/brasa) aplicadas diretamente sobre os novos sprites anatômicos de todos os 46 estágios, com brilho/halo `✦`.
 - **DinoDex Ecológica:** exibe `"Habitat: ???"` até a espécie ser avistada ou capturada, revelando então seu ecossistema natural, porte e linha de crescimento biológico.

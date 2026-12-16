@@ -48,24 +48,24 @@
       label: 'Albino',
       badgeClass: 'variant-albino',
       palette: {
-        main: '#F2EAD9',
+        main: '#F5EFE4',
         light: '#FFFFFF',
-        dark: '#C4B79C',
-        accent: '#F6C244',
-        belly: '#FFFDF5',
-        eye: '#D93B3B'
+        dark: '#CFC2B4',
+        accent: '#E9C2B0',
+        belly: '#FFFBF6',
+        eye: '#D92B3A'
       }
     },
     melanico: {
       label: 'Melânico',
       badgeClass: 'variant-melanico',
       palette: {
-        main: '#313642',
-        light: '#5B6375',
-        dark: '#161820',
+        main: '#292D38',
+        light: '#545C70',
+        dark: '#14171F',
         accent: '#F6A832',
-        belly: '#474E5E',
-        eye: '#FFE066'
+        belly: '#3D4454',
+        eye: '#FFBE3B'
       }
     }
   };
@@ -956,26 +956,46 @@
       }
     }
 
-    // Olho expressivo: contorno, esclera, pupila voltada para frente e brilho
+    // Olho 16-bit proporcional e orgânico (compacto e curioso nos filhotes; focado com íris nos jovens/adultos/alfas)
     function eye(x, y, big, eyeHex) {
       const px = Math.round(X(x));
       const py = Math.round(Y(y));
-      const sz = Math.max(2, Math.round((big ? 4.6 : 3.4) * k * Math.max(g, 0.85)));
       const put = (xx, yy, c) => {
         if (xx >= 0 && yy >= 0 && xx < w && yy < h) buf[yy * w + xx] = c;
       };
-      const white = ci('#fbf8ee');
-      const pupil = ci(eyeHex || OUTLINE);
-      for (let yy = -1; yy <= sz; yy++) {
-        for (let xx = -1; xx <= sz; xx++) {
-          const edge = yy === -1 || xx === -1 || yy === sz || xx === sz;
-          put(px + xx, py + yy, edge ? OUT : white);
+      const white = ci('#FFFDF6');
+      const hasColoredIris = eyeHex && eyeHex !== OUTLINE;
+      const iris = ci(hasColoredIris ? eyeHex : '#E8B24A');
+      const pupil = ci(hasColoredIris ? mixHex(eyeHex, '#120808', 0.52) : '#181412');
+
+      if (big) {
+        // Filhote: olho curioso e compacto (3x3 px), nunca quadrado branco gigante
+        const rw = Math.max(2, Math.round(2.5 * k));
+        const rh = Math.max(2, Math.round(2.8 * k));
+        for (let yy = 0; yy < rh; yy++) {
+          for (let xx = 0; xx < rw; xx++) {
+            put(px + xx, py + yy, hasColoredIris ? iris : pupil);
+          }
         }
+        // Brilho especular vivo no canto superior esquerdo e sombra sutil acima
+        put(px, py, white);
+        if (hasColoredIris && rw >= 2 && rh >= 2) put(px + rw - 1, py + rh - 1, pupil);
+        for (let xx = 0; xx < rw; xx++) put(px + xx, py - 1, OUT);
+      } else {
+        // Jovem / Adulto / Alfa: olho horizontal expressivo com íris nítida e sobrancelha marcada
+        const rw = Math.max(2, Math.round(3.0 * k));
+        const rh = Math.max(2, Math.round(2.0 * k));
+        // Sobrancelha superior
+        for (let xx = -1; xx <= rw; xx++) put(px + xx, py - 1, OUT);
+        // Íris + pupila vertical
+        for (let yy = 0; yy < rh; yy++) {
+          for (let xx = 0; xx < rw; xx++) {
+            const isPupil = xx === 0 || (rw >= 3 && xx === 1 && yy === rh - 1);
+            put(px + xx, py + yy, isPupil ? pupil : iris);
+          }
+        }
+        put(px, py, white);
       }
-      for (let yy = 1; yy < sz; yy++) {
-        for (let xx = 0; xx < sz - 1; xx++) put(px + xx, py + yy, pupil);
-      }
-      if (sz >= 3) put(px, py + 1, white);
     }
 
     function outline(color = OUT) {
@@ -1029,35 +1049,37 @@
   function getEffectivePalette(speciesId, variant = null) {
     const sp = SPECIES_MAP[speciesId];
     if (variant && VARIANT_META[variant]) return VARIANT_META[variant].palette;
-    return { ...sp.palette, eye: OUTLINE };
+    const isPred = sp.type === 'fogo' || sp.speciesKey === 'espinossauro' || sp.speciesKey === 'baryonyx' || sp.speciesKey === 'alossauro' || sp.speciesKey === 'dilofossauro';
+    const defaultEye = sp.stage === 'alfa' ? '#F6C244' : (isPred ? '#E8A838' : OUTLINE);
+    return { ...sp.palette, eye: defaultEye };
   }
 
-  const STAGE_INDEX = { filhote: 0, jovem: 1, adulto: 2, alfa: 2 };
-  const SPECIES_SCALE = { compsognato: 0.88, braquiossauro: 0.94, trex: 1, anquilossauro: 0.98 };
+  const STAGE_INDEX = { filhote: 0, jovem: 1, adulto: 2, alfa: 3 };
+  const SPECIES_SCALE = { compsognato: 0.86, braquiossauro: 0.96, trex: 1, anquilossauro: 0.98 };
 
-  // Escala proporcional realista no overworld em relação ao personagem humano (1.0x = 48px)
-  // Filhotes (0.70x–0.85x), Jovens (1.10x–1.35x), Adultos/Alfas (1.65x–2.00x) e Gigantes (2.20x–2.50x)
+  // Escala proporcional realista no overworld em relação ao Explorador (1.0x = 48px)
+  // Filhotes (~0.60x–0.74x), Jovens (~0.98x–1.18x), Adultos (1.50x–1.82x), Alfas/Gigantes (2.00x–2.45x)
   const DINO_WORLD_SCALES = {
-    1: 0.80,  2: 1.24,  3: 1.80, // Triceratops (Filhote → Jovem → Alfa Adulto)
-    4: 0.76,  5: 1.12,  6: 1.32, // Velociraptor (Filhote → Jovem → Adulto)
-    7: 0.82,  8: 1.26,  9: 1.78, // Plesiossauro (Filhote → Jovem → Adulto)
-    10: 0.80, 11: 1.74,          // Estegossauro (Filhote → Adulto)
-    12: 0.82, 13: 1.72,          // Anquilossauro (Filhote → Adulto)
-    14: 0.78, 15: 1.34,          // Pteranodon (Filhote → Adulto)
-    16: 0.85, 17: 2.46,          // Braquiossauro (Filhote → Gigante Adulto)
-    18: 0.84, 19: 1.34, 20: 1.96,// Espinossauro (Filhote → Jovem → Alfa Adulto)
-    21: 0.85, 22: 1.35, 23: 2.00,// T-Rex (Filhote → Jovem → Alfa Adulto)
-    24: 0.70, 25: 0.84,          // Compsognato (Filhote → Adulto)
-    26: 0.78, 27: 1.26,          // Paquicefalossauro (Filhote → Adulto)
-    28: 0.80, 29: 1.30,          // Ictiossauro (Filhote → Adulto)
-    30: 0.85, 31: 1.90,          // Quetzalcoatlus (Filhote → Alfa Adulto)
-    32: 0.82, 33: 1.68,          // Parassaurolofo (Filhote → Adulto)
-    34: 0.84, 35: 1.68,          // Baryonyx (Filhote → Adulto)
-    36: 0.78, 37: 1.35,          // Dilofossauro (Filhote → Adulto)
-    38: 0.84, 39: 1.66,          // Iguanodonte (Filhote → Adulto)
-    40: 0.84, 41: 1.34, 42: 1.86,// Alossauro (Filhote → Jovem → Alfa Adulto)
-    43: 0.84, 44: 1.80,          // Carnotauro (Filhote → Alfa Adulto)
-    45: 1.35, 46: 2.00           // Giganotossauro (Jovem → Alfa Adulto)
+    1: 0.64,  2: 1.08,  3: 2.02, // Triceratops (Filhote → Jovem → Alfa Adulto)
+    4: 0.60,  5: 0.98,  6: 1.46, // Velociraptor (Filhote → Jovem → Adulto)
+    7: 0.66,  8: 1.12,  9: 1.76, // Plesiossauro (Filhote → Jovem → Adulto)
+    10: 0.64, 11: 1.68,          // Estegossauro (Filhote → Adulto)
+    12: 0.66, 13: 1.64,          // Anquilossauro (Filhote → Adulto)
+    14: 0.62, 15: 1.42,          // Pteranodon (Filhote → Adulto)
+    16: 0.74, 17: 2.42,          // Braquiossauro (Filhote → Gigante Adulto)
+    18: 0.68, 19: 1.16, 20: 2.12,// Espinossauro (Filhote → Jovem → Alfa Adulto)
+    21: 0.70, 22: 1.18, 23: 2.18,// T-Rex (Filhote → Jovem → Alfa Adulto)
+    24: 0.56, 25: 0.76,          // Compsognato (Filhote → Adulto)
+    26: 0.62, 27: 1.24,          // Paquicefalossauro (Filhote → Adulto)
+    28: 0.64, 29: 1.38,          // Ictiossauro (Filhote → Adulto)
+    30: 0.72, 31: 2.04,          // Quetzalcoatlus (Filhote → Alfa Adulto)
+    32: 0.66, 33: 1.64,          // Parassaurolofo (Filhote → Adulto)
+    34: 0.68, 35: 1.62,          // Baryonyx (Filhote → Adulto)
+    36: 0.62, 37: 1.36,          // Dilofossauro (Filhote → Adulto)
+    38: 0.68, 39: 1.62,          // Iguanodonte (Filhote → Adulto)
+    40: 0.68, 41: 1.14, 42: 2.04,// Alossauro (Filhote → Jovem → Alfa Adulto)
+    43: 0.68, 44: 2.00,          // Carnotauro (Filhote → Alfa Adulto)
+    45: 1.18, 46: 2.24           // Giganotossauro (Jovem → Alfa Adulto)
   };
 
   function getDinoVisualScale(speciesId) {
@@ -1079,307 +1101,318 @@
   const tipOf = (b, t, f) => [b[0] + (t[0] - b[0]) * f, b[1] + (t[1] - b[1]) * f];
 
   function defDinoFams(p, pal) {
-    // Iluminação volumétrica quente com rim-light solar dourado (estilo REF6ED4004.jpg)
+    // Sombreamento 16-bit limpo em 3 tons (luz solar suave, base rica, sombra profunda e borda)
     p.defFam('body', pal.main, {
-      hi: mixHex(pal.light, '#FFF2B8', 0.24),
+      hi: mixHex(pal.light, '#FFF4C8', 0.18),
       sh: pal.dark,
-      edge: mixHex(pal.dark, OUTLINE, 0.58)
+      edge: mixHex(pal.dark, OUTLINE, 0.56)
     });
-    p.defFam('limb', mixHex(pal.dark, pal.main, 0.14), {
-      hi: mixHex(pal.main, pal.dark, 0.25),
-      sh: mixHex(pal.dark, OUTLINE, 0.44),
-      edge: mixHex(pal.dark, OUTLINE, 0.74)
+    p.defFam('limb', mixHex(pal.dark, pal.main, 0.18), {
+      hi: mixHex(pal.main, pal.dark, 0.28),
+      sh: mixHex(pal.dark, OUTLINE, 0.45),
+      edge: mixHex(pal.dark, OUTLINE, 0.72)
     });
     p.defFam('acc', pal.accent, {
-      hi: mixHex(pal.accent, '#FFF6C8', 0.36),
-      sh: mixHex(pal.accent, OUTLINE, 0.38)
+      hi: mixHex(pal.accent, '#FFF6CC', 0.30),
+      sh: mixHex(pal.accent, OUTLINE, 0.36)
     });
     p.defFam('belly', pal.belly, {
-      hi: mixHex(pal.belly, '#FFFBE6', 0.45),
-      sh: mixHex(pal.belly, pal.dark, 0.40),
-      edge: mixHex(pal.dark, OUTLINE, 0.52)
+      hi: mixHex(pal.belly, '#FFFDF0', 0.35),
+      sh: mixHex(pal.belly, pal.dark, 0.36),
+      edge: mixHex(pal.dark, OUTLINE, 0.50)
     });
-    p.defFam('bone', '#F4EBD2', {
-      hi: '#FFFDF2',
-      sh: '#B8AA88',
+    p.defFam('bone', '#F4EAD0', {
+      hi: '#FFFDF4',
+      sh: '#B8A884',
       edge: '#4A4030'
     });
   }
 
+  /* ========================================================================
+     1. HERBÍVOROS, BLINDADOS E SAURÓPODES (Anatomia 16-bit orgânica dedicada)
+     ======================================================================== */
+
+  // TRICERATOPS: Tronco quadrúpede firme, escudo ósseo progressivo com epoccipitais e 3 chifres proporcionais
   function drawTriceratops(c) {
     const { p, pal, back, sc, alfa, u, hs, big, st } = c;
-    const fr = [0.70, 0.90, 1.12][sc];
-    const legA = st * 3.0;
-    const legB = -st * 3.0;
-    const liftA = st > 0 ? 1.8 : 0;
-    const liftB = st < 0 ? 1.8 : 0;
-    // Cauda robusta
-    p.capsule(45, 42, 5.4, 54, 46 + st * 1.1, 3.4, 'body');
-    p.capsule(54, 46 + st * 1.1, 3.4, 61, 51 + st * 1.8, 1.3, 'body');
-    // Patas distantes
-    p.capsule(46, 46, 5, 47 + legB, 56 - liftB, 3.8, 'limb');
-    p.capsule(28, 46, 4.8, 28 + legA, 56 - liftA, 3.6, 'limb');
-    // Tronco pesado quadrúpede
-    p.ellipse(36, 41 - Math.abs(st) * 0.5, 16.5, 11.4, 'body', { belly: true });
-    if (sc >= 1) {
-      for (let i = 0; i < 4 + sc; i++) p.capsule(26 + i * 4.4, 32.5, 0.95, 27.5 + i * 4.4, 37.8, 0.65, 'limb');
-    }
-    // Escudo ósseo grande na nuca com borda ondulada destacada (assinatura do Triceratops)
-    const fx = 18.5;
-    const fy = 29 + st * 0.5;
-    const frx = 9.6 * fr + 1.0;
-    const fry = 13.0 * fr + 1.0;
-    p.ellipse(fx, fy, frx, fry, 'acc');
-    p.ellipse(fx + 0.8, fy + 0.8, 7.6 * fr, 10.6 * fr, 'body');
-    // Borda ondulada (epoccipitais) sempre visível no escudo
-    const scallops = sc === 0 ? 6 : sc === 1 ? 7 : 9;
-    for (let i = 0; i < scallops; i++) {
-      const th = ((-82 + (i * 164) / (scallops - 1)) * Math.PI) / 180;
-      const bx = fx + Math.sin(th) * (frx - 0.5);
-      const by = fy - Math.cos(th) * (fry - 0.5);
-      p.ellipse(bx, by, 2.2 + sc * 0.35, 2.2 + sc * 0.35, 'bone');
-    }
-    // 3 chifres frontais bem destacados (2 supraorbitais longos + 1 nasal)
-    const hyOff = st * 0.5;
-    const browLen = 0.68 + 0.36 * u;
-    const browFar = tipOf([14, 35 + hyOff], [3.5, 20 + hyOff], browLen);
-    const browNear = tipOf([13, 35.5 + hyOff], [1.2, 22 + hyOff], browLen);
-    // Chifre distante
-    p.capsule(15.5, 35.5 + hyOff, 2.0, browFar[0], browFar[1], 0.55, 'bone');
-    // Cabeça e bico papagaio
-    p.ellipse(13, 40.5 + hyOff, 8.2 * hs, 6.4 * hs, 'body');
-    p.capsule(7.4, 43.2 + hyOff, 3.3 * hs, 3.0, 45.6 + hyOff, 2.0 * hs, 'acc');
-    // Chifre frontal próximo (muito destacado, com textura clara)
-    p.capsule(13.2, 35.8 + hyOff, 2.5, browNear[0], browNear[1], 0.6, 'bone');
-    p.dot(10.5, 32.0 + hyOff, '#9E8E6E');
-    p.dot(7.8, 28.5 + hyOff, '#9E8E6E');
-    // Chifre nasal destacado no focinho
-    const nose = tipOf([7.2, 40.5 + hyOff], [1.0, 33.8 + hyOff], 0.65 + 0.35 * u);
-    p.capsule(7.6, 40.8 + hyOff, 2.2, nose[0], nose[1], 0.55, 'bone');
-    // Dobras de pele no dorso e pescoço do Triceratops
-    for (let i = 0; i < 4; i++) p.capsule(28 + i * 4.2, 36.5, 0.6, 27 + i * 4.2, 43.0, 0.5, 'limb');
-    if (!back) {
-      p.eye(12.0, 38.0 + hyOff, big, pal.eye);
-      p.rect(3.6, 46.8 + hyOff, 5.2, 0.8, OUTLINE);
-      if (sc >= 1) p.rect(10.0, 36.2 + hyOff, 3.8, 0.9, OUTLINE);
-    }
-    // Pernas próximas animadas
-    p.ellipse(41.5 + legA * 0.3, 46, 7.4, 8.4, 'body');
-    p.capsule(41.5 + legA * 0.3, 50, 4.6, 42 + legA, 56 - liftA, 3.8, 'limb');
-    p.ellipse(41 + legA, 56.4 - liftA, 5.2, 2.2, 'limb');
-    p.ellipse(25.5 + legB * 0.3, 46, 5.8, 6.8, 'body');
-    p.capsule(25.5 + legB * 0.3, 50, 4, 25 + legB, 56 - liftB, 3.4, 'limb');
-    p.ellipse(24.5 + legB, 56.4 - liftB, 4.6, 2.1, 'limb');
-    for (let i = 0; i < 3; i++) {
-      p.dot(38.2 + legA + i * 2.4, 57.6 - liftA, 'bone');
-      p.dot(22.0 + legB + i * 2.2, 57.6 - liftB, 'bone');
-    }
-    if (alfa) {
-      p.capsule(25, 33, 0.8, 31, 40, 0.8, 'bone');
-      p.dot(9.0, 40.0 + hyOff, '#f0b69c');
-      p.dot(10.2, 41.2 + hyOff, '#f0b69c');
-    }
-  }
-
-  function drawStegosaurus(c) {
-    const { p, pal, back, sc, alfa, u, hs, big, st } = c;
+    const fr = [0.64, 0.84, 1.02, 1.15][sc];
     const legA = st * 2.8;
     const legB = -st * 2.8;
     const liftA = st > 0 ? 1.8 : 0;
     const liftB = st < 0 ? 1.8 : 0;
-    // Cauda erguida com 4 espigões (thagomizer) bem evidentes na ponta
-    const tw = st * 1.6;
-    p.capsule(47, 39, 5.4, 56, 41 + tw * 0.7, 3.4, 'body');
-    p.capsule(56, 41 + tw * 0.7, 3.4, 61.5, 38.5 + tw, 1.7, 'body');
-    const spkL = 7.5 + 4.5 * u;
-    p.capsule(55.5, 40.5 + tw * 0.7, 1.6, 54.8, 40.5 + tw * 0.7 - spkL * 0.92, 0.45, 'bone');
-    p.capsule(58.0, 39.6 + tw * 0.85, 1.6, 59.5, 39.6 + tw * 0.85 - spkL, 0.45, 'bone');
-    p.capsule(60.0, 38.8 + tw, 1.5, 62.6, 38.8 + tw - spkL * 0.75, 0.45, 'bone');
-    p.capsule(59.2, 40.2 + tw, 1.4, 62.5, 43.2 + tw + spkL * 0.35, 0.45, 'bone');
-    // Patas distantes (traseiras mais altas para dorso bem arqueado!)
-    p.capsule(45, 44, 5.2, 45.5 + legB, 56 - liftB, 3.8, 'limb');
-    p.capsule(23.5, 48, 4.0, 23 + legA, 56 - liftA, 3.1, 'limb');
-    // Duas fileiras alternadas de placas dorsais grandes em tom contrastante
-    const ytop = (x) => 38.5 - 12.6 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 36.5) / 16.0, 2)));
-    const xs = sc === 0 ? [24, 30, 36.5, 43, 48] : [22.5, 27.5, 33, 38.5, 44, 49];
-    const hmul = [0.68, 0.90, 1.15][sc];
-    const hts = [8, 12.5, 15.5, 15.0, 11.5, 7.5];
-    // Fileira de trás (tom escuro/contraste)
-    xs.forEach((x, i) => {
-      const H = hts[Math.round((i * (hts.length - 1)) / Math.max(1, xs.length - 1))] * hmul;
-      const yb = ytop(x) + 1.5;
-      p.poly([
-        [x - 3.6, yb + 2],
-        [x - 4.4, yb - H * 0.45],
-        [x - 0.6, yb - H],
-        [x + 3.2, yb - H * 0.45],
-        [x + 2.8, yb + 2]
-      ], 'limb');
-    });
-    // Fileira da frente alternada (tom vibrante contrastante)
-    xs.forEach((x, i) => {
-      const x2 = x + 2.1;
-      const H = hts[Math.round((i * (hts.length - 1)) / Math.max(1, xs.length - 1))] * hmul * 0.92;
-      const yb = ytop(Math.min(50, x2)) + 2.0;
-      p.poly([
-        [x2 - 3.3, yb + 2],
-        [x2 - 3.8, yb - H * 0.45],
-        [x2 + 0.2, yb - H],
-        [x2 + 3.6, yb - H * 0.45],
-        [x2 + 2.8, yb + 2]
-      ], 'acc');
-    });
-    // Dorso fortemente arqueado
-    p.ellipse(36.5, 39.5 - Math.abs(st) * 0.5, 16.0, 12.2, 'body', { belly: true });
-    // Cabeça pequena e baixa próxima ao chão
-    const hyOff = st * 0.7;
-    p.capsule(22, 43, 5.0, 14.5, 47.5 + hyOff, 3.8, 'body');
-    p.ellipse(10.8, 48.2 + hyOff, 4.8 * hs, 3.8 * hs, 'body');
-    p.capsule(7.4, 49.2 + hyOff, 2.3 * hs, 4.0, 50.2 + hyOff, 1.4 * hs, 'acc');
-    if (!back) {
-      p.eye(10.0, 46.4 + hyOff, big, pal.eye);
-      p.rect(3.6, 51.2 + hyOff, 3.8, 0.7, OUTLINE);
+    const bob = -Math.abs(st) * 0.45;
+
+    // Cauda firme afilando organicamente
+    p.capsule(45, 42 + bob, 4.6, 54.5, 45.5 + st * 1.0, 2.8, 'body');
+    p.capsule(54.5, 45.5 + st * 1.0, 2.8, 61.5, 48.5 + st * 1.5, 1.1, 'body');
+    // Patas distantes
+    p.capsule(45, 46, 4.6, 45.8 + legB, 56 - liftB, 3.4, 'limb');
+    p.capsule(27.5, 46.5, 4.4, 27 + legA, 56 - liftA, 3.2, 'limb');
+    // Tronco quadrúpede robusto e alongado (nunca bola redonda)
+    p.capsule(25.5, 41.5 + bob, 8.2, 43.5, 41.0 + bob, 8.8, 'body');
+    p.ellipse(35.5, 43.2 + bob, 14.2, 7.6, 'body', { belly: true });
+    // Dobras e faixas sutis no dorso para estágios maiores
+    if (sc >= 1) {
+      for (let i = 0; i < 3 + sc; i++) {
+        p.capsule(27 + i * 4.2, 34.5 + bob, 0.85, 28 + i * 4.2, 39.2 + bob, 0.55, 'limb');
+      }
     }
-    // Pernas próximas (traseira alta e forte, dianteira curta)
-    p.ellipse(42.5 + legA * 0.3, 45, 7.6, 9.0, 'body');
-    p.capsule(42.5 + legA * 0.3, 50, 4.5, 43 + legA, 56 - liftA, 3.6, 'limb');
-    p.ellipse(42 + legA, 56.4 - liftA, 5.0, 2.2, 'limb');
-    p.ellipse(24.5 + legB * 0.3, 48, 5.2, 5.8, 'body');
-    p.capsule(24.5 + legB * 0.3, 51, 3.6, 24 + legB, 56 - liftB, 3.1, 'limb');
-    p.ellipse(23.5 + legB, 56.4 - liftB, 4.4, 2.0, 'limb');
+    // Gola / escudo ósseo na nuca crescendo de Filhote → Jovem → Alfa
+    const fx = 19.2;
+    const fy = 31.5 + bob + st * 0.35;
+    const frx = 7.4 * fr + 1.2;
+    const fry = 10.6 * fr + 1.2;
+    p.ellipse(fx, fy, frx, fry, 'acc');
+    p.ellipse(fx + 0.7, fy + 0.7, 5.8 * fr + 0.6, 8.4 * fr + 0.6, 'body');
+    const scallops = sc === 0 ? 5 : sc === 1 ? 7 : sc === 2 ? 8 : 9;
+    for (let i = 0; i < scallops; i++) {
+      const th = ((-78 + (i * 156) / (scallops - 1)) * Math.PI) / 180;
+      const bx = fx + Math.sin(th) * (frx - 0.3);
+      const by = fy - Math.cos(th) * (fry - 0.3);
+      p.ellipse(bx, by, 1.5 + sc * 0.32, 1.5 + sc * 0.32, 'bone');
+    }
+    // 3 chifres frontais (brotinhos no filhote → longos e imponentes no Alfa)
+    const hyOff = bob + st * 0.35;
+    const browLen = 0.42 + 0.54 * u;
+    const browFar = tipOf([14.8, 35.4 + hyOff], [3.6, 22.0 + hyOff], browLen);
+    const browNear = tipOf([13.6, 36.0 + hyOff], [1.6, 24.0 + hyOff], browLen);
+    p.capsule(15.6, 35.8 + hyOff, 1.5 + sc * 0.25, browFar[0], browFar[1], 0.5, 'bone');
+    // Cabeça angular + bico herbívoro limpo
+    p.ellipse(13.8, 40.5 + hyOff, 6.8 * hs, 5.0 * hs, 'body');
+    p.capsule(9.5, 42.2 + hyOff, 3.2 * hs, 4.4, 44.8 + hyOff, 1.9 * hs, 'body');
+    p.capsule(6.8, 44.2 + hyOff, 1.7 * hs, 4.0, 45.8 + hyOff, 1.2 * hs, 'acc');
+    // Chifre frontal próximo + chifre nasal
+    p.capsule(13.8, 36.2 + hyOff, 1.7 + sc * 0.32, browNear[0], browNear[1], 0.55, 'bone');
+    const nose = tipOf([7.8, 40.8 + hyOff], [2.4, 34.4 + hyOff], 0.38 + 0.52 * u);
+    p.capsule(8.0, 41.0 + hyOff, 1.4 + sc * 0.25, nose[0], nose[1], 0.5, 'bone');
+    if (!back) {
+      p.eye(12.2, 38.6 + hyOff, big, pal.eye);
+      p.rect(4.6, 46.2 + hyOff, 4.4, 0.7, OUTLINE);
+    }
+    // Pernas próximas robustas com cascos claros
+    p.ellipse(41.5 + legA * 0.3, 46, 6.4, 7.6, 'body');
+    p.capsule(41.5 + legA * 0.3, 50, 4.2, 41.8 + legA, 56 - liftA, 3.4, 'limb');
+    p.ellipse(41 + legA, 56.5 - liftA, 4.8, 2.0, 'limb');
+    p.ellipse(25.2 + legB * 0.3, 46.5, 5.2, 6.2, 'body');
+    p.capsule(25.2 + legB * 0.3, 50.5, 3.6, 24.8 + legB, 56 - liftB, 3.1, 'limb');
+    p.ellipse(24.2 + legB, 56.5 - liftB, 4.2, 1.9, 'limb');
     for (let i = 0; i < 3; i++) {
-      p.dot(39.4 + legA + i * 2.4, 57.6 - liftA, 'bone');
-      p.dot(21.2 + legB + i * 2.2, 57.6 - liftB, 'bone');
+      p.dot(38.2 + legA + i * 2.2, 57.5 - liftA, 'bone');
+      p.dot(21.8 + legB + i * 2.0, 57.5 - liftB, 'bone');
+    }
+    if (alfa) {
+      // Marcas de batalha + crista extra no Alfa
+      p.capsule(26, 35, 0.75, 31.5, 41, 0.65, 'bone');
+      p.capsule(10.5, 40.2 + hyOff, 0.55, 13.0, 42.4 + hyOff, 0.45, 'bone');
     }
   }
 
+  // ESTEGOSSAURO: Dorso arqueado orgânico, 2 fileiras alternadas de placas losangulares e 4 espigões na cauda
+  function drawStegosaurus(c) {
+    const { p, pal, back, sc, alfa, u, hs, big, st } = c;
+    const legA = st * 2.6;
+    const legB = -st * 2.6;
+    const liftA = st > 0 ? 1.8 : 0;
+    const liftB = st < 0 ? 1.8 : 0;
+    const bob = -Math.abs(st) * 0.45;
+    const tw = st * 1.4;
+
+    // Cauda firme com 4 espigões (thagomizer) proporcionais ao estágio
+    p.capsule(47, 40.5 + bob, 4.6, 56, 42.5 + tw * 0.6, 2.8, 'body');
+    p.capsule(56, 42.5 + tw * 0.6, 2.8, 61.8, 41.2 + tw, 1.3, 'body');
+    const spkL = 4.6 + 6.4 * u;
+    p.capsule(56.0, 42.0 + tw * 0.6, 1.3, 55.6, 42.0 + tw * 0.6 - spkL * 0.9, 0.45, 'bone');
+    p.capsule(58.4, 41.6 + tw * 0.8, 1.3, 60.0, 41.6 + tw * 0.8 - spkL, 0.45, 'bone');
+    p.capsule(60.2, 41.4 + tw, 1.2, 62.6, 41.4 + tw - spkL * 0.72, 0.4, 'bone');
+    p.capsule(59.6, 42.6 + tw, 1.1, 62.4, 44.5 + tw + spkL * 0.3, 0.4, 'bone');
+    // Patas distantes (traseira mais alta)
+    p.capsule(44.5, 44.5, 4.8, 45 + legB, 56 - liftB, 3.4, 'limb');
+    p.capsule(23.5, 48.5, 3.6, 23 + legA, 56 - liftA, 2.8, 'limb');
+
+    // Duas fileiras alternadas de placas dorsais losangulares crescendo por estágio
+    const ytop = (x) => 40.5 + bob - 10.6 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 36.5) / 15.8, 2)));
+    const xs = sc === 0 ? [24.5, 30.5, 36.5, 42.5, 48] : [22.5, 27.5, 33, 38.5, 44, 49];
+    const hmul = [0.54, 0.78, 1.02, 1.16][sc];
+    const hts = [7.2, 11.4, 14.6, 14.0, 10.6, 7.0];
+    xs.forEach((x, i) => {
+      const H = hts[Math.round((i * (hts.length - 1)) / Math.max(1, xs.length - 1))] * hmul;
+      const yb = ytop(x) + 1.4;
+      p.poly([
+        [x - 3.0, yb + 2], [x - 3.8, yb - H * 0.46], [x - 0.5, yb - H], [x + 2.8, yb - H * 0.46], [x + 2.4, yb + 2]
+      ], 'limb');
+    });
+    xs.forEach((x, i) => {
+      const x2 = x + 2.0;
+      const H = hts[Math.round((i * (hts.length - 1)) / Math.max(1, xs.length - 1))] * hmul * 0.94;
+      const yb = ytop(Math.min(50, x2)) + 1.8;
+      p.poly([
+        [x2 - 2.8, yb + 2], [x2 - 3.4, yb - H * 0.46], [x2 + 0.1, yb - H], [x2 + 3.2, yb - H * 0.46], [x2 + 2.4, yb + 2]
+      ], 'acc');
+    });
+
+    // Tronco arqueado orgânico (garupa alta, peito baixo)
+    p.capsule(24.5, 44.5 + bob, 6.8, 37.5, 39.2 + bob, 9.2, 'body');
+    p.capsule(37.5, 39.2 + bob, 9.0, 47.0, 42.0 + bob, 6.8, 'body');
+    p.ellipse(36.0, 43.4 + bob, 13.5, 6.8, 'body', { belly: true });
+
+    // Pescoço e cabeça pequena baixa
+    const hyOff = bob + st * 0.5;
+    p.capsule(22.5, 44.5 + bob, 4.4, 15.0, 47.2 + hyOff, 3.2, 'body');
+    p.ellipse(11.4, 48.0 + hyOff, 4.2 * hs, 3.0 * hs, 'body');
+    p.capsule(8.4, 48.8 + hyOff, 1.9 * hs, 4.8, 49.8 + hyOff, 1.2 * hs, 'acc');
+    if (!back) {
+      p.eye(10.6, 46.8 + hyOff, big, pal.eye);
+      p.rect(5.0, 50.6 + hyOff, 3.2, 0.6, OUTLINE);
+    }
+
+    // Pernas próximas (traseira alta e forte, dianteira curta)
+    p.ellipse(42.5 + legA * 0.3, 45.5, 6.8, 8.4, 'body');
+    p.capsule(42.5 + legA * 0.3, 50, 4.2, 42.8 + legA, 56 - liftA, 3.4, 'limb');
+    p.ellipse(42 + legA, 56.5 - liftA, 4.6, 2.0, 'limb');
+    p.ellipse(24.5 + legB * 0.3, 48.5, 4.6, 5.4, 'body');
+    p.capsule(24.5 + legB * 0.3, 51.5, 3.2, 24 + legB, 56 - liftB, 2.8, 'limb');
+    p.ellipse(23.5 + legB, 56.5 - liftB, 4.0, 1.9, 'limb');
+    for (let i = 0; i < 3; i++) {
+      p.dot(39.4 + legA + i * 2.1, 57.5 - liftA, 'bone');
+      p.dot(21.4 + legB + i * 1.9, 57.5 - liftB, 'bone');
+    }
+    if (alfa) p.capsule(29, 39, 0.7, 34, 44, 0.6, 'bone');
+  }
+
+  // ANQUILOSSAURO: Couraça baixa e larga de tanque blindado, espinhos laterais, cabeça com chifres e clava caudal
   function drawAnkylosaurus(c) {
     const { p, pal, back, sc, alfa, u, hs, big, st } = c;
-    const cl = [0.78, 0.94, 1.12][sc];
+    const cl = [0.72, 0.90, 1.06, 1.18][sc];
+    const legA = st * 2.0;
+    const legB = -st * 2.0;
+    const liftA = st > 0 ? 1.3 : 0;
+    const liftB = st < 0 ? 1.3 : 0;
+    const bob = -Math.abs(st) * 0.3;
+    const tailY = st * 1.2;
+
+    // Cauda rígida blindada + clava óssea redonda
+    p.capsule(44, 48.2 + bob, 3.8, 55.2, 48.8 + tailY, 2.2, 'limb');
+    p.ellipse(58.6, 48.5 + tailY, 4.8 * cl, 4.4 * cl, 'bone');
+    p.ellipse(58.0, 48.0 + tailY, 3.4 * cl, 3.1 * cl, 'acc');
+    // Patas curtas distantes
+    p.capsule(43, 51, 3.8, 43 + legB, 56.5 - liftB, 3.0, 'limb');
+    p.capsule(23.5, 51, 3.6, 23.5 + legA, 56.5 - liftA, 2.8, 'limb');
+    // Carapaça baixa, larga e achatada com sombreamento em 3 tons
+    p.ellipse(34.5, 47.0 + bob, 19.6, 7.6, 'limb');
+    p.ellipse(34.5, 45.4 + bob, 18.0, 6.4, 'body');
+    const rows = sc === 0 ? 5 : sc === 1 ? 6 : 8;
+    for (let i = 0; i < rows; i++) {
+      const x = 20 + (i * 29) / (rows - 1);
+      const y = 45.4 + bob - 6.4 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 34.5) / 18.0, 2))) + 1.0;
+      p.poly([[x - 1.8, y + 1.8], [x, y - 2.0 - sc * 0.85], [x + 1.8, y + 1.8]], 'bone');
+      p.ellipse(x + 1.0, y + 3.8, 1.3 + 0.3 * cl, 1.0 + 0.25 * cl, 'acc');
+    }
+    // Espinhos laterais na borda da carapaça
+    const flankSpikes = [[15.8, 45.8, -1], [17.4, 48.6, -1], [52.2, 45.8, 1], [50.6, 48.6, 1]];
+    flankSpikes.forEach(([x, y, dir]) => {
+      p.poly([[x, y - 1.5], [x + dir * (3.0 + 2.8 * u), y + 0.2], [x, y + 1.7]], 'bone');
+    });
+    // Patas curtas próximas
+    p.ellipse(40 + legA * 0.25, 51, 5.2, 4.8, 'body');
+    p.capsule(40 + legA * 0.25, 53, 3.6, 40 + legA, 56.5 - liftA, 3.1, 'limb');
+    p.ellipse(39.5 + legA, 56.8 - liftA, 4.2, 1.9, 'limb');
+    p.ellipse(24.5 + legB * 0.25, 50.8, 4.8, 4.8, 'body');
+    p.capsule(24.5 + legB * 0.25, 53, 3.3, 24.5 + legB, 56.5 - liftB, 2.9, 'limb');
+    p.ellipse(24 + legB, 56.8 - liftB, 4.0, 1.8, 'limb');
+    // Cabeça blindada baixa com chifres triangulares traseiros
+    p.capsule(20.0, 48.6 + bob, 4.0, 14.5, 49.4 + bob, 3.4, 'body');
+    p.ellipse(12.2, 49.4 + bob, 5.4 * hs, 3.6 * hs, 'body');
+    p.ellipse(12.0, 47.4 + bob, 4.2 * hs, 1.6 * hs, 'acc');
+    p.poly([[15.6, 46.2 + bob], [19.4, 41.8 + bob - sc * 0.9], [19.2, 47.6 + bob]], 'bone');
+    if (!back) {
+      p.eye(10.2, 48.2 + bob, big, pal.eye);
+      p.rect(6.2, 51.4 + bob, 3.8, 0.7, OUTLINE);
+    }
+    for (let i = 0; i < 3; i++) {
+      p.dot(37.2 + legA + i * 2.0, 57.6 - liftA, 'bone');
+      p.dot(21.8 + legB + i * 2.0, 57.6 - liftB, 'bone');
+    }
+    if (alfa) p.capsule(26, 43.2, 0.7, 32, 45.8, 0.6, 'bone');
+  }
+
+  // PARASSAUROLOFO: Corpo atlético de hadrossauro, cauda achatada longa e crista tubular curvada para trás
+  function drawParasaurolophus(c) {
+    const { p, pal, back, sc, u, hs, big, st } = c;
+    const legA = st * 3.0;
+    const legB = -st * 3.0;
+    const liftA = st > 0 ? 1.8 : 0;
+    const liftB = st < 0 ? 1.8 : 0;
+    const bob = -Math.abs(st) * 0.45;
+    const tw = st * 1.3;
+
+    // Cauda longa e achatada lateralmente
+    p.poly([
+      [42.5, 37.5 + bob], [53, 38.5 + tw * 0.5], [62.5, 40.5 + tw],
+      [62.5, 44.5 + tw], [53, 45.5 + tw * 0.5], [42.5, 46.2 + bob]
+    ], 'body');
+    p.poly([[46.5, 38.5 + bob], [55.5, 39.4 + tw * 0.6], [61, 41.2 + tw], [55.5, 41.8 + tw * 0.6], [46.5, 41.0 + bob]], 'acc');
+    // Patas distantes
+    p.capsule(43.5, 46, 4.4, 43.5 + legB, 56 - liftB, 3.1, 'limb');
+    p.capsule(27.5, 46.5, 3.4, 27 + legA, 56 - liftA, 2.5, 'limb');
+    // Corpo atlético alongado
+    p.capsule(26.5, 42.0 + bob, 6.8, 42.5, 40.8 + bob, 8.2, 'body');
+    p.ellipse(35.5, 42.5 + bob, 13.0, 7.0, 'body', { belly: true });
+    // Pescoço curvado em S gracioso
+    const hyOff = bob + st * 0.5;
+    p.capsule(26.0, 38.0 + bob, 4.2, 20.0, 29.0 + hyOff, 3.3, 'body');
+    p.capsule(20.0, 29.0 + hyOff, 3.3, 15.8, 24.4 + hyOff, 2.8, 'body');
+    // Crista tubular longa curvada para trás (cresce bastante do Filhote ao Adulto!)
+    const cLen = 6.2 + 12.2 * u;
+    p.capsule(16.2, 22.0 + hyOff, 2.1, 16.2 + cLen * 0.55, 17.5 - sc * 1.4 + hyOff, 1.8, 'acc');
+    p.capsule(16.2 + cLen * 0.55, 17.5 - sc * 1.4 + hyOff, 1.8, 17.0 + cLen, 14.0 - sc * 2.0 + hyOff, 1.3, 'acc');
+    // Cabeça + bico de pato orgânico
+    p.ellipse(14.8, 24.8 + hyOff, 4.5 * hs, 3.2 * hs, 'body');
+    p.capsule(11.6, 25.8 + hyOff, 2.4 * hs, 5.8, 28.0 + hyOff, 1.8 * hs, 'acc');
+    p.capsule(11.6, 27.2 + hyOff, 1.3 * hs, 6.8, 28.8 + hyOff, 1.0 * hs, 'limb');
+    if (!back) {
+      p.eye(14.0, 23.6 + hyOff, big, pal.eye);
+      p.rect(6.2, 28.8 + hyOff, 4.2, 0.6, OUTLINE);
+    }
+    // Pernas próximas
+    p.ellipse(41.0 + legA * 0.3, 46, 6.2, 7.6, 'body');
+    p.capsule(41.0 + legA * 0.3, 50, 3.8, 41 + legA, 56 - liftA, 3.0, 'limb');
+    p.ellipse(40 + legA, 56.5 - liftA, 4.4, 1.9, 'limb');
+    p.ellipse(25.8 + legB * 0.3, 46.8, 4.4, 5.4, 'body');
+    p.capsule(25.8 + legB * 0.3, 50.5, 2.9, 25.2 + legB, 56 - liftB, 2.4, 'limb');
+    p.ellipse(24.4 + legB, 56.5 - liftB, 3.6, 1.7, 'limb');
+    for (let i = 0; i < 3; i++) {
+      p.dot(37.6 + legA + i * 2.0, 57.5 - liftA, 'bone');
+      p.dot(22.4 + legB + i * 1.8, 57.5 - liftB, 'bone');
+    }
+  }
+
+  // BRAQUIOSSAURO: Ombros altos, pescoço muito longo erguido com rugas suaves e cauda longa descendente
+  function drawBrachiosaurus(c) {
+    const { p, pal, back, sc, alfa, hs, big, st } = c;
+    const nk = [0.64, 0.84, 1.02, 1.08][sc];
     const legA = st * 2.2;
     const legB = -st * 2.2;
     const liftA = st > 0 ? 1.4 : 0;
     const liftB = st < 0 ? 1.4 : 0;
-    const tailY = st * 1.5;
-    // Cauda rígida com clava óssea redonda grande na ponta
-    p.capsule(44, 48, 4.2, 55.5, 48.5 + tailY, 2.5, 'limb');
-    p.ellipse(58.6, 48.2 + tailY, 5.6 * cl, 5.2 * cl, 'bone');
-    p.ellipse(58.0, 47.6 + tailY, 4.2 * cl, 3.8 * cl, 'acc');
-    // Patas curtas e pesadas distantes
-    p.capsule(43, 51, 4.0, 43 + legB, 56.5 - liftB, 3.2, 'limb');
-    p.capsule(23, 51, 3.8, 23 + legA, 56.5 - liftA, 3.0, 'limb');
-    // Carapaça muito baixa, larga e achatada de tanque blindado
-    p.ellipse(34, 46.5 - Math.abs(st) * 0.3, 20.6, 8.8, 'limb');
-    p.ellipse(34, 44.8 - Math.abs(st) * 0.3, 18.8, 7.4, 'body');
-    // Fileiras de osteodermas e espinhos laterais salientes ao longo da carapaça
-    const rows = sc === 0 ? 5 : sc === 1 ? 7 : 8;
-    for (let i = 0; i < rows; i++) {
-      const x = 19.5 + (i * 29) / (rows - 1);
-      const y = 44.8 - 7.4 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 34) / 18.8, 2))) + 1.2;
-      p.poly([[x - 2.0, y + 2.0], [x, y - 2.8 - sc * 0.9], [x + 2.0, y + 2.0]], 'bone');
-      p.ellipse(x + 1.2, y + 4.4, 1.5 + 0.35 * cl, 1.1 + 0.3 * cl, 'acc');
-    }
-    // Espinhos laterais pontiagudos característicos na borda da couraça
-    const flankSpikes = [[15.2, 45.5, -1], [17.0, 48.5, -1], [52.2, 45.5, 1], [50.4, 48.5, 1]];
-    flankSpikes.forEach(([x, y, dir]) => {
-      p.poly([[x, y - 1.8], [x + dir * (4.0 + 2.6 * u), y + 0.2], [x, y + 2.0]], 'bone');
-    });
-    // Patas curtas próximas
-    p.ellipse(40 + legA * 0.25, 51, 5.8, 5.4, 'body');
-    p.capsule(40 + legA * 0.25, 53, 4.0, 40 + legA, 56.5 - liftA, 3.4, 'limb');
-    p.ellipse(39.5 + legA, 56.8 - liftA, 4.6, 2.0, 'limb');
-    p.ellipse(24 + legB * 0.25, 50.5, 5.2, 5.2, 'body');
-    p.capsule(24 + legB * 0.25, 53, 3.6, 24 + legB, 56.5 - liftB, 3.2, 'limb');
-    p.ellipse(23.5 + legB, 56.8 - liftB, 4.4, 1.9, 'limb');
-    // Cabeça blindada baixa com chifres triangulares atrás
-    p.capsule(19.5, 48.5, 4.6, 13.8, 49.5, 4.0, 'body');
-    p.ellipse(11.6, 49.5, 6.2 * hs, 4.4 * hs, 'body');
-    p.ellipse(11.4, 47.0, 4.8 * hs, 2.0 * hs, 'acc');
-    p.poly([[15.4, 45.5], [19.8, 40.5 - sc], [19.6, 47.2]], 'bone');
-    if (!back) {
-      p.eye(9.8, 48.2, big, pal.eye);
-      p.rect(4.8, 52.0, 4.4, 0.8, OUTLINE);
-    }
-    for (let i = 0; i < 3; i++) {
-      p.dot(36.8 + legA + i * 2.2, 57.8 - liftA, 'bone');
-      p.dot(21.2 + legB + i * 2.2, 57.8 - liftB, 'bone');
-    }
-    if (alfa) p.dot(8.0, 48.0, '#f0b69c');
-  }
+    const bob = -Math.abs(st) * 0.3;
 
-  // Parassaurolofo com crista tubular longa curvada para trás e cauda larga achatada
-  function drawParasaurolophus(c) {
-    const { p, pal, back, sc, hs, big, st } = c;
-    const legA = st * 3.1;
-    const legB = -st * 3.1;
-    const liftA = st > 0 ? 1.8 : 0;
-    const liftB = st < 0 ? 1.8 : 0;
-    // Cauda longa e achatada lateralmente (mais alta e plana)
-    const tw = st * 1.4;
-    p.poly([
-      [43, 36], [53, 37 + tw * 0.5], [62.5, 39.5 + tw],
-      [62.5, 44.5 + tw], [53, 45.5 + tw * 0.5], [43, 46.5]
-    ], 'body');
-    p.poly([[47, 37], [56, 38 + tw * 0.6], [61, 40.5 + tw], [56, 41 + tw * 0.6], [47, 40]], 'acc');
-    // Patas distantes
-    p.capsule(44, 46, 4.8, 44 + legB, 56 - liftB, 3.3, 'limb');
-    p.capsule(27, 46, 3.8, 26.5 + legA, 56 - liftA, 2.7, 'limb');
-    // Corpo arqueado de hadrossauro
-    p.ellipse(36, 40 - Math.abs(st) * 0.5, 14.8, 9.8, 'body', { belly: true });
-    // Pescoço longo curvado
-    const hyOff = st * 0.8;
-    p.capsule(25, 36, 4.6, 18.8, 27 + hyOff, 3.7, 'body');
-    p.capsule(18.8, 27 + hyOff, 3.7, 15.2, 22.8 + hyOff, 3.2, 'body');
-    // Crista tubular muito longa e destacada curvada para trás da cabeça
-    const cLen = 10.5 + sc * 5.2;
-    p.capsule(15.6, 20.6 + hyOff, 2.6, 15.6 + cLen * 0.58, 14.8 - sc * 1.6 + hyOff, 2.2, 'acc');
-    p.capsule(15.6 + cLen * 0.58, 14.8 - sc * 1.6 + hyOff, 2.2, 16.5 + cLen, 10.8 - sc * 2.4 + hyOff, 1.5, 'acc');
-    // Cabeça e bico de pato longo
-    p.ellipse(14.4, 23.6 + hyOff, 5.2 * hs, 3.8 * hs, 'body');
-    p.capsule(11.0, 24.8 + hyOff, 2.9 * hs, 4.8, 27.2 + hyOff, 2.2 * hs, 'acc');
-    p.capsule(11.0, 26.8 + hyOff, 1.6 * hs, 5.8, 28.4 + hyOff, 1.2 * hs, 'limb');
-    if (!back) {
-      p.eye(13.8, 22.0 + hyOff, big, pal.eye);
-      p.rect(5.4, 28.4 + hyOff, 4.8, 0.7, OUTLINE);
-    }
-    // Pernas próximas (traseira musculosa, dianteira esguia)
-    p.ellipse(41.5 + legA * 0.3, 46, 6.8, 8.2, 'body');
-    p.capsule(41.5 + legA * 0.3, 50, 4.2, 41.5 + legA, 56 - liftA, 3.3, 'limb');
-    p.ellipse(40.5 + legA, 56.4 - liftA, 4.8, 2.1, 'limb');
-    p.ellipse(25.5 + legB * 0.3, 46.5, 4.8, 6.0, 'body');
-    p.capsule(25.5 + legB * 0.3, 50, 3.2, 24.8 + legB, 56 - liftB, 2.6, 'limb');
-    p.ellipse(24 + legB, 56.4 - liftB, 3.8, 1.8, 'limb');
-    for (let i = 0; i < 3; i++) {
-      p.dot(38 + legA + i * 2.2, 57.6 - liftA, 'bone');
-      p.dot(22 + legB + i * 1.9, 57.6 - liftB, 'bone');
-    }
-  }
-
-  // Braquiossauro: pescoço muito longo erguido verticalmente, ombros altos e cauda longa descendente
-  function drawBrachiosaurus(c) {
-    const { p, pal, back, sc, alfa, hs, big, st } = c;
-    const nk = [0.68, 0.88, 1.06][sc];
-    const legA = st * 2.4;
-    const legB = -st * 2.4;
-    const liftA = st > 0 ? 1.5 : 0;
-    const liftB = st < 0 ? 1.5 : 0;
-    // Cauda longa inclinando para baixo
-    p.capsule(46, 44.5, 5.2, 55, 48.5 + st * 1.0, 3.2, 'body');
-    p.capsule(55, 48.5 + st * 1.0, 3.2, 62.5, 53.5 + st * 1.6, 1.1, 'body');
-    // Patas distantes (dianteiras muito mais altas — ombros altos!)
-    p.capsule(45, 47, 4.8, 45 + legB, 56 - liftB, 3.8, 'limb');
-    p.capsule(28.5, 40, 5.2, 28 + legA, 56 - liftA, 4.0, 'limb');
-    // Dorso inclinado: ombros bem altos na frente (x=29,y=36) descendo para a garupa (x=45,y=44)
-    p.capsule(29, 36.5 - Math.abs(st) * 0.3, 9.8, 44, 44 - Math.abs(st) * 0.3, 7.6, 'body');
-    p.ellipse(36, 42 - Math.abs(st) * 0.3, 12.2, 7.6, 'body', { belly: true });
-    // Pescoço extremamente longo e erguido quase verticalmente
-    const base = [27, 34];
-    const swayX = st * 1.4;
+    // Cauda longa afinando naturalmente
+    p.capsule(46, 44.5 + bob, 4.8, 55, 48.2 + st * 0.9, 2.9, 'body');
+    p.capsule(55, 48.2 + st * 0.9, 2.9, 62.5, 52.8 + st * 1.4, 1.0, 'body');
+    // Patas distantes em coluna (dianteira mais alta)
+    p.capsule(44.5, 47, 4.5, 44.5 + legB, 56 - liftB, 3.6, 'limb');
+    p.capsule(28.5, 40, 4.8, 28 + legA, 56 - liftA, 3.8, 'limb');
+    // Dorso inclinado elegante (ombro alto → garupa mais baixa)
+    p.capsule(29, 36.8 + bob, 8.8, 44, 44.2 + bob, 6.8, 'body');
+    p.ellipse(36.2, 42.4 + bob, 11.4, 6.4, 'body', { belly: true });
+    // Pescoço muito longo em S suave
+    const base = [27.2, 34.5 + bob];
+    const swayX = st * 1.2;
     const N = [
-      [26.5, 34, 6.0],
-      [23.5 + swayX * 0.3, 23, 4.6],
-      [21.0 + swayX * 0.65, 13, 3.6],
-      [19.2 + swayX, 5.5, 3.0]
+      [26.8, 34.5, 5.4],
+      [24.0 + swayX * 0.3, 23.5, 4.1],
+      [21.6 + swayX * 0.65, 13.5, 3.2],
+      [19.8 + swayX, 6.0, 2.6]
     ];
     for (let i = 0; i < N.length - 1; i++) {
       const a = N[i];
@@ -1389,613 +1422,732 @@
         base[0] + (b[0] - base[0]) * nk, base[1] + (b[1] - base[1]) * nk, b[2], 'body'
       );
     }
-    // Dobras e rugas suaves na pele do pescoço longo e ombros (estilo REF6ED4004.jpg)
-    for (let k = 0; k < 5; k++) {
-      const t = 0.18 + k * 0.16;
-      const rx = base[0] + (19.5 + swayX * t - base[0]) * nk * t;
-      const ry = base[1] + (6.5 - base[1]) * nk * t;
-      p.capsule(rx - 2.0, ry, 0.55, rx + 2.2, ry + 1.0, 0.45, 'limb');
+    // Dobras suaves no pescoço e manchas dorsais
+    for (let k = 0; k < 4; k++) {
+      const t = 0.22 + k * 0.18;
+      const rx = base[0] + (20.0 + swayX * t - base[0]) * nk * t;
+      const ry = base[1] + (7.0 - base[1]) * nk * t;
+      p.capsule(rx - 1.6, ry, 0.5, rx + 1.8, ry + 0.8, 0.4, 'limb');
     }
-    p.capsule(30, 39, 0.7, 32, 45, 0.5, 'limb');
-    p.capsule(36, 40, 0.7, 38, 46, 0.5, 'limb');
     const hd = N[N.length - 1];
-    const hx = base[0] + (hd[0] - base[0]) * nk - 3.0;
-    const hy = base[1] + (hd[1] - base[1]) * nk - 1.2;
-    p.ellipse(hx, hy, 4.6 * hs, 3.4 * hs, 'body');
-    p.ellipse(hx + 0.5, hy - 3.0 * hs, 2.4 * hs, 2.4 * hs, 'acc'); // crista nasal alta do Braquiossauro
-    p.capsule(hx - 2, hy + 0.8, 2.4 * hs, hx - 5.4, hy + 1.8, 1.6 * hs, 'body');
+    const hx = base[0] + (hd[0] - base[0]) * nk - 2.6;
+    const hy = base[1] + (hd[1] - base[1]) * nk - 1.0;
+    p.ellipse(hx, hy, 4.0 * hs, 2.8 * hs, 'body');
+    p.ellipse(hx + 0.4, hy - 2.5 * hs, 2.0 * hs, 2.0 * hs, 'acc'); // crista nasal característica
+    p.capsule(hx - 1.8, hy + 0.6, 2.0 * hs, hx - 5.0, hy + 1.6, 1.3 * hs, 'body');
     if (!back) {
-      p.eye(hx - 0.2, hy - 1.2, big, pal.eye);
-      p.rect(hx - 6.2, hy + 3.0, 4.4, 0.7, OUTLINE);
+      p.eye(hx - 0.2, hy - 0.9, big, pal.eye);
+      p.rect(hx - 5.4, hy + 2.4, 3.6, 0.6, OUTLINE);
     }
-    // Pernas próximas (dianteira longa em coluna, traseira mais curta)
-    p.ellipse(44 + legA * 0.25, 48, 6.0, 7.2, 'body');
-    p.capsule(44 + legA * 0.25, 51, 4.8, 44 + legA, 56 - liftA, 4.0, 'limb');
-    p.ellipse(43 + legA, 56.4 - liftA, 5.0, 2.1, 'limb');
-    p.ellipse(28 + legB * 0.25, 42, 6.4, 8.6, 'body');
-    p.capsule(28 + legB * 0.25, 46, 5.0, 27.6 + legB, 56 - liftB, 4.2, 'limb');
-    p.ellipse(26.8 + legB, 56.4 - liftB, 5.2, 2.2, 'limb');
+    // Patas próximas em coluna
+    p.ellipse(43.8 + legA * 0.25, 48, 5.6, 6.8, 'body');
+    p.capsule(43.8 + legA * 0.25, 51, 4.4, 43.8 + legA, 56 - liftA, 3.7, 'limb');
+    p.ellipse(43 + legA, 56.5 - liftA, 4.6, 2.0, 'limb');
+    p.ellipse(28 + legB * 0.25, 42, 5.8, 8.2, 'body');
+    p.capsule(28 + legB * 0.25, 46, 4.6, 27.6 + legB, 56 - liftB, 3.9, 'limb');
+    p.ellipse(26.8 + legB, 56.5 - liftB, 4.8, 2.0, 'limb');
     for (let i = 0; i < 3; i++) {
-      p.dot(40.8 + legA + i * 2.4, 57.6 - liftA, 'bone');
-      p.dot(23.8 + legB + i * 2.5, 57.6 - liftB, 'bone');
+      p.dot(40.8 + legA + i * 2.2, 57.5 - liftA, 'bone');
+      p.dot(24.0 + legB + i * 2.3, 57.5 - liftB, 'bone');
     }
-    if (sc >= 1) for (let i = 0; i < 4; i++) p.capsule(29 + i * 4.4, 33 + i * 1.4, 0.9, 30 + i * 4.4, 39 + i * 1.2, 0.65, 'limb');
-    if (alfa) p.dot(hx - 1.6, hy + 0.4, '#f0b69c');
+    if (sc >= 1) {
+      for (let i = 0; i < 4; i++) p.ellipse(30 + i * 4.2, 37.5 + i * 1.4, 1.5, 1.1, 'limb');
+    }
+    if (alfa) p.capsule(29, 36, 0.7, 34, 41, 0.6, 'bone');
+  }
+
+  // PAQUICEFALOSSAURO: Bípede herbívoro equilibrado com domo craniano alto e coroa de nódulos ósseos
+  function drawPachycephalosaurus(c) {
+    const { p, pal, back, sc, u, hs, big, st } = c;
+    const nearStep = st * 4.2;
+    const farStep = -st * 4.2;
+    const nearLift = st > 0 ? 2.2 : 0;
+    const farLift = st < 0 ? 2.2 : 0;
+    const bob = -Math.abs(st) * 0.7;
+    const wag = st * 1.4;
+
+    // Cauda reta de contrapeso horizontal
+    p.capsule(41, 39.5 + bob, 4.4, 52, 40.0 + wag * 0.5, 2.8, 'body');
+    p.capsule(52, 40.0 + wag * 0.5, 2.8, 62, 39.2 + wag, 1.1, 'body');
+    // Perna distante
+    const fAx = 36.5 + farStep;
+    const fAy = 54.6 - farLift;
+    p.capsule(38 + farStep * 0.25, 46, 3.6, fAx, fAy, 2.4, 'limb');
+    p.capsule(fAx, fAy + 0.6, 2.4, fAx - 5.2, fAy + 1.4, 1.7, 'limb');
+    // Tronco inclinado para frente em postura de cabeçada
+    p.capsule(27.5, 38.0 + bob, 6.2, 40.5, 40.0 + bob, 6.8, 'body');
+    p.ellipse(34.5, 40.2 + bob, 10.6, 5.8, 'body', { belly: true });
+    if (sc >= 1) {
+      for (let i = 0; i < 4; i++) p.capsule(28 + i * 3.6, 34.5 + bob, 0.8, 29 + i * 3.6, 38.2 + bob, 0.5, 'limb');
+    }
+    // Perna próxima forte
+    const nAx = 32.5 + nearStep;
+    const nAy = 54.6 - nearLift;
+    p.ellipse(36.2 + nearStep * 0.25, 45.5 + bob * 0.4, 5.8, 7.0, 'body');
+    p.capsule(35.2 + nearStep * 0.25, 49, 3.6, nAx, nAy, 2.4, 'limb');
+    p.capsule(nAx, nAy + 0.6, 2.4, nAx - 5.4, nAy + 1.4, 1.8, 'limb');
+    p.rect(nAx - 6.6, nAy + 0.5, 1.5, 1.1, 'bone');
+    // Braços curtos
+    p.capsule(26.5, 41.0 + bob, 1.6, 22.0, 45.2 + bob, 1.1, 'limb');
+    // Pescoço grosso em S projetado à frente
+    p.capsule(26.5, 36.5 + bob, 4.4, 20.5, 32.2 + bob, 4.0, 'body');
+    // Cabeça + DOMO ÓSSEO ALTO com coroa de espinhos ao redor
+    const hx = 16.4;
+    const hy = 31.0 + bob;
+    p.ellipse(hx, hy, 5.6 * hs, 4.0 * hs, 'body');
+    const domeH = (2.6 + 2.2 * u) * hs;
+    p.ellipse(hx + 0.2, hy - 3.6 * hs, 5.4 * hs, domeH, 'acc');
+    p.ellipse(hx - 0.2, hy - 4.2 * hs, 3.8 * hs, domeH * 0.65, 'bone');
+    // Coroa de nódulos/espinhos atrás do domo
+    const knobs = sc === 0 ? 3 : 5;
+    for (let i = 0; i < knobs; i++) {
+      const kx = hx - 2.6 + i * 2.2;
+      const ky = hy - 2.4 * hs;
+      p.poly([[kx - 0.9, ky + 0.6], [kx + 0.8, ky - 2.2 - sc * 0.9], [kx + 1.6, ky + 1.0]], 'bone');
+    }
+    // Focinho herbívoro curto
+    p.capsule(hx - 2.8, hy + 1.2, 2.6 * hs, 7.6, hy + 2.6, 1.6 * hs, 'body');
+    p.capsule(hx - 3.0, hy + 2.8, 1.4 * hs, 8.6, hy + 3.6, 1.0 * hs, 'limb');
+    if (!back) {
+      p.eye(hx - 1.6, hy - 0.6, big, pal.eye);
+      p.rect(8.0, hy + 3.6, 3.6, 0.6, OUTLINE);
+    }
+  }
+
+  // IGUANODONTE: Herbívoro corpulento equilibrado, focinho longo com bico e esporão cônico branco no polegar
+  function drawIguanodon(c) {
+    const { p, pal, back, sc, u, hs, big, st } = c;
+    const nearStep = st * 3.6;
+    const farStep = -st * 3.6;
+    const nearLift = st > 0 ? 2.0 : 0;
+    const farLift = st < 0 ? 2.0 : 0;
+    const bob = -Math.abs(st) * 0.55;
+    const wag = st * 1.4;
+
+    // Cauda longa e robusta horizontal
+    p.capsule(42.5, 38.0 + bob, 5.0, 53, 39.2 + wag * 0.5, 3.2, 'body');
+    p.capsule(53, 39.2 + wag * 0.5, 3.2, 62.5, 40.8 + wag, 1.2, 'body');
+    // Perna traseira distante
+    const fAx = 38 + farStep;
+    const fAy = 54.6 - farLift;
+    p.capsule(39.5 + farStep * 0.25, 46, 4.2, fAx, fAy, 2.8, 'limb');
+    p.capsule(fAx, fAy + 0.7, 2.8, fAx - 5.6, fAy + 1.5, 2.0, 'limb');
+    // Tronco corpulento alongado
+    p.capsule(26.0, 38.0 + bob, 7.2, 41.5, 38.8 + bob, 8.2, 'body');
+    p.ellipse(34.5, 39.8 + bob, 12.6, 6.8, 'body', { belly: true });
+    if (sc >= 1) {
+      for (let i = 0; i < 4; i++) p.capsule(27 + i * 4.0, 32.5 + bob, 0.9, 28 + i * 4.0, 37.0 + bob, 0.6, 'limb');
+    }
+    // Perna traseira próxima forte
+    const nAx = 34 + nearStep;
+    const nAy = 54.6 - nearLift;
+    p.ellipse(37.5 + nearStep * 0.25, 45.5 + bob * 0.4, 6.8, 8.0, 'body');
+    p.capsule(36.5 + nearStep * 0.25, 49.5, 4.2, nAx, nAy, 2.8, 'limb');
+    p.capsule(nAx, nAy + 0.7, 2.8, nAx - 5.8, nAy + 1.5, 2.1, 'limb');
+    for (let i = 0; i < 2; i++) p.dot(nAx - 6.6 + i * 1.8, nAy + 1.8, 'bone');
+    // Braço forte semi-quadrúpede + ESPORÃO CÔNICO NO POLEGAR (assinatura do Iguanodonte!)
+    const armOff = -st * 1.8;
+    p.capsule(25.5, 40.5 + bob, 2.6, 20.5 + armOff, 47.6 + bob, 2.0, 'limb');
+    p.ellipse(19.6 + armOff, 48.2 + bob, 2.4, 1.8, 'limb');
+    p.poly([
+      [19.2 + armOff, 47.2 + bob],
+      [14.8 + armOff - sc * 0.6, 44.6 + bob],
+      [18.8 + armOff, 49.0 + bob]
+    ], 'bone');
+    // Pescoço forte e cabeça alongada de bico herbívoro
+    p.capsule(25.5, 35.0 + bob, 4.8, 19.5, 28.5 + bob, 4.0, 'body');
+    const hx = 15.6;
+    const hy = 27.6 + bob;
+    p.ellipse(hx, hy, 5.4 * hs, 3.8 * hs, 'body');
+    p.capsule(hx - 1.8, hy + 0.8, 3.2 * hs, 6.6, hy + 2.6, 2.1 * hs, 'body');
+    p.capsule(hx - 2.0, hy + 2.8, 1.8 * hs, 7.6, hy + 4.0, 1.3 * hs, 'acc');
+    if (!back) {
+      p.eye(hx - 1.0, hy - 1.0, big, pal.eye);
+      p.rect(7.2, hy + 3.8, 4.8, 0.7, OUTLINE);
+    }
   }
 
   /* ========================================================================
-     Silhuetas Exclusivas dos Carnívoros (Sem Molde Genérico!)
+     2. GRANDES PREDADORES, TERÓPODES E SEMIAQUÁTICOS (Silhuetas 16-bit dedicadas)
      ======================================================================== */
 
-  // 1. T-REX: Crânio massivo e largo, mandíbula pesada, tronco robusto e listras escuras no dorso
+  // T-REX: Postura horizontal equilibrada pela cauda longa, crânio massivo quadrado, mandíbula firme e dentes proporcionais
   function drawTRex(c) {
     const { p, pal, back, sc, hs, big, alfa, st } = c;
-    const nearStep = st * 4.2;
-    const farStep = -st * 4.2;
-    const nearLift = st > 0 ? 2.4 : 0;
-    const farLift = st < 0 ? 2.4 : 0;
-    const hBob = -Math.abs(st) * 0.9;
-    const tailWag = st * 1.8;
-
-    // Cauda grossa e pesada de equilíbrio
-    p.capsule(43, 36, 7.2, 53, 39 + tailWag * 0.5, 4.8, 'body');
-    p.capsule(53, 39 + tailWag * 0.5, 4.8, 62.5, 43.5 + tailWag, 1.6, 'body');
-    // Perna distante robusta
-    const fAx = 39 + farStep;
-    const fAy = 54.4 - farLift;
-    p.capsule(41 + farStep * 0.25, 47, 5.0, fAx, fAy, 3.4, 'limb');
-    p.capsule(fAx, fAy + 0.8, 3.4, fAx - 6.4, fAy + 1.6, 2.4, 'limb');
-    // Tronco muito robusto em barril
-    p.ellipse(36, 36 + hBob * 0.5, 13.8, 10.2, 'body', { belly: true });
-    // Listras escuras marcantes ao longo do dorso
-    for (let i = 0; i < 5; i++) {
-      const sx = 27 + i * 4.5;
-      p.capsule(sx, 26.8 + hBob * 0.5, 1.35, sx + 1.4, 34.5 + hBob * 0.5, 0.9, 'limb');
-    }
-    // Perna próxima musculosa
-    const nAx = 34.5 + nearStep;
-    const nAy = 54.4 - nearLift;
-    p.ellipse(38.5 + nearStep * 0.25, 45.5 + hBob * 0.4, 8.2, 9.2, 'body');
-    p.capsule(37.5 + nearStep * 0.25, 49, 5.0, nAx, nAy, 3.4, 'limb');
-    p.capsule(nAx, nAy + 0.8, 3.4, nAx - 6.6, nAy + 1.6, 2.4, 'limb');
-    p.rect(nAx - 8.0, nAy + 0.5, 2.0, 1.4, 'bone');
-    p.rect(nAx - 6.8, nAy + 2.4, 2.0, 1.2, 'bone');
-    // Braços diminutos típicos do T-Rex (2 garrinhas)
-    p.capsule(26.5, 39.5 + hBob * 0.5, 1.6, 23.2, 43.2 + hBob * 0.5, 1.0, 'limb');
-    p.dot(22.4, 44.2 + hBob * 0.5, 'bone');
-    p.dot(21.6, 43.4 + hBob * 0.5, 'bone');
-    // Pescoço muito grosso
-    p.capsule(27.5, 31.5 + hBob, 7.6, 21.5, 26.5 + hBob, 7.2, 'body');
-    // Crânio MASSIVO, quadrado e largo + mandíbula pesada
-    p.ellipse(16.5, 24.5 + hBob, 10.6 * hs, 8.2 * hs, 'body');
-    p.capsule(14.5, 25.4 + hBob, 7.2 * hs, 5.4, 27.6 + hBob, 5.6 * hs, 'body');
-    // Arcada supraorbital forte
-    p.capsule(18.5, 17.8 + hBob, 2.4, 12.0, 19.0 + hBob, 2.0, 'acc');
-    // Mandíbula inferior pesada aberta levemente expondo dentes
-    p.capsule(14.5, 31.6 + hBob, 4.2 * hs, 6.2, 33.4 + hBob, 2.9 * hs, 'limb');
-    if (!back) {
-      p.eye(14.8, 21.6 + hBob, big, pal.eye);
-      p.rect(12.6, 19.4 + hBob, 5.2, 1.2, OUTLINE);
-      for (let i = 0; i < 6; i++) {
-        const tx = 6.2 + i * 1.75;
-        const ty = 30.8 + hBob - i * 0.2;
-        p.rect(tx, ty, 1.1, i % 2 ? 1.8 : 2.5, '#FAF5E4');
-        p.dot(tx, ty - 0.8, OUTLINE);
-      }
-    }
-    if (alfa) {
-      p.capsule(8.5, 22.5 + hBob, 0.6, 12.2, 26.0 + hBob, 0.6, 'bone');
-    }
-  }
-
-  // 2. VELOCIRAPTOR & COMPSOGNATO: Postura baixa e horizontal, focinho fino, cauda longa e reta, garra curva erguida e manchas pintadas
-  function drawRaptor(c, isCompy) {
-    const { p, pal, back, sc, hs, big, alfa, st } = c;
-    const nearStep = st * 4.8;
-    const farStep = -st * 4.8;
-    const nearLift = st > 0 ? 2.6 : 0;
-    const farLift = st < 0 ? 2.6 : 0;
-    const hBob = -Math.abs(st) * 0.8;
-    const wag = st * 1.2;
-
-    // Cauda MUITO LONGA e RETA esticada horizontalmente para equilíbrio em corrida
-    const tailY = isCompy ? 40.5 : 38.5;
-    p.capsule(37, tailY, isCompy ? 3.2 : 3.9, 50, tailY - 0.8 + wag * 0.4, isCompy ? 2.1 : 2.6, 'body');
-    p.capsule(50, tailY - 0.8 + wag * 0.4, isCompy ? 2.1 : 2.6, 63, tailY - 1.6 + wag, 1.0, 'body');
-    if (!isCompy) {
-      // Leque de penas caudal no Velociraptor
-      p.poly([[54, tailY - 1.4 + wag * 0.6], [63, tailY - 6.6 + wag], [62, tailY + 3.4 + wag]], 'acc');
-    }
-    // Perna distante ágil
-    const fAx = 34 + farStep;
-    const fAy = 54.6 - farLift;
-    p.capsule(36.5 + farStep * 0.25, 45, isCompy ? 2.5 : 3.2, fAx, fAy, isCompy ? 1.7 : 2.1, 'limb');
-    p.capsule(fAx, fAy + 0.6, isCompy ? 1.7 : 2.1, fAx - 5.2, fAy + 1.4, 1.4, 'limb');
-    // Tronco BAIXO e HORIZONTAL (deitado em postura de corrida!)
-    const bx = 31;
-    const by = (isCompy ? 40.5 : 38.5) + hBob * 0.5;
-    p.ellipse(bx, by, isCompy ? 9.5 : 11.4, isCompy ? 4.8 : 5.6, 'body', { belly: true });
-    // Manchas pintadas no dorso e flancos
-    const spots = [[25, by - 2.6], [29, by - 3.4], [33.5, by - 2.8], [38, by - 2.0], [31, by - 0.6], [35.5, by - 0.2]];
-    spots.forEach(([sx, sy]) => p.ellipse(sx, sy, isCompy ? 1.2 : 1.5, isCompy ? 0.9 : 1.1, 'limb'));
-    // Perna próxima ágil com GARRA CURVA EM FOICE ERGUIDA bem destacada!
-    const nAx = 30.5 + nearStep;
-    const nAy = 54.6 - nearLift;
-    p.ellipse(34 + nearStep * 0.25, 44.5 + hBob * 0.4, isCompy ? 4.8 : 6.0, isCompy ? 5.6 : 6.8, 'body');
-    p.capsule(33 + nearStep * 0.25, 48, isCompy ? 2.5 : 3.2, nAx, nAy, isCompy ? 1.7 : 2.1, 'limb');
-    p.capsule(nAx, nAy + 0.6, isCompy ? 1.7 : 2.1, nAx - 5.8, nAy + 1.4, 1.4, 'limb');
-    // Garra curva erguida (foice letal do Velociraptor / garra ágil do Compsognato)
-    const clawH = isCompy ? 4.2 : 7.2;
-    p.capsule(nAx - 3.2, nAy - 0.4, 1.5, nAx - 7.8, nAy - clawH, 0.5, 'bone');
-    p.capsule(nAx - 7.8, nAy - clawH, 0.7, nAx - 9.2, nAy - clawH + 2.6, 0.4, 'bone');
-    // Braços raptores dobrados à frente com garras
-    p.capsule(22.5, by + 2.2, 1.6, 17.5, by + 5.8, 1.1, 'limb');
-    p.capsule(17.5, by + 5.8, 1.0, 15.2, by + 7.6, 0.4, 'bone');
-    // Pescoço baixo projetado para frente (horizontal!)
-    const ny = (isCompy ? 36.2 : 34.0) + hBob;
-    p.capsule(22, by - 1.0, isCompy ? 3.2 : 3.9, 16.5, ny, isCompy ? 2.6 : 3.2, 'body');
-    // Cabeça esguia + focinho fino e pontudo
-    const hx = 13.5;
-    const hy = ny - 1.2;
-    p.ellipse(hx, hy, (isCompy ? 4.8 : 5.8) * hs, (isCompy ? 3.2 : 3.8) * hs, 'body');
-    p.capsule(hx - 1.8, hy + 0.6, (isCompy ? 2.5 : 3.2) * hs, 3.8, hy + 2.0, (isCompy ? 1.3 : 1.7) * hs, 'body');
-    p.capsule(hx - 2.0, hy + 2.8, (isCompy ? 1.4 : 1.8) * hs, 5.2, hy + 3.6, 0.9 * hs, 'limb');
-    // Penacho aerodinâmico na nuca
-    p.capsule(hx + 2.6, hy - 2.2 * hs, 1.3, hx + 8.6, hy - 5.4 - sc * 1.4, 0.45, 'acc');
-    p.capsule(hx + 3.4, hy - 1.0 * hs, 1.2, hx + 9.8, hy - 2.8 - sc, 0.45, 'acc');
-    if (!back) {
-      p.eye(hx - 0.8, hy - 1.6, big, pal.eye);
-      for (let i = 0; i < 4; i++) p.dot(5.2 + i * 1.6, hy + 2.8, '#FAF5E4');
-    }
-    if (alfa) p.capsule(hx - 3, hy, 0.5, hx - 1, hy + 2.2, 0.5, 'bone');
-  }
-
-  // 3. CARNOTAURO: Focinho curto e alto (cara de touro), DOIS CHIFRES bem visíveis acima dos olhos e braços diminutos
-  function drawCarnotaurus(c) {
-    const { p, pal, back, sc, hs, big, st } = c;
-    const nearStep = st * 4.6;
-    const farStep = -st * 4.6;
-    const nearLift = st > 0 ? 2.5 : 0;
-    const farLift = st < 0 ? 2.5 : 0;
-    const hBob = -Math.abs(st) * 0.8;
-    const wag = st * 1.6;
-
-    // Cauda esguia e rígida de corredor
-    p.capsule(43, 36.5, 5.4, 53.5, 37.5 + wag * 0.5, 3.6, 'body');
-    p.capsule(53.5, 37.5 + wag * 0.5, 3.6, 62.5, 39.5 + wag, 1.3, 'body');
-    // Pernas longas de velocista
-    const fAx = 38.5 + farStep;
-    const fAy = 54.6 - farLift;
-    p.capsule(40 + farStep * 0.25, 45.5, 4.2, fAx, fAy, 2.7, 'limb');
-    p.capsule(fAx, fAy + 0.8, 2.7, fAx - 5.8, fAy + 1.5, 1.9, 'limb');
-    // Tronco atlético com fileira de protuberâncias dorsais
-    p.ellipse(35.5, 36.5 + hBob * 0.5, 12.2, 8.2, 'body', { belly: true });
-    for (let i = 0; i < 6; i++) p.ellipse(27 + i * 3.8, 28.8 + hBob * 0.5, 1.2, 1.0, 'acc');
-    // Perna próxima musculosa
-    const nAx = 33.5 + nearStep;
-    const nAy = 54.6 - nearLift;
-    p.ellipse(37.5 + nearStep * 0.25, 45 + hBob * 0.4, 7.2, 8.4, 'body');
-    p.capsule(36.5 + nearStep * 0.25, 49, 4.2, nAx, nAy, 2.8, 'limb');
-    p.capsule(nAx, nAy + 0.8, 2.8, nAx - 6.0, nAy + 1.6, 2.0, 'limb');
-    p.rect(nAx - 7.4, nAy + 0.5, 1.8, 1.2, 'bone');
-    // Braços DIMINUTOS vestigiais (marca registrada do Carnotauro!)
-    p.capsule(26.5, 39.8 + hBob * 0.5, 1.2, 25.0, 41.8 + hBob * 0.5, 0.85, 'limb');
-    // Pescoço reto e alto
-    p.capsule(26.5, 32 + hBob, 5.8, 20.5, 25 + hBob, 5.4, 'body');
-    // Crânio e FOCINHO MUITO CURTO E ALTO (perfil vertical de touro!)
-    const hx = 16.0;
-    const hy = 24.0 + hBob;
-    p.ellipse(hx, hy, 6.8 * hs, 7.0 * hs, 'body');
-    p.capsule(hx - 2.0, hy + 0.8, 5.4 * hs, hx - 5.6, hy + 1.6, 4.6 * hs, 'body');
-    p.capsule(hx - 2.2, hy + 5.0, 3.0 * hs, hx - 5.2, hy + 5.6, 2.3 * hs, 'limb');
-    // DOIS CHIFRES DE TOURO BEM VISÍVEIS ACIMA DOS OLHOS (em todos os estágios!)
-    const hLen = 7.2 + sc * 2.8;
-    // Chifre distante (inclinado para fora/cima)
-    p.poly([
-      [hx + 0.5, hy - 5.2 * hs],
-      [hx + 3.2 + sc, hy - 5.4 * hs - hLen * 0.92],
-      [hx + 4.4, hy - 4.4 * hs]
-    ], 'bone');
-    // Chifre próximo (grosso, curvado e contrastante)
-    p.poly([
-      [hx - 2.8, hy - 5.2 * hs],
-      [hx - 5.2 - sc * 0.8, hy - 5.2 * hs - hLen],
-      [hx + 0.8, hy - 4.8 * hs]
-    ], 'bone');
-    p.capsule(hx - 1.2, hy - 5.2 * hs, 1.6, hx - 4.8 - sc * 0.7, hy - 5.0 * hs - hLen * 0.96, 0.6, 'acc');
-    if (!back) {
-      p.eye(hx - 1.4, hy - 1.6, big, pal.eye);
-      p.rect(hx - 3.2, hy - 3.8, 4.2, 1.0, OUTLINE);
-      for (let i = 0; i < 4; i++) p.rect(hx - 6.6 + i * 1.5, hy + 4.0, 0.9, 1.5, '#FAF5E4');
-    }
-  }
-
-  // 4. ESPINOSSAURO: Focinho alongado estilo crocodilo e VELA DORSAL ALTA E LARGA com raios e faixas coloridas
-  function drawSpinosaurus(c) {
-    const { p, pal, back, sc, u, hs, big, alfa, st } = c;
     const nearStep = st * 4.0;
     const farStep = -st * 4.0;
     const nearLift = st > 0 ? 2.2 : 0;
     const farLift = st < 0 ? 2.2 : 0;
     const hBob = -Math.abs(st) * 0.7;
-    const wag = st * 1.8;
+    const tailWag = st * 1.6;
 
-    // VELA DORSAL GIGANTESCA semicircular alta e larga com raios ósseos e faixas coloridas!
-    const sailBaseY = 36 + hBob * 0.4;
-    const sailH = (16 + 7 * u);
-    const sailXs = [];
-    for (let i = 0; i < 10; i++) sailXs.push(25.5 + (i * 22.5) / 9);
-    const topPts = sailXs.map((x, i) => {
-      const t = i / 9;
-      const arch = Math.sin(Math.PI * (0.08 + t * 0.84));
-      return [x, sailBaseY - 4 - sailH * arch];
-    });
-    // Membrana externa da vela em degradê solar (borda quente + faixa intermediária + base sombreada)
-    p.poly([...topPts, [48, sailBaseY + 2], [25.5, sailBaseY + 2]], 'acc');
-    const midBandPts = sailXs.map((x, i) => {
-      const t = i / 9;
-      const arch = Math.sin(Math.PI * (0.08 + t * 0.84));
-      return [x, sailBaseY - 3 - sailH * 0.72 * arch];
-    });
-    p.poly([...midBandPts, [47.8, sailBaseY + 1], [25.8, sailBaseY + 1]], 'belly');
-    const bandPts = sailXs.map((x, i) => {
-      const t = i / 9;
-      const arch = Math.sin(Math.PI * (0.08 + t * 0.84));
-      return [x, sailBaseY - 2 - sailH * 0.42 * arch];
-    });
-    p.poly([...bandPts, [47.5, sailBaseY + 1], [26, sailBaseY + 1]], 'body');
-    // Raios ósseos verticais bem marcados na vela
-    sailXs.forEach((x, i) => {
-      p.capsule(x, sailBaseY + 1, 0.9, x, topPts[i][1] + 0.6, 0.45, 'limb');
-    });
-
-    // Cauda longa e afinada naturalmente no mesmo tom do corpo
-    p.capsule(44, 38.5, 5.2, 53.5, 38.5 + wag * 0.5, 3.3, 'body');
-    p.capsule(53.5, 38.5 + wag * 0.5, 3.3, 62.5, 37.5 + wag, 1.1, 'body');
-    p.capsule(58.5, 38.0 + wag * 0.8, 1.4, 63.2, 37.2 + wag, 0.55, 'limb');
-
-    // Perna distante
-    const fAx = 38 + farStep;
-    const fAy = 54.6 - farLift;
-    p.capsule(40 + farStep * 0.25, 46, 4.0, fAx, fAy, 2.8, 'limb');
-    p.capsule(fAx, fAy + 0.8, 2.8, fAx - 5.8, fAy + 1.5, 2.0, 'limb');
-    // Tronco longo semiaquático
-    p.ellipse(36.5, 39 + hBob * 0.4, 12.6, 7.2, 'body', { belly: true });
-    // Perna próxima
-    const nAx = 34 + nearStep;
-    const nAy = 54.6 - nearLift;
-    p.ellipse(38 + nearStep * 0.25, 45.5 + hBob * 0.4, 6.8, 7.6, 'body');
-    p.capsule(37 + nearStep * 0.25, 49, 4.0, nAx, nAy, 2.8, 'limb');
-    p.capsule(nAx, nAy + 0.8, 2.8, nAx - 6.0, nAy + 1.6, 2.0, 'limb');
-    p.rect(nAx - 7.4, nAy + 0.5, 1.8, 1.2, 'bone');
-    // Braços dianteiros fortes com garras pescadoras
-    p.capsule(26.5, 40.5 + hBob * 0.4, 2.2, 21.2, 46.2 + hBob * 0.4, 1.5, 'limb');
-    p.poly([[21.2, 45.6 + hBob * 0.4], [18.2, 48.8 + hBob * 0.4], [22.4, 47.4 + hBob * 0.4]], 'bone');
-    // Pescoço alongado + cabeça estreita
-    p.capsule(26.5, 35.5 + hBob, 4.8, 20.5, 29.5 + hBob, 4.0, 'body');
-    const hx = 17.5;
-    const hy = 28.5 + hBob;
-    p.ellipse(hx, hy, 5.2 * hs, 3.8 * hs, 'body');
-    // Pequena crista nasal de Espinossauro
-    p.poly([[hx - 2.5, hy - 2.6], [hx - 5.2, hy - 5.2 - sc], [hx - 5.5, hy - 1.6]], 'acc');
-    // FOCINHO MUITO ALONGADO E ESTREITO ESTILO CROCODILO
-    p.capsule(hx - 1.8, hy + 0.6, 3.0 * hs, 2.4, hy + 3.0, 1.8 * hs, 'body');
-    p.capsule(hx - 2.0, hy + 3.2, 1.8 * hs, 3.4, hy + 4.8, 1.2 * hs, 'limb');
+    // Cauda longa e musculosa equilibrando o corpo na horizontal
+    p.capsule(42.5, 36.2 + hBob * 0.4, 6.0, 53.0, 36.8 + tailWag * 0.4, 3.8, 'body');
+    p.capsule(53.0, 36.8 + tailWag * 0.4, 3.8, 62.6, 38.6 + tailWag, 1.3, 'body');
+    // Perna distante robusta
+    const fAx = 38.5 + farStep;
+    const fAy = 54.4 - farLift;
+    p.capsule(40.5 + farStep * 0.25, 46.5, 4.6, fAx, fAy, 3.1, 'limb');
+    p.capsule(fAx, fAy + 0.7, 3.1, fAx - 6.0, fAy + 1.5, 2.2, 'limb');
+    // Tronco horizontal musculoso (peito forte, dorso reto)
+    p.capsule(26.5, 35.5 + hBob * 0.4, 7.6, 42.5, 36.5 + hBob * 0.4, 8.6, 'body');
+    p.ellipse(35.0, 38.4 + hBob * 0.4, 12.2, 6.4, 'body', { belly: true });
+    // Listras dorsais orgânicas
+    const stripeCount = sc === 0 ? 3 : 5;
+    for (let i = 0; i < stripeCount; i++) {
+      const sx = 27.5 + i * 4.2;
+      p.capsule(sx, 29.0 + hBob * 0.4, 1.1, sx + 1.2, 35.5 + hBob * 0.4, 0.75, 'limb');
+    }
+    // Perna próxima musculosa
+    const nAx = 34.2 + nearStep;
+    const nAy = 54.4 - nearLift;
+    p.ellipse(38.0 + nearStep * 0.25, 45.2 + hBob * 0.35, 7.4, 8.6, 'body');
+    p.capsule(37.0 + nearStep * 0.25, 49.0, 4.6, nAx, nAy, 3.1, 'limb');
+    p.capsule(nAx, nAy + 0.7, 3.1, nAx - 6.2, nAy + 1.5, 2.2, 'limb');
+    p.rect(nAx - 7.5, nAy + 0.5, 1.8, 1.2, 'bone');
+    p.rect(nAx - 6.4, nAy + 2.2, 1.8, 1.0, 'bone');
+    // Braços diminutos característicos do T-Rex com 2 garras
+    p.capsule(26.2, 40.0 + hBob * 0.4, 1.5, 23.0, 43.4 + hBob * 0.4, 1.0, 'limb');
+    p.dot(22.2, 44.2 + hBob * 0.4, 'bone');
+    p.dot(21.4, 43.4 + hBob * 0.4, 'bone');
+    // Pescoço grosso em S curto
+    p.capsule(27.0, 32.5 + hBob, 6.4, 21.2, 27.2 + hBob, 5.8, 'body');
+    // Crânio massivo quadrado + focinho alto + mandíbula fechada/semiaberta proporcional
+    const hx = 16.5;
+    const hy = 25.4 + hBob;
+    p.ellipse(hx, hy, 7.8 * hs, 6.2 * hs, 'body');
+    p.capsule(hx - 2.0, hy + 0.2, 5.4 * hs, 6.2, hy + 1.6, 4.2 * hs, 'body');
+    p.capsule(hx - 1.2, hy + 4.4, 2.8 * hs, 7.0, hy + 5.2, 2.0 * hs, 'limb');
+    // Crista supraorbital robusta (mais pronunciada no Adulto e Alfa)
+    p.capsule(hx + 1.4, hy - 4.8 * hs, 1.7 + sc * 0.2, hx - 4.2, hy - 3.8 * hs, 1.4, 'acc');
+    if (alfa) {
+      // Protuberâncias ósseas e cicatriz de veterano no T-Rex Alfa
+      p.poly([[hx - 1.6, hy - 5.2 * hs], [hx + 0.4, hy - 8.6 * hs], [hx + 2.4, hy - 5.0 * hs]], 'acc');
+      p.capsule(9.5, hy + 0.2, 0.55, 13.0, hy + 3.2, 0.5, 'bone');
+    }
     if (!back) {
-      p.eye(hx - 0.2, hy - 1.6, big, pal.eye);
-      for (let i = 0; i < 6; i++) {
-        const tx = 3.4 + i * 2.1;
-        const ty = hy + 3.6 - i * 0.28;
-        p.rect(tx, ty, 0.9, i % 2 ? 1.4 : 2.1, '#FAF5E4');
+      p.eye(hx - 1.4, hy - 2.0, big, pal.eye);
+      p.rect(6.6, hy + 3.8, 8.6, 0.8, OUTLINE);
+      for (let i = 0; i < 4; i++) {
+        p.rect(7.2 + i * 2.0, hy + 4.0, 0.9, i % 2 ? 1.2 : 1.7, '#FAF5E4');
       }
     }
-    if (alfa) p.capsule(10.5, hy + 1.2, 0.5, 13.5, hy + 3.2, 0.5, 'bone');
   }
 
-  // 5. DILOFOSSAURO: Corpo esguio e DUAS CRISTAS CURVAS PARALELAS bem destacadas no topo da cabeça
-  function drawDilophosaurus(c) {
-    const { p, pal, back, sc, hs, big, st } = c;
+  // GIGANOTOSSAURO (GIGA): Predador colossal com crânio alongado, crista nasal rugosa e fileira de espinhos dorsais
+  function drawGiganotosaurus(c) {
+    const { p, pal, back, sc, hs, big, alfa, st } = c;
+    const nearStep = st * 4.0;
+    const farStep = -st * 4.0;
+    const nearLift = st > 0 ? 2.2 : 0;
+    const farLift = st < 0 ? 2.2 : 0;
+    const hBob = -Math.abs(st) * 0.7;
+    const tailWag = st * 1.6;
+
+    // Cauda longa, pesada e equilibrada
+    p.capsule(43, 35.8 + hBob * 0.4, 6.2, 53.5, 36.2 + tailWag * 0.4, 3.8, 'body');
+    p.capsule(53.5, 36.2 + tailWag * 0.4, 3.8, 63.0, 37.8 + tailWag, 1.2, 'body');
+    // Fileira contínua de espinhos dorsais serrilhados (assinatura do Giga!)
+    const spineCount = 6 + Math.min(2, sc);
+    for (let i = 0; i < spineCount; i++) {
+      const sx = 24.5 + i * 4.2;
+      const sy = 28.4 + hBob * 0.4 + (i > 4 ? (i - 4) * 1.4 : 0);
+      const spH = 2.6 + sc * 1.05 + (i >= 1 && i <= 3 ? 1.4 : 0);
+      p.poly([[sx - 1.8, sy + 2.2], [sx + 0.4, sy - spH], [sx + 2.2, sy + 2.4]], 'acc');
+    }
+    // Perna distante
+    const fAx = 38.5 + farStep;
+    const fAy = 54.4 - farLift;
+    p.capsule(40.5 + farStep * 0.25, 46.5, 4.8, fAx, fAy, 3.2, 'limb');
+    p.capsule(fAx, fAy + 0.7, 3.2, fAx - 6.0, fAy + 1.5, 2.2, 'limb');
+    // Tronco colossal horizontal
+    p.capsule(26.0, 35.2 + hBob * 0.4, 7.8, 43.0, 36.0 + hBob * 0.4, 8.8, 'body');
+    p.ellipse(35.0, 38.2 + hBob * 0.4, 12.6, 6.5, 'body', { belly: true });
+    for (let i = 0; i < 5; i++) {
+      const sx = 26.5 + i * 4.4;
+      p.capsule(sx, 29.8 + hBob * 0.4, 1.2, sx + 1.4, 36.2 + hBob * 0.4, 0.8, 'limb');
+    }
+    // Perna próxima musculosa
+    const nAx = 34.0 + nearStep;
+    const nAy = 54.4 - nearLift;
+    p.ellipse(38.0 + nearStep * 0.25, 45.2 + hBob * 0.35, 7.6, 8.8, 'body');
+    p.capsule(37.0 + nearStep * 0.25, 49.0, 4.8, nAx, nAy, 3.2, 'limb');
+    p.capsule(nAx, nAy + 0.7, 3.2, nAx - 6.4, nAy + 1.5, 2.3, 'limb');
+    p.rect(nAx - 7.8, nAy + 0.5, 1.9, 1.2, 'bone');
+    // Braços dianteiros com 3 garras (maiores que os do T-Rex)
+    p.capsule(26.0, 39.8 + hBob * 0.4, 1.9, 21.8, 44.2 + hBob * 0.4, 1.3, 'limb');
+    p.dot(20.8, 45.2 + hBob * 0.4, 'bone');
+    p.dot(20.0, 44.2 + hBob * 0.4, 'bone');
+    // Pescoço grosso + crânio longo e angular com crista nasal
+    p.capsule(26.8, 32.0 + hBob, 6.5, 20.6, 26.8 + hBob, 5.8, 'body');
+    const hx = 16.0;
+    const hy = 25.0 + hBob;
+    p.ellipse(hx, hy, 7.6 * hs, 5.8 * hs, 'body');
+    p.capsule(hx - 2.0, hy + 0.4, 5.0 * hs, 4.6, hy + 1.8, 3.6 * hs, 'body');
+    p.capsule(hx - 1.4, hy + 4.4, 2.7 * hs, 5.4, hy + 5.2, 1.9 * hs, 'limb');
+    // Crista nasal serrilhada + chifres supraorbitais no Alfa
+    p.capsule(hx - 0.5, hy - 4.4 * hs, 1.6, 7.2, hy - 2.4 * hs, 1.1, 'acc');
+    if (alfa) {
+      p.poly([[hx - 1.8, hy - 4.8 * hs], [hx + 0.6, hy - 9.4 * hs], [hx + 2.8, hy - 4.6 * hs]], 'acc');
+      p.capsule(8.0, hy + 0.2, 0.6, 11.8, hy + 3.0, 0.5, 'bone');
+    }
+    if (!back) {
+      p.eye(hx - 1.4, hy - 1.8, big, pal.eye);
+      p.rect(5.2, hy + 3.8, 9.8, 0.8, OUTLINE);
+      for (let i = 0; i < 5; i++) {
+        p.rect(5.8 + i * 1.9, hy + 4.0, 0.9, i % 2 ? 1.2 : 1.7, '#FAF5E4');
+      }
+    }
+  }
+
+  // CARNOTAURO: Corpo esguio de velocista, focinho curto/alto de touro, DOIS CHIFRES acima dos olhos e braços vestigiais
+  function drawCarnotaurus(c) {
+    const { p, pal, back, sc, u, hs, big, alfa, st } = c;
     const nearStep = st * 4.5;
     const farStep = -st * 4.5;
     const nearLift = st > 0 ? 2.4 : 0;
     const farLift = st < 0 ? 2.4 : 0;
-    const hBob = -Math.abs(st) * 0.8;
+    const hBob = -Math.abs(st) * 0.7;
     const wag = st * 1.5;
 
-    // Cauda fina e longa
-    p.capsule(41, 38.5, 3.8, 52, 35.5 + wag * 0.5, 2.4, 'body');
-    p.capsule(52, 35.5 + wag * 0.5, 2.4, 62, 31 + wag, 1.0, 'body');
-    // Perna distante esguia
+    // Cauda esguia e horizontal de corredor
+    p.capsule(42.5, 36.8 + hBob * 0.4, 4.8, 53.0, 37.2 + wag * 0.5, 3.2, 'body');
+    p.capsule(53.0, 37.2 + wag * 0.5, 3.2, 62.6, 38.4 + wag, 1.1, 'body');
+    // Perna distante longa
+    const fAx = 38.0 + farStep;
+    const fAy = 54.6 - farLift;
+    p.capsule(39.8 + farStep * 0.25, 45.5, 3.9, fAx, fAy, 2.5, 'limb');
+    p.capsule(fAx, fAy + 0.7, 2.5, fAx - 5.6, fAy + 1.5, 1.8, 'limb');
+    // Tronco atlético e mais esguio
+    p.capsule(26.5, 36.2 + hBob * 0.4, 6.6, 42.0, 36.8 + hBob * 0.4, 7.2, 'body');
+    p.ellipse(34.8, 38.4 + hBob * 0.4, 11.2, 5.6, 'body', { belly: true });
+    for (let i = 0; i < 6; i++) p.ellipse(27.5 + i * 3.6, 30.2 + hBob * 0.4, 1.1, 0.9, 'acc');
+    // Perna próxima musculosa
+    const nAx = 33.4 + nearStep;
+    const nAy = 54.6 - nearLift;
+    p.ellipse(37.2 + nearStep * 0.25, 45.0 + hBob * 0.35, 6.6, 8.0, 'body');
+    p.capsule(36.2 + nearStep * 0.25, 49.0, 3.9, nAx, nAy, 2.6, 'limb');
+    p.capsule(nAx, nAy + 0.7, 2.6, nAx - 5.8, nAy + 1.5, 1.9, 'limb');
+    p.rect(nAx - 7.0, nAy + 0.5, 1.6, 1.1, 'bone');
+    // Braços diminutos vestigiais
+    p.capsule(26.5, 40.2 + hBob * 0.4, 1.1, 25.0, 42.0 + hBob * 0.4, 0.8, 'limb');
+    // Pescoço reto e alto
+    p.capsule(26.5, 32.5 + hBob, 5.2, 20.6, 25.8 + hBob, 4.8, 'body');
+    // Crânio compacto + focinho curto e alto de touro
+    const hx = 16.4;
+    const hy = 24.8 + hBob;
+    p.ellipse(hx, hy, 5.8 * hs, 5.6 * hs, 'body');
+    p.capsule(hx - 1.8, hy + 0.4, 4.4 * hs, hx - 5.4, hy + 1.2, 3.6 * hs, 'body');
+    p.capsule(hx - 1.8, hy + 3.8, 2.3 * hs, hx - 4.8, hy + 4.4, 1.8 * hs, 'limb');
+    // DOIS CHIFRES DE TOURO EXATAMENTE ACIMA DOS OLHOS (brotos no filhote → curvos e fortes no Alfa!)
+    const hLen = 4.2 + 6.4 * u;
+    p.poly([
+      [hx + 0.2, hy - 4.2 * hs],
+      [hx + 2.6 + sc * 0.6, hy - 4.4 * hs - hLen * 0.88],
+      [hx + 3.6, hy - 3.6 * hs]
+    ], 'bone');
+    p.poly([
+      [hx - 2.6, hy - 4.2 * hs],
+      [hx - 4.6 - sc * 0.7, hy - 4.2 * hs - hLen],
+      [hx + 0.4, hy - 3.8 * hs]
+    ], 'bone');
+    if (alfa) p.capsule(hx - 1.0, hy - 4.2 * hs, 1.2, hx - 4.2 - sc * 0.6, hy - 4.0 * hs - hLen * 0.9, 0.5, 'acc');
+    if (!back) {
+      p.eye(hx - 1.6, hy - 1.4, big, pal.eye);
+      p.rect(hx - 6.6, hy + 3.2, 5.6, 0.7, OUTLINE);
+      for (let i = 0; i < 3; i++) p.rect(hx - 6.0 + i * 1.6, hy + 3.4, 0.8, 1.3, '#FAF5E4');
+    }
+  }
+
+  // ALOSSAURO: Predador jurássico ágil e elegante com duas cristas oculares triangulares e braços fortes de 3 garras
+  function drawAllosaurus(c) {
+    const { p, pal, back, sc, u, hs, big, alfa, st } = c;
+    const nearStep = st * 4.3;
+    const farStep = -st * 4.3;
+    const nearLift = st > 0 ? 2.3 : 0;
+    const farLift = st < 0 ? 2.3 : 0;
+    const hBob = -Math.abs(st) * 0.7;
+    const wag = st * 1.6;
+
+    // Cauda longa e equilibrada afinando naturalmente
+    p.capsule(42.5, 36.8 + hBob * 0.4, 5.0, 53.0, 37.2 + wag * 0.5, 3.2, 'body');
+    p.capsule(53.0, 37.2 + wag * 0.5, 3.2, 62.8, 38.2 + wag, 1.0, 'body');
+    // Perna distante
+    const fAx = 38.0 + farStep;
+    const fAy = 54.6 - farLift;
+    p.capsule(39.8 + farStep * 0.25, 45.8, 4.0, fAx, fAy, 2.6, 'limb');
+    p.capsule(fAx, fAy + 0.7, 2.6, fAx - 5.6, fAy + 1.5, 1.9, 'limb');
+    // Tronco ágil horizontal
+    p.capsule(26.5, 36.2 + hBob * 0.4, 6.8, 42.0, 36.8 + hBob * 0.4, 7.6, 'body');
+    p.ellipse(34.8, 38.6 + hBob * 0.4, 11.4, 5.8, 'body', { belly: true });
+    if (sc >= 1) {
+      for (let i = 0; i < 4 + (alfa ? 1 : 0); i++) {
+        p.capsule(27.5 + i * 3.8, 30.2 + hBob * 0.4, 1.0, 28.5 + i * 3.8, 35.6 + hBob * 0.4, 0.7, 'limb');
+      }
+    }
+    // Perna próxima forte
+    const nAx = 33.4 + nearStep;
+    const nAy = 54.6 - nearLift;
+    p.ellipse(37.2 + nearStep * 0.25, 45.2 + hBob * 0.35, 6.8, 8.0, 'body');
+    p.capsule(36.2 + nearStep * 0.25, 49.0, 4.0, nAx, nAy, 2.6, 'limb');
+    p.capsule(nAx, nAy + 0.7, 2.6, nAx - 5.8, nAy + 1.5, 1.9, 'limb');
+    p.rect(nAx - 7.0, nAy + 0.5, 1.6, 1.1, 'bone');
+    // Braços fortes com 3 garras curvas
+    p.capsule(26.0, 39.8 + hBob * 0.4, 1.9, 21.0, 44.6 + hBob * 0.4, 1.3, 'limb');
+    p.dot(19.8, 45.6 + hBob * 0.4, 'bone');
+    p.dot(19.0, 44.6 + hBob * 0.4, 'bone');
+    // Pescoço ágil + crânio estilizado
+    p.capsule(26.8, 32.8 + hBob, 5.2, 21.0, 27.6 + hBob, 4.6, 'body');
+    const hx = 16.5;
+    const hy = 26.2 + hBob;
+    p.ellipse(hx, hy, 6.4 * hs, 4.6 * hs, 'body');
+    p.capsule(hx - 1.8, hy + 0.6, 4.2 * hs, 6.8, hy + 2.0, 2.8 * hs, 'body');
+    p.capsule(hx - 1.6, hy + 3.6, 2.2 * hs, 7.6, hy + 4.4, 1.5 * hs, 'limb');
+    // Cristas oculares triangulares características crescendo de Filhote → Jovem → Alfa!
+    const crH = 2.4 + 4.4 * u;
+    p.poly([[hx - 3.0, hy - 3.2 * hs], [hx - 0.6, hy - 3.6 * hs - crH], [hx + 1.4, hy - 3.0 * hs]], 'acc');
+    if (sc >= 2) {
+      p.poly([[hx + 0.8, hy - 3.4 * hs], [hx + 3.2, hy - 3.4 * hs - crH * 0.8], [hx + 4.2, hy - 2.6 * hs]], 'limb');
+    }
+    if (alfa) p.capsule(10.0, hy + 0.4, 0.5, 12.8, hy + 2.8, 0.45, 'bone');
+    if (!back) {
+      p.eye(hx - 1.2, hy - 1.4, big, pal.eye);
+      p.rect(7.2, hy + 3.4, 7.8, 0.7, OUTLINE);
+      for (let i = 0; i < 4; i++) p.rect(7.8 + i * 1.8, hy + 3.6, 0.8, 1.3, '#FAF5E4');
+    }
+  }
+
+  // VELOCIRAPTOR & COMPSOGNATO: Postura baixa e horizontal, focinho fino, cauda reta longa, garra curva em foice e plumas
+  function drawRaptor(c, isCompy) {
+    const { p, pal, back, sc, u, hs, big, alfa, st } = c;
+    const nearStep = st * 4.6;
+    const farStep = -st * 4.6;
+    const nearLift = st > 0 ? 2.5 : 0;
+    const farLift = st < 0 ? 2.5 : 0;
+    const hBob = -Math.abs(st) * 0.7;
+    const wag = st * 1.1;
+
+    // Cauda muito longa e reta esticada para equilíbrio em alta velocidade
+    const tailY = isCompy ? 40.5 : 38.6;
+    p.capsule(37.5, tailY + hBob * 0.4, isCompy ? 2.8 : 3.5, 50, tailY - 0.6 + wag * 0.4, isCompy ? 1.9 : 2.3, 'body');
+    p.capsule(50, tailY - 0.6 + wag * 0.4, isCompy ? 1.9 : 2.3, 63, tailY - 1.2 + wag, 0.9, 'body');
+    if (!isCompy && sc >= 1) {
+      // Leque de penas caudal no Velociraptor (cresce de Jovem → Adulto)
+      const pf = 0.65 + 0.4 * u;
+      p.poly([
+        [54, tailY - 1.0 + wag * 0.6],
+        [63, tailY - 5.2 * pf + wag],
+        [62, tailY + 2.8 * pf + wag]
+      ], 'acc');
+    }
+    // Perna distante ágil
+    const fAx = 34 + farStep;
+    const fAy = 54.6 - farLift;
+    p.capsule(36.2 + farStep * 0.25, 45.2, isCompy ? 2.3 : 2.9, fAx, fAy, isCompy ? 1.6 : 1.9, 'limb');
+    p.capsule(fAx, fAy + 0.6, isCompy ? 1.6 : 1.9, fAx - 5.0, fAy + 1.4, 1.3, 'limb');
+    // Tronco baixo, esguio e horizontal
+    const by = (isCompy ? 40.5 : 38.6) + hBob * 0.4;
+    p.capsule(24.5, by + 0.2, isCompy ? 3.8 : 4.6, 37.5, by, isCompy ? 4.4 : 5.2, 'body');
+    p.ellipse(31.2, by + 1.2, isCompy ? 8.8 : 10.4, isCompy ? 3.6 : 4.2, 'body', { belly: true });
+    // Manchas/listras de camuflagem
+    const spots = [[25.5, by - 2.0], [29.5, by - 2.6], [33.8, by - 2.2], [37.5, by - 1.6]];
+    spots.forEach(([sx, sy]) => p.ellipse(sx, sy, isCompy ? 1.1 : 1.4, isCompy ? 0.8 : 1.0, 'limb'));
+    // Perna próxima ágil com GARRA CURVA EM FOICE ERGUIDA
+    const nAx = 30.6 + nearStep;
+    const nAy = 54.6 - nearLift;
+    p.ellipse(34.0 + nearStep * 0.25, 44.8 + hBob * 0.35, isCompy ? 4.4 : 5.5, isCompy ? 5.2 : 6.4, 'body');
+    p.capsule(33.0 + nearStep * 0.25, 48.2, isCompy ? 2.3 : 2.9, nAx, nAy, isCompy ? 1.6 : 1.9, 'limb');
+    p.capsule(nAx, nAy + 0.6, isCompy ? 1.6 : 1.9, nAx - 5.4, nAy + 1.4, 1.3, 'limb');
+    const clawH = isCompy ? 3.4 : (4.8 + 2.8 * u);
+    p.capsule(nAx - 3.0, nAy - 0.3, 1.3, nAx - 7.0, nAy - clawH, 0.45, 'bone');
+    p.capsule(nAx - 7.0, nAy - clawH, 0.6, nAx - 8.2, nAy - clawH + 2.2, 0.35, 'bone');
+    // Braços raptores com garras (e penas nos braços nos adultos)
+    p.capsule(23.0, by + 1.8, 1.5, 18.0, by + 5.2, 1.0, 'limb');
+    if (!isCompy && sc >= 1) p.poly([[22.5, by + 2.2], [18.2, by + 5.0], [20.5, by + 6.6]], 'acc');
+    p.capsule(18.0, by + 5.2, 0.9, 15.8, by + 6.8, 0.35, 'bone');
+    // Pescoço baixo projetado para frente
+    const ny = (isCompy ? 36.2 : 34.0) + hBob;
+    p.capsule(23.0, by - 0.8, isCompy ? 2.9 : 3.5, 17.2, ny, isCompy ? 2.4 : 2.9, 'body');
+    // Cabeça esguia + focinho fino
+    const hx = 14.2;
+    const hy = ny - 1.0;
+    p.ellipse(hx, hy, (isCompy ? 4.2 : 5.0) * hs, (isCompy ? 2.8 : 3.3) * hs, 'body');
+    p.capsule(hx - 1.6, hy + 0.5, (isCompy ? 2.1 : 2.7) * hs, 4.8, hy + 1.8, (isCompy ? 1.1 : 1.5) * hs, 'body');
+    p.capsule(hx - 1.8, hy + 2.2, (isCompy ? 1.2 : 1.5) * hs, 6.0, hy + 3.0, 0.8 * hs, 'limb');
+    // Penacho aerodinâmico na nuca (cresce com o estágio)
+    const pLen = 3.2 + 4.4 * u;
+    p.capsule(hx + 2.2, hy - 1.8 * hs, 1.1, hx + 2.2 + pLen, hy - 4.0 - sc * 1.1, 0.4, 'acc');
+    if (sc >= 1) p.capsule(hx + 2.8, hy - 0.8 * hs, 1.0, hx + 3.2 + pLen, hy - 2.0 - sc * 0.8, 0.4, 'acc');
+    if (!back) {
+      p.eye(hx - 0.8, hy - 1.3, big, pal.eye);
+      p.rect(5.4, hy + 2.2, 6.4, 0.6, OUTLINE);
+      for (let i = 0; i < 3; i++) p.dot(6.0 + i * 1.8, hy + 2.4, '#FAF5E4');
+    }
+    if (alfa) p.capsule(hx - 2.6, hy, 0.45, hx - 0.6, hy + 2.0, 0.45, 'bone');
+  }
+
+  // DILOFOSSAURO: Corpo esguio e ágil, DUAS CRISTAS CURVAS PARALELAS e gola/colar vibrante nos estágios maiores
+  function drawDilophosaurus(c) {
+    const { p, pal, back, sc, u, hs, big, st } = c;
+    const nearStep = st * 4.4;
+    const farStep = -st * 4.4;
+    const nearLift = st > 0 ? 2.3 : 0;
+    const farLift = st < 0 ? 2.3 : 0;
+    const hBob = -Math.abs(st) * 0.7;
+    const wag = st * 1.4;
+
+    // Cauda fina e elegante
+    p.capsule(40.5, 38.6 + hBob * 0.4, 3.4, 51.5, 36.2 + wag * 0.5, 2.2, 'body');
+    p.capsule(51.5, 36.2 + wag * 0.5, 2.2, 62.2, 32.8 + wag, 0.9, 'body');
+    // Perna distante
     const fAx = 36 + farStep;
     const fAy = 54.6 - farLift;
-    p.capsule(37.5 + farStep * 0.25, 45, 3.2, fAx, fAy, 2.0, 'limb');
-    p.capsule(fAx, fAy + 0.6, 2.0, fAx - 5.2, fAy + 1.4, 1.4, 'limb');
-    // Corpo esguio e leve
-    p.ellipse(34, 38.5 + hBob * 0.5, 9.8, 6.0, 'body', { belly: true });
-    for (let i = 0; i < 4; i++) p.capsule(28 + i * 4.0, 33 + hBob * 0.5, 0.85, 29 + i * 4.0, 37.5 + hBob * 0.5, 0.55, 'limb');
+    p.capsule(37.5 + farStep * 0.25, 45.2, 3.0, fAx, fAy, 1.9, 'limb');
+    p.capsule(fAx, fAy + 0.6, 1.9, fAx - 5.0, fAy + 1.4, 1.3, 'limb');
+    // Corpo esguio horizontal
+    p.capsule(26.5, 38.4 + hBob * 0.4, 4.8, 39.5, 38.6 + hBob * 0.4, 5.4, 'body');
+    p.ellipse(33.5, 39.4 + hBob * 0.4, 9.2, 4.6, 'body', { belly: true });
+    for (let i = 0; i < 4; i++) p.capsule(28 + i * 3.6, 34.0 + hBob * 0.4, 0.8, 29 + i * 3.6, 37.8 + hBob * 0.4, 0.5, 'limb');
     // Perna próxima esguia
     const nAx = 32 + nearStep;
     const nAy = 54.6 - nearLift;
-    p.ellipse(35.5 + nearStep * 0.25, 45 + hBob * 0.4, 5.6, 6.8, 'body');
-    p.capsule(34.5 + nearStep * 0.25, 48.5, 3.2, nAx, nAy, 2.0, 'limb');
-    p.capsule(nAx, nAy + 0.6, 2.0, nAx - 5.4, nAy + 1.4, 1.4, 'limb');
-    p.rect(nAx - 6.8, nAy + 0.5, 1.6, 1.1, 'bone');
+    p.ellipse(35.2 + nearStep * 0.25, 45.0 + hBob * 0.35, 5.2, 6.4, 'body');
+    p.capsule(34.2 + nearStep * 0.25, 48.5, 3.0, nAx, nAy, 1.9, 'limb');
+    p.capsule(nAx, nAy + 0.6, 1.9, nAx - 5.2, nAy + 1.4, 1.3, 'limb');
+    p.rect(nAx - 6.4, nAy + 0.5, 1.5, 1.0, 'bone');
     // Braços finos
-    p.capsule(25.5, 39.5 + hBob * 0.5, 1.5, 20.5, 44.0 + hBob * 0.5, 1.0, 'limb');
-    // Pescoço fino em S
-    p.capsule(26.5, 35 + hBob, 3.8, 22.5, 28.5 + hBob, 3.2, 'body');
-    p.capsule(22.5, 28.5 + hBob, 3.2, 18.0, 24.5 + hBob, 3.0, 'body');
-    // Cabeça esguia com focinho fino
-    const hx = 16.5;
-    const hy = 24.8 + hBob;
-    p.ellipse(hx, hy, 5.4 * hs, 3.8 * hs, 'body');
-    p.capsule(hx - 1.6, hy + 0.8, 3.0 * hs, 6.2, hy + 2.6, 1.9 * hs, 'body');
-    p.capsule(hx - 1.8, hy + 3.2, 1.7 * hs, 7.2, hy + 4.4, 1.1 * hs, 'limb');
-    // DUAS CRISTAS CURVAS SEMICIRCULARES PARALELAS NO TOPO DA CABEÇA!
-    const crH = 5.4 + sc * 2.2;
-    // Crista paralela traseira (mais escura/deslocada atrás)
-    p.poly([
-      [10.8, hy - 0.8], [12.4, hy - crH - 1.2], [17.4, hy - crH - 0.6], [19.8, hy - 1.8]
-    ], 'limb');
-    // Crista paralela frontal (vibrante e destacada)
-    p.poly([
-      [8.6, hy - 0.4], [10.4, hy - crH], [15.8, hy - crH + 0.4], [18.0, hy - 1.6]
-    ], 'acc');
-    p.capsule(10.6, hy - crH + 0.8, 0.8, 15.6, hy - crH + 1.0, 0.7, 'bone');
+    p.capsule(25.5, 39.8 + hBob * 0.4, 1.4, 20.8, 44.0 + hBob * 0.4, 0.95, 'limb');
+    // Pescoço fino em S + gola/colar vibrante expandida nos estágios Adulto/Alfa (como na ficha de referência!)
+    p.capsule(26.5, 35.4 + hBob, 3.5, 22.5, 29.0 + hBob, 2.9, 'body');
+    if (sc >= 1) {
+      const frillR = 4.2 + 3.4 * u;
+      p.ellipse(20.6, 26.8 + hBob, frillR * 0.88, frillR, 'acc');
+      p.ellipse(20.2, 26.8 + hBob, frillR * 0.58, frillR * 0.72, 'limb');
+    }
+    p.capsule(22.5, 29.0 + hBob, 2.9, 18.0, 25.0 + hBob, 2.7, 'body');
+    // Cabeça esguia + focinho fino
+    const hx = 16.4;
+    const hy = 25.2 + hBob;
+    p.ellipse(hx, hy, 4.6 * hs, 3.3 * hs, 'body');
+    p.capsule(hx - 1.5, hy + 0.6, 2.6 * hs, 7.0, hy + 2.2, 1.6 * hs, 'body');
+    p.capsule(hx - 1.6, hy + 2.6, 1.4 * hs, 7.8, hy + 3.4, 0.9 * hs, 'limb');
+    // Duas cristas curvas paralelas no topo da cabeça
+    const crH = 3.4 + 3.8 * u;
+    p.poly([[11.4, hy - 0.6], [12.8, hy - crH - 1.0], [17.4, hy - crH - 0.4], [19.4, hy - 1.6]], 'limb');
+    p.poly([[9.4, hy - 0.4], [11.0, hy - crH], [15.8, hy - crH + 0.4], [17.8, hy - 1.4]], 'acc');
     if (!back) {
-      p.eye(hx - 0.6, hy - 1.2, big, pal.eye);
-      for (let i = 0; i < 4; i++) p.rect(7.2 + i * 2.0, hy + 3.4, 0.8, 1.4, '#FAF5E4');
+      p.eye(hx - 0.6, hy - 1.0, big, pal.eye);
+      p.rect(7.4, hy + 2.8, 6.8, 0.6, OUTLINE);
+      for (let i = 0; i < 3; i++) p.dot(8.0 + i * 2.0, hy + 3.0, '#FAF5E4');
     }
   }
 
-  /* Terópodes auxiliares (Paquicefalossauro, Baryonyx, Iguanodonte, Alossauro, Giganotossauro) */
-  function drawTheropod(c, cfg) {
+  // ESPINOSSAURO: Semiaquático longo, focinho crocodiliano e VELA DORSAL SEMICIRCULAR com raios ósseos crescendo por estágio
+  function drawSpinosaurus(c) {
     const { p, pal, back, sc, u, hs, big, alfa, st } = c;
-    const T = cfg.tail;
-    const [bx, by0, brx, bry] = cfg.body;
-    const by = by0 - Math.abs(st) * 0.9;
-    const L = cfg.leg;
-    const th = cfg.thigh;
-    const nearStep = st * 4.4;
-    const farStep = -st * 4.4;
-    const nearLift = st > 0 ? 2.4 : 0;
-    const farLift = st < 0 ? 2.4 : 0;
-    const tailWag = st * 1.7;
+    const nearStep = st * 3.8;
+    const farStep = -st * 3.8;
+    const nearLift = st > 0 ? 2.1 : 0;
+    const farLift = st < 0 ? 2.1 : 0;
+    const hBob = -Math.abs(st) * 0.6;
+    const wag = st * 1.6;
 
-    if (cfg.sail) {
-      const xs = [];
-      for (let i = 0; i < 8; i++) xs.push(bx - brx * 0.62 + (i * brx * 1.3) / 7);
-      const top = (x) => by - bry * Math.sqrt(Math.max(0, 1 - Math.pow((x - bx) / brx, 2)));
-      const H = (i) => (7 + 9 * Math.sin((Math.PI * (i + 0.6)) / 8.2)) * (0.45 + 0.55 * u);
-      const pts = xs.map((x, i) => [x, top(x) - H(i)]);
-      p.poly([...pts, ...xs.slice().reverse().map((x) => [x, top(x) + 2.4])], 'acc');
-      xs.forEach((x, i) => p.capsule(x, top(x) + 2, 1.1, x, pts[i][1], 0.55, 'limb'));
-    }
-    for (let i = 0; i < T.length - 1; i++) {
-      const w0 = (i / (T.length - 1)) * tailWag;
-      const w1 = ((i + 1) / (T.length - 1)) * tailWag;
-      p.capsule(T[i][0], T[i][1] + w0, T[i][2], T[i + 1][0], T[i + 1][1] + w1, T[i + 1][2], 'body');
-    }
-    const tip = [T[T.length - 1][0], T[T.length - 1][1] + tailWag];
-    // Ponta de cauda afinada e pixelada naturalmente no mesmo tom do corpo (sem bloco quadrado na extremidade)
-    if (cfg.tailFin) {
-      p.capsule(tip[0] - 4.2, tip[1] + 0.1, 1.6, tip[0] + 1.8, tip[1] - 0.3, 0.65, 'body');
-      p.dot(tip[0] + 2.2, tip[1] - 0.4, 'limb');
-    }
-    if (cfg.plume && sc >= 1) {
-      p.capsule(tip[0] - 5, tip[1] + 0.4, 1.4, tip[0] + 1.6, tip[1] - 6, 0.5, 'acc');
-      p.capsule(tip[0] - 5, tip[1] + 1, 1.4, tip[0] + 2.6, tip[1] - 1.6, 0.5, 'acc');
-      p.capsule(tip[0] - 4, tip[1] + 1.6, 1.3, tip[0] + 2.2, tip[1] + 3.6, 0.5, 'acc');
-    }
-    // perna distante animada
-    const farAnkX = L.ankleX + L.farDx + farStep;
-    const farAnkY = L.ankleY - farLift;
-    p.capsule(th[0] + L.farDx - 1 + farStep * 0.25, th[1] + 2, L.r1, farAnkX, farAnkY, L.r2, 'limb');
-    p.capsule(farAnkX, farAnkY + 0.8, L.r2, farAnkX - L.foot, farAnkY + 1.6, L.r2 * 0.7, 'limb');
-    // tronco
-    p.ellipse(bx, by, brx, bry, 'body', { belly: true });
-    if (cfg.stripes && sc >= 1) {
-      for (let i = 0; i < 2 + sc; i++) p.capsule(bx - 6 + i * 4.4, by - bry * 0.85, 0.95, bx - 5 + i * 4.4, by + bry * 0.1, 0.65, 'limb');
-    }
-    // perna próxima animada
-    const nearAnkX = L.ankleX + nearStep;
-    const nearAnkY = L.ankleY - nearLift;
-    p.ellipse(th[0] + nearStep * 0.25, th[1] - Math.abs(st) * 0.5, th[2], th[3], 'body');
-    p.capsule(th[0] - 1 + nearStep * 0.25, th[1] + th[3] * 0.4, L.r1, nearAnkX, nearAnkY, L.r2, 'limb');
-    p.capsule(nearAnkX, nearAnkY + 0.8, L.r2, nearAnkX - L.foot, nearAnkY + 1.6, L.r2 * 0.7, 'limb');
-    p.rect(nearAnkX - L.foot - 1.6, nearAnkY + 0.6, 1.8, 1.2, 'bone');
-    p.rect(nearAnkX - L.foot - 0.6, nearAnkY + 2.4, 1.8, 1, 'bone');
-    if (cfg.sickle) p.capsule(nearAnkX - L.foot + 2.2, nearAnkY - 1.4, 1.3, nearAnkX - L.foot - 3, nearAnkY - 5.8, 0.4, 'bone');
-    // pescoço e cabeça
-    const hBob = -Math.abs(st) * 0.9;
-    const N = cfg.neck;
-    for (let i = 0; i < N.length - 1; i++) p.capsule(N[i][0], N[i][1] + hBob, N[i][2], N[i + 1][0], N[i + 1][1] + hBob, N[i + 1][2], 'body');
-    const [hx, hy0, hrx, hry] = cfg.head;
-    const hy = hy0 + hBob;
-    p.ellipse(hx, hy, hrx * hs, hry * hs, 'body');
-    const s = cfg.snout;
-    p.capsule(s[0], s[1] + hBob, s[2] * hs, s[3], s[4] + hBob, s[5] * hs, 'body');
-    const j = cfg.jaw;
-    p.capsule(j[0], j[1] + hBob, j[2] * hs, j[3], j[4] + hBob, j[5] * hs, 'limb');
-    if (cfg.dome) {
-      p.ellipse(hx - 0.4, hy - 4.6 * hs, 5.8 * hs, 3.8 * hs, 'acc');
-      for (let i = 0; i < 4; i++) p.dot(hx - 5.4 + i * 3, hy - 1.4 * hs, 'bone');
-      if (sc >= 1) for (let i = 0; i < 5; i++) p.poly([[hx - 5 + i * 2.8, hy - 3], [hx - 4.2 + i * 2.8, hy - 6.4 - sc], [hx - 3.4 + i * 2.8, hy - 3]], 'bone');
-    }
-    if (cfg.crest && sc >= 1) {
-      p.capsule(hx + 3, hy - 3.4 * hs, 1.3, hx + 9.4, hy - 9.4, 0.5, 'acc');
-      p.capsule(hx + 4, hy - 2.6 * hs, 1.3, hx + 11.4, hy - 6.4, 0.5, 'acc');
-      if (sc === 2) p.capsule(hx + 2, hy - 4 * hs, 1.3, hx + 6.6, hy - 12.4, 0.5, 'acc');
-    }
-    if (cfg.hornsAlfa && alfa) {
-      p.poly([[hx - 3, hy - 6.4 * hs], [hx - 1.4, hy - 11.6], [hx + 1, hy - 6.4 * hs]], 'acc');
-      p.poly([[hx + 2, hy - 6.8 * hs], [hx + 4.6, hy - 12.6], [hx + 6, hy - 6]], 'acc');
-    }
-    const A = cfg.arm;
-    p.capsule(A[0], A[1] + hBob * 0.5, A[2], A[3], A[4] + hBob * 0.5, A[5], 'limb');
-    p.dot(A[3] - 1, A[4] + 1.2 + hBob * 0.5, 'bone');
-    p.dot(A[3] - 2, A[4] + 0.6 + hBob * 0.5, 'bone');
+    // Vela dorsal semicircular crescendo de Filhote → Jovem → Alfa!
+    const sailBaseY = 36.8 + hBob * 0.4;
+    const sailH = 9.0 + 14.5 * u;
+    const sailXs = [];
+    for (let i = 0; i < 9; i++) sailXs.push(25.5 + (i * 22.0) / 8);
+    const topPts = sailXs.map((x, i) => {
+      const t = i / 8;
+      const arch = Math.sin(Math.PI * (0.08 + t * 0.84));
+      return [x, sailBaseY - 3 - sailH * arch];
+    });
+    p.poly([...topPts, [47.5, sailBaseY + 2], [25.5, sailBaseY + 2]], 'acc');
+    const midBandPts = sailXs.map((x, i) => {
+      const t = i / 8;
+      const arch = Math.sin(Math.PI * (0.08 + t * 0.84));
+      return [x, sailBaseY - 2.5 - sailH * 0.66 * arch];
+    });
+    p.poly([...midBandPts, [47.2, sailBaseY + 1], [25.8, sailBaseY + 1]], 'belly');
+    const baseBandPts = sailXs.map((x, i) => {
+      const t = i / 8;
+      const arch = Math.sin(Math.PI * (0.08 + t * 0.84));
+      return [x, sailBaseY - 2 - sailH * 0.36 * arch];
+    });
+    p.poly([...baseBandPts, [47.0, sailBaseY + 1], [26.0, sailBaseY + 1]], 'body');
+    sailXs.forEach((x, i) => p.capsule(x, sailBaseY + 1, 0.8, x, topPts[i][1] + 0.6, 0.4, 'limb'));
+
+    // Cauda longa e hidrodinâmica afinada no mesmo tom do corpo
+    p.capsule(43.5, 38.6 + hBob * 0.4, 4.6, 53.5, 38.6 + wag * 0.5, 2.9, 'body');
+    p.capsule(53.5, 38.6 + wag * 0.5, 2.9, 62.6, 37.8 + wag, 1.0, 'body');
+    // Perna distante
+    const fAx = 38 + farStep;
+    const fAy = 54.6 - farLift;
+    p.capsule(39.8 + farStep * 0.25, 46, 3.8, fAx, fAy, 2.6, 'limb');
+    p.capsule(fAx, fAy + 0.7, 2.6, fAx - 5.6, fAy + 1.5, 1.9, 'limb');
+    // Tronco longo e esguio semiaquático
+    p.capsule(26.5, 38.6 + hBob * 0.4, 6.2, 43.0, 38.8 + hBob * 0.4, 6.8, 'body');
+    p.ellipse(35.8, 40.0 + hBob * 0.4, 12.0, 5.4, 'body', { belly: true });
+    // Perna próxima
+    const nAx = 34 + nearStep;
+    const nAy = 54.6 - nearLift;
+    p.ellipse(37.6 + nearStep * 0.25, 45.6 + hBob * 0.35, 6.2, 7.2, 'body');
+    p.capsule(36.6 + nearStep * 0.25, 49.0, 3.8, nAx, nAy, 2.6, 'limb');
+    p.capsule(nAx, nAy + 0.7, 2.6, nAx - 5.8, nAy + 1.5, 1.9, 'limb');
+    p.rect(nAx - 7.0, nAy + 0.5, 1.6, 1.1, 'bone');
+    // Braços fortes pescadores com garras curvas
+    p.capsule(26.5, 40.8 + hBob * 0.4, 2.1, 21.4, 46.2 + hBob * 0.4, 1.4, 'limb');
+    p.poly([[21.4, 45.6 + hBob * 0.4], [18.4, 48.6 + hBob * 0.4], [22.4, 47.4 + hBob * 0.4]], 'bone');
+    // Pescoço alongado + cabeça estreita + focinho fino de crocodilo
+    p.capsule(26.5, 35.8 + hBob, 4.4, 20.6, 30.0 + hBob, 3.6, 'body');
+    const hx = 17.6;
+    const hy = 29.0 + hBob;
+    p.ellipse(hx, hy, 4.6 * hs, 3.3 * hs, 'body');
+    p.poly([[hx - 2.2, hy - 2.2], [hx - 4.8, hy - 4.4 - sc * 0.8], [hx - 5.2, hy - 1.4]], 'acc');
+    p.capsule(hx - 1.6, hy + 0.5, 2.6 * hs, 2.8, hy + 2.6, 1.6 * hs, 'body');
+    p.capsule(hx - 1.8, hy + 2.6, 1.5 * hs, 3.8, hy + 4.0, 1.0 * hs, 'limb');
     if (!back) {
-      p.eye(cfg.eye[0], cfg.eye[1] + hBob, big, pal.eye);
-      if (sc >= 1) p.rect(cfg.eye[0] - 1.6, cfg.eye[1] - 2 + hBob, 4.4 + (alfa ? 1 : 0), 1, OUTLINE);
-      for (let i = 0; i <= cfg.teeth; i++) {
-        const t = (i + 0.5) / (cfg.teeth + 1);
-        const x = lerp(s[0], s[3], t);
-        const y = lerp(s[1], s[4], t) + hBob + lerp(s[2], s[5], t) * 0.78 * hs;
-        p.rect(x, y, 0.9, i % 2 ? 1.3 : 1.9, '#f4efe0');
-        p.dot(x + 0.2, y - 0.8, OUTLINE);
+      p.eye(hx - 0.4, hy - 1.3, big, pal.eye);
+      p.rect(3.4, hy + 3.0, 11.4, 0.6, OUTLINE);
+      for (let i = 0; i < 5; i++) {
+        p.rect(4.0 + i * 2.1, hy + 3.1 - i * 0.12, 0.8, i % 2 ? 1.1 : 1.5, '#FAF5E4');
       }
     }
-    if (alfa && cfg.scar) p.capsule(cfg.scar[0], cfg.scar[1] + hBob, 0.5, cfg.scar[0] + 3, cfg.scar[1] + 2.6 + hBob, 0.5, 'bone');
+    if (alfa) p.capsule(10.5, hy + 1.0, 0.5, 13.5, hy + 2.8, 0.45, 'bone');
   }
 
-  const THEROPOD = {
-    velociraptor: {
-      body: [34, 37, 10.5, 6.8],
-      tail: [[42, 37, 4.2], [52, 34, 2.8], [61, 29, 1.1]],
-      thigh: [36, 44, 6, 7.4],
-      leg: { ankleX: 31, ankleY: 54.5, r1: 3.4, r2: 2.2, foot: 5.6, farDx: 4 },
-      neck: [[27, 33, 4.4], [21, 27, 3.8]],
-      head: [16, 24.4, 6.4, 4.6],
-      snout: [14.6, 25.8, 4, 7, 27.6, 2.6],
-      jaw: [13.6, 28.8, 2.2, 8, 30, 1.4],
-      arm: [26, 38, 1.7, 21, 41, 1.1],
-      eye: [15, 22],
-      teeth: 4,
-      sickle: true,
-      stripes: true,
-      plume: true,
-      crest: true,
-      scar: [12, 25]
-    },
-    trex: {
-      body: [35, 36, 12.5, 9],
-      tail: [[43, 37, 6.5], [53, 40, 4.4], [62, 45, 1.4]],
-      thigh: [38, 46, 7.6, 8.8],
-      leg: { ankleX: 34, ankleY: 54.5, r1: 4.6, r2: 3.2, foot: 6.2, farDx: 5 },
-      neck: [[27, 32, 6.8], [21, 27, 6.4]],
-      head: [16, 26, 9.4, 7.2],
-      snout: [14, 27.5, 6.4, 6.5, 29.5, 4.8],
-      jaw: [13, 32, 3.6, 6.8, 33, 2.4],
-      arm: [26, 39, 1.8, 22, 43.5, 1.2],
-      eye: [14.5, 22.6],
-      teeth: 5,
-      stripes: true,
-      hornsAlfa: true,
-      scar: [9, 24]
-    },
-    compsognato: {
-      body: [34, 39, 8.2, 5.6],
-      tail: [[40, 39, 3.4], [50, 37, 2.2], [60, 33, 1]],
-      thigh: [36, 46, 4.8, 6],
-      leg: { ankleX: 32.5, ankleY: 54.8, r1: 2.8, r2: 1.8, foot: 4.6, farDx: 3 },
-      neck: [[28, 36, 3.4], [23, 31, 3]],
-      head: [19, 27.5, 5.6, 4.2],
-      snout: [17.5, 28.5, 3.2, 10, 30, 2],
-      jaw: [16.5, 31, 1.8, 11, 31.8, 1.2],
-      arm: [28, 41, 1.4, 24, 44, 0.9],
-      eye: [18.2, 25.4],
-      teeth: 3,
-      crest: true,
-      stripes: true
-    },
-    espinossauro: {
-      sail: true,
-      tailFin: true,
-      body: [35, 38, 11.5, 7.4],
-      tail: [[43, 38, 5.2], [52, 38, 3.6], [61, 37, 1.6]],
-      thigh: [38, 45.5, 6.8, 7.6],
-      leg: { ankleX: 34, ankleY: 54.6, r1: 4, r2: 2.8, foot: 5.8, farDx: 4.4 },
-      neck: [[28, 34, 5], [22, 30, 4.2]],
-      head: [16.8, 28.4, 5.4, 4],
-      snout: [15.6, 29.2, 3.8, 5, 31, 2.2],
-      jaw: [14.8, 32, 2, 6, 33.4, 1.4],
-      arm: [27.5, 40, 2, 23, 44.6, 1.4],
-      eye: [17, 26.4],
-      teeth: 5,
-      scar: [11, 29]
-    },
-    paquicefalossauro: {
-      dome: true,
-      body: [34, 38, 10, 7.4],
-      tail: [[42, 39, 5.4], [51, 41, 3.4], [60, 40, 1.2]],
-      thigh: [37, 46, 6.4, 7.6],
-      leg: { ankleX: 33, ankleY: 54.8, r1: 3.8, r2: 2.6, foot: 5.4, farDx: 4.5 },
-      neck: [[27, 34, 5], [22, 31, 4.6]],
-      head: [17.4, 28.6, 6.6, 5.2],
-      snout: [15.6, 30.6, 3.6, 8.8, 32.4, 2.4],
-      jaw: [14.8, 33.4, 2, 9.6, 34.4, 1.4],
-      arm: [27, 40, 1.7, 23, 44, 1.2],
-      eye: [16.6, 26.8],
-      teeth: 2,
-      stripes: true
-    }
-  };
+  // BARYONYX: Semiaquático ribeirinho ágil, focinho estreito crocodiliano, crista baixa e garra enorme em gancho
+  function drawBaryonyx(c) {
+    const { p, pal, back, sc, u, hs, big, st } = c;
+    const nearStep = st * 4.1;
+    const farStep = -st * 4.1;
+    const nearLift = st > 0 ? 2.2 : 0;
+    const farLift = st < 0 ? 2.2 : 0;
+    const hBob = -Math.abs(st) * 0.65;
+    const wag = st * 1.5;
 
-  /* Pterossauros animados (asas membranosas largas, bico longo e crista craniana destacada) */
+    // Cauda longa e afinada no mesmo tom do corpo
+    p.capsule(42.5, 38.2 + hBob * 0.4, 4.4, 53.0, 38.0 + wag * 0.5, 2.8, 'body');
+    p.capsule(53.0, 38.0 + wag * 0.5, 2.8, 62.6, 37.2 + wag, 1.0, 'body');
+    // Pequena crista dorsal baixa nos adultos (sem confundir com a vela alta do Espinossauro)
+    if (sc >= 1) {
+      for (let i = 0; i < 5; i++) {
+        const sx = 28 + i * 3.6;
+        p.poly([[sx - 1.4, 33.4 + hBob * 0.4], [sx, 30.8 - sc * 0.7 + hBob * 0.4], [sx + 1.4, 33.4 + hBob * 0.4]], 'acc');
+      }
+    }
+    // Perna distante
+    const fAx = 37.6 + farStep;
+    const fAy = 54.6 - farLift;
+    p.capsule(39.4 + farStep * 0.25, 45.8, 3.6, fAx, fAy, 2.4, 'limb');
+    p.capsule(fAx, fAy + 0.7, 2.4, fAx - 5.4, fAy + 1.5, 1.7, 'limb');
+    // Tronco esguio e baixo
+    p.capsule(26.5, 38.2 + hBob * 0.4, 5.8, 42.0, 38.4 + hBob * 0.4, 6.4, 'body');
+    p.ellipse(34.8, 39.6 + hBob * 0.4, 11.0, 5.0, 'body', { belly: true });
+    for (let i = 0; i < 4; i++) p.capsule(28.5 + i * 3.8, 33.4 + hBob * 0.4, 0.85, 29.5 + i * 3.8, 37.6 + hBob * 0.4, 0.55, 'limb');
+    // Perna próxima
+    const nAx = 33.6 + nearStep;
+    const nAy = 54.6 - nearLift;
+    p.ellipse(37.2 + nearStep * 0.25, 45.4 + hBob * 0.35, 6.0, 7.0, 'body');
+    p.capsule(36.2 + nearStep * 0.25, 48.8, 3.6, nAx, nAy, 2.4, 'limb');
+    p.capsule(nAx, nAy + 0.7, 2.4, nAx - 5.6, nAy + 1.5, 1.8, 'limb');
+    p.rect(nAx - 6.8, nAy + 0.5, 1.5, 1.0, 'bone');
+    // Braços fortes + GARRA PESADA EM GANCHO (assinatura do Baryonyx!)
+    p.capsule(26.5, 40.4 + hBob * 0.4, 2.1, 21.0, 45.8 + hBob * 0.4, 1.5, 'limb');
+    const hook = 2.6 + 2.4 * u;
+    p.poly([[21.0, 44.8 + hBob * 0.4], [21.0 - hook, 45.8 + hook * 0.9 + hBob * 0.4], [22.6, 47.0 + hBob * 0.4]], 'bone');
+    // Pescoço fino + focinho crocodiliano longo
+    p.capsule(26.8, 35.4 + hBob, 4.1, 21.0, 30.2 + hBob, 3.4, 'body');
+    const hx = 17.6;
+    const hy = 29.2 + hBob;
+    p.ellipse(hx, hy, 4.5 * hs, 3.2 * hs, 'body');
+    p.capsule(hx - 1.6, hy + 0.6, 2.5 * hs, 4.2, hy + 2.4, 1.5 * hs, 'body');
+    p.capsule(hx - 1.8, hy + 2.6, 1.4 * hs, 5.2, hy + 3.6, 0.95 * hs, 'limb');
+    if (!back) {
+      p.eye(hx - 0.5, hy - 1.2, big, pal.eye);
+      p.rect(4.8, hy + 2.8, 10.2, 0.6, OUTLINE);
+      for (let i = 0; i < 4; i++) p.rect(5.4 + i * 2.2, hy + 2.9, 0.8, 1.2, '#FAF5E4');
+    }
+  }
+
+  /* ========================================================================
+     3. AÉREOS E AQUÁTICOS (Voo em 4 quadros e nado hidrodinâmico na água)
+     ======================================================================== */
+
+  // PTERANODON & QUETZALCOATLUS: Asas membranosas largas com batimento fluido, bico longo e crista craniana
   function drawFlyer(c, quetz) {
-    const { p, pal, back, sc, alfa, hs, big, st } = c;
-    const wf = [0.72, 0.90, 1.06][sc] * (quetz ? 1.08 : 1);
+    const { p, pal, back, sc, alfa, u, hs, big, st } = c;
+    const wf = [0.68, 0.84, 1.00, 1.10][sc] * (quetz ? 1.06 : 1);
     const sh = [34, 34];
-    // st = 0 (planando largo), +1 (asas erguidas), -1 (batimento potente para baixo)
-    const flapY = st * -11.5;
+    const flapY = st * -11.0;
     const W = (pts) => pts.map(([x, y]) => {
       const rx = sh[0] + (x - sh[0]) * wf;
       const distRatio = Math.min(1, Math.abs(x - sh[0]) / 26);
       const ry = sh[1] + (y - sh[1]) * wf + flapY * distRatio;
       return [rx, ry];
     });
-    const bodyY = st * 1.6;
-    // Asa distante membranosa larga
+    const bodyY = st * 1.4;
+    // Asa distante membranosa
     p.poly(W([[38, 33], [45, 19], [56, 7], [63, 10], [58, 17], [59, 25], [52, 28], [46, 33], [41, 37]]), 'limb');
     const fb = W([[38, 33], [57, 9]]);
-    p.capsule(fb[0][0], fb[0][1], 1.8, fb[1][0], fb[1][1], 0.85, 'bone');
+    p.capsule(fb[0][0], fb[0][1], 1.6, fb[1][0], fb[1][1], 0.8, 'bone');
     // Pernas traseiras recolhidas em voo
-    p.capsule(45, 41 + bodyY, 1.8, 50.5, 45.5 + bodyY, 1.0, 'limb');
+    p.capsule(44.5, 41 + bodyY, 1.6, 50.0, 45.2 + bodyY, 0.9, 'limb');
     // Corpo aerodinâmico
-    p.ellipse(36.5, 38.5 + bodyY, 7.6, 5.2, 'body', { belly: true });
-    // Asa próxima membranosa ampla em degradê (borda escura + centro iluminado pelo sol)
+    p.ellipse(36.2, 38.5 + bodyY, 7.0, 4.6, 'body', { belly: true });
+    // Asa próxima membranosa ampla com membrana interna iluminada
     p.poly(W([[34, 34], [26, 20], [13, 6], [3, 8], [8, 16], [6, 24], [14, 27], [12, 33], [22, 33], [26, 38]]), 'body');
     p.poly(W([[32, 33], [24, 22], [15, 11], [10, 17], [12, 24], [19, 28], [26, 35]]), 'acc');
-    // Estrutura óssea frontal da asa + garra do punho
     const nb = W([[34, 34], [13, 8]]);
-    p.capsule(nb[0][0], nb[0][1], 2.1, nb[1][0], nb[1][1], 0.9, 'bone');
-    // Pescoço (mais longo no Quetzalcoatlus)
-    const neckEnd = quetz ? [21.5, 25 + bodyY] : [24.5, 29 + bodyY];
-    p.capsule(31, 35.5 + bodyY, 3.0, neckEnd[0], neckEnd[1], 2.5, 'body');
-    const hx = neckEnd[0] - 2.4;
-    const hy = neckEnd[1] - 1.4;
-    p.ellipse(hx, hy, 4.2 * hs, 3.1 * hs, 'body');
-    // Crista craniana marcante
+    p.capsule(nb[0][0], nb[0][1], 1.9, nb[1][0], nb[1][1], 0.85, 'bone');
+    // Pescoço e cabeça
+    const neckEnd = quetz ? [21.5, 25 + bodyY] : [24.8, 29.2 + bodyY];
+    p.capsule(31, 35.8 + bodyY, 2.7, neckEnd[0], neckEnd[1], 2.2, 'body');
+    const hx = neckEnd[0] - 2.2;
+    const hy = neckEnd[1] - 1.2;
+    p.ellipse(hx, hy, 3.8 * hs, 2.7 * hs, 'body');
+    // Crista craniana crescendo por estágio
     if (quetz) {
-      // Quetzalcoatlus: crista real alta + prolongamento traseiro
-      p.poly([[hx - 1.5, hy - 2.0], [hx + 3.5, hy - 12.5 - sc * 1.8], [hx + 7.5, hy - 3.0], [hx + 2.5, hy + 1.0]], 'acc');
-      p.poly([[hx + 1.0, hy - 2.2], [hx + 11.5, hy - 6.5 - sc], [hx + 5.5, hy + 0.5]], 'bone');
+      p.poly([[hx - 1.4, hy - 1.8], [hx + 3.2, hy - 7.5 - 6.0 * u], [hx + 7.2, hy - 2.8], [hx + 2.4, hy + 0.8]], 'acc');
+      p.poly([[hx + 1.0, hy - 2.0], [hx + 7.5 + 4.5 * u, hy - 4.5 - sc], [hx + 5.2, hy + 0.4]], 'bone');
     } else {
-      // Pteranodon: longa crista pontiaguda projetada para trás (inconfundível!)
-      p.poly([[hx, hy - 2.6], [hx + 15.5 + sc * 2.2, hy - 9.2 - sc], [hx + 4.5, hy + 1.4]], 'acc');
+      p.poly([[hx, hy - 2.2], [hx + 8.5 + 8.5 * u, hy - 5.8 - sc * 1.4], [hx + 4.2, hy + 1.2]], 'acc');
     }
-    // Bico longo, reto e afiado
-    p.capsule(hx - 1.8, hy + 0.4, 2.3 * hs, 2.2, hy + 3.2, 0.75, 'acc');
-    p.capsule(hx - 1.8, hy + 2.0, 1.3 * hs, 4.4, hy + 4.4, 0.55, 'limb');
+    // Bico longo e afiado
+    p.capsule(hx - 1.6, hy + 0.4, 2.0 * hs, 2.8, hy + 2.8, 0.7, 'acc');
+    p.capsule(hx - 1.6, hy + 1.8, 1.1 * hs, 4.8, hy + 3.8, 0.5, 'limb');
     if (!back) {
-      p.eye(hx - 0.4, hy - 1.2, big, pal.eye);
-      p.rect(3.2, hy + 3.8, 3.8, 0.7, OUTLINE);
+      p.eye(hx - 0.4, hy - 1.0, big, pal.eye);
+      p.rect(3.8, hy + 3.2, 3.6, 0.6, OUTLINE);
     }
-    if (alfa) p.capsule(hx, hy + 2.4, 0.6, hx + 3, hy + 4.8, 0.6, 'bone');
+    if (alfa) p.capsule(hx, hy + 2.0, 0.5, hx + 2.8, hy + 4.2, 0.5, 'bone');
   }
 
-  /* Aquáticos animados (nadadeiras remando em 4 quadros): Plesiossauro e Ictiossauro */
+  // PLESIOSSAURO (ÁGUA): Corpo hidrodinâmico nadando na água, 4 nadadeiras remando, pescoço longo flexível e marolas
   function drawPlesiosaur(c) {
-    const { p, pal, back, sc, alfa, hs, big, st } = c;
-    const nk = [0.52, 0.78, 1][sc];
+    const { p, pal, back, sc, alfa, u, hs, big, st } = c;
+    const nk = [0.54, 0.78, 0.98, 1.06][sc];
     const fin = st * 3.4;
-    p.poly([[44, 48], [55 + fin, 55 - fin * 0.5], [60 + fin, 57 - fin * 0.4], [52 + fin * 0.5, 57], [42, 52]], 'limb');
-    p.capsule(50, 42, 3.6, 60, 46 + st * 2.0, 1.2, 'body');
-    p.ellipse(38, 43, 14, 7.8, 'body', { belly: true });
-    p.poly([[28, 46], [17 - fin, 53 + fin * 0.5], [13 - fin, 57 + fin * 0.3], [21 - fin * 0.5, 56], [31, 51]], 'limb');
-    const base = [30, 38];
-    const N = [[29, 38, 4.4], [23 + st * 0.8, 31, 3.8], [19 + st * 1.4, 23, 3.3], [17 + st * 1.8, 15, 2.9]];
+    const bob = Math.sin(st * 1.2) * 1.0;
+
+    // Nadadeiras do lado distante (par traseiro + par dianteiro, completando as 4 nadadeiras!)
+    p.poly([[45, 45 + bob], [55 + fin * 0.8, 49 - fin * 0.4], [58 + fin, 52 - fin * 0.3], [50, 52 + bob], [42, 48 + bob]], 'limb');
+    p.poly([[31, 44 + bob], [22 - fin * 0.8, 49 + fin * 0.4], [18 - fin, 52 + fin * 0.3], [26, 52 + bob], [33, 47 + bob]], 'limb');
+    // Cauda curta hidrodinâmica com leme sutil
+    p.capsule(48.5, 43.2 + bob, 3.4, 59.5, 44.8 + st * 1.8, 1.1, 'body');
+    // Corpo hidrodinâmico de gota (parcialmente imerso na linha d'água)
+    p.ellipse(38.0, 43.4 + bob, 13.6, 6.4, 'body', { belly: true });
+    // Nadadeiras próximas longas e elegantes (2 frontais + 2 traseiras = 4 nadadeiras remando!)
+    p.poly([[43, 46 + bob], [52 - fin, 54 + fin * 0.4], [57 - fin, 56 + fin * 0.3], [48 - fin * 0.4, 56], [40, 49 + bob]], 'body');
+    p.poly([[29, 46 + bob], [17 + fin, 53 - fin * 0.4], [12 + fin, 56 - fin * 0.3], [21 + fin * 0.4, 56], [32, 49 + bob]], 'body');
+    // Pescoço longo e flexível em S suave crescendo por estágio
+    const base = [29.5, 40.2 + bob];
+    const N = [
+      [29.0, 40.2, 4.0],
+      [23.2 + st * 0.7, 32.5, 3.3],
+      [19.6 + st * 1.3, 23.8, 2.8],
+      [17.8 + st * 1.7, 15.2, 2.4]
+    ];
     for (let i = 0; i < N.length - 1; i++) {
       const a = N[i];
       const b = N[i + 1];
@@ -2005,137 +2157,74 @@
       );
     }
     const hd = N[N.length - 1];
-    const hx = base[0] + (hd[0] - base[0]) * nk - 2.2;
-    const hy = base[1] + (hd[1] - base[1]) * nk - 2.6;
-    p.ellipse(hx, hy, 4.4 * hs, 3.1 * hs, 'body');
-    p.capsule(hx - 2, hy + 0.6, 2.2 * hs, hx - 7.2, hy + 2, 1.3 * hs, 'body');
-    p.capsule(hx - 2, hy + 2, 1.2 * hs, hx - 6.6, hy + 3.4, 0.9 * hs, 'limb');
+    const hx = base[0] + (hd[0] - base[0]) * nk - 2.0;
+    const hy = base[1] + (hd[1] - base[1]) * nk - 2.0;
+    p.ellipse(hx, hy, 4.0 * hs, 2.7 * hs, 'body');
+    p.capsule(hx - 1.8, hy + 0.5, 1.9 * hs, hx - 6.8, hy + 1.8, 1.1 * hs, 'body');
+    p.capsule(hx - 1.8, hy + 1.9, 1.0 * hs, hx - 6.2, hy + 2.8, 0.75 * hs, 'limb');
     if (sc >= 1) {
-      p.poly([[34, 36], [37, 30 - sc * 2], [42, 36]], 'acc');
-      p.poly([[hx + 1, hy - 2.4], [hx + 6, hy - 6.4 - sc], [hx + 5, hy]], 'acc');
+      // Manchas marinhas suaves + pequena crista nos estágios maiores
+      p.ellipse(36.5, 40.5 + bob, 2.0, 1.3, 'acc');
+      p.ellipse(41.5, 41.2 + bob, 1.7, 1.1, 'acc');
+      if (sc >= 2) p.poly([[hx + 1.0, hy - 2.0], [hx + 5.2, hy - 5.2 - (alfa ? 1.5 : 0)], [hx + 4.4, hy + 0.2]], 'acc');
     }
     if (!back) {
-      p.eye(hx + 0.4, hy - 1.4, big, pal.eye);
-      for (let i = 0; i < 3; i++) p.dot(hx - 4.6 + i * 1.6, hy + 2.6, '#f4efe0');
+      p.eye(hx + 0.2, hy - 1.1, big, pal.eye);
+      p.rect(hx - 6.2, hy + 2.1, 4.6, 0.5, OUTLINE);
     }
-    if (alfa) p.capsule(30, 38, 0.8, 38, 36.6, 0.8, 'bone');
+    if (alfa) p.capsule(30, 39, 0.7, 37, 38, 0.7, 'bone');
   }
 
+  // ICTIOSSAURO (ÁGUA): Corpo fusiforme hidrodinâmico de nadador veloz, 4 nadadeiras, barbatana dorsal e cauda em crescente
   function drawIchthyosaur(c) {
     const { p, pal, back, sc, alfa, u, hs, big, st } = c;
-    const wag = st * 2.8;
-    p.poly([[56, 36 + wag * 0.4], [63, 27 + wag], [61, 36 + wag * 0.6], [63, 45 + wag]], 'limb');
-    p.capsule(50, 38, 3.4, 58, 36 + wag * 0.4, 1.6, 'body');
-    p.poly([[34, 32], [39 + u, 21 - u * 3], [45, 32]], 'acc');
-    p.ellipse(36, 38, 16, 6.8, 'body', { belly: true });
-    p.capsule(22, 38.4, 3.6, 7, 40.6, 1.3, 'body');
-    p.capsule(22, 40.4, 2, 9, 42.4, 0.9, 'limb');
-    p.poly([[30, 42], [26 - st * 2.5, 51 + st * 1.2], [34, 46]], 'limb');
-    if (sc >= 1) p.poly([[44, 34], [47, 29], [49, 35]], 'acc');
+    const wag = st * 2.6;
+    const bob = Math.sin(st * 1.2) * 0.9;
+
+    // Cauda em crescente vertical poderosa
+    p.poly([[55, 39 + bob + wag * 0.4], [63, 28 + bob + wag], [60.5, 39 + bob + wag * 0.5], [63, 49 + bob + wag]], 'limb');
+    p.capsule(48, 40.5 + bob, 3.4, 57, 39.2 + bob + wag * 0.4, 1.5, 'body');
+    // Barbatana dorsal falcada crescendo por estágio
+    p.poly([[33.5, 35.5 + bob], [39.5 + u, 26.0 - 4.8 * u + bob], [44.5, 35.5 + bob]], 'acc');
+    // Corpo hidrodinâmico afilado
+    p.ellipse(35.5, 40.5 + bob, 15.2, 6.0, 'body', { belly: true });
+    // Focinho longo e fino de predador marinho
+    p.capsule(22.5, 40.6 + bob, 3.2 * hs, 6.8, 42.4 + bob, 1.1 * hs, 'body');
+    p.capsule(22.5, 42.4 + bob, 1.7 * hs, 8.8, 43.8 + bob, 0.8 * hs, 'limb');
+    // 4 nadadeiras (peitoral próxima + pélvica traseira)
+    p.poly([[30.5, 43.5 + bob], [25.5 - st * 2.4, 52.5 + st * 1.1], [34.5, 47.0 + bob]], 'limb');
+    p.poly([[44.0, 44.0 + bob], [42.0 + st * 1.8, 50.5 - st * 0.8], [47.5, 46.2 + bob]], 'limb');
+    if (sc >= 1) p.ellipse(32, 38.5 + bob, 2.2, 1.2, 'acc');
     if (!back) {
-      p.eye(19.6, 36, big, pal.eye);
-      for (let i = 0; i < 4; i++) p.dot(9 + i * 2.2, 42.2, '#f4efe0');
+      p.eye(19.8, 38.8 + bob, big, pal.eye);
+      p.rect(8.4, 43.4 + bob, 11.4, 0.6, OUTLINE);
+      for (let i = 0; i < 4; i++) p.dot(9.4 + i * 2.4, 43.6 + bob, '#FAF5E4');
     }
-    if (alfa) p.capsule(25, 36, 0.7, 33, 37.4, 0.7, 'bone');
+    if (alfa) p.capsule(25, 38.5, 0.65, 33, 40.0, 0.65, 'bone');
   }
 
+  // Registro unificado das 20 espécies — zero molde genérico legado!
   const DINO_DRAWERS = {
-    triceratops: (c) => drawTriceratops(c),
-    estegossauro: (c) => drawStegosaurus(c),
-    anquilossauro: (c) => drawAnkylosaurus(c),
-    braquiossauro: (c) => drawBrachiosaurus(c),
-    parassaurolofo: (c) => drawParasaurolophus(c),
-    velociraptor: (c) => drawRaptor(c, false),
-    compsognato: (c) => drawRaptor(c, true),
-    trex: (c) => drawTRex(c),
-    carnotauro: (c) => drawCarnotaurus(c),
-    espinossauro: (c) => drawSpinosaurus(c),
-    dilofossauro: (c) => drawDilophosaurus(c),
-    paquicefalossauro: (c) => drawTheropod(c, THEROPOD.paquicefalossauro),
-    pteranodon: (c) => drawFlyer(c, false),
-    quetzalcoatlus: (c) => drawFlyer(c, true),
-    plesiossauro: (c) => drawPlesiosaur(c),
-    ictiossauro: (c) => drawIchthyosaur(c),
-    baryonyx: (c) => {
-      drawTheropod(c, {
-        tailFin: true,
-        body: [35, 38, 11.2, 7.0],
-        tail: [[43, 38, 4.8], [52, 37, 3.2], [61, 36, 1.4]],
-        thigh: [37.5, 45.5, 6.4, 7.4],
-        leg: { ankleX: 33.5, ankleY: 54.6, r1: 3.8, r2: 2.6, foot: 5.6, farDx: 4.2 },
-        neck: [[28, 34, 4.6], [22, 29.5, 3.9]],
-        head: [17, 28, 5.4, 3.8],
-        snout: [15.5, 29, 3.4, 5.2, 30.8, 2.0],
-        jaw: [14.8, 31.8, 1.9, 6.2, 33, 1.3],
-        arm: [27, 40, 2.2, 21.5, 45.2, 1.5],
-        eye: [17, 26],
-        teeth: 5,
-        stripes: true
-      });
-      // Garra pesada em gancho na pata dianteira
-      c.p.poly([[21, 44.5], [17.5, 48.2], [22.5, 46.8]], 'bone');
-    },
-    iguanodonte: (c) => {
-      drawTheropod(c, {
-        body: [34, 36.5, 12.2, 8.4],
-        tail: [[43, 37, 5.4], [53, 39, 3.6], [62, 41, 1.3]],
-        thigh: [37.5, 45.5, 7.2, 8.2],
-        leg: { ankleX: 33.5, ankleY: 54.6, r1: 4.2, r2: 2.9, foot: 6.0, farDx: 4.6 },
-        neck: [[26.5, 33, 5.2], [21, 28, 4.6]],
-        head: [16, 26.5, 6.8, 5.0],
-        snout: [14.5, 28, 4.2, 7.5, 29.5, 3.2],
-        jaw: [13.5, 31, 2.4, 8.5, 32, 1.8],
-        arm: [26, 39.5, 2.4, 20.5, 46, 1.8],
-        eye: [15.4, 24.4],
-        teeth: 0
-      });
-      // Esporão característico no polegar
-      c.p.poly([[20.5, 45], [16.8, 43.2], [20, 47.4]], 'bone');
-    },
-    alossauro: (c) => {
-      drawTheropod(c, {
-        body: [34.5, 36.5, 11.8, 8.2],
-        tail: [[43, 37, 5.6], [53, 38, 3.8], [62, 41, 1.3]],
-        thigh: [37.5, 45.5, 7.2, 8.2],
-        leg: { ankleX: 33.5, ankleY: 54.6, r1: 4.2, r2: 2.8, foot: 6.0, farDx: 4.6 },
-        neck: [[27, 32.5, 5.8], [21.5, 27.5, 5.2]],
-        head: [16.5, 25.5, 8.2, 6.0],
-        snout: [14.5, 27, 5.2, 6.8, 29, 3.6],
-        jaw: [13.5, 30.8, 3.0, 7.4, 32, 2.0],
-        arm: [26.5, 39.5, 2.1, 21.5, 44.5, 1.4],
-        eye: [15.2, 22.8],
-        teeth: 5,
-        stripes: true,
-        hornsAlfa: true,
-        scar: [10, 24]
-      });
-      // Cristas oculares proeminentes
-      c.p.poly([[14.5, 21], [17.5, 16.5 - c.sc * 1.4], [19.5, 21.5]], 'acc');
-    },
-    giganotossauro: (c) => {
-      drawTheropod(c, {
-        body: [35, 35.5, 13.0, 9.4],
-        tail: [[43.5, 36.5, 6.8], [53.5, 39.5, 4.6], [62, 44, 1.5]],
-        thigh: [38, 46, 7.8, 9.0],
-        leg: { ankleX: 34, ankleY: 54.5, r1: 4.8, r2: 3.3, foot: 6.4, farDx: 5.2 },
-        neck: [[26.5, 31.5, 7.0], [20.5, 26.5, 6.4]],
-        head: [15.5, 25.5, 9.8, 7.4],
-        snout: [13.5, 27.2, 6.6, 5.4, 29.4, 4.8],
-        jaw: [12.5, 32, 3.8, 6.0, 33.4, 2.6],
-        arm: [26, 39, 2.1, 21.5, 44, 1.4],
-        eye: [14.5, 22.4],
-        teeth: 6,
-        stripes: true,
-        hornsAlfa: true,
-        scar: [8.5, 24]
-      });
-      // Espinhos dorsais vulcânicos ao longo do dorso
-      for (let i = 0; i < 5; i++) {
-        const sx = 24 + i * 5.2;
-        const sy = 28 + Math.abs(i - 2) * 1.4;
-        c.p.poly([[sx - 2, sy + 2], [sx, sy - 3.2 - c.sc], [sx + 2.2, sy + 2]], 'acc');
-      }
-    }
+    triceratops:       (c) => drawTriceratops(c),
+    estegossauro:      (c) => drawStegosaurus(c),
+    anquilossauro:     (c) => drawAnkylosaurus(c),
+    braquiossauro:     (c) => drawBrachiosaurus(c),
+    parassaurolofo:    (c) => drawParasaurolophus(c),
+    paquicefalossauro: (c) => drawPachycephalosaurus(c),
+    iguanodonte:       (c) => drawIguanodon(c),
+    trex:              (c) => drawTRex(c),
+    giganotossauro:    (c) => drawGiganotosaurus(c),
+    carnotauro:        (c) => drawCarnotaurus(c),
+    alossauro:         (c) => drawAllosaurus(c),
+    velociraptor:      (c) => drawRaptor(c, false),
+    compsognato:       (c) => drawRaptor(c, true),
+    dilofossauro:      (c) => drawDilophosaurus(c),
+    espinossauro:      (c) => drawSpinosaurus(c),
+    baryonyx:          (c) => drawBaryonyx(c),
+    pteranodon:        (c) => drawFlyer(c, false),
+    quetzalcoatlus:    (c) => drawFlyer(c, true),
+    plesiossauro:      (c) => drawPlesiosaur(c),
+    ictiossauro:       (c) => drawIchthyosaur(c)
   };
 
   const AQUATIC = new Set(['plesiossauro', 'ictiossauro']);
@@ -2147,19 +2236,19 @@
   function renderDinoCanvas(speciesId, view, variant, size, walkFrame = 0, omitShadow = false) {
     const sp = SPECIES_MAP[speciesId];
     const pal = getEffectivePalette(speciesId, variant);
-    const sc = STAGE_INDEX[sp.stage];
+    const sc = STAGE_INDEX[sp.stage] ?? 0;
     const k = size / 64;
     const flyer = FLYING.has(sp.speciesKey);
-    const growth = flyer ? [0.78, 0.9, 1][sc] : [0.72, 0.87, 1][sc];
+    const growth = flyer ? [0.74, 0.86, 0.96, 1.02][sc] : [0.68, 0.82, 0.95, 1.02][sc];
     const g = growth * (SPECIES_SCALE[sp.speciesKey] || 1);
-    const p = createPainter(size, size, { k, g, cx: 32, gy: 57, seed: speciesId * 31 + (variant ? 7 : 0), grain: true });
+    const p = createPainter(size, size, { k, g, cx: 32, gy: 57, seed: speciesId * 31 + (variant ? 7 : 0), grain: false });
     defDinoFams(p, pal);
     const ctxD = {
       p, pal, sc,
       back: view === 'back',
       alfa: sp.stage === 'alfa',
-      u: [0.45, 0.75, 1][sc],
-      hs: [1.3, 1.14, 1][sc],
+      u: [0.34, 0.64, 0.90, 1.12][sc],
+      hs: [1.24, 1.08, 1.00, 1.03][sc],
       big: sc === 0,
       st: WALK_STRIDES[walkFrame & 3]
     };
@@ -2169,18 +2258,38 @@
     if (view === 'back') cv = flipCanvasH(cv);
     const aquatic = AQUATIC.has(sp.speciesKey);
     const cc = cv.getContext('2d');
+
+    // Leve aura dourada ✦ nos estágios Alfa (visível na DinoDex, Batalha e Overworld)
+    if (sp.stage === 'alfa' && !omitShadow) {
+      cc.save();
+      cc.globalCompositeOperation = 'destination-over';
+      const auraGrad = cc.createRadialGradient(32 * k, 36 * k, 4 * k, 32 * k, 36 * k, 28 * k);
+      auraGrad.addColorStop(0, 'rgba(255, 224, 108, 0.34)');
+      auraGrad.addColorStop(0.65, 'rgba(246, 184, 62, 0.14)');
+      auraGrad.addColorStop(1, 'rgba(246, 184, 62, 0)');
+      cc.fillStyle = auraGrad;
+      cc.fillRect(0, 0, size, size);
+      cc.restore();
+    }
+
     if (aquatic) {
-      // marolas animadas ao redor do corpo aquático
-      const rBoost = (walkFrame & 1) ? 1.5 : 0;
-      cc.strokeStyle = 'rgba(210, 240, 255, 0.58)';
+      // Marolas concêntricas animadas ao redor do corpo aquático nadando na superfície
+      const rBoost = (walkFrame & 1) ? 1.8 : 0;
+      cc.save();
+      cc.strokeStyle = 'rgba(220, 248, 255, 0.72)';
       cc.lineWidth = Math.max(1, k);
       cc.beginPath();
-      cc.ellipse(32 * k, 57 * k, (24 + rBoost) * g * k, (3.4 + rBoost * 0.2) * g * k, 0, 0, Math.PI * 2);
+      cc.ellipse(32 * k, 53.5 * k, (22 + rBoost) * g * k, (3.6 + rBoost * 0.25) * g * k, 0, 0, Math.PI * 2);
       cc.stroke();
-      if (!omitShadow) addGroundShadow(cv, 32 * k, 57.4 * k, 25 * g * k, 3.8 * g * k, 0.22);
+      cc.strokeStyle = 'rgba(130, 212, 238, 0.48)';
+      cc.beginPath();
+      cc.ellipse(32 * k, 55.2 * k, (16 + rBoost * 0.7) * g * k, (2.4 + rBoost * 0.15) * g * k, 0, 0, Math.PI * 2);
+      cc.stroke();
+      cc.restore();
+      if (!omitShadow) addGroundShadow(cv, 32 * k, 55.5 * k, 24 * g * k, 4.2 * g * k, 0.20);
     } else if (!omitShadow) {
       if (flyer) addGroundShadow(cv, 32 * k, 57.4 * k, 14 * g * k, 2.4 * g * k, 0.2);
-      else addGroundShadow(cv, 32 * k, 57.6 * k, 25 * g * k, 3.6 * g * k, 0.32);
+      else addGroundShadow(cv, 32 * k, 57.6 * k, 24 * g * k, 3.6 * g * k, 0.30);
     }
     return cv;
   }
@@ -5527,7 +5636,35 @@
     return cv;
   }
 
-  // Gera dinossauros vivos no chunk com bandos de herbívoros, predadores territoriais, guardiões de ninho e fauna noturna
+  // Mapa rápido de todos os estágios biológicos por espécie (para famílias em ninhos/bandos e cobertura dos 46 estágios)
+  const SPECIES_BY_KEY = {};
+  SPECIES_LIST.forEach((s) => {
+    if (!SPECIES_BY_KEY[s.speciesKey]) SPECIES_BY_KEY[s.speciesKey] = [];
+    SPECIES_BY_KEY[s.speciesKey].push(s);
+  });
+
+  function getBabyStageId(speciesId) {
+    const sp = SPECIES_MAP[speciesId];
+    if (!sp) return speciesId;
+    const line = SPECIES_BY_KEY[sp.speciesKey] || [];
+    const baby = line.find((s) => s.stage === 'filhote') || line[0];
+    return baby ? baby.id : speciesId;
+  }
+
+  function pickStageTier(dist, biome, rng) {
+    const r = rng();
+    if (dist < 26) {
+      return r < 0.80 ? 'near' : 'mid';
+    }
+    if (dist < 56) {
+      if (biome === 'volcano') return r < 0.22 ? 'near' : r < 0.52 ? 'mid' : 'far';
+      return r < 0.25 ? 'near' : r < 0.70 ? 'mid' : 'far';
+    }
+    if (biome === 'volcano') return r < 0.12 ? 'near' : r < 0.28 ? 'mid' : 'far';
+    return r < 0.15 ? 'near' : r < 0.40 ? 'mid' : 'far';
+  }
+
+  // Gera dinossauros vivos no chunk: cobre naturalmente TODOS os 46 estágios (Filhotes perto da base/ninhos → Jovens → Adultos/Alfas) e aquáticos sempre na água
   function spawnChunkDinos(chunk) {
     const dinos = [];
     const seed = getWorldSeed();
@@ -5540,6 +5677,7 @@
 
     const makeDinoObj = (speciesId, variant, tx, ty, extra = {}) => {
       const sp = SPECIES_MAP[speciesId];
+      const isBaby = sp.stage === 'filhote';
       return {
         id: `${chunk.cx}_${chunk.cy}_${dinos.length}_${speciesId}`,
         speciesId,
@@ -5552,7 +5690,8 @@
         herdX: extra.herdX ?? (tx + 0.5),
         herdY: extra.herdY ?? (ty + 0.5),
         isNestGuard: Boolean(extra.isNestGuard),
-        isPredator: PREDATOR_TERRITORIAL.has(sp.speciesKey),
+        // Filhotes são sempre pacíficos no overworld (nunca perseguem o Explorador)
+        isPredator: !isBaby && PREDATOR_TERRITORIAL.has(sp.speciesKey),
         isHerbivoreHerd: HERBIVORE_HERD.has(sp.speciesKey),
         vx: 0,
         vy: 0,
@@ -5567,33 +5706,55 @@
       };
     };
 
-    // 1. Guardião adulto vigiando cada ninho com ovos no chunk
+    // 1. Ninhos com ovos: gera 1–2 Filhotes pacíficos da espécie ao redor + guardião (Jovem perto da base, Adulto/Alfa mais longe)
     for (const prop of chunk.props) {
       if (prop.kind !== 'nest' || !prop.guardSpeciesId) continue;
-      const gId = prop.guardSpeciesId;
-      const gSp = SPECIES_MAP[gId];
-      if (!gSp) continue;
-      // Encontra um tile livre a 1–2 tiles do ninho
+      const gSp = SPECIES_MAP[prop.guardSpeciesId];
+      if (!gSp || AQUATIC.has(gSp.speciesKey)) continue; // Aquáticos nunca nascem em ninhos terrestres
+      const nestDist = Math.hypot(prop.tx, prop.ty);
+      const babyId = getBabyStageId(prop.guardSpeciesId);
+      const line = SPECIES_BY_KEY[gSp.speciesKey] || [gSp];
+      const guardId = nestDist < 24
+        ? ((line.find((s) => s.stage === 'jovem') || line[0]).id)
+        : prop.guardSpeciesId;
+
       const candOffsets = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+      let guardPlaced = false;
+      let babiesPlaced = 0;
+      const maxBabies = rng() < 0.55 ? 2 : 1;
       for (const [odx, ody] of candOffsets) {
+        if (dinos.length >= 8) break;
         const lx = (prop.tx - ox) + odx;
         const ly = (prop.ty - oy) + ody;
         if (lx < 1 || lx >= CHUNK_SIZE - 1 || ly < 1 || ly >= CHUNK_SIZE - 1) continue;
         const c = chunk.cells[ly][lx];
         if (c.solid || c.water || c.biome === 'camp') continue;
-        dinos.push(makeDinoObj(gId, null, ox + lx, oy + ly, {
-          homeX: prop.tx + 0.5,
-          homeY: prop.ty + 0.5,
-          isNestGuard: true
-        }));
-        break;
+        if (!guardPlaced) {
+          dinos.push(makeDinoObj(guardId, null, ox + lx, oy + ly, {
+            homeX: prop.tx + 0.5,
+            homeY: prop.ty + 0.5,
+            isNestGuard: true
+          }));
+          guardPlaced = true;
+        } else if (babiesPlaced < maxBabies) {
+          const bVar = rng() < CHROMATIC_RATE ? (rng() < 0.5 ? 'albino' : 'melanico') : null;
+          dinos.push(makeDinoObj(babyId, bVar, ox + lx, oy + ly, {
+            homeX: prop.tx + 0.5,
+            homeY: prop.ty + 0.5,
+            herdId: `nest_${prop.tx}_${prop.ty}`,
+            herdX: prop.tx + 0.5,
+            herdY: prop.ty + 0.5
+          }));
+          babiesPlaced += 1;
+        }
+        if (guardPlaced && babiesPlaced >= maxBabies) break;
       }
     }
 
-    // 2. Núcleos ecológicos (bandos de herbívoros, predadores territoriais e espécies do bioma)
+    // 2. Núcleos ecológicos (distribuição probabilística de Filhote → Jovem → Adulto → Alfa por distância e bioma)
     let groupsSpawned = 0;
     let attempts = 0;
-    while (groupsSpawned < targetGroups && dinos.length < 7 && attempts < 38) {
+    while (groupsSpawned < targetGroups && dinos.length < 7 && attempts < 40) {
       attempts += 1;
       const lx = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
       const ly = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
@@ -5605,17 +5766,14 @@
       const cell = chunk.cells[ly][lx];
       if (cell.biome === 'camp') continue;
 
-      // Terras Vulcânicas têm maior chance de variantes Alfa mesmo em distâncias intermediárias
-      let tier = dist < 28 ? 'near' : dist < 62 ? 'mid' : 'far';
-      if (cell.biome === 'volcano' && tier === 'mid' && rng() < 0.52) tier = 'far';
+      const tier = pickStageTier(dist, cell.biome, rng);
 
       // Tiles de água, vau raso ou margem de areia fora do vulcão abrigam a fauna de Rios, Lagos e Pântanos
       const isRiparian = cell.biome !== 'volcano' && (cell.water || cell.ground === 29);
       const ecoKey = isRiparian ? 'swamp' : cell.biome;
       const pool = WILD_POOLS[tier][ecoKey] || WILD_POOLS[tier].meadow;
 
-      // À noite, maior presença de predadores noturnos (Velociraptor e Dilofossauro) em pradarias e florestas;
-      // Durante chuva, maior atividade de semiaquáticos (Espinossauro e Baryonyx) nas margens e pântanos
+      // À noite, maior presença de predadores noturnos; durante chuva, maior atividade de semiaquáticos
       const isRaining = weatherState.rainIntensity > 0.25;
       let speciesId;
       if (isRaining && (isRiparian || cell.biome === 'swamp') && rng() < 0.45) {
@@ -5635,21 +5793,21 @@
 
       if (!isFlyer) {
         if (isAqua) {
-          if (!cell.water) continue;
+          if (!cell.water) continue; // Aquáticos (Plesiossauro / Ictiossauro) SEMPRE dentro da água
         } else if (isSemi) {
           if (cell.solid && !cell.shallow) continue;
         } else {
           if (cell.solid || cell.water) continue;
         }
       }
-      if (dinos.some((d) => Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 3.4)) continue;
+      if (dinos.some((d) => Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 3.2)) continue;
 
-      // Chance de variante cromática (Terras Vulcânicas favorecem variantes Melânicas ✦)
+      // Chance de variante cromática (Albinas, Melânicas e Raras ✦)
       let variant = null;
       if (cell.biome === 'volcano') {
         if (rng() < 0.14) variant = rng() < 0.80 ? 'melanico' : 'albino';
       } else {
-        const chromRate = dist >= 62 ? CHROMATIC_RATE * 1.6 : CHROMATIC_RATE;
+        const chromRate = dist >= 56 ? CHROMATIC_RATE * 1.65 : CHROMATIC_RATE;
         if (rng() < chromRate) variant = rng() < 0.5 ? 'albino' : 'melanico';
       }
 
@@ -5661,11 +5819,12 @@
       }));
       groupsSpawned += 1;
 
-      // Herbívoros em bandos (Triceratops, Estegossauro, Parassaurolofo, Braquiossauro): grupos de 2 a 3 indivíduos pastando juntos
+      // Herbívoros em bandos familiares (2–3 indivíduos; mistura adultos/jovens com 1 filhote da mesma espécie)
       if (herdId && dinos.length < 7) {
-        const extraMembers = rng() < 0.55 ? 2 : 1; // total de 2 a 3 indivíduos no bando
+        const extraMembers = rng() < 0.55 ? 2 : 1;
         let added = 0;
         const herdOffsets = [[2, 0], [-2, 1], [1, -2], [-1, -2], [2, 2], [-2, -1], [0, 2], [2, -1]];
+        const babyId = getBabyStageId(speciesId);
         for (const [hdx, hdy] of herdOffsets) {
           if (added >= extraMembers || dinos.length >= 7) break;
           const hlx = lx + hdx;
@@ -5676,15 +5835,42 @@
           if (Math.hypot(htx, hty) < 9.2) continue;
           const hc = chunk.cells[hly][hlx];
           if (hc.solid || hc.water || hc.biome === 'camp') continue;
-          if (dinos.some((d) => Math.hypot(d.x - (htx + 0.5), d.y - (hty + 0.5)) < 1.7)) continue;
+          if (dinos.some((d) => Math.hypot(d.x - (htx + 0.5), d.y - (hty + 0.5)) < 1.8)) continue;
+          const memberSpeciesId = (added === extraMembers - 1 && sp.stage !== 'filhote' && rng() < 0.65) ? babyId : speciesId;
           let mVar = null;
-          if (rng() < CHROMATIC_RATE * 0.7) mVar = rng() < 0.5 ? 'albino' : 'melanico';
-          dinos.push(makeDinoObj(speciesId, mVar, htx, hty, {
+          if (rng() < CHROMATIC_RATE * 0.75) mVar = rng() < 0.5 ? 'albino' : 'melanico';
+          dinos.push(makeDinoObj(memberSpeciesId, mVar, htx, hty, {
             herdId,
             herdX: tx + 0.5,
             herdY: ty + 0.5
           }));
           added += 1;
+        }
+      }
+    }
+
+    // 3. Passagem dedicada para Espécies Aquáticas (Plesiossauro e Ictiossauro) sempre nadando dentro de rios/lagos
+    if (dinos.length < 8) {
+      const waterTiles = [];
+      for (let ly = 1; ly < CHUNK_SIZE - 1; ly += 2) {
+        for (let lx = 1; lx < CHUNK_SIZE - 1; lx += 2) {
+          const wc = chunk.cells[ly][lx];
+          if (wc.water && wc.biome !== 'volcano' && wc.biome !== 'camp' && Math.hypot(ox + lx, oy + ly) >= 9.5) {
+            waterTiles.push([ox + lx, oy + ly]);
+          }
+        }
+      }
+      if (waterTiles.length >= 2) {
+        const aquaSlots = waterTiles.length >= 10 && rng() < 0.55 ? 2 : 1;
+        for (let a = 0; a < aquaSlots && dinos.length < 8; a++) {
+          const pick = waterTiles[(rng() * waterTiles.length) | 0];
+          const [atx, aty] = pick;
+          if (dinos.some((d) => Math.hypot(d.x - (atx + 0.5), d.y - (aty + 0.5)) < 3.0)) continue;
+          const aTier = pickStageTier(Math.hypot(atx, aty), 'swamp', rng);
+          const aquaPool = aTier === 'near' ? [7, 28] : aTier === 'mid' ? [8, 29] : [9, 29];
+          const aSpId = aquaPool[(rng() * aquaPool.length) | 0];
+          const aVar = rng() < CHROMATIC_RATE ? (rng() < 0.5 ? 'albino' : 'melanico') : null;
+          dinos.push(makeDinoObj(aSpId, aVar, atx, aty));
         }
       }
     }
@@ -7815,6 +8001,28 @@
 
     const dx = Math.round(footPxX - drawSize / 2);
     const dy = Math.round(footPxY - drawSize * 0.89 + bob);
+    const isAlfa = sp.stage === 'alfa';
+
+    // Leve aura dourada ✦ sob/atrás de estágios Alfa no overworld
+    if (isAlfa) {
+      const auraPulse = 0.78 + 0.22 * Math.sin(animTick * 3.6 + phase);
+      const auraRx = Math.round(drawSize * 0.36 * auraPulse);
+      const auraRy = Math.round(drawSize * 0.16 * auraPulse);
+      pixelEllipse(ctx, footPxX, footPxY - Math.round(drawSize * 0.10), auraRx, auraRy, 'rgba(255, 214, 78, 0.28)');
+      pixelEllipse(ctx, footPxX, footPxY - Math.round(drawSize * 0.38) + bob, Math.round(drawSize * 0.34), Math.round(drawSize * 0.26), 'rgba(255, 226, 118, 0.14)');
+    }
+
+    // Espécies aquáticas (Plesiossauro / Ictiossauro) exibem marolas animadas na água ao nadar
+    if (aquatic) {
+      const rp = (animTick * 1.9 + phase) % 1;
+      ctx.save();
+      ctx.strokeStyle = `rgba(225, 250, 255, ${(0.76 * (1 - rp)).toFixed(2)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(Math.round(footPxX), Math.round(footPxY - 2), (12 + rp * 11) * scale, (3.5 + rp * 3.5) * scale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (faceRight) {
       ctx.save();
@@ -7824,6 +8032,26 @@
       ctx.restore();
     } else {
       ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height, dx, dy, drawSize, drawSize);
+    }
+
+    // Partículas douradas sutis em Alfas (quando não são variantes cromáticas, que têm seu próprio destaque completo)
+    if (isAlfa && !variant) {
+      const tw = animTick * 3.0 + phase;
+      const cx = footPxX;
+      const cy = footPxY - drawSize * 0.45 + bob;
+      for (let i = 0; i < 2; i++) {
+        const a = tw + i * Math.PI;
+        const sx = Math.round(cx + Math.cos(a) * drawSize * 0.34);
+        const sy = Math.round(cy + Math.sin(a) * drawSize * 0.26);
+        ctx.fillStyle = '#FFE27A';
+        ctx.fillRect(sx - 2, sy, 5, 1);
+        ctx.fillRect(sx, sy - 2, 1, 5);
+      }
+      ctx.fillStyle = '#141a1c';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText('✦', Math.round(cx - 4), Math.round(dy + 6));
+      ctx.fillStyle = '#FFD858';
+      ctx.fillText('✦', Math.round(cx - 5), Math.round(dy + 5));
     }
 
     // Brilho ✦ visível ao redor de variantes Albinas e Melânicas no mapa
@@ -8060,13 +8288,15 @@
         const fx = d.x * TILE_SIZE;
         const fy = d.y * TILE_SIZE + 12;
         if (fx < camX - 140 || fx > camX + viewW + 140 || fy < camY - 140 || fy > camY + viewH + 140) continue;
-        const isFlyer = FLYING.has(SPECIES_MAP[d.speciesId].speciesKey);
+        const spWild = SPECIES_MAP[d.speciesId];
+        const isFlyer = FLYING.has(spWild.speciesKey);
+        const isAqua = AQUATIC.has(spWild.speciesKey);
         const shRx = Math.round((isFlyer ? 16 : 17) * d.scale);
         const shRy = Math.max(3, Math.round((isFlyer ? 5 : 5.5) * d.scale));
         const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'hunt_prey';
         actors.push({
           y: fy,
-          shadow: [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0],
+          shadow: isAqua ? null : [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0],
           draw: () => {
             const drinkDip = d.aiState === 'drink' ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3) : 0;
             drawWorldDino(d.speciesId, d.variant, fx, fy + drinkDip, d.faceRight, d.scale, d.phase, isMoving);
@@ -8138,7 +8368,9 @@
         ? Math.max(0.05, 1 - Math.min(1, transitionState.timer / 0.35))
         : 1;
       const compScale = getDinoVisualScale(lead.speciesId) * retractFactor;
-      const isFlyer = FLYING.has(SPECIES_MAP[lead.speciesId].speciesKey);
+      const leadSpKey = SPECIES_MAP[lead.speciesId].speciesKey;
+      const isFlyer = FLYING.has(leadSpKey);
+      const isAquaComp = AQUATIC.has(leadSpKey);
       const compCell = getWorldTileData(Math.round(cx), Math.round(cy));
       const compInShallow = !isFlyer && Boolean(compCell && compCell.shallow);
       const footX = cx * TILE_SIZE + 16;
@@ -8148,8 +8380,13 @@
         const compSprinting = explorerState.isSprinting() && companion.moving;
         actors.push({
           y: footY - 1,
-          shadow: compInShallow ? null : [footX, footY, Math.round((isFlyer ? 9 : 14) * compScale), Math.max(3, Math.round((isFlyer ? 3 : 4.5) * compScale))],
+          shadow: (compInShallow || isAquaComp) ? null : [footX, footY, Math.round((isFlyer ? 9 : 14) * compScale), Math.max(3, Math.round((isFlyer ? 3 : 4.5) * compScale))],
           draw: () => {
+            if (isAquaComp && !compInShallow) {
+              // Pequena poça cristalina sob companheiro aquático em terra (para nunca parecer andando como bípede)
+              pixelEllipse(ctx, footX, footY, Math.round(16 * compScale), Math.round(5.5 * compScale), 'rgba(64, 168, 206, 0.56)');
+              pixelEllipse(ctx, footX, footY - 1, Math.round(12 * compScale), Math.round(3.8 * compScale), 'rgba(164, 232, 248, 0.44)');
+            }
             drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving, compSprinting ? 1.48 : 1);
             if (compInShallow) drawWaterRipples(footX, footY + 1, Math.max(0.85, compScale * (compSprinting ? 1.1 : 0.9)), companion.moving);
             if (companion.swapPulse > 0 || mode === 'TRANSITION') {
