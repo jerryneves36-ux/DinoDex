@@ -15,10 +15,10 @@
 | `--marine` | `#2C7DA0` | Tipo Água, rios, lagos e Bancada de Fósseis |
 | `--rock` | `#8C7A6B` | Tipo Rocha, pedras e molduras internas |
 
-### HUD Limpa de Exploração e Navegação
-- **Barra superior:** marca **DinoDex • Mundo Infinito**, indicador do ciclo **Dia / Entardecer / Noite**, indicador de **Clima Dinâmico** (`⛅ Limpo` / `🌧 Chuva` / `🌫 Neblina`), créditos (`CR`) e atalhos rápidos (**Equipe**, **DinoDex**, **Save**, **Gamepad** e **Som**).
-- **Barra de exploração (`.explore-bar`):** exibe **Bioma Atual**, **Coordenadas (`X, Y`)**, **Âmbar (`✦`)**, **Progresso da DinoDex (`DinoDex X/46`)** e o botão rápido **`⌂ Acampamento (0,0)`** (atalho `H`).
+### HUD Polida em Banner Superior Único (Estilo Mockup 16-bit)
+- **Banner superior unificado:** barra escura com moldura sutil dourada, marca **DinoDex • Mundo Infinito**, coordenadas com sinal (`X: +0, Y: +2`), **Bioma Atual**, ícone de **cristal de âmbar brilhante** (`0 ✦`), **Progresso da DinoDex (`DinoDex: X/46`)**, badges de **Dia/Noite** e **Clima**, créditos (`CR`) e botões compactos (**Equipe**, **DinoDex**, **Acampamento (0,0)**, **Save**, **Gamepad** e **Som**).
 - **Minimapa e Mapa de Exploração (`M`):** minimapa discreto no canto superior direito do `<canvas>` (clicável ou expandido pela tecla `M` / botão `MAPA` no mobile), mostrando biomas explorados (`exploredChunks`), seta direcional verde para o **Acampamento Base `(0, 0)`** e marcadores de pontos de interesse (`poiMarkers`: ninhos, cristais de âmbar e variantes raras `✦`).
+- **Iluminação Atmosférica & Direção de Arte 16-bit Calorosa:** paleta orgânica de verdes-oliva/floresta profundos banhados por luz solar dourada, raios de sol diagonais suaves entre as folhas, terreno contínuo zero-grade com samambaias rasteiras, trevos, flores silvestres, água transparente com vitórias-régias e espumas brancas, pontes estreitas de troncos roliços amarrados, árvores monumentais com cipós pendentes, sombra alada sob pterossauros e rótulo elegante (`✦ <Espécie> Albino/Melânico`) abaixo de variantes cromáticas no mapa.
 
 ## 2. Remoção Total de Níveis Numéricos e Biologia Natural
 - **Zero Níveis / Zero XP:** não existem `Nv.`, pontos de experiência ou números artificiais no overworld, na batalha, na Equipe ou na DinoDex.

@@ -345,7 +345,7 @@
       moves: ['investida', 'chicote', 'folhaNavalha'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Filhote gentil que se alimenta dos brotos mais altos do vale.',
-      palette: { main: '#65A86E', dark: '#34693D', light: '#9ED9A3', accent: '#DCE88E', belly: '#E2EED0' }
+      palette: { main: '#A69D76', dark: '#665E42', light: '#CFC69E', accent: '#DDD4AC', belly: '#E5DEC2' }
     },
     {
       id: 17, speciesKey: 'braquiossauro', speciesName: 'Braquiossauro',
@@ -356,7 +356,7 @@
       moves: ['folhaNavalha', 'chifrada', 'tempJurassica', 'impactoSismo'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Colosso pacífico cujo pescoço se eleva acima das copas das árvores.',
-      palette: { main: '#428A52', dark: '#1E4C28', light: '#7EC489', accent: '#E8D86A', belly: '#CFE0B8' }
+      palette: { main: '#968D67', dark: '#544E36', light: '#C2B890', accent: '#CFC59B', belly: '#DDD5B8' }
     },
 
     // 8. Espinossauro (Água — 3 estágios / também revivível na Bancada de Fósseis)
@@ -369,7 +369,7 @@
       moves: ['jatoAgua', 'mordidaMar', 'ondaCretacea'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Pequena vela dorsal colorida que corta a superfície dos rios.',
-      palette: { main: '#3E8F9C', dark: '#1B4E59', light: '#79CAD4', accent: '#E89B48', belly: '#C9E6E8' }
+      palette: { main: '#6E7C66', dark: '#384235', light: '#9CA892', accent: '#E07A34', belly: '#D4D6C4' }
     },
     {
       id: 19, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
@@ -380,7 +380,7 @@
       moves: ['mordidaMar', 'ondaCretacea', 'turbilhao'],
       habitat: 'Rios, Lagos e Pântanos',
       desc: 'Focinho alongado e vela serrilhada temidos por predadores fluviais.',
-      palette: { main: '#2B7787', dark: '#133F4A', light: '#5FB5C4', accent: '#F08832', belly: '#B8DCE0' }
+      palette: { main: '#5F6E59', dark: '#2E382B', light: '#8C9B83', accent: '#E8732C', belly: '#C9CBB8' }
     },
     {
       id: 20, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
@@ -390,8 +390,8 @@
       evolveTo: null, growthThreshold: null,
       moves: ['ondaCretacea', 'turbilhao', 'caudaFerro', 'impactoSismo'],
       habitat: 'Rios, Lagos e Pântanos',
-      desc: 'Soberano anfíbio com vela colossal azul-dourada e mandíbula esmagadora.',
-      palette: { main: '#1C5B6E', dark: '#0B2E3B', light: '#4B99B0', accent: '#F6B838', belly: '#A4CFD6' }
+      desc: 'Soberano anfíbio com vela colossal em degradê solar e mandíbula esmagadora.',
+      palette: { main: '#4E5E4B', dark: '#242E23', light: '#7B8C74', accent: '#F07D28', belly: '#BDC0AC' }
     },
 
     // 9. T-Rex (Fogo — 3 estágios / também revivível na Bancada de Fósseis)
@@ -1079,19 +1079,31 @@
   const tipOf = (b, t, f) => [b[0] + (t[0] - b[0]) * f, b[1] + (t[1] - b[1]) * f];
 
   function defDinoFams(p, pal) {
-    p.defFam('body', pal.main, { hi: pal.light, sh: pal.dark, edge: mixHex(pal.dark, OUTLINE, 0.55) });
-    p.defFam('limb', mixHex(pal.dark, pal.main, 0.12), {
-      hi: mixHex(pal.main, pal.dark, 0.3),
-      sh: mixHex(pal.dark, OUTLINE, 0.4),
-      edge: mixHex(pal.dark, OUTLINE, 0.72)
+    // Iluminação volumétrica quente com rim-light solar dourado (estilo REF6ED4004.jpg)
+    p.defFam('body', pal.main, {
+      hi: mixHex(pal.light, '#FFF2B8', 0.24),
+      sh: pal.dark,
+      edge: mixHex(pal.dark, OUTLINE, 0.58)
     });
-    p.defFam('acc', pal.accent);
+    p.defFam('limb', mixHex(pal.dark, pal.main, 0.14), {
+      hi: mixHex(pal.main, pal.dark, 0.25),
+      sh: mixHex(pal.dark, OUTLINE, 0.44),
+      edge: mixHex(pal.dark, OUTLINE, 0.74)
+    });
+    p.defFam('acc', pal.accent, {
+      hi: mixHex(pal.accent, '#FFF6C8', 0.36),
+      sh: mixHex(pal.accent, OUTLINE, 0.38)
+    });
     p.defFam('belly', pal.belly, {
-      hi: mixHex(pal.belly, '#ffffff', 0.5),
-      sh: mixHex(pal.belly, pal.dark, 0.42),
-      edge: mixHex(pal.dark, OUTLINE, 0.5)
+      hi: mixHex(pal.belly, '#FFFBE6', 0.45),
+      sh: mixHex(pal.belly, pal.dark, 0.40),
+      edge: mixHex(pal.dark, OUTLINE, 0.52)
     });
-    p.defFam('bone', '#efe6c8');
+    p.defFam('bone', '#F4EBD2', {
+      hi: '#FFFDF2',
+      sh: '#B8AA88',
+      edge: '#4A4030'
+    });
   }
 
   function drawTriceratops(c) {
@@ -1137,11 +1149,15 @@
     // Cabeça e bico papagaio
     p.ellipse(13, 40.5 + hyOff, 8.2 * hs, 6.4 * hs, 'body');
     p.capsule(7.4, 43.2 + hyOff, 3.3 * hs, 3.0, 45.6 + hyOff, 2.0 * hs, 'acc');
-    // Chifre frontal próximo (muito destacado)
+    // Chifre frontal próximo (muito destacado, com textura clara)
     p.capsule(13.2, 35.8 + hyOff, 2.5, browNear[0], browNear[1], 0.6, 'bone');
+    p.dot(10.5, 32.0 + hyOff, '#9E8E6E');
+    p.dot(7.8, 28.5 + hyOff, '#9E8E6E');
     // Chifre nasal destacado no focinho
     const nose = tipOf([7.2, 40.5 + hyOff], [1.0, 33.8 + hyOff], 0.65 + 0.35 * u);
     p.capsule(7.6, 40.8 + hyOff, 2.2, nose[0], nose[1], 0.55, 'bone');
+    // Dobras de pele no dorso e pescoço do Triceratops
+    for (let i = 0; i < 4; i++) p.capsule(28 + i * 4.2, 36.5, 0.6, 27 + i * 4.2, 43.0, 0.5, 'limb');
     if (!back) {
       p.eye(12.0, 38.0 + hyOff, big, pal.eye);
       p.rect(3.6, 46.8 + hyOff, 5.2, 0.8, OUTLINE);
@@ -1373,6 +1389,15 @@
         base[0] + (b[0] - base[0]) * nk, base[1] + (b[1] - base[1]) * nk, b[2], 'body'
       );
     }
+    // Dobras e rugas suaves na pele do pescoço longo e ombros (estilo REF6ED4004.jpg)
+    for (let k = 0; k < 5; k++) {
+      const t = 0.18 + k * 0.16;
+      const rx = base[0] + (19.5 + swayX * t - base[0]) * nk * t;
+      const ry = base[1] + (6.5 - base[1]) * nk * t;
+      p.capsule(rx - 2.0, ry, 0.55, rx + 2.2, ry + 1.0, 0.45, 'limb');
+    }
+    p.capsule(30, 39, 0.7, 32, 45, 0.5, 'limb');
+    p.capsule(36, 40, 0.7, 38, 46, 0.5, 'limb');
     const hd = N[N.length - 1];
     const hx = base[0] + (hd[0] - base[0]) * nk - 3.0;
     const hy = base[1] + (hd[1] - base[1]) * nk - 1.2;
@@ -1605,13 +1630,18 @@
       const arch = Math.sin(Math.PI * (0.08 + t * 0.84));
       return [x, sailBaseY - 4 - sailH * arch];
     });
-    // Membrana externa da vela (cor vibrante de destaque)
+    // Membrana externa da vela em degradê solar (borda quente + faixa intermediária + base sombreada)
     p.poly([...topPts, [48, sailBaseY + 2], [25.5, sailBaseY + 2]], 'acc');
-    // Faixa colorida interna contrastante na vela
+    const midBandPts = sailXs.map((x, i) => {
+      const t = i / 9;
+      const arch = Math.sin(Math.PI * (0.08 + t * 0.84));
+      return [x, sailBaseY - 3 - sailH * 0.72 * arch];
+    });
+    p.poly([...midBandPts, [47.8, sailBaseY + 1], [25.8, sailBaseY + 1]], 'belly');
     const bandPts = sailXs.map((x, i) => {
       const t = i / 9;
       const arch = Math.sin(Math.PI * (0.08 + t * 0.84));
-      return [x, sailBaseY - 3 - sailH * 0.56 * arch];
+      return [x, sailBaseY - 2 - sailH * 0.42 * arch];
     });
     p.poly([...bandPts, [47.5, sailBaseY + 1], [26, sailBaseY + 1]], 'body');
     // Raios ósseos verticais bem marcados na vela
@@ -1922,11 +1952,12 @@
     p.capsule(45, 41 + bodyY, 1.8, 50.5, 45.5 + bodyY, 1.0, 'limb');
     // Corpo aerodinâmico
     p.ellipse(36.5, 38.5 + bodyY, 7.6, 5.2, 'body', { belly: true });
-    // Asa próxima membranosa ampla e angulosa
+    // Asa próxima membranosa ampla em degradê (borda escura + centro iluminado pelo sol)
     p.poly(W([[34, 34], [26, 20], [13, 6], [3, 8], [8, 16], [6, 24], [14, 27], [12, 33], [22, 33], [26, 38]]), 'body');
+    p.poly(W([[32, 33], [24, 22], [15, 11], [10, 17], [12, 24], [19, 28], [26, 35]]), 'acc');
     // Estrutura óssea frontal da asa + garra do punho
     const nb = W([[34, 34], [13, 8]]);
-    p.capsule(nb[0][0], nb[0][1], 2.1, nb[1][0], nb[1][1], 0.9, 'acc');
+    p.capsule(nb[0][0], nb[0][1], 2.1, nb[1][0], nb[1][1], 0.9, 'bone');
     // Pescoço (mais longo no Quetzalcoatlus)
     const neckEnd = quetz ? [21.5, 25 + bodyY] : [24.5, 29 + bodyY];
     p.capsule(31, 35.5 + bodyY, 3.0, neckEnd[0], neckEnd[1], 2.5, 'body');
@@ -2374,52 +2405,52 @@
 
   const SOIL_THEMES = {
     grass: {
-      seed: 101, base: '#468F42',
-      patches: ['#53A348', '#3B7F39', '#5EB04F', '#327032'],
-      blades: ['#23542B', '#36783A', '#76C456', '#B2E46E', '#1E4A25'],
-      bladeN: 58, patchN: 11, pebble: false, flowers: true
+      seed: 101, base: '#6A8B3C',
+      patches: ['#7A9C46', '#5B7C32', '#86A74E', '#4E6E2A'],
+      blades: ['#314D21', '#45682B', '#8FB052', '#C2CF68', '#273F1A'],
+      bladeN: 64, patchN: 13, pebble: false, flowers: true, clovers: true
     },
     swamp: {
-      seed: 155, base: '#2F5747',
-      patches: ['#26473B', '#3B6954', '#213E34'],
-      blades: ['#18332A', '#477C62', '#6AA882', '#142A23'],
-      bladeN: 50, patchN: 12, pebble: false, puddles: true
+      seed: 155, base: '#3A5E47',
+      patches: ['#2E4E3B', '#487052', '#264433'],
+      blades: ['#1C3627', '#55845F', '#84AD6F', '#162B1F'],
+      bladeN: 54, patchN: 12, pebble: false, puddles: true
     },
     plateau: {
-      seed: 202, base: '#B48252',
-      patches: ['#C18F5D', '#A27144', '#C99B6A', '#96663D'],
-      blades: ['#7B522E', '#DFB684', '#694323', '#ECCB9E'],
+      seed: 202, base: '#B28454',
+      patches: ['#BF9160', '#9E7144', '#C99E6E', '#92653D'],
+      blades: ['#764F2C', '#DEB986', '#654224', '#ECD0A2'],
       bladeN: 42, patchN: 16, pebble: true, flowers: false, rockySoil: true
     },
     forest: {
-      seed: 255, base: '#285C32',
-      patches: ['#1F4D28', '#336E3D', '#1B4223'],
-      blades: ['#14351C', '#458A4A', '#74BE68', '#8C6232'],
-      bladeN: 62, patchN: 12, pebble: false, fallenLeaves: true
+      seed: 255, base: '#3B6330',
+      patches: ['#2E5225', '#497538', '#264720'],
+      blades: ['#1C3A18', '#568A42', '#94B858', '#8F6A38'],
+      bladeN: 68, patchN: 14, pebble: false, fallenLeaves: true, clovers: true
     },
     basalt: {
-      seed: 303, base: '#343138',
-      patches: ['#3E3A42', '#28262C', '#48434D'],
-      blades: ['#201E24', '#554F5C', '#1A181D', '#6E4C3B'],
+      seed: 303, base: '#38343B',
+      patches: ['#433E47', '#2D2930', '#4D4752'],
+      blades: ['#211E24', '#5A5360', '#1A181D', '#7A5440'],
       bladeN: 28, patchN: 11, pebble: true, flowers: false, embers: true
     },
     sanctuary: {
-      seed: 365, base: '#498A5C',
-      patches: ['#559B69', '#3E7A50', '#62AB76'],
-      blades: ['#316641', '#78C78A', '#9CE0A6', '#E8C864'],
-      bladeN: 52, patchN: 9, pebble: false, sacredFlowers: true
+      seed: 365, base: '#578F56',
+      patches: ['#67A062', '#497E49', '#77AE6C'],
+      blades: ['#336337', '#89C478', '#B8E08A', '#F0D06B'],
+      bladeN: 54, patchN: 10, pebble: false, sacredFlowers: true
     },
     dirt: {
-      seed: 404, base: '#B68E56',
-      patches: ['#C49B62', '#A37D48', '#CFA86E'],
-      blades: ['#8A6738', '#DEC08A', '#75562E', '#EBD09B'],
-      bladeN: 36, patchN: 11, pebble: true, flowers: false
+      seed: 404, base: '#AD8754',
+      patches: ['#BC9662', '#9A7546', '#C8A46E', '#8E6B3E'],
+      blades: ['#7C5B32', '#D8BA86', '#6D4F2B', '#E5CA98'],
+      bladeN: 34, patchN: 13, pebble: true, flowers: false
     },
     sand: {
-      seed: 465, base: '#D6BC82',
-      patches: ['#E4CC94', '#C4A86E', '#EED9A6'],
-      blades: ['#A68B56', '#F6E8BE', '#8E7546', '#C9B07A'],
-      bladeN: 26, patchN: 10, pebble: true, flowers: false
+      seed: 465, base: '#C2A675',
+      patches: ['#D1B684', '#AE9363', '#DCC496'],
+      blades: ['#8F774E', '#EEDBAE', '#7B6542', '#B79C6D'],
+      bladeN: 24, patchN: 12, pebble: true, flowers: false
     }
   };
 
@@ -2430,7 +2461,6 @@
     for (let i = 0; i < th.patchN; i++) {
       c.fillStyle = pick(rng, th.patches);
       if (th.rockySoil) {
-        // Manchas minerais irregulares e compactas (sem faixas horizontais)
         const px = (rng() * 32) | 0;
         const py = (rng() * 32) | 0;
         const pw = 3 + ((rng() * 5) | 0);
@@ -2438,11 +2468,16 @@
         wrapRect(c, px, py, pw, ph);
         wrapRect(c, px + 1, py - 1, Math.max(2, pw - 2), ph + 2);
       } else {
-        wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 6 + ((rng() * 10) | 0), 2 + ((rng() * 5) | 0));
+        // Manchas orgânicas suaves em múltiplos formatos (evita padrão quadrado repetitivo)
+        const px = (rng() * 32) | 0;
+        const py = (rng() * 32) | 0;
+        const pw = 5 + ((rng() * 10) | 0);
+        const ph = 3 + ((rng() * 6) | 0);
+        wrapRect(c, px, py, pw, ph);
+        wrapRect(c, px + 2, py - 1, Math.max(2, pw - 4), ph + 2);
       }
     }
     if (th.rockySoil) {
-      // Micro-grãos e fissuras finas de solo rochoso natural do Cânion
       for (let i = 0; i < 36; i++) {
         c.fillStyle = pick(rng, th.blades);
         wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 1, 1);
@@ -2458,38 +2493,56 @@
     if (th.puddles) {
       c.fillStyle = '#244A4A';
       wrapRect(c, 5 + v * 7, 10 + v * 4, 8, 4);
-      c.fillStyle = '#4B7D78';
+      c.fillStyle = '#5C9892';
       wrapRect(c, 7 + v * 7, 11 + v * 4, 4, 1);
     }
+    // Folhas de grama em leque e múltiplos comprimentos com sombras e pontas douradas
     for (let i = 0; i < th.bladeN; i++) {
       const x = (rng() * 32) | 0;
       const y = (rng() * 32) | 0;
-      const h = 2 + ((rng() * 3) | 0);
+      const h = 2 + ((rng() * 4) | 0);
       c.fillStyle = pick(rng, th.blades);
       wrapRect(c, x, y, 1, h);
-      if (rng() < 0.5) wrapRect(c, x + (rng() < 0.5 ? -1 : 1), y, 1, 1);
+      if (rng() < 0.55) wrapRect(c, x + (rng() < 0.5 ? -1 : 1), y, 1, Math.max(1, h - 1));
+    }
+    // Micro-trevos e pequenas moitas rasteiras
+    if (th.clovers) {
+      for (let i = 0; i < 3; i++) {
+        const tx = 2 + ((rng() * 26) | 0);
+        const ty = 2 + ((rng() * 26) | 0);
+        c.fillStyle = '#2B471E';
+        c.fillRect(tx, ty + 2, 4, 1);
+        c.fillStyle = '#4E7A30';
+        c.fillRect(tx, ty, 2, 2);
+        c.fillRect(tx + 2, ty + 1, 2, 1);
+        c.fillStyle = '#A8BE58';
+        c.fillRect(tx + 1, ty, 1, 1);
+      }
     }
     if (th.pebble) {
       for (let i = 0; i < 4; i++) {
-        const x = 2 + ((rng() * 27) | 0);
-        const y = 2 + ((rng() * 27) | 0);
+        const x = 2 + ((rng() * 26) | 0);
+        const y = 2 + ((rng() * 26) | 0);
         const s = 2 + ((rng() * 2) | 0);
-        c.fillStyle = 'rgba(0,0,0,0.28)';
+        c.fillStyle = 'rgba(24,18,12,0.28)';
         c.fillRect(x + 1, y + s, s + 1, 1);
-        c.fillStyle = mixHex(th.base, '#000000', 0.34);
+        c.fillStyle = mixHex(th.base, '#1E1610', 0.34);
         c.fillRect(x, y, s + 1, s);
-        c.fillStyle = mixHex(th.base, '#ffffff', 0.34);
+        c.fillStyle = mixHex(th.base, '#FFF4D2', 0.38);
         c.fillRect(x, y, s, 1);
       }
     }
-    if (th.flowers && v === 1) {
-      c.fillStyle = '#F6E27A'; c.fillRect(10, 22, 2, 2);
-      c.fillStyle = '#ffffff'; c.fillRect(24, 8, 2, 2);
-      c.fillStyle = '#E88AA8'; c.fillRect(6, 6, 2, 2);
+    if (th.flowers && v !== 2) {
+      c.fillStyle = '#FFFCE6'; c.fillRect(9 + v * 4, 21 - v * 3, 2, 2);
+      c.fillStyle = '#F7DC72'; c.fillRect(10 + v * 4, 21 - v * 3, 1, 1);
+      c.fillStyle = '#FFF6C8'; c.fillRect(23 - v * 3, 8 + v * 4, 2, 1);
+      if (v === 1) {
+        c.fillStyle = '#F4D86A'; c.fillRect(6, 7, 2, 2);
+      }
     }
     if (th.fallenLeaves) {
-      c.fillStyle = '#C97A34'; c.fillRect(6 + v * 6, 18 - v * 3, 2, 2);
-      c.fillStyle = '#E0A448'; c.fillRect(21 - v * 4, 8 + v * 5, 2, 1);
+      c.fillStyle = '#B87434'; c.fillRect(6 + v * 6, 18 - v * 3, 2, 2);
+      c.fillStyle = '#D9A048'; c.fillRect(21 - v * 4, 8 + v * 5, 2, 1);
     }
     if (th.sacredFlowers) {
       c.fillStyle = '#7AF0E8'; c.fillRect(8 + v * 6, 14, 2, 2);
@@ -2538,89 +2591,108 @@
 
   function paintWater(c, v, frame) {
     const rng = mulberry32(700 + v * 31);
-    for (let y = 0; y < 32; y += 4) {
-      c.fillStyle = mixHex('#144B73', '#1E6F9E', (y / 32) * 0.65);
-      c.fillRect(0, y, 32, 4);
+    // Gradiente de azul-profundo para azul-turquesa com reflexo suave do céu (estilo REF6ED4004.jpg)
+    for (let y = 0; y < 32; y += 2) {
+      c.fillStyle = mixHex('#235E7E', '#3A8AA3', (y / 32) * 0.72);
+      c.fillRect(0, y, 32, 2);
     }
-    // Profundidade orgânica no centro da água
-    c.fillStyle = 'rgba(7, 32, 58, 0.34)';
-    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 8 + ((rng() * 8) | 0), 3 + ((rng() * 4) | 0));
-    const sh = frame ? 8 : 0;
+    // Profundidade suave e reflexo claro do céu na superfície
+    c.fillStyle = 'rgba(18, 52, 76, 0.30)';
+    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 9 + ((rng() * 8) | 0), 3 + ((rng() * 4) | 0));
+    c.fillStyle = 'rgba(190, 236, 242, 0.16)';
+    wrapRect(c, 2 + v * 4, 4 + (frame ? 3 : 0), 14, 3);
+    // Correnteza suave animada com filetes claros
+    const sh = frame ? 7 : 0;
     for (let i = 0; i < 5; i++) {
       const x = (((rng() * 32) | 0) + sh) % 32;
       const y = 3 + i * 6 + ((rng() * 3) | 0);
-      c.fillStyle = '#3DA3C9';
-      wrapRect(c, x, y, 8 + ((rng() * 5) | 0), 1);
-      c.fillStyle = '#A8EBF7';
-      wrapRect(c, x + 2, y, 3, 1);
+      c.fillStyle = '#6CC2D4';
+      wrapRect(c, x, y, 9 + ((rng() * 5) | 0), 1);
+      c.fillStyle = '#D6F5FA';
+      wrapRect(c, x + 2, y, 4, 1);
     }
-    // Reflexo solar dourado-branco na crista das ondas
+    // Reflexo solar dourado-branco delicado
     c.fillStyle = '#FFF9DE';
-    for (let i = 0; i < 2; i++) {
-      const x = (((rng() * 32) | 0) + (frame ? 13 : 0)) % 32;
-      const y = (rng() * 28) | 0;
-      c.fillRect(x, y, 3, 1);
-      c.fillRect(x + 1, y - 1, 1, 3);
-    }
+    const sx = (10 + v * 7 + (frame ? 9 : 0)) % 28;
+    const sy = (7 + v * 9) % 26;
+    c.fillRect(sx, sy, 3, 1);
+    c.fillRect(sx + 1, sy - 1, 1, 3);
   }
 
   // Água escura do Pântano com vitórias-régias iluminadas e reflexos esmeralda
   function paintSwampWater(c, v, frame) {
     const rng = mulberry32(760 + v * 41);
-    for (let y = 0; y < 32; y += 4) {
-      c.fillStyle = mixHex('#133635', '#1F524C', (y / 32) * 0.65);
-      c.fillRect(0, y, 32, 4);
+    for (let y = 0; y < 32; y += 2) {
+      c.fillStyle = mixHex('#1B4947', '#2E6E66', (y / 32) * 0.68);
+      c.fillRect(0, y, 32, 2);
     }
     const sh = frame ? 6 : 0;
-    c.fillStyle = '#3C8276';
+    c.fillStyle = '#5CA094';
     for (let i = 0; i < 4; i++) {
-      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 4 + i * 7, 7, 1);
+      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 4 + i * 7, 8, 1);
     }
     if (v !== 2) {
       const lx = 8 + v * 8;
       const ly = 11 + v * 5;
-      c.fillStyle = '#143822';
-      c.fillRect(lx - 4, ly - 1, 9, 6);
-      c.fillStyle = '#3E8A4D';
-      c.fillRect(lx - 3, ly - 3, 8, 5);
-      c.fillStyle = '#9CE078';
-      c.fillRect(lx - 2, ly - 2, 4, 2);
+      c.fillStyle = '#183C22';
+      c.fillRect(lx - 4, ly - 1, 10, 6);
+      c.fillStyle = '#4F8E44';
+      c.fillRect(lx - 3, ly - 3, 9, 5);
+      c.fillStyle = '#A8CE68';
+      c.fillRect(lx - 2, ly - 2, 5, 2);
       if (v === 0) {
-        c.fillStyle = '#FFE08A';
+        c.fillStyle = '#FFF1AE';
         c.fillRect(lx + 1, ly - 3, 2, 2);
       }
     }
-    c.fillStyle = '#A8E8DA';
-    c.fillRect((12 + sh + v * 5) % 30, 6 + v * 7, 2, 1);
+    c.fillStyle = '#C6F2E8';
+    c.fillRect((12 + sh + v * 5) % 30, 6 + v * 7, 3, 1);
   }
 
-  // Vau raso atravessável com faixa turquesa luminosa, pedras submersas e marolas solares
+  // Vau raso atravessável com transparência turquesa, seixos naturais, vitórias-régias e reflexo do céu
   function paintShallowWater(c, v, frame) {
     const rng = mulberry32(820 + v * 37);
-    for (let y = 0; y < 32; y += 4) {
-      c.fillStyle = mixHex('#38A9BA', '#5FD0D6', (y / 32) * 0.6);
-      c.fillRect(0, y, 32, 4);
+    for (let y = 0; y < 32; y += 2) {
+      c.fillStyle = mixHex('#49A5B2', '#70C8CE', (y / 32) * 0.65);
+      c.fillRect(0, y, 32, 2);
     }
-    // Fundo arenoso visível através da água rasa turquesa
-    c.fillStyle = 'rgba(232, 210, 152, 0.34)';
-    for (let i = 0; i < 6; i++) {
-      wrapRect(c, (rng() * 28) | 0, (rng() * 28) | 0, 5 + ((rng() * 6) | 0), 3 + ((rng() * 4) | 0));
+    // Fundo arenoso visível através da água rasa transparente
+    c.fillStyle = 'rgba(218, 198, 146, 0.30)';
+    for (let i = 0; i < 5; i++) {
+      wrapRect(c, (rng() * 26) | 0, (rng() * 26) | 0, 6 + ((rng() * 7) | 0), 3 + ((rng() * 4) | 0));
     }
-    // Pedras de travessia com topo iluminado pelo sol
-    for (let i = 0; i < 3; i++) {
-      const px = 4 + ((rng() * 22) | 0);
-      const py = 5 + ((rng() * 20) | 0);
-      c.fillStyle = '#395B61';
-      c.fillRect(px - 1, py + 1, 7, 3);
-      c.fillStyle = '#80766A';
-      c.fillRect(px, py, 5, 3);
-      c.fillStyle = '#E6D9B8';
-      c.fillRect(px + 1, py, 3, 1);
+    // Reflexo suave do céu na água
+    c.fillStyle = 'rgba(232, 250, 255, 0.24)';
+    wrapRect(c, (4 + v * 7 + (frame ? 4 : 0)) % 28, 6 + v * 5, 11, 2);
+    // Pedra de travessia natural e arredondada (sutil, sem poluir o rio)
+    if (v === 0) {
+      c.fillStyle = 'rgba(24, 60, 74, 0.42)';
+      c.fillRect(10, 17, 10, 5);
+      c.fillStyle = '#7C7A72';
+      c.fillRect(11, 15, 8, 5);
+      c.fillStyle = '#ABA89C';
+      c.fillRect(12, 15, 6, 2);
+      c.fillStyle = '#E8E3CE';
+      c.fillRect(13, 15, 3, 1);
+      // Espuma branca contornando a pedra
+      c.fillStyle = 'rgba(240, 252, 255, 0.78)';
+      c.fillRect(9, 19, 12, 1);
+    } else if (v === 1) {
+      // Vitória-régia boiando na margem rasa
+      c.fillStyle = 'rgba(18, 56, 62, 0.35)';
+      c.fillRect(14, 15, 9, 5);
+      c.fillStyle = '#4B873E';
+      c.fillRect(14, 13, 8, 5);
+      c.fillStyle = '#9BC25A';
+      c.fillRect(15, 14, 4, 2);
+      c.fillStyle = '#49A5B2';
+      c.fillRect(20, 15, 2, 1); // entalhe da folha
     }
+    // Ondas finas de correnteza
     const sh = frame ? 6 : 0;
-    c.fillStyle = '#E4FBFF';
-    for (let i = 0; i < 4; i++) {
-      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 4 + i * 7, 6, 1);
+    c.fillStyle = 'rgba(235, 252, 255, 0.78)';
+    for (let i = 0; i < 3; i++) {
+      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 5 + i * 9, 7, 1);
     }
   }
 
@@ -2640,81 +2712,58 @@
     for (let i = 0; i < 3; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 5 + ((rng() * 5) | 0), 2);
   }
 
-  // Ponte estreita de troncos naturais (orientação horizontal ou vertical conforme o rio)
+  // Ponte rústica estreita de troncos roliços amarrados com corda/cipó (estilo REF6ED4004.jpg)
   function paintBridge(c, v, frame, vertical = false) {
-    paintWater(c, v, frame);
+    paintShallowWater(c, v, frame);
     if (vertical) {
-      c.fillStyle = 'rgba(6, 20, 32, 0.36)';
+      c.fillStyle = 'rgba(10, 26, 36, 0.40)';
       c.fillRect(6, 0, 23, 32);
-      c.fillStyle = '#3B2210';
-      c.fillRect(4, 0, 24, 32);
-      for (let y = 0; y < 32; y += 8) {
-        const wobble = (y === 8 || y === 24) ? 1 : 0;
-        c.fillStyle = '#523018';
-        c.fillRect(4 + wobble, y, 24 - wobble, 8);
-        c.fillStyle = '#7A4C28';
-        c.fillRect(5 + wobble, y + 1, 22 - wobble, 6);
-        c.fillStyle = '#A87140';
-        c.fillRect(5 + wobble, y + 1, 22 - wobble, 2);
-        c.fillStyle = '#D1A068';
-        c.fillRect(6 + wobble, y + 1, 16 - wobble, 1);
-        c.fillStyle = '#472812';
-        c.fillRect(11, y + 3, 7, 1);
-        c.fillRect(15, y + 5, 6, 1);
-        c.fillRect(5, y + 7, 22, 1);
+      // Troncos roliços verticais lado a lado
+      for (let x = 5; x < 27; x += 5) {
+        c.fillStyle = '#361F0E';
+        c.fillRect(x, 0, 5, 32);
+        c.fillStyle = '#734B29';
+        c.fillRect(x + 1, 0, 3, 32);
+        c.fillStyle = '#A87849';
+        c.fillRect(x + 1, 0, 2, 32);
+        c.fillStyle = '#CFA370';
+        c.fillRect(x + 1, 0, 1, 32);
+        c.fillStyle = '#4A2D15';
+        c.fillRect(x + 2, 7 + (x % 3) * 4, 1, 6);
       }
-      c.fillStyle = '#2A5928';
-      c.fillRect(5, 0, 2, 32);
-      c.fillRect(25, 0, 2, 32);
-      c.fillStyle = '#68B04A';
-      c.fillRect(5, 4, 1, 5);
-      c.fillRect(25, 16, 1, 5);
-      if (v === 0) {
-        c.fillStyle = '#3B8A40';
-        c.fillRect(6, 10, 3, 5);
-        c.fillStyle = '#B8E874';
-        c.fillRect(6, 11, 1, 3);
-      }
+      // Amarras rústicas de corda/cipó horizontais
+      c.fillStyle = '#2B1B0D';
+      c.fillRect(4, 6, 24, 3);
+      c.fillRect(4, 23, 24, 3);
+      c.fillStyle = '#9C7B4C';
+      c.fillRect(5, 7, 22, 1);
+      c.fillRect(5, 24, 22, 1);
       return;
     }
-    // Sombra suave dos troncos na água abaixo
-    c.fillStyle = 'rgba(6, 20, 32, 0.36)';
-    c.fillRect(0, 7, 32, 23);
-    // Dois troncos longitudinais de apoio
-    c.fillStyle = '#3B2210';
-    c.fillRect(0, 4, 32, 24);
-    // Pranchas de troncos roliços naturais lado a lado
-    for (let x = 0; x < 32; x += 8) {
-      const wobble = (x === 8 || x === 24) ? 1 : 0;
-      c.fillStyle = '#523018';
-      c.fillRect(x, 4 + wobble, 8, 24 - wobble);
-      c.fillStyle = '#7A4C28';
-      c.fillRect(x + 1, 5 + wobble, 6, 22 - wobble);
-      c.fillStyle = '#A87140';
-      c.fillRect(x + 1, 5 + wobble, 6, 4);
-      c.fillStyle = '#D1A068';
-      c.fillRect(x + 2, 6 + wobble, 4, 2);
-      // Veios da casca
-      c.fillStyle = '#472812';
-      c.fillRect(x + 3, 12, 1, 8);
-      c.fillRect(x + 5, 16, 1, 6);
-      c.fillRect(x + 7, 5, 1, 22);
+    // Sombra suave na água abaixo da ponte
+    c.fillStyle = 'rgba(10, 26, 36, 0.42)';
+    c.fillRect(0, 8, 32, 22);
+    // 4 troncos roliços longitudinais amarrados (igual a REF6ED4004.jpg!)
+    for (let y = 5; y < 26; y += 5) {
+      c.fillStyle = '#361F0E';
+      c.fillRect(0, y, 32, 5);
+      c.fillStyle = '#734B29';
+      c.fillRect(0, y + 1, 32, 3);
+      c.fillStyle = '#A87849';
+      c.fillRect(0, y + 1, 32, 2);
+      c.fillStyle = '#CFA370';
+      c.fillRect(0, y + 1, 32, 1);
+      c.fillStyle = '#4A2D15';
+      c.fillRect(6 + (y % 5) * 3, y + 2, 7, 1);
+      c.fillRect(19, y + 3, 6, 1);
     }
-    // Cipós naturais amarrando as extremidades dos troncos
-    c.fillStyle = '#2A5928';
-    c.fillRect(0, 5, 32, 2);
-    c.fillRect(0, 25, 32, 2);
-    c.fillStyle = '#68B04A';
-    c.fillRect(3, 5, 5, 1);
-    c.fillRect(19, 5, 6, 1);
-    c.fillRect(10, 25, 5, 1);
-    // Tufinho de musgo natural iluminado
-    if (v === 0) {
-      c.fillStyle = '#3B8A40';
-      c.fillRect(6, 6, 5, 3);
-      c.fillStyle = '#B8E874';
-      c.fillRect(7, 6, 3, 1);
-    }
+    // Amarras rústicas de corda/cipó cruzando os troncos
+    c.fillStyle = '#2B1B0D';
+    c.fillRect(6, 4, 3, 23);
+    c.fillRect(23, 4, 3, 23);
+    c.fillStyle = '#A68352';
+    c.fillRect(7, 5, 1, 21);
+    c.fillRect(24, 5, 1, 21);
   }
 
   // Ponte estreita de basalto sobre lava
@@ -2870,94 +2919,102 @@
     const sc = giant ? 1.22 : 1.0;
     const p = createPainter(W, H, { cx, gy, seed: 44 + v * 17 + (giant ? 31 : 0), grain: true });
 
-    // Variação leve de tom das copas conforme variante v (0, 1, 2)
+    // Variação natural e calorosa de copas (estilo REF6ED4004.jpg: verdes profundos + luz solar dourada quente)
     if (theme === 'swamp') {
-      const mCols = ['#215A4B', '#286452', '#1B5246'];
-      const lCols = ['#489678', '#54A480', '#3E8B70'];
-      p.defFam('bark', '#4A382C', { hi: '#785E48', sh: '#241B15' });
-      p.defFam('moss', '#2E725C', { hi: '#82CCA8', sh: '#153B30' });
-      p.defFam('leafD', '#10322B', { hi: '#1F5246', sh: '#081D18' });
-      p.defFam('leafM', mCols[v % 3], { hi: '#448C74', sh: '#12382E' });
-      p.defFam('leafL', lCols[v % 3], { hi: '#B8ECBA', sh: '#266652' });
+      const mCols = ['#295E4A', '#326A52', '#225444'];
+      const lCols = ['#5D9C6C', '#6EAA74', '#508F64'];
+      p.defFam('bark', '#4E3B2B', { hi: '#826348', sh: '#241B14' });
+      p.defFam('moss', '#3B7852', { hi: '#A8DC84', sh: '#183C2B' });
+      p.defFam('leafD', '#133329', { hi: '#245242', sh: '#091C16' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#52946C', sh: '#153A2E' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#D8F29C', sh: '#2F6E50' });
     } else if (theme === 'forest') {
-      const mCols = ['#1A5828', '#22632C', '#164F29'];
-      const lCols = ['#4AA64C', '#5AB252', '#3F9A4B'];
-      p.defFam('bark', '#4E2F1A', { hi: '#825432', sh: '#24140A' });
-      p.defFam('moss', '#2C7536', { hi: '#9BE074', sh: '#153F1B' });
-      p.defFam('leafD', '#0C3216', { hi: '#1A5228', sh: '#061B0B' });
-      p.defFam('leafM', mCols[v % 3], { hi: '#3B8C45', sh: '#0E3818' });
-      p.defFam('leafL', lCols[v % 3], { hi: '#D6F282', sh: '#23692E' });
+      const mCols = ['#275C28', '#30692D', '#215226'];
+      const lCols = ['#6CA640', '#7CB448', '#5D983C'];
+      p.defFam('bark', '#54351C', { hi: '#8E5F38', sh: '#24150A' });
+      p.defFam('moss', '#3F7D34', { hi: '#BBE66E', sh: '#1A4018' });
+      p.defFam('leafD', '#113015', { hi: '#225224', sh: '#081A0A' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#52913E', sh: '#133817' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#EAF488', sh: '#326E2B' });
     } else {
-      const mCols = ['#2D7B35', '#3A8538', '#27723B'];
-      const lCols = ['#65B84E', '#7AC252', '#56AE52'];
-      p.defFam('bark', '#633E22', { hi: '#9C683D', sh: '#2E1A0C' });
-      p.defFam('moss', '#3B8A3E', { hi: '#BCEB78', sh: '#1C4D20' });
-      p.defFam('leafD', '#164622', { hi: '#296E34', sh: '#0B2612' });
-      p.defFam('leafM', mCols[v % 3], { hi: '#59AD4D', sh: '#174C21' });
-      p.defFam('leafL', lCols[v % 3], { hi: '#F2F48A', sh: '#33833A' });
+      const mCols = ['#3A752E', '#468232', '#336C2E'];
+      const lCols = ['#84B644', '#96C24C', '#74A842'];
+      p.defFam('bark', '#684426', { hi: '#A67346', sh: '#2E1B0D' });
+      p.defFam('moss', '#4B8636', { hi: '#CEE876', sh: '#1E461A' });
+      p.defFam('leafD', '#183E1B', { hi: '#2F662B', sh: '#0B210D' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#72A842', sh: '#1E4A1E' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#F8F396', sh: '#4A8230' });
     }
 
-    // Tronco maciço com raízes espraiadas e galhos de sustentação
+    // Tronco maciço retorcido com raízes espraiadas que se misturam ao solo e galhos fortes
     const baseY = gy - 2;
-    const topTrunkY = baseY - 34 * sc;
-    p.capsule(cx, baseY, 8.6 * sc, cx, topTrunkY, 6.4 * sc, 'bark');
-    p.capsule(cx - 4 * sc, baseY - 2, 5.0 * sc, cx - 15 * sc, baseY + 1, 2.8 * sc, 'bark');
-    p.capsule(cx + 4 * sc, baseY - 2, 5.0 * sc, cx + 15 * sc, baseY + 1, 2.8 * sc, 'bark');
-    p.capsule(cx, baseY - 1, 4.4 * sc, cx + (v % 2 ? 6 : -6) * sc, baseY + 2, 2.4 * sc, 'bark');
-    // Galhos primários entrando na copa
-    p.capsule(cx - 2 * sc, topTrunkY + 5 * sc, 4.0 * sc, cx - 16 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
-    p.capsule(cx + 2 * sc, topTrunkY + 5 * sc, 4.0 * sc, cx + 16 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
+    const topTrunkY = baseY - 36 * sc;
+    p.capsule(cx, baseY, 9.0 * sc, cx, topTrunkY, 6.4 * sc, 'bark');
+    p.capsule(cx - 4 * sc, baseY - 2, 5.4 * sc, cx - 17 * sc, baseY + 2, 2.6 * sc, 'bark');
+    p.capsule(cx + 4 * sc, baseY - 2, 5.4 * sc, cx + 17 * sc, baseY + 2, 2.6 * sc, 'bark');
+    p.capsule(cx - 1 * sc, baseY - 1, 4.6 * sc, cx - 9 * sc, baseY + 3, 2.2 * sc, 'bark');
+    p.capsule(cx + 1 * sc, baseY - 1, 4.6 * sc, cx + 9 * sc, baseY + 3, 2.2 * sc, 'bark');
+    p.capsule(cx - 2 * sc, topTrunkY + 6 * sc, 4.2 * sc, cx - 17 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
+    p.capsule(cx + 2 * sc, topTrunkY + 6 * sc, 4.2 * sc, cx + 17 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
 
-    // Textura vertical detalhada na casca + musgo na base
+    // Textura vertical detalhada na casca + musgo e samambaias na base
     for (let y = Math.round(topTrunkY + 2); y <= Math.round(baseY - 1); y += 2) {
-      p.dot(cx - 3.5 * sc, y, '#2B190C');
-      p.dot(cx - 1.0 * sc, y + 1, '#A47044');
-      p.dot(cx + 2.5 * sc, y, '#301C0E');
-      p.dot(cx + 4.5 * sc, y + 1, '#24140A');
+      p.dot(cx - 3.8 * sc, y, '#29170B');
+      p.dot(cx - 1.2 * sc, y + 1, '#AD784A');
+      p.dot(cx + 2.4 * sc, y, '#301C0E');
+      p.dot(cx + 4.4 * sc, y + 1, '#221309');
     }
-    p.ellipse(cx - 7 * sc, baseY - 1, 4.6 * sc, 2.4 * sc, 'moss');
-    p.ellipse(cx + 8 * sc, baseY - 1, 3.8 * sc, 2.0 * sc, 'moss');
+    p.ellipse(cx - 8 * sc, baseY, 5.0 * sc, 2.6 * sc, 'moss');
+    p.ellipse(cx + 9 * sc, baseY, 4.4 * sc, 2.2 * sc, 'moss');
+
+    // Cipós e folhagens pendentes sob a copa (detalhe característico de REF6ED4004.jpg)
+    const cyMid = topTrunkY - 14 * sc;
+    const vineXs = [cx - 17 * sc, cx - 9 * sc, cx + 11 * sc, cx + 19 * sc];
+    vineXs.forEach((vx, idx) => {
+      const vLen = (11 + (idx % 2) * 7) * sc;
+      p.capsule(vx, cyMid + 14 * sc, 1.4, vx + (idx % 2 ? 1.5 : -1.5), cyMid + 14 * sc + vLen, 0.9, 'leafD');
+      p.dot(vx, cyMid + 16 * sc + vLen * 0.5, '#76AC44');
+    });
 
     // Camada 1: sombra profunda inferior da copa larga
-    const cyMid = topTrunkY - 14 * sc;
-    p.ellipse(cx - 18 * sc, cyMid + 14 * sc, 16 * sc, 12 * sc, 'leafD');
-    p.ellipse(cx + 18 * sc, cyMid + 14 * sc, 16 * sc, 12 * sc, 'leafD');
-    p.ellipse(cx, cyMid + 17 * sc, 22 * sc, 13 * sc, 'leafD');
+    p.ellipse(cx - 19 * sc, cyMid + 14 * sc, 17 * sc, 12.5 * sc, 'leafD');
+    p.ellipse(cx + 19 * sc, cyMid + 14 * sc, 17 * sc, 12.5 * sc, 'leafD');
+    p.ellipse(cx, cyMid + 17 * sc, 23 * sc, 13.5 * sc, 'leafD');
 
     // Camada 2: massa central volumosa em aglomerados irregulares
-    p.ellipse(cx - 21 * sc, cyMid + 3 * sc, 15 * sc, 13 * sc, 'leafM');
-    p.ellipse(cx + 21 * sc, cyMid + 4 * sc, 15 * sc, 13 * sc, 'leafM');
-    p.ellipse(cx - 8 * sc, cyMid + 5 * sc, 17 * sc, 14 * sc, 'leafM');
-    p.ellipse(cx + 9 * sc, cyMid + 6 * sc, 16 * sc, 13 * sc, 'leafM');
+    p.ellipse(cx - 22 * sc, cyMid + 3 * sc, 16 * sc, 13.5 * sc, 'leafM');
+    p.ellipse(cx + 22 * sc, cyMid + 4 * sc, 16 * sc, 13.5 * sc, 'leafM');
+    p.ellipse(cx - 8 * sc, cyMid + 5 * sc, 18 * sc, 14.5 * sc, 'leafM');
+    p.ellipse(cx + 9 * sc, cyMid + 6 * sc, 17 * sc, 13.5 * sc, 'leafM');
 
     // Camada 3: copas superiores banhadas por luz solar dourada quente
-    p.ellipse(cx - 14 * sc, cyMid - 9 * sc, 14 * sc, 11.5 * sc, 'leafL');
-    p.ellipse(cx + 12 * sc, cyMid - 8 * sc, 13 * sc, 10.5 * sc, 'leafM');
-    p.ellipse(cx - 2 * sc, cyMid - 16 * sc, 16 * sc, 12 * sc, 'leafL');
-    p.ellipse(cx - 6 * sc, cyMid - 21 * sc, 10 * sc, 7.5 * sc, 'leafL');
+    p.ellipse(cx - 15 * sc, cyMid - 9 * sc, 15 * sc, 12 * sc, 'leafL');
+    p.ellipse(cx + 12 * sc, cyMid - 8 * sc, 14 * sc, 11 * sc, 'leafM');
+    p.ellipse(cx - 2 * sc, cyMid - 16 * sc, 17 * sc, 12.5 * sc, 'leafL');
+    p.ellipse(cx - 7 * sc, cyMid - 21 * sc, 11 * sc, 8 * sc, 'leafL');
     if (giant) {
-      p.ellipse(cx + 6 * sc, cyMid - 20 * sc, 9.5 * sc, 7.0 * sc, 'leafL');
+      p.ellipse(cx + 7 * sc, cyMid - 20 * sc, 10 * sc, 7.5 * sc, 'leafL');
     }
 
     // Pontos de destaque solar dourado no topo e fendas escuras nas folhas inferiores
-    const sunCol = theme === 'swamp' ? '#C4F0B8' : '#FFF49A';
-    const shCol = theme === 'swamp' ? '#0A201A' : '#0E2C15';
-    for (let i = 0; i < (giant ? 28 : 22); i++) {
+    const sunCol = theme === 'swamp' ? '#D6F4B4' : '#FFF49E';
+    const shCol = theme === 'swamp' ? '#0A201A' : '#0E2912';
+    for (let i = 0; i < (giant ? 32 : 24); i++) {
       const sx = cx - 22 * sc + ((i * 11 + v * 5) % Math.round(40 * sc));
       const sy = cyMid - 24 * sc + ((i * 7) % Math.round(18 * sc));
       p.dot(sx, sy, sunCol);
       p.dot(cx - 24 * sc + ((i * 13 + v * 3) % Math.round(48 * sc)), cyMid + 8 * sc + ((i * 5) % Math.round(15 * sc)), shCol);
     }
 
-    p.outline(ci('#0E2413'));
+    p.outline(ci('#0F2412'));
     const cv = p.toCanvas();
     const cc = cv.getContext('2d');
     cc.globalCompositeOperation = 'destination-over';
-    // Sombra ampla e densa projetada no solo (efeito 16-bit de copa larga)
-    cc.fillStyle = 'rgba(8, 16, 12, 0.34)';
-    cc.beginPath(); cc.ellipse(cx + 4, gy + 1, 31 * sc, 9.5 * sc, 0, 0, Math.PI * 2); cc.fill();
-    cc.fillStyle = 'rgba(8, 16, 12, 0.22)';
-    cc.beginPath(); cc.ellipse(cx + 1, gy + 1, 20 * sc, 6.2 * sc, 0, 0, Math.PI * 2); cc.fill();
+    // Sombra longa e direcional projetada no solo (para baixo-direita)
+    cc.fillStyle = 'rgba(12, 22, 12, 0.36)';
+    cc.beginPath(); cc.ellipse(cx + 8 * sc, gy + 1, 34 * sc, 10.2 * sc, 0, 0, Math.PI * 2); cc.fill();
+    cc.fillStyle = 'rgba(10, 20, 10, 0.24)';
+    cc.beginPath(); cc.ellipse(cx + 3 * sc, gy + 1, 22 * sc, 6.8 * sc, 0, 0, Math.PI * 2); cc.fill();
     cc.globalCompositeOperation = 'source-over';
     tileCache.set(key, cv);
     return cv;
@@ -3055,36 +3112,49 @@
       return cv;
     }
 
-    // Palmeira / Cicadácea Jurássica Alta (68×96 px, 2×3 tiles visuais)
+    // Palmeira / Cicadácea Jurássica Exuberante com folíolos recortados (78×104 px — estilo REF6ED4004.jpg)
     if (kind === 'tree_palm') {
-      const p = createPainter(68, 96, { cx: 34, gy: 91, seed: 124 + v * 11, grain: true });
-      p.defFam('trunk', '#8C6036', { hi: '#C99660', sh: '#4A2E16' });
-      p.defFam('frondD', theme === 'canyon' ? '#3B682B' : '#1E6934', { hi: '#4A8C3C', sh: '#113B1C' });
-      p.defFam('frond', theme === 'canyon' ? '#568C3E' : '#38964A', { hi: '#E2F282', sh: '#1C5226' });
+      const p = createPainter(78, 104, { cx: 39, gy: 98, seed: 124 + v * 11, grain: true });
+      p.defFam('trunk', '#845934', { hi: '#C28F5E', sh: '#422814' });
+      p.defFam('frondD', theme === 'canyon' ? '#365E24' : '#255B27', { hi: '#4A8234', sh: '#133315' });
+      p.defFam('frond', theme === 'canyon' ? '#5E8E3A' : '#4C8F36', { hi: '#E2EE7A', sh: '#24521E' });
       p.defFam('coco', '#5C3A1E', { hi: '#8C5C34', sh: '#2E1A0B' });
-      const bend = v % 2 === 0 ? 6.5 : -6.5;
-      p.capsule(34, 90, 6.2, 34 + bend, 62, 4.6, 'trunk');
-      p.capsule(34 + bend, 62, 4.6, 34, 30, 3.6, 'trunk');
-      // Anéis da casca
-      for (let y = 36; y <= 84; y += 6) {
-        p.rect(31 + (y > 50 ? bend * 0.45 : bend * 0.25), y, 6, 1, '#4A2E16');
+      const bend = v % 2 === 0 ? 7.5 : -7.5;
+      p.capsule(39, 96, 6.8, 39 + bend, 66, 5.0, 'trunk');
+      p.capsule(39 + bend, 66, 5.0, 39, 34, 3.8, 'trunk');
+      // Raízes na base e anéis detalhados da casca
+      p.capsule(36, 95, 3.4, 27, 98, 1.8, 'trunk');
+      p.capsule(42, 95, 3.4, 51, 98, 1.8, 'trunk');
+      for (let y = 38; y <= 90; y += 5) {
+        p.rect(35 + (y > 54 ? bend * 0.48 : bend * 0.25), y, 7, 1, '#3E2512');
       }
-      // Frondes inferiores e superiores arqueadas
-      p.capsule(34, 31, 4.2, 6, 44, 2.0, 'frondD');
-      p.capsule(34, 31, 4.2, 62, 44, 2.0, 'frondD');
-      p.capsule(34, 29, 4.2, 8, 22, 2.2, 'frond');
-      p.capsule(34, 29, 4.2, 60, 22, 2.2, 'frond');
-      p.capsule(34, 27, 4.0, 18, 9, 2.2, 'frond');
-      p.capsule(34, 27, 4.0, 50, 9, 2.2, 'frond');
-      p.capsule(34, 25, 3.6, 34, 5, 2.0, 'frond');
-      p.ellipse(31, 32, 3.2, 3.2, 'coco');
-      p.ellipse(37, 32, 3.2, 3.2, 'coco');
-      p.outline(ci('#122814'));
+      // Frondes arqueadas com folíolos recortados (pentes laterais)
+      const drawPalmFrond = (tx, ty, fam) => {
+        p.capsule(39, 34, 3.2, tx, ty, 1.4, fam);
+        for (let k = 1; k <= 5; k++) {
+          const u = k / 6;
+          const fx = 39 + (tx - 39) * u;
+          const fy = 34 + (ty - 34) * u;
+          const side = tx < 39 ? -1 : 1;
+          p.capsule(fx, fy, 1.6, fx + side * 2.5, fy + 6.5 * (1 - u * 0.4), 0.7, fam);
+        }
+      };
+      drawPalmFrond(6, 52, 'frondD');
+      drawPalmFrond(72, 52, 'frondD');
+      drawPalmFrond(8, 31, 'frond');
+      drawPalmFrond(70, 31, 'frond');
+      drawPalmFrond(17, 13, 'frond');
+      drawPalmFrond(61, 13, 'frond');
+      drawPalmFrond(31, 6, 'frond');
+      drawPalmFrond(48, 6, 'frond');
+      p.ellipse(36, 36, 3.2, 3.2, 'coco');
+      p.ellipse(42, 36, 3.2, 3.2, 'coco');
+      p.outline(ci('#122612'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 16, 12, 0.30)';
-      cc.beginPath(); cc.ellipse(37, 91, 24, 6.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(10, 20, 12, 0.34)';
+      cc.beginPath(); cc.ellipse(44, 98, 28, 7.6, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -3137,35 +3207,39 @@
       return cv;
     }
 
-    // Rochas facetadas com luz solar quente no topo, sombra profunda e musgo na base
+    // Rochas volumosas facetadas com luz solar quente, rachaduras naturais e musgo na base (44×38 px)
     if (kind === 'boulder' || kind === 'river_rock') {
-      const p = createPainter(36, 34, { cx: 18, gy: 30, seed: 214 + v * 19, grain: true });
-      const base = theme === 'volcano' ? '#49434C' : theme === 'canyon' ? '#A87042' : '#7E7A72';
-      const hi   = theme === 'volcano' ? '#7E7382' : theme === 'canyon' ? '#E8B67A' : '#CFC8B6';
-      const sh   = theme === 'volcano' ? '#242027' : theme === 'canyon' ? '#5E3B1E' : '#42403B';
+      const p = createPainter(44, 38, { cx: 22, gy: 33, seed: 214 + v * 19, grain: true });
+      const base = theme === 'volcano' ? '#4B444E' : theme === 'canyon' ? '#A87344' : '#858478';
+      const hi   = theme === 'volcano' ? '#827786' : theme === 'canyon' ? '#E8BA80' : '#D9D5C2';
+      const sh   = theme === 'volcano' ? '#242027' : theme === 'canyon' ? '#5E3B1E' : '#45463F';
       p.defFam('rock', base, { hi, sh });
-      p.defFam('moss', '#3B8A44', { hi: '#B4E674', sh: '#194722' });
-      // Facetas poligonais bem definidas
-      p.poly([[6, 27], [9, 15], [18, 10], [27, 14], [30, 27]], 'rock');
-      p.poly([[9, 15], [18, 10], [22, 18], [12, 21]], 'rock');
-      p.poly([[18, 10], [27, 14], [25, 22], [20, 17]], 'rock');
-      // Realce solar dourado na aresta superior
-      for (let x = 12; x <= 22; x += 2) p.dot(x, 11 + ((x % 3) === 0 ? 1 : 0), theme === 'volcano' ? '#A698A8' : '#F4E6BD');
+      p.defFam('moss', '#4B8236', { hi: '#C2DF6C', sh: '#1E421A' });
+      // Bloco principal + bloco secundário encostado com facetas marcadas
+      p.poly([[5, 30], [8, 17], [19, 9], [31, 13], [37, 22], [38, 31]], 'rock');
+      p.poly([[8, 17], [19, 9], [25, 19], [14, 24]], 'rock');
+      p.poly([[19, 9], [31, 13], [29, 23], [22, 18]], 'rock');
+      p.poly([[27, 24], [34, 20], [40, 26], [38, 31], [28, 31]], 'rock');
+      // Rachadura natural na rocha
+      p.capsule(18, 14, 0.55, 22, 23, 0.5, 'rock');
+      for (let x = 14; x <= 25; x += 2) p.dot(x, 10 + ((x % 3) === 0 ? 1 : 0), theme === 'volcano' ? '#A698A8' : '#F6ECC4');
+      for (let y = 15; y <= 23; y += 2) p.dot(20 + ((y % 3) - 1), y, sh);
       // Musgo orgânico na base (exceto vulcão e cânion seco)
       if (kind === 'boulder' && theme !== 'volcano' && theme !== 'canyon') {
-        p.ellipse(12, 26, 4.8, 2.6, 'moss');
-        p.ellipse(23, 27, 4.2, 2.2, 'moss');
+        p.ellipse(12, 29, 6.2, 3.0, 'moss');
+        p.ellipse(26, 30, 5.4, 2.6, 'moss');
+        p.ellipse(16, 15, 3.8, 1.8, 'moss');
       }
-      p.outline(ci('#171A1D'));
+      p.outline(ci('#191D1A'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
       if (kind === 'river_rock') {
-        cc.fillStyle = 'rgba(218, 250, 255, 0.62)';
-        cc.beginPath(); cc.ellipse(18, 28, 14, 4.2, 0, 0, Math.PI * 2); cc.fill();
+        cc.fillStyle = 'rgba(225, 250, 255, 0.68)';
+        cc.beginPath(); cc.ellipse(22, 31, 18, 5.0, 0, 0, Math.PI * 2); cc.fill();
       } else {
-        cc.fillStyle = 'rgba(8, 14, 10, 0.34)';
-        cc.beginPath(); cc.ellipse(19, 29, 14, 4.0, 0, 0, Math.PI * 2); cc.fill();
+        cc.fillStyle = 'rgba(10, 18, 10, 0.36)';
+        cc.beginPath(); cc.ellipse(25, 32, 18, 5.2, 0, 0, Math.PI * 2); cc.fill();
       }
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
@@ -3602,26 +3676,43 @@
       rect(20, 16, 6, 6, '#8FD0E8'); rect(20, 16, 6, 1, '#E6F8FF');
       rect(13, 19, 6, 11, '#2B3338'); rect(14, 20, 4, 10, '#161C20');
     } else if (id === 22) {
-      // Afloramento de Cristais de Âmbar Gigantes
-      rect(5, 27, 22, 4, 'rgba(0,0,0,0.28)');
-      c.fillStyle = f ? 'rgba(255, 210, 90, 0.28)' : 'rgba(246, 180, 60, 0.16)';
-      c.beginPath(); c.arc(16, 16, 14, 0, Math.PI * 2); c.fill();
-      // Cristal central + 2 laterais
-      const shard = (pts, col1, col2) => {
-        c.fillStyle = '#2A1806';
+      // Aglomerado de Cristais de Âmbar Facetados Translúcidos sobre pedrinhas (estilo REF6ED4004.jpg)
+      rect(3, 26, 26, 5, 'rgba(14, 18, 12, 0.36)');
+      c.fillStyle = f ? 'rgba(255, 210, 82, 0.32)' : 'rgba(246, 178, 52, 0.18)';
+      c.beginPath(); c.arc(16, 16, 15, 0, Math.PI * 2); c.fill();
+      // Pedrinhas musgosas na base
+      rect(4, 24, 7, 4, '#6A695E'); rect(5, 24, 5, 1, '#B8B49E');
+      rect(21, 24, 7, 4, '#5E5D54'); rect(22, 24, 4, 1, '#A6A290');
+      rect(11, 26, 10, 3, '#4E5A3E');
+      const shard = (pts, colDark, colMid, colHi) => {
+        c.fillStyle = '#361A06';
         c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill();
-        c.fillStyle = col1;
+        c.fillStyle = colDark;
         c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y + 1) : c.moveTo(x, y + 1))); c.closePath(); c.fill();
-        c.fillStyle = col2;
-        c.fillRect(pts[0][0] - 1, pts[0][1] + 3, 2, 7);
+        // Faceta central iluminada translúcida
+        c.fillStyle = colMid;
+        c.beginPath();
+        c.moveTo(pts[0][0], pts[0][1] + 2);
+        c.lineTo(pts[1][0] - 1, pts[1][1] + 1);
+        c.lineTo(pts[2][0] - 2, pts[2][1] - 1);
+        c.lineTo(pts[0][0] - 1, pts[2][1] - 1);
+        c.closePath();
+        c.fill();
+        c.fillStyle = colHi;
+        c.fillRect(pts[0][0] - 1, pts[0][1] + 3, 2, 6);
       };
-      shard([[9, 10], [13, 16], [12, 28], [5, 27], [5, 16]], '#D98216', '#FFE27A');
-      shard([[23, 11], [27, 17], [26, 28], [19, 28], [19, 17]], '#C76E10', '#FFD25E');
-      shard([[16, 1], [23, 11], [21, 29], [11, 29], [9, 11]], '#F5AE24', '#FFF6B8');
-      rect(14, 4, 2, 5, '#FFFBEA');
+      // 4 cristais em leque brilhante
+      shard([[7, 11], [12, 16], [11, 27], [4, 26], [3, 16]], '#C95E0E', '#F7A422', '#FFE888');
+      shard([[25, 11], [29, 17], [28, 27], [20, 27], [20, 17]], '#BD540C', '#F2961C', '#FFE07A');
+      shard([[12, 6], [16, 13], [15, 27], [9, 27], [8, 13]], '#D96D12', '#FFB82C', '#FFF6B8');
+      shard([[18, 2], [24, 11], [22, 27], [13, 27], [12, 11]], '#E07814', '#FFC838', '#FFFBE0');
+      // Reflexos cintilantes ✦
+      rect(17, 4, 2, 5, '#FFFFFF');
       if (f) {
-        rect(15, 3, 2, 2, '#FFFFFF');
-        rect(14, 4, 4, 1, '#FFFFFF');
+        rect(6, 7, 3, 1, '#FFF8C4'); rect(7, 6, 1, 3, '#FFF8C4');
+        rect(25, 6, 3, 1, '#FFFFFF'); rect(26, 5, 1, 3, '#FFFFFF');
+      } else {
+        rect(17, 1, 3, 1, '#FFFFFF'); rect(18, 0, 1, 3, '#FFFFFF');
       }
     } else if (id === 23) {
       // Pilar / Ruína Antiga Esculpida
@@ -4823,27 +4914,64 @@
         const v = Math.abs((tx * 17 + ty * 31) % 3);
         c.drawImage(getGroundTile(cell.ground, frame, v), px, py);
 
-        // 1. Transições naturais nas bordas da água (terra úmida escura + faixa turquesa rasa junto à margem)
+        // 0. Variação orgânica contínua de luz solar dourada e sombra de nuvem (elimina sensação de grade repetitiva)
+        if (!cell.water && cell.ground !== 14) {
+          const sunPatch = fbm2D(tx * 0.13, ty * 0.13, getWorldSeed() + 311, 2);
+          if (sunPatch > 0.57) {
+            const a = Math.min(0.14, (sunPatch - 0.57) * 0.42);
+            c.fillStyle = `rgba(255, 226, 128, ${a.toFixed(3)})`;
+            c.fillRect(px, py, 32, 32);
+          } else if (sunPatch < 0.41) {
+            const a = Math.min(0.15, (0.41 - sunPatch) * 0.45);
+            c.fillStyle = `rgba(18, 36, 20, ${a.toFixed(3)})`;
+            c.fillRect(px, py, 32, 32);
+          }
+        }
+
+        // 1. Transições naturais nas bordas da água (barranco curvo suave, espuma branca e degradê turquesa)
         const nU = neighborGround(lx, ly - 1);
         const nD = neighborGround(lx, ly + 1);
         const nL = neighborGround(lx - 1, ly);
         const nR = neighborGround(lx + 1, ly);
 
-        if (cell.water && !cell.shallow) {
-          // Faixa turquesa luminosa na água profunda onde encosta em terra firme ou água rasa
-          const turq = cell.biome === 'swamp' ? 'rgba(66, 148, 128, 0.52)' : 'rgba(84, 212, 222, 0.54)';
-          const foam = cell.biome === 'swamp' ? 'rgba(155, 224, 198, 0.34)' : 'rgba(235, 252, 255, 0.50)';
-          const drawWaterEdge = (side) => {
-            c.fillStyle = turq;
-            if (side === 'u') { c.fillRect(px, py, 32, 6); c.fillStyle = foam; c.fillRect(px + 2, py + 1, 28, 1); }
-            if (side === 'd') { c.fillRect(px, py + 26, 32, 6); c.fillStyle = foam; c.fillRect(px + 2, py + 30, 28, 1); }
-            if (side === 'l') { c.fillRect(px, py, 6, 32); c.fillStyle = foam; c.fillRect(px + 1, py + 2, 1, 28); }
-            if (side === 'r') { c.fillRect(px + 26, py, 6, 32); c.fillStyle = foam; c.fillRect(px + 30, py + 2, 1, 28); }
-          };
-          if (!nU.water || nU.shallow) drawWaterEdge('u');
-          if (!nD.water || nD.shallow) drawWaterEdge('d');
-          if (!nL.water || nL.shallow) drawWaterEdge('l');
-          if (!nR.water || nR.shallow) drawWaterEdge('r');
+        if (cell.water) {
+          if (!cell.shallow) {
+            // Faixa turquesa suave onde água profunda encontra água rasa ou terra
+            const turq = cell.biome === 'swamp' ? 'rgba(66, 148, 128, 0.52)' : 'rgba(92, 204, 214, 0.52)';
+            const foam = cell.biome === 'swamp' ? 'rgba(170, 232, 208, 0.38)' : 'rgba(238, 252, 255, 0.56)';
+            const drawWaterEdge = (side) => {
+              c.fillStyle = turq;
+              for (let i = 0; i < 32; i += 4) {
+                const w = 5 + (Math.abs(tx * 11 + ty * 7 + i) % 4);
+                if (side === 'u') { c.fillRect(px + i, py, 4, w); c.fillStyle = foam; c.fillRect(px + i, py + 1, 3, 1); c.fillStyle = turq; }
+                if (side === 'd') { c.fillRect(px + i, py + 32 - w, 4, w); c.fillStyle = foam; c.fillRect(px + i, py + 30, 3, 1); c.fillStyle = turq; }
+                if (side === 'l') { c.fillRect(px, py + i, w, 4); c.fillStyle = foam; c.fillRect(px + 1, py + i, 1, 3); c.fillStyle = turq; }
+                if (side === 'r') { c.fillRect(px + 32 - w, py + i, w, 4); c.fillStyle = foam; c.fillRect(px + 30, py + i, 1, 3); c.fillStyle = turq; }
+              }
+            };
+            if (!nU.water || nU.shallow) drawWaterEdge('u');
+            if (!nD.water || nD.shallow) drawWaterEdge('d');
+            if (!nL.water || nL.shallow) drawWaterEdge('l');
+            if (!nR.water || nR.shallow) drawWaterEdge('r');
+          } else {
+            // Água rasa encostada em terra: barranco terroso irregular + espuma branca ondulada (estilo REF6ED4004.jpg)
+            const bankCol = cell.biome === 'swamp' ? '#4C6245' : '#96764C';
+            const foamCol = 'rgba(242, 252, 255, 0.72)';
+            const drawShoreFoam = (side) => {
+              for (let i = 0; i < 32; i += 4) {
+                const d = 3 + (Math.abs(tx * 13 + ty * 17 + i) % 4);
+                c.fillStyle = bankCol;
+                if (side === 'u') { c.fillRect(px + i, py, 4, d); c.fillStyle = foamCol; c.fillRect(px + i, py + d, 4, 1); }
+                if (side === 'd') { c.fillRect(px + i, py + 32 - d, 4, d); c.fillStyle = foamCol; c.fillRect(px + i, py + 31 - d, 4, 1); }
+                if (side === 'l') { c.fillRect(px, py + i, d, 4); c.fillStyle = foamCol; c.fillRect(px + d, py + i, 1, 4); }
+                if (side === 'r') { c.fillRect(px + 32 - d, py + i, d, 4); c.fillStyle = foamCol; c.fillRect(px + 31 - d, py + i, 1, 4); }
+              }
+            };
+            if (!nU.water) drawShoreFoam('u');
+            if (!nD.water) drawShoreFoam('d');
+            if (!nL.water) drawShoreFoam('l');
+            if (!nR.water) drawShoreFoam('r');
+          }
         } else if (cell.ground === 5 || cell.ground === 32) {
           // Transição orgânica de escarpas/rochas rachadas com o solo ao redor
           const isVolc = cell.ground === 32;
@@ -4867,12 +4995,12 @@
             for (let i = 0; i < 32; i += 4) c.fillRect(px + 29, py + i, 3, 4);
           }
         } else if (!cell.water && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 14) {
-          // Borda de terra úmida onde o solo encontra água
-          const wet = 'rgba(42, 34, 24, 0.30)';
+          // Borda de barranco/terra úmida onde o solo encontra água
+          const wet = 'rgba(54, 40, 24, 0.34)';
           const drawWetEdge = (side) => {
             c.fillStyle = wet;
             for (let i = 0; i < 32; i += 4) {
-              const d = 3 + ((Math.abs(tx * 13 + ty * 7 + i) % 3));
+              const d = 3 + ((Math.abs(tx * 13 + ty * 7 + i) % 4));
               if (side === 'u') c.fillRect(px + i, py, 4, d);
               if (side === 'd') c.fillRect(px + i, py + 32 - d, 4, d);
               if (side === 'l') c.fillRect(px, py + i, d, 4);
@@ -4884,7 +5012,7 @@
           if (nL.water) drawWetEdge('l');
           if (nR.water) drawWetEdge('r');
 
-          // Sombra projetada suave ao sul de paredões rochosos + transição irregular de cascalho
+          // Sombra projetada suave ao sul de paredões rochosos
           if (nU.ground === 5 || nU.ground === 32) {
             c.fillStyle = 'rgba(20, 14, 10, 0.28)';
             for (let i = 0; i < 32; i += 4) {
@@ -4893,14 +5021,14 @@
             }
           }
 
-          // Suaviza transições entre grama/bosque e terra/areia/rocha com bordas orgânicas irregulares
+          // Suaviza transições entre grama/bosque e terra/areia/rocha com bordas orgânicas recortadas (zero grade!)
           const blendColorOf = (g) => {
-            if (g === 0) return '#468F42';
-            if (g === 24) return '#285C32';
-            if (g === 19) return '#2F5747';
-            if (g === 29) return '#D6BC82';
-            if (g === 2) return '#B68E56';
-            if (g === 11) return '#B48252';
+            if (g === 0) return '#6A8B3C';
+            if (g === 24) return '#3B6330';
+            if (g === 19) return '#3A5E47';
+            if (g === 29) return '#C2A675';
+            if (g === 2) return '#AD8754';
+            if (g === 11) return '#B28454';
             if (g === 5) return '#8C6646';
             if (g === 32) return '#38343C';
             return null;
@@ -4909,15 +5037,25 @@
             if (nb.ground === cell.ground || nb.water || nb.ground === 14) return;
             const col = blendColorOf(nb.ground);
             if (!col) return;
-            // Transição orgânica da rocha/solo vizinho para o solo atual
             if (nb.ground !== 5 && nb.ground !== 32 && nb.ground > cell.ground) return;
             c.fillStyle = col;
             for (let i = 0; i < 32; i += 4) {
-              const w = 2 + (Math.abs((tx * 19 + ty * 23 + i * 3)) % 4);
+              const w = 3 + (Math.abs((tx * 19 + ty * 23 + i * 3)) % 5);
               if (side === 'u') c.fillRect(px + i, py, 4, w);
               if (side === 'd') c.fillRect(px + i, py + 32 - w, 4, w);
               if (side === 'l') c.fillRect(px, py + i, w, 4);
               if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 4);
+            }
+            // Se grama encontra terra/areia, acrescenta folhinhas de capim invadindo organicamente a borda
+            if (nb.ground === 0 || nb.ground === 24) {
+              c.fillStyle = nb.ground === 0 ? '#4B6F2B' : '#264720';
+              for (let i = 2; i < 30; i += 6) {
+                const h = 2 + (Math.abs(tx * 7 + i) % 3);
+                if (side === 'u') c.fillRect(px + i, py + 3, 2, h);
+                if (side === 'd') c.fillRect(px + i, py + 28 - h, 2, h);
+                if (side === 'l') c.fillRect(px + 3, py + i, h, 2);
+                if (side === 'r') c.fillRect(px + 28 - h, py + i, h, 2);
+              }
             }
           };
           drawSoftBorder(nU, 'u');
@@ -4926,21 +5064,34 @@
           drawSoftBorder(nR, 'r');
         }
 
-        // 2. Decoração orgânica do solo (flores, pedrinhas, raízes, folhas caídas, rachaduras)
+        // 2. Decoração orgânica do solo (samambaias rasteiras, flores silvestres, pedrinhas, raízes, folhas caídas)
         if (!cell.solid && !cell.water && cell.ground !== 2 && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26) {
           const r = hashInt2(tx, ty, 4441);
-          if (r < 0.28) {
+          if (r < 0.34) {
             const theme = BIOME_DEFS[cell.biome].theme;
-            const kind = theme === 'swamp'
-              ? (r < 0.14 ? 'root' : 'shroom')
-              : theme === 'forest'
-                ? (r < 0.14 ? 'leaf' : 'shroom')
-                : theme === 'canyon'
-                  ? (r < 0.17 ? 'pebble' : 'bones')
-                  : theme === 'volcano'
-                    ? (r < 0.17 ? 'crack' : 'pebble')
-                    : (r < 0.13 ? 'flower' : r < 0.21 ? 'tuft' : 'pebble');
-            paintDecor(c, kind, px, py, theme, hashInt2(tx, ty, 5557));
+            if ((theme === 'valley' || theme === 'forest' || theme === 'swamp') && r < 0.085) {
+              // Samambaia rasteira delicada espalhada pelo gramado (igual a REF6ED4004.jpg)
+              const fx = px + 8 + ((Math.abs(tx * 7 + ty * 13)) % 14);
+              const fy = py + 10 + ((Math.abs(tx * 11 + ty * 5)) % 12);
+              c.fillStyle = '#24441D';
+              c.fillRect(fx - 4, fy + 2, 10, 2);
+              c.fillStyle = '#4B7B32';
+              c.fillRect(fx - 5, fy, 4, 2); c.fillRect(fx + 2, fy, 4, 2);
+              c.fillRect(fx - 2, fy - 2, 5, 3);
+              c.fillStyle = '#A8C858';
+              c.fillRect(fx - 3, fy - 1, 2, 1); c.fillRect(fx + 2, fy - 1, 2, 1);
+            } else {
+              const kind = theme === 'swamp'
+                ? (r < 0.16 ? 'root' : 'shroom')
+                : theme === 'forest'
+                  ? (r < 0.18 ? 'leaf' : 'shroom')
+                  : theme === 'canyon'
+                    ? (r < 0.19 ? 'pebble' : 'bones')
+                    : theme === 'volcano'
+                      ? (r < 0.19 ? 'crack' : 'pebble')
+                      : (r < 0.18 ? 'flower' : r < 0.27 ? 'tuft' : 'pebble');
+              paintDecor(c, kind, px, py, theme, hashInt2(tx, ty, 5557));
+            }
           }
         }
       }
@@ -5794,11 +5945,12 @@
     const fragEl = document.getElementById('hud-fragments');
     const dexEl = document.getElementById('hud-dex-progress');
 
+    const fmtCoord = (n) => (n >= 0 ? `+${n}` : `${n}`);
     if (creditsEl) creditsEl.textContent = `${state.credits} CR`;
     if (biomeEl) biomeEl.textContent = biomeDef.name;
-    if (coordsEl) coordsEl.textContent = `X: ${state.player.x}, Y: ${state.player.y}`;
-    if (fragEl) fragEl.textContent = `✦ ${state.fragments} Âmbar`;
-    if (dexEl) dexEl.textContent = `DinoDex ${state.dexCaught.length}/${SPECIES_LIST.length}`;
+    if (coordsEl) coordsEl.textContent = `X: ${fmtCoord(state.player.x)}, Y: ${fmtCoord(state.player.y)}`;
+    if (fragEl) fragEl.textContent = `${state.fragments} ✦`;
+    if (dexEl) dexEl.textContent = `DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length}`;
     updateHudTimeIndicator();
   }
 
@@ -7059,6 +7211,23 @@
       ctx.fillText('✦', Math.round(cx - 4), Math.round(dy + 6));
       ctx.fillStyle = variant === 'albino' ? '#FFF5C0' : '#FFE066';
       ctx.fillText('✦', Math.round(cx - 5), Math.round(dy + 5));
+
+      // Rótulo elegante de variante rara abaixo da criatura (estilo REF6ED4004.jpg)
+      const varMeta = VARIANT_META[variant];
+      if (varMeta) {
+        const tagText = `✦ ${sp.speciesName} ${varMeta.label}`;
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        const twPx = Math.ceil(ctx.measureText(tagText).width) + 14;
+        const tx = Math.round(footPxX - twPx / 2);
+        const ty = Math.round(footPxY + 6);
+        ctx.fillStyle = 'rgba(22, 28, 28, 0.86)';
+        ctx.fillRect(tx, ty, twPx, 17);
+        ctx.strokeStyle = variant === 'albino' ? '#E8D89A' : '#F2B844';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx + 0.5, ty + 0.5, twPx - 1, 16);
+        ctx.fillStyle = variant === 'albino' ? '#FFF9DE' : '#FFE28A';
+        ctx.fillText(tagText, tx + 7, ty + 12);
+      }
     }
   }
 
@@ -7243,12 +7412,12 @@
         const fy = d.y * TILE_SIZE + 12;
         if (fx < camX - 140 || fx > camX + viewW + 140 || fy < camY - 140 || fy > camY + viewH + 140) continue;
         const isFlyer = FLYING.has(SPECIES_MAP[d.speciesId].speciesKey);
-        const shRx = Math.round((isFlyer ? 10 : 15) * d.scale);
-        const shRy = Math.max(3, Math.round((isFlyer ? 3 : 5) * d.scale));
+        const shRx = Math.round((isFlyer ? 16 : 17) * d.scale);
+        const shRy = Math.max(3, Math.round((isFlyer ? 5 : 5.5) * d.scale));
         const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'hunt_prey';
         actors.push({
           y: fy,
-          shadow: [fx, fy, shRx, shRy],
+          shadow: [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0],
           draw: () => {
             const drinkDip = d.aiState === 'drink' ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3) : 0;
             drawWorldDino(d.speciesId, d.variant, fx, fy + drinkDip, d.faceRight, d.scale, d.phase, isMoving);
@@ -7363,15 +7532,37 @@
       }
     });
 
-    // Y-sorting para profundidade 2.5D + sombras alongadas no Entardecer/Amanhecer
+    // Y-sorting para profundidade 2.5D + sombras projetadas longas, direcionais e silhueta de asas para pterossauros
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) {
       if (!a.shadow) continue;
-      const [sx, sy, rx, ry] = a.shadow;
-      const sRx = Math.round(rx * timeInfo.shadowScaleX);
-      const sOffX = Math.round(timeInfo.shadowStretchX * 0.55);
-      pixelEllipse(ctx, sx + sOffX, sy, sRx, ry, 'rgba(0, 0, 0, 0.12)');
-      pixelEllipse(ctx, sx + Math.round(sOffX * 0.5), sy, Math.round(sRx * 0.68), Math.max(1, Math.round(ry * 0.68)), 'rgba(0, 0, 0, 0.14)');
+      const [sx, sy, rx, ry, flyerDir] = a.shadow;
+      const sRx = Math.round(rx * (1.12 * timeInfo.shadowScaleX));
+      const sOffX = Math.round(4 + timeInfo.shadowStretchX * 0.65);
+      if (flyerDir) {
+        // Sombra alada nítida no chão sob Pteranodon / Quetzalcoatlus planando (estilo REF6ED4004.jpg)
+        const cxS = Math.round(sx + sOffX);
+        const cyS = Math.round(sy + 4);
+        ctx.save();
+        ctx.translate(cxS, cyS);
+        ctx.scale(flyerDir, 1);
+        ctx.fillStyle = 'rgba(12, 22, 12, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(sRx * 0.7, 0);
+        ctx.lineTo(sRx * 0.1, -ry * 1.45);
+        ctx.lineTo(-sRx * 0.2, -ry * 0.4);
+        ctx.lineTo(-sRx * 0.95, -ry * 0.9);
+        ctx.lineTo(-sRx * 0.45, ry * 0.35);
+        ctx.lineTo(-sRx * 0.85, ry * 1.15);
+        ctx.lineTo(sRx * 0.05, ry * 0.55);
+        ctx.lineTo(sRx * 0.4, ry * 1.25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        pixelEllipse(ctx, sx + sOffX, sy + 1, sRx, ry, 'rgba(12, 24, 12, 0.16)');
+        pixelEllipse(ctx, sx + Math.round(sOffX * 0.5), sy + 1, Math.round(sRx * 0.72), Math.max(1, Math.round(ry * 0.72)), 'rgba(10, 20, 10, 0.18)');
+      }
     }
     for (const a of actors) a.draw();
 
@@ -7411,6 +7602,33 @@
     if (THEME_TINT[currentTheme]) {
       ctx.fillStyle = THEME_TINT[currentTheme];
       ctx.fillRect(0, 0, viewW, viewH);
+    }
+    // Iluminação global dourada de fim de tarde + raios de sol diagonais suaves entre as folhas (estilo REF6ED4004.jpg)
+    if (timeInfo.nightAlpha < 0.12 && weatherState.rainIntensity < 0.45 && currentBiomeDef.id !== 'volcano') {
+      const sunStrength = (1 - timeInfo.nightAlpha * 6) * (1 - weatherState.rainIntensity * 0.8);
+      ctx.save();
+      // Banho quente dourado sutil vindo do canto superior esquerdo
+      const warmGrad = ctx.createLinearGradient(0, 0, viewW * 0.85, viewH);
+      warmGrad.addColorStop(0, `rgba(255, 224, 134, ${(0.11 * sunStrength).toFixed(3)})`);
+      warmGrad.addColorStop(0.55, `rgba(255, 208, 108, ${(0.04 * sunStrength).toFixed(3)})`);
+      warmGrad.addColorStop(1, 'rgba(30, 52, 24, 0.04)');
+      ctx.fillStyle = warmGrad;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // 3 raios de sol suaves diagonais pulsando organicamente entre as copas
+      for (let i = 0; i < 3; i++) {
+        const pulse = 0.65 + 0.35 * Math.sin(animTick * 0.7 + i * 2.1);
+        const rx = viewW * (0.12 + i * 0.31) + Math.sin(animTick * 0.25 + i) * 18;
+        ctx.fillStyle = `rgba(255, 238, 166, ${(0.048 * pulse * sunStrength).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(rx, 0);
+        ctx.lineTo(rx + 64, 0);
+        ctx.lineTo(rx + 185, viewH);
+        ctx.lineTo(rx + 95, viewH);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
     }
     if (timeInfo.duskAlpha > 0.005) {
       ctx.fillStyle = `rgba(238, 126, 48, ${timeInfo.duskAlpha.toFixed(3)})`;

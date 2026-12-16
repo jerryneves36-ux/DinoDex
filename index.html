@@ -13,39 +13,34 @@
 </head>
 <body>
   <div id="app" class="console-shell">
-    <!-- Barra superior do console portátil -->
+    <!-- Banner superior polido estilo mockup 16-bit -->
     <header class="console-bar" aria-label="Status e atalhos da expedição">
       <div class="bar-left">
         <span class="brand-mark" aria-hidden="true"></span>
-        <div class="brand-info">
-          <div class="brand-row">
-            <h1 class="brand-title">DinoDex <span class="brand-sub">• Mundo Infinito</span></h1>
-            <span id="hud-time" class="pill pill-time phase-day" title="Ciclo dinâmico de Dia, Entardecer e Noite">☀ Dia</span>
-            <span id="hud-weather" class="pill pill-weather weather-clear" title="Clima dinâmico por bioma">Limpo</span>
-            <span id="hud-credits" class="pill pill-credits" title="Créditos de Expedição">150 CR</span>
-          </div>
+        <h1 class="brand-title">DinoDex <span class="brand-sub">• Mundo Infinito</span></h1>
+        <div class="hud-readouts" aria-live="polite">
+          <span id="hud-coords" class="hud-chip hud-coords" title="Coordenadas no mundo infinito">X: +0, Y: +2</span>
+          <span id="hud-biome" class="hud-chip hud-biome" title="Bioma atual">Acampamento Base</span>
+          <span class="hud-chip hud-amber" title="Fragmentos de Âmbar coletados para reviver fósseis">
+            <span class="amber-gem-icon" aria-hidden="true"></span>
+            <span id="hud-fragments">0 ✦</span>
+          </span>
+          <span id="hud-dex-progress" class="hud-chip hud-dex" title="Progresso da DinoDex (estágios catalogados)">DinoDex: 0/46</span>
+          <span id="hud-time" class="hud-chip pill-time phase-day" title="Ciclo dinâmico de Dia, Entardecer e Noite">☀ Dia</span>
+          <span id="hud-weather" class="hud-chip pill-weather weather-clear" title="Clima dinâmico por bioma">⛅ Limpo</span>
+          <span id="hud-credits" class="hud-chip hud-credits" title="Créditos de Expedição">150 CR</span>
         </div>
       </div>
 
       <nav class="bar-actions" aria-label="Menu do jogo">
         <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (T)">Equipe</button>
         <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (P)">DinoDex</button>
+        <button id="btn-return-camp" class="hud-btn hud-btn-camp" type="button" title="Voltar ao Acampamento Base (0, 0) [H]">Acampamento (0,0)</button>
         <button id="btn-save" class="hud-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">Save</button>
         <button id="btn-toggle-pad" class="hud-btn" type="button" aria-pressed="false" title="Mostrar ou ocultar controles na tela">Gamepad</button>
-        <button id="btn-mute" class="hud-btn hud-btn-sound" type="button" aria-pressed="false" title="Mutar ou ativar som 8-bit">Som: ON</button>
+        <button id="btn-mute" class="hud-btn hud-btn-sound" type="button" aria-pressed="false" title="Mutar ou ativar som">Som: ON</button>
       </nav>
     </header>
-
-    <!-- HUD discreta de Exploração Livre -->
-    <div id="explore-bar" class="explore-bar" aria-live="polite" aria-label="Status de exploração">
-      <div class="explore-stats">
-        <span id="hud-biome" class="pill pill-area" title="Bioma atual">Acampamento Base</span>
-        <span id="hud-coords" class="pill pill-coords" title="Coordenadas no mundo infinito">X: 0, Y: 0</span>
-        <span id="hud-fragments" class="pill pill-fragments" title="Fragmentos de Âmbar coletados para reviver fósseis">✦ 0 Âmbar</span>
-        <span id="hud-dex-progress" class="pill pill-dex" title="Progresso da DinoDex (estágios catalogados)">DinoDex 0/46</span>
-      </div>
-      <button id="btn-return-camp" class="explore-camp-btn" type="button" title="Voltar imediatamente ao Acampamento Base (0, 0) [H]">⌂ Acampamento (0,0)</button>
-    </div>
 
     <!-- Moldura da tela principal (proporção exata 4:3, zero faixas pretas) -->
     <main class="screen-stage">

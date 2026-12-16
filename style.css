@@ -70,21 +70,22 @@ label.file-btn:focus-within {
   flex-direction: column;
   height: 100dvh;
   width: 100%;
-  max-width: 1080px;
+  max-width: 1200px;
   margin: 0 auto;
-  background: var(--bg-shell);
+  background: #1B2120;
   border-inline: 2px solid var(--border-dark);
 }
 
-/* Barra superior — garante todos os botões inteiros sem cortar na borda direita */
+/* Banner superior polido estilo mockup 16-bit (escuro elegante com moldura dourada sutil) */
 .console-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
-  background: var(--bg-basalt);
-  border-bottom: 2px solid var(--border-dark);
+  padding: max(6px, env(safe-area-inset-top)) 10px 6px;
+  background: linear-gradient(180deg, #323B39 0%, #242C2B 52%, #1C2322 100%);
+  border-bottom: 2px solid #8A7A56;
+  box-shadow: inset 0 1px 0 rgba(246, 224, 162, 0.25), 0 2px 6px rgba(0, 0, 0, 0.45);
   flex-shrink: 0;
   flex-wrap: wrap;
 }
@@ -92,151 +93,168 @@ label.file-btn:focus-within {
 .bar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .brand-mark {
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 35% 32%, var(--amber-bright) 0 22%, var(--amber) 24% 58%, var(--amber-deep) 60% 100%);
-  border: 2px solid var(--border-dark);
-  box-shadow: inset 0 -5px 0 var(--jungle);
+    radial-gradient(circle at 35% 32%, #FFF3B0 0 22%, #F2A832 24% 62%, #9C5810 64% 100%);
+  border: 2px solid #141918;
+  box-shadow: 0 0 6px rgba(245, 180, 60, 0.35);
   flex-shrink: 0;
-}
-
-.brand-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.brand-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .brand-title {
   margin: 0;
-  font-family: var(--font-retro);
-  font-size: 1.12rem;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  color: var(--amber-bright);
-  line-height: 1;
-}
-
-.brand-sub {
-  font-size: 0.86rem;
+  font-family: var(--font-ui);
+  font-size: 0.98rem;
   font-weight: 800;
-  color: var(--parchment-dim);
-  letter-spacing: 0.02em;
-}
-
-.status-pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.pill {
-  font-family: var(--font-retro);
-  font-size: 0.78rem;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 3px;
-  border: 1px solid var(--border-dark);
+  letter-spacing: 0.01em;
+  color: #F7E9C4;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
   white-space: nowrap;
 }
 
-.pill-area {
-  background: var(--jungle);
-  color: var(--parchment);
+.brand-sub {
+  font-weight: 600;
+  color: #C9B98E;
 }
 
-.pill-credits {
-  background: #3A2F18;
-  color: var(--amber-bright);
+.hud-readouts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.hud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  background: rgba(16, 22, 22, 0.72);
+  border: 1px solid #4A5450;
+  border-radius: 4px;
+  font-family: var(--font-ui);
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #ECE7D6;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.hud-coords {
+  font-family: var(--font-retro);
+  color: #F3EEDB;
+}
+
+.hud-biome {
+  color: #E3F0C8;
+  border-color: #466647;
+  background: rgba(29, 54, 34, 0.72);
+}
+
+.hud-amber {
+  color: #FFD978;
+  border-color: #7D5E29;
+  background: rgba(54, 39, 17, 0.75);
+}
+
+.amber-gem-icon {
+  width: 11px;
+  height: 14px;
+  display: inline-block;
+  background: linear-gradient(155deg, #FFF7BD 0%, #FFB930 48%, #C96612 100%);
+  clip-path: polygon(50% 0%, 95% 32%, 82% 100%, 18% 100%, 5% 32%);
+  filter: drop-shadow(0 0 3px rgba(255, 196, 60, 0.75));
+  flex-shrink: 0;
+}
+
+.hud-dex {
+  color: #DCEEF4;
+  border-color: #3D5B66;
+}
+
+.hud-credits {
+  color: #F6CE62;
+  border-color: #6B5628;
 }
 
 .pill-time {
-  background: #2C3A2B;
+  background: rgba(34, 52, 34, 0.8);
   color: #FFE98A;
+  border-color: #5C6B42;
   transition: background-color 0.4s ease, color 0.4s ease;
 }
 
 .pill-time.phase-dusk {
-  background: #4E2D1A;
+  background: rgba(78, 45, 26, 0.85);
   color: #FFBE78;
+  border-color: #9C5A30;
 }
 
 .pill-time.phase-night {
-  background: #1B2440;
+  background: rgba(24, 34, 64, 0.85);
   color: #B6D0FF;
+  border-color: #465B94;
 }
 
 .pill-time.phase-dawn {
-  background: #47322A;
+  background: rgba(71, 50, 42, 0.85);
   color: #FFD7A3;
+  border-color: #8C6352;
 }
 
 .pill-weather {
-  background: #22343D;
+  background: rgba(28, 44, 52, 0.78);
   color: #CFE9F2;
+  border-color: #435D69;
   transition: background-color 0.4s ease, color 0.4s ease;
 }
 
 .pill-weather.weather-rain {
-  background: #1B3952;
+  background: rgba(24, 54, 78, 0.88);
   color: #9EE0FF;
+  border-color: #4886B0;
 }
 
 .pill-weather.weather-fog {
-  background: #303E42;
+  background: rgba(48, 62, 66, 0.88);
   color: #DCECE8;
-}
-
-.pill-fragments {
-  background: #473218;
-  color: #FFD97D;
-}
-
-.pill-coords {
-  background: #232E34;
-  color: #D2E3EC;
-}
-
-.pill-dex {
-  background: #1F3D4B;
-  color: #B4E6F8;
+  border-color: #6B8286;
 }
 
 .bar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 .hud-btn {
-  min-height: 36px;
-  padding: 6px 10px;
-  background: #364148;
-  color: var(--parchment);
-  border: 2px solid var(--border-dark);
+  min-height: 30px;
+  padding: 4px 9px;
+  background: linear-gradient(180deg, #4B5754 0%, #353F3D 100%);
+  color: #F4EFE0;
+  border: 1px solid #75827C;
+  border-bottom-color: #161B1A;
   border-radius: 4px;
-  font-family: var(--font-retro);
-  font-size: 0.84rem;
-  font-weight: 800;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 700;
   white-space: nowrap;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: filter 0.12s ease, transform 0.08s ease;
+}
+
+.hud-btn:hover {
+  filter: brightness(1.12);
 }
 
 .hud-btn:active {
@@ -245,63 +263,27 @@ label.file-btn:focus-within {
 }
 
 .hud-btn[aria-pressed="true"] {
-  background: var(--jungle);
+  background: linear-gradient(180deg, #3D8256 0%, #2A613E 100%);
+  border-color: #77BD8B;
   color: #FFFFFF;
 }
 
+.hud-btn-camp {
+  background: linear-gradient(180deg, #3C6E49 0%, #294E33 100%);
+  border-color: #6DA878;
+  color: #FFFBF0;
+}
+
 .hud-btn-sound {
-  background: #42371E;
-  color: var(--amber-bright);
+  background: linear-gradient(180deg, #524729 0%, #3A311B 100%);
+  border-color: #968149;
+  color: #FFE494;
 }
 
 .hud-btn-sound.muted {
-  background: #3F2726;
+  background: linear-gradient(180deg, #4E2F2D 0%, #371F1E 100%);
+  border-color: #8C534E;
   color: #F4B8AE;
-}
-
-/* Barra discreta de Exploração Livre (Bioma, Coordenadas, Âmbar, DinoDex e Acampamento) */
-.explore-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 12px;
-  background: #171D20;
-  border-bottom: 2px solid var(--border-dark);
-  flex-shrink: 0;
-  min-height: 34px;
-  flex-wrap: wrap;
-}
-
-.explore-stats {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.explore-camp-btn {
-  flex-shrink: 0;
-  padding: 4px 10px;
-  background: var(--jungle);
-  color: #FFFDF6;
-  border: 2px solid var(--border-dark);
-  border-radius: 4px;
-  font-family: var(--font-retro);
-  font-size: 0.78rem;
-  font-weight: 900;
-  white-space: nowrap;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
-}
-
-.explore-camp-btn:hover {
-  background: var(--jungle-bright);
-}
-
-.explore-camp-btn:active {
-  transform: translateY(1px);
-  box-shadow: none;
 }
 
 /* ==========================================================================
