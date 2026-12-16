@@ -165,6 +165,27 @@ label.file-btn:focus-within {
   color: var(--amber-bright);
 }
 
+.pill-time {
+  background: #2C3A2B;
+  color: #FFE98A;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+.pill-time.phase-dusk {
+  background: #4E2D1A;
+  color: #FFBE78;
+}
+
+.pill-time.phase-night {
+  background: #1B2440;
+  color: #B6D0FF;
+}
+
+.pill-time.phase-dawn {
+  background: #47322A;
+  color: #FFD7A3;
+}
+
 .pill-fragments {
   background: #473218;
   color: #FFD97D;

@@ -2696,22 +2696,6 @@
   }
 
   // Ponte estreita de basalto sobre lava
-  function paintStoneBridge(c, v, frame) {
-    paintLava(c, v, frame);
-    c.fillStyle = 'rgba(0,0,0,0.42)';
-    c.fillRect(0, 5, 32, 24);
-    c.fillStyle = '#46424A';
-    c.fillRect(0, 4, 32, 24);
-    for (let x = 0; x < 32; x += 8) {
-      c.fillStyle = '#5E5963'; c.fillRect(x + 1, 6, 6, 20);
-      c.fillStyle = '#78727E'; c.fillRect(x + 1, 6, 6, 2);
-      c.fillStyle = '#2B282E'; c.fillRect(x + 7, 6, 1, 20);
-    }
-    c.fillStyle = '#262329';
-    c.fillRect(0, 4, 32, 2);
-    c.fillRect(0, 26, 32, 2);
-  }
-
   // Pedra rachada e rocha irregular orgânica (zero listras de tábuas/persianas!)
   function paintCliff(c, v, volcanic = false) {
     const rng = mulberry32((volcanic ? 1700 : 1300) + v * 71);
@@ -2813,7 +2797,7 @@
     c.fillRect(14, 15 + (frame ? 1 : 0), 4, 4);
   }
 
-  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 26, 27, 30, 31]);
+  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 27, 30, 31]);
   const tileCache = new Map();
 
   function getGroundTile(id, frame = 0, v = 0) {
@@ -2840,7 +2824,7 @@
       case 21: paintTall(c, v, f, TALL_TONES[21]); break;
       case 24: paintSoil(c, SOIL_THEMES.forest, v); break;
       case 25: paintTall(c, v, f, TALL_TONES[25]); break;
-      case 26: paintStoneBridge(c, v, f); break;
+      case 26: paintSoil(c, SOIL_THEMES.basalt, v); break;
       case 27: paintTall(c, v, f, TALL_TONES[27]); break;
       case 28: paintSoil(c, SOIL_THEMES.sanctuary, v); break;
       case 29: paintSoil(c, SOIL_THEMES.sand, v); break;
@@ -2864,24 +2848,31 @@
     const sc = giant ? 1.22 : 1.0;
     const p = createPainter(W, H, { cx, gy, seed: 44 + v * 17 + (giant ? 31 : 0), grain: true });
 
+    // Variação leve de tom das copas conforme variante v (0, 1, 2)
     if (theme === 'swamp') {
+      const mCols = ['#215A4B', '#286452', '#1B5246'];
+      const lCols = ['#489678', '#54A480', '#3E8B70'];
       p.defFam('bark', '#4A382C', { hi: '#785E48', sh: '#241B15' });
       p.defFam('moss', '#2E725C', { hi: '#82CCA8', sh: '#153B30' });
       p.defFam('leafD', '#10322B', { hi: '#1F5246', sh: '#081D18' });
-      p.defFam('leafM', '#215A4B', { hi: '#448C74', sh: '#12382E' });
-      p.defFam('leafL', '#489678', { hi: '#B8ECBA', sh: '#266652' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#448C74', sh: '#12382E' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#B8ECBA', sh: '#266652' });
     } else if (theme === 'forest') {
+      const mCols = ['#1A5828', '#22632C', '#164F29'];
+      const lCols = ['#4AA64C', '#5AB252', '#3F9A4B'];
       p.defFam('bark', '#4E2F1A', { hi: '#825432', sh: '#24140A' });
       p.defFam('moss', '#2C7536', { hi: '#9BE074', sh: '#153F1B' });
       p.defFam('leafD', '#0C3216', { hi: '#1A5228', sh: '#061B0B' });
-      p.defFam('leafM', '#1A5828', { hi: '#3B8C45', sh: '#0E3818' });
-      p.defFam('leafL', '#4AA64C', { hi: '#D6F282', sh: '#23692E' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#3B8C45', sh: '#0E3818' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#D6F282', sh: '#23692E' });
     } else {
+      const mCols = ['#2D7B35', '#3A8538', '#27723B'];
+      const lCols = ['#65B84E', '#7AC252', '#56AE52'];
       p.defFam('bark', '#633E22', { hi: '#9C683D', sh: '#2E1A0C' });
       p.defFam('moss', '#3B8A3E', { hi: '#BCEB78', sh: '#1C4D20' });
       p.defFam('leafD', '#164622', { hi: '#296E34', sh: '#0B2612' });
-      p.defFam('leafM', '#2D7B35', { hi: '#59AD4D', sh: '#174C21' });
-      p.defFam('leafL', '#65B84E', { hi: '#F2F48A', sh: '#33833A' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#59AD4D', sh: '#174C21' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#F2F48A', sh: '#33833A' });
     }
 
     // Tronco maciço com raízes espraiadas e galhos de sustentação
@@ -3155,6 +3146,298 @@
         cc.beginPath(); cc.ellipse(19, 29, 14, 4.0, 0, 0, Math.PI * 2); cc.fill();
       }
       cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Carvalho Antigo com raízes aparentes e copa muito larga (Pradarias e Bosques: 88×116 px)
+    if (kind === 'tree_oak') {
+      const p = createPainter(88, 116, { cx: 44, gy: 110, seed: 288 + v * 23, grain: true });
+      const midTones = ['#2F7C34', '#3E8738', '#2A7039'];
+      const topTones = ['#6EC04C', '#86C954', '#5DB34E'];
+      p.defFam('bark', '#5E3A1E', { hi: '#946238', sh: '#2B180B' });
+      p.defFam('moss', '#3B8A3E', { hi: '#C2F07C', sh: '#1A4B20' });
+      p.defFam('leafD', '#154420', { hi: '#276A32', sh: '#0A2411' });
+      p.defFam('leafM', midTones[v % 3], { hi: '#5CAE4E', sh: '#174B20' });
+      p.defFam('leafL', topTones[v % 3], { hi: '#F6F48A', sh: '#348339' });
+      // Tronco largo antigo com 4 raízes retorcidas aparentes
+      p.capsule(44, 106, 11.2, 44, 68, 8.2, 'bark');
+      p.capsule(38, 102, 5.6, 22, 109, 2.8, 'bark');
+      p.capsule(50, 102, 5.6, 66, 109, 2.8, 'bark');
+      p.capsule(41, 104, 4.6, 33, 111, 2.4, 'bark');
+      p.capsule(47, 104, 4.6, 56, 111, 2.4, 'bark');
+      p.capsule(40, 72, 4.8, 22, 56, 3.0, 'bark');
+      p.capsule(48, 72, 4.8, 66, 56, 3.0, 'bark');
+      for (let y = 70; y <= 104; y += 2) {
+        p.dot(40, y, '#28160A');
+        p.dot(44, y + 1, '#9E6C40');
+        p.dot(48, y, '#2B180B');
+      }
+      p.ellipse(34, 106, 5.4, 2.6, 'moss');
+      p.ellipse(54, 106, 4.6, 2.2, 'moss');
+      // Copa larga em camadas ricas
+      p.ellipse(22, 58, 19, 13, 'leafD');
+      p.ellipse(66, 58, 19, 13, 'leafD');
+      p.ellipse(44, 62, 26, 14, 'leafD');
+      p.ellipse(19, 44, 17, 15, 'leafM');
+      p.ellipse(69, 44, 17, 15, 'leafM');
+      p.ellipse(35, 44, 20, 16, 'leafM');
+      p.ellipse(54, 45, 19, 15, 'leafM');
+      p.ellipse(27, 29, 16, 13, 'leafL');
+      p.ellipse(58, 30, 15, 12, 'leafM');
+      p.ellipse(43, 21, 19, 14, 'leafL');
+      p.ellipse(38, 14, 12, 8.5, 'leafL');
+      for (let i = 0; i < 26; i++) {
+        p.dot(18 + ((i * 11 + v * 7) % 50), 10 + ((i * 5) % 20), '#FFF59C');
+      }
+      p.outline(ci('#0E2413'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(8, 16, 12, 0.36)';
+      cc.beginPath(); cc.ellipse(47, 110, 36, 10.5, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Arbusto Florido vibrante (Pradarias e Bosques: 42×36 px)
+    if (kind === 'flower_bush') {
+      const p = createPainter(42, 36, { cx: 21, gy: 33, seed: 312 + v * 17, grain: true });
+      p.defFam('leafD', '#194C25', { hi: '#2C7438', sh: '#0E2D15' });
+      p.defFam('leafM', '#35883D', { hi: '#6AC456', sh: '#1C5726' });
+      p.defFam('leafL', '#68BE52', { hi: '#E8F588', sh: '#388C3F' });
+      p.ellipse(13, 24, 9.5, 7.5, 'leafD');
+      p.ellipse(29, 24, 9.5, 7.5, 'leafD');
+      p.ellipse(21, 25, 11.5, 8.2, 'leafM');
+      p.ellipse(15, 17, 8.2, 6.8, 'leafM');
+      p.ellipse(27, 18, 7.8, 6.4, 'leafM');
+      p.ellipse(21, 14, 9.2, 6.8, 'leafL');
+      // Flores coloridas em destaque
+      const fCols = v === 0 ? ['#FFE46B', '#FFF9D6', '#F28AA8'] : v === 1 ? ['#F592B0', '#FFE46B', '#FFFFFF'] : ['#9AD6FF', '#FFFFFF', '#FFE46B'];
+      const pts = [[11, 18], [16, 13], [22, 11], [28, 15], [25, 22], [15, 24], [31, 21]];
+      pts.forEach(([fx, fy], idx) => {
+        p.rect(fx, fy, 2, 2, fCols[idx % fCols.length]);
+        p.dot(fx, fy, '#FFFFFF');
+      });
+      p.outline(ci('#102A15'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(8, 16, 12, 0.28)';
+      cc.beginPath(); cc.ellipse(22, 33, 16, 4.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Samambaia Arbórea Gigante Jurássica (Floresta Densa: 68×92 px)
+    if (kind === 'tree_fern_giant') {
+      const p = createPainter(68, 92, { cx: 34, gy: 87, seed: 344 + v * 19, grain: true });
+      p.defFam('stem', '#543822', { hi: '#855D3B', sh: '#28190E' });
+      p.defFam('fernD', '#134724', { hi: '#277038', sh: '#092412' });
+      p.defFam('fernM', '#2B7D3B', { hi: '#5BB654', sh: '#144922' });
+      p.defFam('fernL', '#58B650', { hi: '#E6F588', sh: '#2C7C36' });
+      const curve = v % 2 === 0 ? 3.5 : -3.5;
+      p.capsule(34, 86, 5.4, 34 + curve, 58, 4.4, 'stem');
+      p.capsule(34 + curve, 58, 4.4, 34, 36, 3.6, 'stem');
+      for (let y = 40; y <= 82; y += 5) p.rect(32, y, 4, 1, '#28190E');
+      // 8 frondes gigantes radiantes estilo jurássico
+      p.capsule(34, 37, 4.0, 5, 48, 1.8, 'fernD');
+      p.capsule(34, 37, 4.0, 63, 48, 1.8, 'fernD');
+      p.capsule(34, 35, 4.2, 6, 30, 2.0, 'fernM');
+      p.capsule(34, 35, 4.2, 62, 30, 2.0, 'fernM');
+      p.capsule(34, 33, 4.0, 14, 15, 2.1, 'fernL');
+      p.capsule(34, 33, 4.0, 54, 15, 2.1, 'fernL');
+      p.capsule(34, 31, 3.8, 28, 7, 1.8, 'fernL');
+      p.capsule(34, 31, 3.8, 42, 8, 1.8, 'fernL');
+      p.ellipse(34, 34, 8.2, 5.6, 'fernL');
+      p.outline(ci('#0C2612'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(8, 16, 12, 0.32)';
+      cc.beginPath(); cc.ellipse(36, 87, 25, 6.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Salgueiro com Folhagem Pendente (Margens de Rios e Pântanos: 84×112 px)
+    if (kind === 'tree_willow') {
+      const p = createPainter(84, 112, { cx: 42, gy: 106, seed: 378 + v * 29, grain: true });
+      p.defFam('bark', '#4E3B2E', { hi: '#7E634D', sh: '#261C15' });
+      p.defFam('leafD', '#154438', { hi: '#276E5A', sh: '#0A241E' });
+      p.defFam('leafM', v === 1 ? '#327D62' : '#287259', { hi: '#58AC88', sh: '#154739' });
+      p.defFam('leafL', v === 2 ? '#68BA8C' : '#58AE82', { hi: '#C9F2BE', sh: '#2B755A' });
+      // Tronco inclinado característico de salgueiro
+      const lean = v % 2 === 0 ? 4 : -4;
+      p.capsule(42, 104, 8.6, 42 + lean, 66, 6.2, 'bark');
+      p.capsule(38, 102, 4.4, 27, 106, 2.2, 'bark');
+      p.capsule(46, 102, 4.4, 57, 106, 2.2, 'bark');
+      // Ramos longos caídos com cortinas de folhagem pendente
+      const drapes = [14, 21, 28, 36, 46, 54, 62, 69];
+      drapes.forEach((dx, idx) => {
+        const bottom = 78 + ((idx * 7 + v * 5) % 19);
+        const top = 32 + Math.abs(dx - 42) * 0.35;
+        p.capsule(dx, top, 3.6, dx + (dx < 42 ? -2 : 2), bottom, 2.0, idx % 2 ? 'leafM' : 'leafD');
+        p.capsule(dx, top + 2, 2.4, dx + (dx < 42 ? -1 : 1), bottom - 4, 1.3, 'leafL');
+      });
+      // Copa superior arredondada iluminada
+      p.ellipse(26, 36, 16, 13, 'leafM');
+      p.ellipse(58, 36, 16, 13, 'leafM');
+      p.ellipse(42, 28, 22, 15, 'leafM');
+      p.ellipse(36, 20, 16, 11, 'leafL');
+      p.ellipse(48, 22, 14, 10, 'leafL');
+      for (let i = 0; i < 18; i++) p.dot(20 + ((i * 9) % 44), 12 + ((i * 5) % 16), '#D8F6C8');
+      p.outline(ci('#0C241D'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(8, 16, 14, 0.32)';
+      cc.beginPath(); cc.ellipse(44, 106, 33, 9.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Árvore Seca Retorcida (Cânions de Âmbar e Terras Vulcânicas: 66×92 px)
+    if (kind === 'tree_dead') {
+      const p = createPainter(66, 92, { cx: 33, gy: 87, seed: 412 + v * 21, grain: true });
+      const isVolc = theme === 'volcano';
+      p.defFam('dead', isVolc ? '#4D454A' : '#7D6048', { hi: isVolc ? '#82767E' : '#BA9574', sh: isVolc ? '#241F22' : '#3E2C1E' });
+      const twist = v % 2 === 0 ? 5 : -5;
+      p.capsule(33, 86, 6.8, 33 + twist, 56, 4.6, 'dead');
+      p.capsule(33 + twist, 56, 4.6, 33 - twist * 0.5, 32, 3.0, 'dead');
+      // Raízes secas
+      p.capsule(29, 85, 3.4, 19, 88, 1.6, 'dead');
+      p.capsule(37, 85, 3.4, 47, 88, 1.6, 'dead');
+      // Galhos retorcidos sem folhas apontando para o céu
+      p.capsule(33 + twist * 0.5, 50, 3.2, 13, 34, 1.6, 'dead');
+      p.capsule(13, 34, 1.6, 8, 22, 0.9, 'dead');
+      p.capsule(33 + twist * 0.4, 44, 3.0, 52, 28, 1.5, 'dead');
+      p.capsule(52, 28, 1.5, 58, 18, 0.9, 'dead');
+      p.capsule(33 - twist * 0.5, 32, 2.8, 25, 13, 1.2, 'dead');
+      p.capsule(33 - twist * 0.5, 32, 2.4, 43, 12, 1.1, 'dead');
+      p.outline(ci('#1A1412'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(10, 10, 12, 0.30)';
+      cc.beginPath(); cc.ellipse(35, 87, 21, 5.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Suculenta Pré-Histórica em roseta (Cânions e Terras Vulcânicas: 44×44 px)
+    if (kind === 'succulent') {
+      const p = createPainter(44, 44, { cx: 22, gy: 40, seed: 448 + v * 13, grain: true });
+      const isVolc = theme === 'volcano';
+      p.defFam('sucD', isVolc ? '#3A5448' : '#2D6E52', { hi: isVolc ? '#5C826E' : '#4EA378', sh: '#16362A' });
+      p.defFam('sucL', isVolc ? '#6A9478' : '#5AB57C', { hi: '#D4F2A8', sh: '#2A6B4D' });
+      p.defFam('bloom', isVolc ? '#F27C38' : '#F6C244', { hi: '#FFF2A8', sh: '#A84818' });
+      // Folhas carnudas pontiagudas em roseta
+      p.poly([[22, 36], [5, 30], [15, 24]], 'sucD');
+      p.poly([[22, 36], [39, 30], [29, 24]], 'sucD');
+      p.poly([[22, 35], [7, 18], [19, 22]], 'sucL');
+      p.poly([[22, 35], [37, 18], [25, 22]], 'sucL');
+      p.poly([[22, 34], [15, 10], [23, 21]], 'sucL');
+      p.poly([[22, 34], [29, 10], [21, 21]], 'sucL');
+      p.poly([[22, 33], [22, 6], [26, 22], [18, 22]], 'sucL');
+      p.ellipse(22, 29, 6.2, 4.4, 'sucD');
+      if (v === 0) p.ellipse(22, 11, 3.2, 3.2, 'bloom');
+      p.outline(ci('#12241A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(10, 14, 12, 0.28)';
+      cc.beginPath(); cc.ellipse(22, 40, 15, 4.0, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Ninho Pré-Histórico com Ovos (clareiras: 42×34 px)
+    if (kind === 'nest') {
+      const p = createPainter(42, 34, { cx: 21, gy: 30, seed: 512 + v * 17, grain: true });
+      p.defFam('twig', '#78522E', { hi: '#B4824E', sh: '#3E2612' });
+      p.defFam('leaf', '#3D7E3B', { hi: '#82C864', sh: '#1C4720' });
+      p.defFam('egg', '#F5EED6', { hi: '#FFFFFF', sh: '#C9BE9C' });
+      p.ellipse(21, 23, 16.5, 8.2, 'twig');
+      p.ellipse(21, 21, 13.0, 6.0, 'leaf');
+      // 3 ovos manchados aninhados
+      p.ellipse(15.5, 19, 4.0, 5.2, 'egg');
+      p.ellipse(26.5, 19, 4.0, 5.2, 'egg');
+      p.ellipse(21.0, 21, 4.4, 5.6, 'egg');
+      const spotCol = v === 0 ? '#3E8A52' : v === 1 ? '#C8643A' : '#3C7DA0';
+      p.dot(14.5, 18, spotCol); p.dot(16.5, 20, spotCol);
+      p.dot(25.5, 17, spotCol); p.dot(27.5, 20, spotCol);
+      p.dot(20.0, 19, spotCol); p.dot(22.2, 22, spotCol);
+      // Borda frontal de gravetos trançados
+      p.capsule(7, 25, 2.2, 21, 28.5, 2.4, 'twig');
+      p.capsule(21, 28.5, 2.4, 35, 25, 2.2, 'twig');
+      p.outline(ci('#24160A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(8, 12, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(21, 29, 17, 4.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Ponto de Escavação Brilhante no solo (34×32 px)
+    if (kind === 'dig_spot') {
+      const cv = makeOffscreen(34, 32);
+      const c = cv.getContext('2d');
+      c.fillStyle = 'rgba(28, 18, 10, 0.35)';
+      c.beginPath(); c.ellipse(17, 21, 13, 6.5, 0, 0, Math.PI * 2); c.fill();
+      // Terra revirada com fissuras
+      c.fillStyle = '#6E4C2B';
+      c.beginPath(); c.ellipse(17, 20, 11, 5.5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#9C7144';
+      c.fillRect(10, 17, 14, 4);
+      c.fillStyle = '#3B2512';
+      c.fillRect(12, 19, 3, 2);
+      c.fillRect(18, 21, 4, 2);
+      // Pontinha de âmbar/fóssil espreitando
+      c.fillStyle = '#F5B82E';
+      c.fillRect(15, 16, 4, 4);
+      c.fillStyle = '#FFF7B8';
+      c.fillRect(16, 16, 2, 2);
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Pegadas Pré-Históricas na areia ou lama úmida (32×32 px)
+    if (kind === 'footprints') {
+      const cv = makeOffscreen(32, 32);
+      const c = cv.getContext('2d');
+      const col = theme === 'swamp' ? 'rgba(18, 34, 28, 0.56)' : 'rgba(92, 68, 38, 0.52)';
+      const rim = theme === 'swamp' ? 'rgba(96, 140, 120, 0.35)' : 'rgba(248, 232, 188, 0.45)';
+      const drawTrack = (ox, oy, large) => {
+        c.fillStyle = rim;
+        c.fillRect(ox - 1, oy + 4, 8, 2);
+        c.fillStyle = col;
+        if (large) {
+          // Pegada arredondada de herbívoro/saurópode
+          c.fillRect(ox, oy + 1, 6, 4);
+          c.fillRect(ox + 1, oy, 4, 6);
+          c.fillRect(ox + 1, oy - 1, 1, 1);
+          c.fillRect(ox + 4, oy - 1, 1, 1);
+        } else {
+          // Pegada tridáctila de terópode
+          c.fillRect(ox + 2, oy + 2, 3, 4);
+          c.fillRect(ox, oy, 2, 3);
+          c.fillRect(ox + 3, oy - 1, 1, 4);
+          c.fillRect(ox + 5, oy, 2, 3);
+        }
+      };
+      const isLarge = v === 2;
+      drawTrack(6, 17, isLarge);
+      drawTrack(18, 7, isLarge);
       tileCache.set(key, cv);
       return cv;
     }
@@ -3491,8 +3774,17 @@
     const rMain = hashInt2(tx, ty, seed + 419);
     const rSub  = hashInt2(tx, ty, seed + 577);
 
-    // 2. Rios contínuos e lagos orgânicos com margens de água rasa atravessável e pontes estreitas (2–3 tiles)
-    if (dist >= 9.5) {
+    // 2. Terras Vulcânicas: apenas poças e fendas pontuais pequenas de lava (sem lagos grandes e ZERO faixas/grades listradas!)
+    if (biome === 'volcano' && dist >= 10) {
+      const lavaPool = fbm2D(tx * 0.165, ty * 0.165, seed + 887, 2);
+      const lavaCracks = fbm2D(tx * 0.24, ty * 0.24, seed + 911, 2);
+      if (lavaPool > 0.815 || (lavaPool > 0.755 && lavaCracks > 0.83)) {
+        return { ground: 14, biome, solid: true, prop: null, water: false, shallow: false, lava: true };
+      }
+    }
+
+    // 2b. Rios contínuos e lagos orgânicos (fora das Terras Vulcânicas) com margens de água rasa e pontes estreitas (2–3 tiles)
+    if (dist >= 9.5 && biome !== 'volcano') {
       const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
       const riverBand = Math.abs(riverField - 0.5) * 2;
       const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
@@ -3501,10 +3793,10 @@
       const isRiverShallow = riverBand >= 0.046 && riverBand < 0.095;
       const isRiverWater   = isRiverDeep || isRiverShallow;
       const isRiverBank    = riverBand < 0.148;
-      const isLakeDeep     = biome !== 'canyon' && biome !== 'volcano' && lakeNoise > 0.812;
-      const isLakeShallow  = biome !== 'canyon' && biome !== 'volcano' && lakeNoise > 0.768 && !isLakeDeep;
+      const isLakeDeep     = biome !== 'canyon' && lakeNoise > 0.812;
+      const isLakeShallow  = biome !== 'canyon' && lakeNoise > 0.768 && !isLakeDeep;
       const isLakeWater    = isLakeDeep || isLakeShallow;
-      const isLakeBank     = biome !== 'canyon' && biome !== 'volcano' && lakeNoise > 0.732;
+      const isLakeBank     = biome !== 'canyon' && lakeNoise > 0.732;
 
       if (isRiverWater || isLakeWater) {
         // Pontes estreitas (2 a 3 tiles de largura) orientadas perpendicularmente ao curso do rio
@@ -3522,25 +3814,16 @@
           const gx = Math.abs(fbm2D((tx + 1) * 0.024, ty * 0.024, seed + 701, 3) - fbm2D((tx - 1) * 0.024, ty * 0.024, seed + 701, 3));
           const gy = Math.abs(fbm2D(tx * 0.024, (ty + 1) * 0.024, seed + 701, 3) - fbm2D(tx * 0.024, (ty - 1) * 0.024, seed + 701, 3));
           if (gx >= gy) {
-            // Rio corre N-S → ponte estreita cruza L-O (faixa estreita em Y)
             if (ty >= by && ty < by + widthSpan) {
               isNarrowBridge = true;
               bridgeVertical = false;
             }
           } else {
-            // Rio corre L-O → ponte estreita cruza N-S (faixa estreita em X)
             if (tx >= bx && tx < bx + widthSpan) {
               isNarrowBridge = true;
               bridgeVertical = true;
             }
           }
-        }
-
-        if (biome === 'volcano') {
-          if (isNarrowBridge) {
-            return { ground: 26, biome, solid: false, prop: null, water: false, shallow: false };
-          }
-          return { ground: 14, biome, solid: true, prop: null, water: false, shallow: false };
         }
 
         if (isNarrowBridge) {
@@ -3560,19 +3843,31 @@
         return { ground: waterGround, biome, solid: true, prop, water: true, shallow: false };
       }
 
-      if ((isRiverBank || isLakeBank) && biome !== 'volcano') {
-        const bankGround = biome === 'swamp' ? 19 : 29; // Areia/cascalho na margem
+      if (isRiverBank || isLakeBank) {
+        const bankGround = biome === 'swamp' ? 19 : 29; // Areia/cascalho ou lama úmida na margem
         let prop = null;
         let solid = false;
-        if (rMain < 0.12) {
+        const canBankTree = ((tx & 1) === 0 && (ty & 1) === 0);
+        if (canBankTree && rMain < 0.075) {
+          // Palmeiras inclinadas e salgueiros pendentes nas margens de rios!
+          const bKind = biome === 'canyon' ? 'tree_palm' : (rSub < 0.55 ? 'tree_willow' : 'tree_palm');
+          prop = { kind: bKind, tx, ty, v: (rSub * 3) | 0, theme: biome === 'swamp' ? 'swamp' : theme };
+          solid = true;
+        } else if (rMain < 0.16) {
           prop = { kind: 'reeds', tx, ty, v: (rSub * 3) | 0, theme };
-        } else if (rMain < 0.22) {
+        } else if (rMain < 0.24) {
+          // Rastros de pegadas frescas na areia ou lama úmida perto dos rios
+          const trackSpecies = biome === 'canyon'
+            ? (rSub < 0.5 ? 'Anquilossauro' : 'Pteranodon')
+            : (rSub < 0.34 ? 'Espinossauro' : rSub < 0.67 ? 'Baryonyx' : 'Braquiossauro');
+          prop = { kind: 'footprints', tx, ty, v: trackSpecies === 'Braquiossauro' ? 2 : ((rSub * 2) | 0), theme, trackSpecies };
+        } else if (rMain < 0.31) {
           prop = { kind: 'grass_tuft', tx, ty, v: (rSub * 3) | 0, theme };
-        } else if (rMain < 0.255) {
+        } else if (rMain < 0.345) {
           prop = { kind: 'boulder', tx, ty, v: (rSub * 3) | 0, theme };
           solid = true;
         }
-        return { ground: bankGround, biome, solid, prop, water: false, shallow: false };
+        return { ground: bankGround, biome, solid, prop, water: false, shallow: false, trackSpecies: prop && prop.trackSpecies ? prop.trackSpecies : null };
       }
     }
 
@@ -3583,13 +3878,13 @@
     else if (biome === 'canyon') ground = 11;
     else if (biome === 'volcano') ground = 13;
 
-    // 4. Paredões de pedra rachada natural em Cânion (arenito, tile 5) e Terras Vulcânicas (basalto, tile 32)
+    // 4. Paredões de pedra rachada natural em Cânion (arenito, tile 5) e Terras Vulcânicas (basalto, tile 32 — nunca junto à lava!)
     if ((biome === 'canyon' || biome === 'volcano') && dist >= 14) {
+      const lavaNear = biome === 'volcano' && fbm2D(tx * 0.165, ty * 0.165, seed + 887, 2) > 0.74;
       const cliffN = fbm2D(tx * 0.072, ty * 0.072, seed + 619, 2);
-      if (cliffN > 0.745) {
+      if (!lavaNear && cliffN > 0.755) {
         const cliffGround = biome === 'volcano' ? 32 : 5;
-        // Veios de âmbar incrustados nos paredões de rocha do Cânion de Âmbar
-        if (biome === 'canyon' && cliffN < 0.79 && hashInt2(tx, ty, seed + 953) < 0.22) {
+        if (biome === 'canyon' && cliffN < 0.795 && hashInt2(tx, ty, seed + 953) < 0.22) {
           const key = `${tx},${ty}`;
           const mined = state.minedAmber && state.minedAmber.includes(key);
           if (!mined) {
@@ -3610,46 +3905,61 @@
       }
     }
 
-    // 6. Natureza variada (árvores grandes 2×3 tiles, pinheiros, palmeiras, samambaias gigantes, troncos, pedras e juncos)
-    // Espaçamento orgânico em grade alternada para árvores grandes não sobreporem troncos
-    const canPlaceBigTree = ((tx & 1) === 0 && (ty & 1) === 0);
+    // 5b. Pontos de Escavação Brilhantes (desenterrar âmbar ou suprimentos direto no solo)
+    if (dist >= 10 && hashInt2(tx, ty, seed + 967) < 0.0085) {
+      const key = `${tx},${ty}`;
+      const dug = state.dugSpots && state.dugSpots.includes(key);
+      if (!dug) {
+        return { ground, biome, solid: false, prop: { kind: 'dig_spot', tx, ty, key, v: (rSub * 3) | 0, theme }, digKey: key, water: false, shallow: false };
+      }
+    }
+
+    // 5c. Ninhos com Ovos em clareiras (vigiados por um adulto da espécie do bioma)
     const cluster = fbm2D(tx * 0.11, ty * 0.11, seed + 223, 2);
     const v = (rSub * 3) | 0;
+    if (dist >= 13 && biome !== 'volcano' && cluster < 0.45 && hashInt2(tx, ty, seed + 983) < 0.0055) {
+      const nestPool = biome === 'forest' ? [37, 39] : biome === 'swamp' ? [17, 20] : biome === 'canyon' ? [13, 27] : [3, 11, 33];
+      const guardSpeciesId = nestPool[(hashInt2(tx, ty, seed + 991) * nestPool.length) | 0];
+      return { ground, biome, solid: true, prop: { kind: 'nest', tx, ty, v, theme, guardSpeciesId }, nestGuardId: guardSpeciesId, water: false, shallow: false };
+    }
+
+    // 6. Natureza variada por bioma (árvores grandes, carvalhos, salgueiros, araucárias, samambaias arbóreas, secas e suculentas)
+    const canPlaceBigTree = ((tx & 1) === 0 && (ty & 1) === 0);
 
     if (biome === 'meadow') {
-      if (canPlaceBigTree && cluster > 0.56 && rMain < 0.42) {
-        const kind = rSub < 0.58 ? 'tree_leaf' : rSub < 0.84 ? 'tree_pine' : 'tree_fern';
+      if (canPlaceBigTree && cluster > 0.55 && rMain < 0.44) {
+        const kind = rSub < 0.44 ? 'tree_leaf' : rSub < 0.78 ? 'tree_oak' : 'tree_pine';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (!canPlaceBigTree && cluster > 0.62 && rMain < 0.09) {
-        return { ground, biome, solid: true, prop: { kind: 'tree_fern', tx, ty, v, theme }, water: false, shallow: false };
+      if (!canPlaceBigTree && rMain < 0.085) {
+        return { ground, biome, solid: false, prop: { kind: 'flower_bush', tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.968) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (rMain > 0.946) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
-      if (cluster < 0.48 && rMain < 0.30) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      if (cluster < 0.48 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'forest') {
-      if (canPlaceBigTree && cluster > 0.46 && rMain < 0.54) {
-        const kind = rSub < 0.34 ? 'tree_giant' : rSub < 0.62 ? 'tree_leaf' : rSub < 0.86 ? 'tree_pine' : 'tree_palm';
+      if (canPlaceBigTree && cluster > 0.45 && rMain < 0.56) {
+        const kind = rSub < 0.30 ? 'tree_pine' : rSub < 0.56 ? 'tree_giant' : rSub < 0.80 ? 'tree_fern_giant' : 'tree_leaf';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (!canPlaceBigTree && rMain < 0.12) {
+      if (!canPlaceBigTree && rMain < 0.11) {
         return { ground, biome, solid: true, prop: { kind: 'tree_fern', tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.955) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain > 0.935) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.942) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.922) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       if (rMain < 0.24) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'swamp') {
-      if (canPlaceBigTree && cluster > 0.52 && rMain < 0.38) {
-        const kind = rSub < 0.62 ? 'tree_leaf' : 'tree_fern';
+      if (canPlaceBigTree && cluster > 0.50 && rMain < 0.42) {
+        const kind = rSub < 0.52 ? 'tree_willow' : rSub < 0.80 ? 'tree_palm' : 'tree_fern_giant';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.90 && rMain <= 0.965) {
+      if (rMain > 0.89 && rMain <= 0.965) {
         return { ground, biome, solid: false, prop: { kind: 'reeds', tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.965) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
@@ -3658,23 +3968,120 @@
     }
 
     if (biome === 'canyon') {
-      if (rMain < 0.055) {
-        const kind = (canPlaceBigTree && rSub >= 0.60) ? 'tree_palm' : 'boulder';
+      if (canPlaceBigTree && rMain < 0.085) {
+        const kind = rSub < 0.55 ? 'tree_dead' : 'tree_palm';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.975) {
+      if (rMain >= 0.085 && rMain < 0.14) {
+        const kind = rSub < 0.60 ? 'succulent' : 'boulder';
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (rMain > 0.978) {
         return { ground, biome, solid: true, prop: { kind: 'struct', tile: 23, tx, ty }, water: false, shallow: false };
       }
-      if (rMain < 0.16) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain < 0.22) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
-    // volcano
-    if (rMain < 0.075) {
-      return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+    // volcano: solo basáltico caminhável amplo com árvores secas retorcidas, suculentas e rochas
+    if (canPlaceBigTree && rMain < 0.065) {
+      return { ground, biome, solid: true, prop: { kind: 'tree_dead', tx, ty, v, theme }, water: false, shallow: false };
     }
-    if (rMain < 0.14) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+    if (rMain >= 0.065 && rMain < 0.115) {
+      return { ground, biome, solid: true, prop: { kind: rSub < 0.45 ? 'succulent' : 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+    }
+    if (rMain < 0.18) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
     return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+  }
+
+  // Comportamento ecológico da fauna no overworld
+  const HERBIVORE_HERD = new Set(['triceratops', 'estegossauro', 'parassaurolofo', 'braquiossauro']);
+  const PREDATOR_TERRITORIAL = new Set(['velociraptor', 'trex', 'carnotauro', 'espinossauro', 'dilofossauro', 'alossauro', 'giganotossauro']);
+  const NOCTURNAL_PREDATORS = {
+    near: [4, 36],   // Velociraptor Filhote, Dilofossauro Filhote
+    mid:  [5, 37],   // Velociraptor Jovem, Dilofossauro Adulto
+    far:  [6, 37]    // Velociraptor Alfa, Dilofossauro Adulto
+  };
+
+  // Ciclo dinâmico de Dia, Entardecer e Noite (~6 minutos = 360 segundos por ciclo completo)
+  const DAY_CYCLE_DURATION = 360;
+  let dayTimeOffset = 0;
+  let lastHudTimePhase = '';
+
+  function getTimeOfDayInfo() {
+    const raw = ((animTick + dayTimeOffset) / DAY_CYCLE_DURATION + 0.14) % 1;
+    const t = raw < 0 ? raw + 1 : raw;
+
+    if (t < 0.48) {
+      return {
+        t,
+        phase: 'day',
+        label: '☀ Dia',
+        cls: 'phase-day',
+        duskAlpha: 0,
+        nightAlpha: 0,
+        dawnAlpha: 0,
+        shadowStretchX: 0,
+        shadowScaleX: 1.0
+      };
+    }
+    if (t < 0.66) {
+      const k = Math.sin(((t - 0.48) / 0.18) * Math.PI);
+      return {
+        t,
+        phase: 'dusk',
+        label: '🌇 Entardecer',
+        cls: 'phase-dusk',
+        duskAlpha: k * 0.21,
+        nightAlpha: Math.max(0, (t - 0.60) / 0.06) * 0.08,
+        dawnAlpha: 0,
+        shadowStretchX: Math.round(k * 12),
+        shadowScaleX: 1 + k * 0.45
+      };
+    }
+    if (t < 0.92) {
+      // Sobe rápido na entrada da noite, mantém visibilidade agradável e desce perto do amanhecer
+      const u = (t - 0.66) / 0.26;
+      const env = u < 0.15 ? (u / 0.15) : u > 0.85 ? ((1 - u) / 0.15) : 1;
+      return {
+        t,
+        phase: 'night',
+        label: '🌙 Noite',
+        cls: 'phase-night',
+        duskAlpha: 0,
+        nightAlpha: 0.08 + env * 0.22,
+        dawnAlpha: 0,
+        shadowStretchX: 3,
+        shadowScaleX: 1.08
+      };
+    }
+    const k = Math.sin(((t - 0.92) / 0.08) * Math.PI);
+    return {
+      t,
+      phase: 'dawn',
+      label: '🌅 Amanhecer',
+      cls: 'phase-dawn',
+      duskAlpha: 0,
+      nightAlpha: Math.max(0, (0.95 - t) / 0.03) * 0.08,
+      dawnAlpha: k * 0.14,
+      shadowStretchX: Math.round(-k * 9),
+      shadowScaleX: 1 + k * 0.32
+    };
+  }
+
+  function removeDigSpotAt(tx, ty) {
+    const key = `${tx},${ty}`;
+    if (!Array.isArray(state.dugSpots)) state.dugSpots = [];
+    if (!state.dugSpots.includes(key)) state.dugSpots.push(key);
+    const { cx, cy } = worldToChunk(tx, ty);
+    const ch = chunkCache.get(chunkKey(cx, cy));
+    if (ch) {
+      const lx = tx - cx * CHUNK_SIZE;
+      const ly = ty - cy * CHUNK_SIZE;
+      ch.cells[ly][lx].prop = null;
+      ch.cells[ly][lx].digKey = null;
+      ch.props = ch.props.filter((p) => !(p.kind === 'dig_spot' && p.tx === tx && p.ty === ty));
+    }
   }
 
   // Tabelas exclusivas de fauna por ecossistema/bioma e distância de (0, 0) (Filhote → Jovem → Adulto/Alfa)
@@ -3907,7 +4314,7 @@
     return cv;
   }
 
-  // Gera 2 a 4 dinossauros vivos no chunk exclusivos do ecossistema/bioma e escalados pela distância de (0, 0)
+  // Gera dinossauros vivos no chunk com bandos de herbívoros, predadores territoriais, guardiões de ninho e fauna noturna
   function spawnChunkDinos(chunk) {
     const dinos = [];
     const seed = getWorldSeed();
@@ -3915,10 +4322,65 @@
     const oy = chunk.cy * CHUNK_SIZE;
     const centerDist = Math.hypot(ox + CHUNK_SIZE / 2, oy + CHUNK_SIZE / 2);
     const rng = mulberry32(((chunk.cx * 73856093) ^ (chunk.cy * 19349663) ^ seed) >>> 0);
-    const targetCount = centerDist < 12 ? 2 : (2 + ((rng() * 3) | 0)); // 2 a 4 por chunk
+    const isNight = getTimeOfDayInfo().phase === 'night';
+    const targetGroups = centerDist < 12 ? 2 : (2 + ((rng() * 3) | 0)); // 2 a 4 núcleos de fauna por chunk
 
+    const makeDinoObj = (speciesId, variant, tx, ty, extra = {}) => {
+      const sp = SPECIES_MAP[speciesId];
+      return {
+        id: `${chunk.cx}_${chunk.cy}_${dinos.length}_${speciesId}`,
+        speciesId,
+        variant,
+        x: tx + 0.5,
+        y: ty + 0.5,
+        homeX: extra.homeX ?? (tx + 0.5),
+        homeY: extra.homeY ?? (ty + 0.5),
+        herdId: extra.herdId || null,
+        herdX: extra.herdX ?? (tx + 0.5),
+        herdY: extra.herdY ?? (ty + 0.5),
+        isNestGuard: Boolean(extra.isNestGuard),
+        isPredator: PREDATOR_TERRITORIAL.has(sp.speciesKey),
+        isHerbivoreHerd: HERBIVORE_HERD.has(sp.speciesKey),
+        vx: 0,
+        vy: 0,
+        faceRight: rng() < 0.5,
+        aiState: 'idle',
+        aiTimer: 0.8 + rng() * 2.4,
+        alertTimer: 0,
+        fleeTimer: 0,
+        phase: rng() * Math.PI * 2,
+        scale: getDinoVisualScale(speciesId),
+        footRadius: getDinoFootRadius(speciesId)
+      };
+    };
+
+    // 1. Guardião adulto vigiando cada ninho com ovos no chunk
+    for (const prop of chunk.props) {
+      if (prop.kind !== 'nest' || !prop.guardSpeciesId) continue;
+      const gId = prop.guardSpeciesId;
+      const gSp = SPECIES_MAP[gId];
+      if (!gSp) continue;
+      // Encontra um tile livre a 1–2 tiles do ninho
+      const candOffsets = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+      for (const [odx, ody] of candOffsets) {
+        const lx = (prop.tx - ox) + odx;
+        const ly = (prop.ty - oy) + ody;
+        if (lx < 1 || lx >= CHUNK_SIZE - 1 || ly < 1 || ly >= CHUNK_SIZE - 1) continue;
+        const c = chunk.cells[ly][lx];
+        if (c.solid || c.water || c.biome === 'camp') continue;
+        dinos.push(makeDinoObj(gId, null, ox + lx, oy + ly, {
+          homeX: prop.tx + 0.5,
+          homeY: prop.ty + 0.5,
+          isNestGuard: true
+        }));
+        break;
+      }
+    }
+
+    // 2. Núcleos ecológicos (bandos de herbívoros, predadores territoriais e espécies do bioma)
+    let groupsSpawned = 0;
     let attempts = 0;
-    while (dinos.length < targetCount && attempts < 34) {
+    while (groupsSpawned < targetGroups && dinos.length < 7 && attempts < 38) {
       attempts += 1;
       const lx = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
       const ly = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
@@ -3938,7 +4400,16 @@
       const isRiparian = cell.biome !== 'volcano' && (cell.water || cell.ground === 29);
       const ecoKey = isRiparian ? 'swamp' : cell.biome;
       const pool = WILD_POOLS[tier][ecoKey] || WILD_POOLS[tier].meadow;
-      const speciesId = pool[(rng() * pool.length) | 0];
+
+      // À noite, maior presença de predadores noturnos (Velociraptor e Dilofossauro) em pradarias e florestas
+      let speciesId;
+      if (isNight && !isRiparian && (cell.biome === 'meadow' || cell.biome === 'forest') && rng() < 0.36) {
+        const nocPool = NOCTURNAL_PREDATORS[tier] || NOCTURNAL_PREDATORS.mid;
+        speciesId = nocPool[(rng() * nocPool.length) | 0];
+      } else {
+        speciesId = pool[(rng() * pool.length) | 0];
+      }
+
       const sp = SPECIES_MAP[speciesId];
       const isFlyer = FLYING.has(sp.speciesKey);
       const isAqua  = AQUATIC.has(sp.speciesKey);
@@ -3946,16 +4417,14 @@
 
       if (!isFlyer) {
         if (isAqua) {
-          // Plesiossauro / Ictiossauro apenas em água ou vaus rasos
           if (!cell.water) continue;
         } else if (isSemi) {
-          // Espinossauro e Baryonyx nadam na água rasa ou patrulham as margens/pântanos
           if (cell.solid && !cell.shallow) continue;
         } else {
           if (cell.solid || cell.water) continue;
         }
       }
-      if (dinos.some((d) => Math.hypot(d.x - tx, d.y - ty) < 3.4)) continue;
+      if (dinos.some((d) => Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 3.4)) continue;
 
       // Chance de variante cromática (Terras Vulcânicas favorecem variantes Melânicas ✦)
       let variant = null;
@@ -3966,23 +4435,40 @@
         if (rng() < chromRate) variant = rng() < 0.5 ? 'albino' : 'melanico';
       }
 
-      dinos.push({
-        id: `${chunk.cx}_${chunk.cy}_${dinos.length}_${speciesId}`,
-        speciesId,
-        variant,
-        x: tx + 0.5,
-        y: ty + 0.5,
-        homeX: tx + 0.5,
-        homeY: ty + 0.5,
-        vx: 0,
-        vy: 0,
-        faceRight: rng() < 0.5,
-        aiState: 'idle',
-        aiTimer: 0.8 + rng() * 2.5,
-        phase: rng() * Math.PI * 2,
-        scale: getDinoVisualScale(speciesId),
-        footRadius: getDinoFootRadius(speciesId)
-      });
+      const herdId = HERBIVORE_HERD.has(sp.speciesKey) ? `herd_${chunk.cx}_${chunk.cy}_${groupsSpawned}` : null;
+      dinos.push(makeDinoObj(speciesId, variant, tx, ty, {
+        herdId,
+        herdX: tx + 0.5,
+        herdY: ty + 0.5
+      }));
+      groupsSpawned += 1;
+
+      // Herbívoros em bandos (Triceratops, Estegossauro, Parassaurolofo, Braquiossauro): grupos de 2 a 3 indivíduos pastando juntos
+      if (herdId && dinos.length < 7) {
+        const extraMembers = rng() < 0.55 ? 2 : 1; // total de 2 a 3 indivíduos no bando
+        let added = 0;
+        const herdOffsets = [[2, 0], [-2, 1], [1, -2], [-1, -2], [2, 2], [-2, -1], [0, 2], [2, -1]];
+        for (const [hdx, hdy] of herdOffsets) {
+          if (added >= extraMembers || dinos.length >= 7) break;
+          const hlx = lx + hdx;
+          const hly = ly + hdy;
+          if (hlx < 1 || hlx >= CHUNK_SIZE - 1 || hly < 1 || hly >= CHUNK_SIZE - 1) continue;
+          const htx = ox + hlx;
+          const hty = oy + hly;
+          if (Math.hypot(htx, hty) < 9.2) continue;
+          const hc = chunk.cells[hly][hlx];
+          if (hc.solid || hc.water || hc.biome === 'camp') continue;
+          if (dinos.some((d) => Math.hypot(d.x - (htx + 0.5), d.y - (hty + 0.5)) < 1.7)) continue;
+          let mVar = null;
+          if (rng() < CHROMATIC_RATE * 0.7) mVar = rng() < 0.5 ? 'albino' : 'melanico';
+          dinos.push(makeDinoObj(speciesId, mVar, htx, hty, {
+            herdId,
+            herdX: tx + 0.5,
+            herdY: ty + 0.5
+          }));
+          added += 1;
+        }
+      }
     }
     return dinos;
   }
@@ -4060,10 +4546,27 @@
     }
   }
 
-  // IA de movimento, pastagem e colisão suave para os dinossauros vivos no mapa
+  // IA ecológica: bandos de herbívoros (pastagem e fuga em grupo), predadores territoriais (alerta ! + perseguição) e patrulha natural
   function updateWildDinos(dt, playerX, playerY) {
     if (encounterCooldown > 0) encounterCooldown = Math.max(0, encounterCooldown - dt);
     if (mode !== 'EXPLORE' || !state.started) return;
+
+    const pCenterX = playerX + 0.5;
+    const pCenterY = playerY + 0.5;
+    const playerOutsideCamp = Math.hypot(pCenterX, pCenterY) > 7.8;
+    const playerRunning = moveState.moving || moveState.heldDirs.length > 0;
+
+    // Coleta bandos que entraram em alerta de fuga para dispersarem juntos
+    const panickedHerds = new Set();
+    for (const ch of chunkCache.values()) {
+      for (const d of ch.dinos) {
+        if (!d.isHerbivoreHerd || !d.herdId) continue;
+        const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
+        if (distP < 4.2 && playerRunning) {
+          panickedHerds.add(d.herdId);
+        }
+      }
+    }
 
     for (const ch of chunkCache.values()) {
       for (const d of ch.dinos) {
@@ -4071,29 +4574,91 @@
         const isFlyer = FLYING.has(sp.speciesKey);
         const isAqua  = AQUATIC.has(sp.speciesKey);
         const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
+        const distToPlayer = Math.hypot(d.x - pCenterX, d.y - pCenterY);
+        const distHome = Math.hypot(d.x - d.homeX, d.y - d.homeY);
 
-        d.aiTimer -= dt;
-        if (d.aiTimer <= 0) {
-          if (d.aiState === 'idle') {
-            d.aiState = 'walk';
-            d.aiTimer = 1.1 + Math.random() * 2.1;
-            const toHomeDist = Math.hypot(d.homeX - d.x, d.homeY - d.y);
-            const angle = toHomeDist > 8.5
-              ? Math.atan2(d.homeY - d.y, d.homeX - d.x) + (Math.random() - 0.5) * 0.9
-              : Math.random() * Math.PI * 2;
-            const baseSpeed = isFlyer ? 1.85 : d.scale > 1.7 ? 0.85 : d.scale < 0.9 ? 1.55 : 1.2;
-            d.vx = Math.cos(angle) * baseSpeed;
-            d.vy = Math.sin(angle) * baseSpeed;
+        if (d.alertTimer > 0) d.alertTimer = Math.max(0, d.alertTimer - dt);
+        if (d.fleeTimer > 0) d.fleeTimer = Math.max(0, d.fleeTimer - dt);
+
+        // A. Comportamento de Bandos de Herbívoros (recuam e se dispersam se o jogador correr na direção deles)
+        if (d.isHerbivoreHerd && !d.isNestGuard) {
+          const triggerFlee = (d.herdId && panickedHerds.has(d.herdId)) || (distToPlayer < 3.6 && playerRunning);
+          if (triggerFlee && encounterCooldown <= 0.5) {
+            d.fleeTimer = Math.max(d.fleeTimer, 2.0);
+            d.aiState = 'flee';
+          }
+          if (d.fleeTimer > 0 && d.aiState === 'flee') {
+            const awayAng = Math.atan2(d.y - pCenterY, d.x - pCenterX) + Math.sin(d.phase) * 0.35;
+            const fleeSpeed = d.scale > 1.8 ? 1.55 : 2.15;
+            d.vx = Math.cos(awayAng) * fleeSpeed;
+            d.vy = Math.sin(awayAng) * fleeSpeed;
             if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-          } else {
+          } else if (d.aiState === 'flee') {
             d.aiState = 'idle';
-            d.aiTimer = 1.4 + Math.random() * 2.8;
+            d.aiTimer = 1.2 + Math.random() * 1.8;
             d.vx = 0;
             d.vy = 0;
           }
         }
 
-        if (d.aiState === 'walk') {
+        // B. Comportamento de Predadores Territoriais (patrulha → alerta ! → perseguição no território)
+        if (d.isPredator && !isAqua && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
+          const inSight = distToPlayer < 5.6 && distHome < 8.8;
+          const keepChase = d.aiState === 'chase' && distToPlayer < 7.8 && distHome < 10.2;
+          if (inSight && d.aiState !== 'chase') {
+            d.aiState = 'chase';
+            d.alertTimer = 0.9; // Ícone ! rápido acima da cabeça
+            d.aiTimer = 0.4;
+          } else if (keepChase) {
+            const chaseAng = Math.atan2(pCenterY - d.y, pCenterX - d.x);
+            const chaseSpeed = d.scale > 1.75 ? 1.95 : 2.30;
+            d.vx = Math.cos(chaseAng) * chaseSpeed;
+            d.vy = Math.sin(chaseAng) * chaseSpeed;
+            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          } else if (d.aiState === 'chase') {
+            // Jogador saiu do território: predador retorna à sua toca/território
+            d.aiState = 'walk';
+            d.aiTimer = 2.0;
+            const backAng = Math.atan2(d.homeY - d.y, d.homeX - d.x);
+            d.vx = Math.cos(backAng) * 1.3;
+            d.vy = Math.sin(backAng) * 1.3;
+            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          }
+        } else if (d.aiState === 'chase') {
+          d.aiState = 'idle';
+          d.aiTimer = 1.2;
+          d.vx = 0;
+          d.vy = 0;
+        }
+
+        // C. Patrulha / pastagem padrão (quando não está perseguindo nem fugindo)
+        if (d.aiState !== 'chase' && d.aiState !== 'flee') {
+          d.aiTimer -= dt;
+          if (d.aiTimer <= 0) {
+            if (d.aiState === 'idle') {
+              d.aiState = 'walk';
+              d.aiTimer = 1.1 + Math.random() * 2.1;
+              const anchorX = d.herdId ? d.herdX : d.homeX;
+              const anchorY = d.herdId ? d.herdY : d.homeY;
+              const maxRadius = d.isNestGuard ? 3.2 : d.herdId ? 4.4 : 8.0;
+              const toAnchorDist = Math.hypot(anchorX - d.x, anchorY - d.y);
+              const angle = toAnchorDist > maxRadius
+                ? Math.atan2(anchorY - d.y, anchorX - d.x) + (Math.random() - 0.5) * 0.9
+                : Math.random() * Math.PI * 2;
+              const baseSpeed = isFlyer ? 1.85 : d.scale > 1.7 ? 0.85 : d.scale < 0.9 ? 1.55 : 1.2;
+              d.vx = Math.cos(angle) * baseSpeed;
+              d.vy = Math.sin(angle) * baseSpeed;
+              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            } else {
+              d.aiState = 'idle';
+              d.aiTimer = 1.4 + Math.random() * 2.6;
+              d.vx = 0;
+              d.vy = 0;
+            }
+          }
+        }
+
+        if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee') {
           const nx = d.x + d.vx * dt;
           const ny = d.y + d.vy * dt;
           const distCamp = Math.hypot(nx, ny);
@@ -4106,10 +4671,26 @@
           );
 
           if (blockedByCamp || blockedByTerrain) {
-            d.vx = -d.vx;
-            d.vy = -d.vy;
-            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-            d.aiTimer = Math.min(d.aiTimer, 0.5);
+            if (d.aiState === 'chase' || d.aiState === 'flee') {
+              // Tenta deslizar em um dos eixos ao contornar árvores/rochas
+              const tileX = getWorldTileData(Math.floor(d.x + d.vx * dt), Math.floor(d.y));
+              const tileY = getWorldTileData(Math.floor(d.x), Math.floor(d.y + d.vy * dt));
+              const canX = isFlyer || (isSemi ? !(tileX.solid && !tileX.shallow) : !(tileX.solid || tileX.water));
+              const canY = isFlyer || (isSemi ? !(tileY.solid && !tileY.shallow) : !(tileY.solid || tileY.water));
+              if (canX && Math.hypot(d.x + d.vx * dt, d.y) >= 8.2) {
+                d.x += d.vx * dt;
+              } else if (canY && Math.hypot(d.x, d.y + d.vy * dt) >= 8.2) {
+                d.y += d.vy * dt;
+              } else if (d.aiState === 'flee') {
+                d.fleeTimer = 0;
+                d.aiState = 'idle';
+              }
+            } else {
+              d.vx = -d.vx;
+              d.vy = -d.vy;
+              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+              d.aiTimer = Math.min(d.aiTimer, 0.5);
+            }
           } else {
             d.x = nx;
             d.y = ny;
@@ -4118,8 +4699,8 @@
 
         // Verifica colisão da base/pés com o jogador para iniciar batalha ao encostar
         if (encounterCooldown <= 0 && !isAnyDialogOpen()) {
-          const distToPlayer = Math.hypot(d.x - (playerX + 0.5), d.y - (playerY + 0.5));
-          if (distToPlayer < d.footRadius + 0.34) {
+          const hitDist = Math.hypot(d.x - pCenterX, d.y - pCenterY);
+          if (hitDist < d.footRadius + 0.34) {
             startWildDinoEncounter(d);
             return;
           }
@@ -4233,6 +4814,7 @@
       credits: 150,
       fragments: 0,
       minedAmber: [],
+      dugSpots: [],
       steps: 0,
       party: [],
       storage: [],
@@ -4320,6 +4902,7 @@
       credits: typeof parsed.credits === 'number' ? parsed.credits : base.credits,
       fragments: typeof parsed.fragments === 'number' ? parsed.fragments : 0,
       minedAmber: Array.isArray(parsed.minedAmber) ? parsed.minedAmber : [],
+      dugSpots: Array.isArray(parsed.dugSpots) ? parsed.dugSpots : [],
       steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
       party: Array.isArray(parsed.party) ? parsed.party.map(sanitizeDino).filter(Boolean) : [],
       storage: Array.isArray(parsed.storage) ? parsed.storage.map(sanitizeDino).filter(Boolean) : [],
@@ -4394,6 +4977,71 @@
     toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
   }
 
+  function spawnNocturnalPredatorPulse() {
+    if (!state.started) return;
+    for (const ch of chunkCache.values()) {
+      if (ch.dinos.length >= 7) continue;
+      const ox = ch.cx * CHUNK_SIZE;
+      const oy = ch.cy * CHUNK_SIZE;
+      for (let tries = 0; tries < 10; tries++) {
+        const lx = 2 + ((Math.random() * (CHUNK_SIZE - 4)) | 0);
+        const ly = 2 + ((Math.random() * (CHUNK_SIZE - 4)) | 0);
+        const tx = ox + lx;
+        const ty = oy + ly;
+        const distCamp = Math.hypot(tx, ty);
+        const distPlayer = Math.hypot(tx - state.player.x, ty - state.player.y);
+        if (distCamp < 10 || distPlayer < 6.5) continue;
+        const cell = ch.cells[ly][lx];
+        if (cell.solid || cell.water || (cell.biome !== 'meadow' && cell.biome !== 'forest')) continue;
+        const tier = distCamp < 28 ? 'near' : distCamp < 62 ? 'mid' : 'far';
+        const nocPool = NOCTURNAL_PREDATORS[tier] || NOCTURNAL_PREDATORS.mid;
+        const speciesId = nocPool[(Math.random() * nocPool.length) | 0];
+        const sp = SPECIES_MAP[speciesId];
+        ch.dinos.push({
+          id: `${ch.cx}_${ch.cy}_noc_${Date.now()}_${tries}`,
+          speciesId,
+          variant: Math.random() < CHROMATIC_RATE ? (Math.random() < 0.5 ? 'albino' : 'melanico') : null,
+          x: tx + 0.5,
+          y: ty + 0.5,
+          homeX: tx + 0.5,
+          homeY: ty + 0.5,
+          herdId: null,
+          herdX: tx + 0.5,
+          herdY: ty + 0.5,
+          isNestGuard: false,
+          isPredator: PREDATOR_TERRITORIAL.has(sp.speciesKey),
+          isHerbivoreHerd: false,
+          vx: 0,
+          vy: 0,
+          faceRight: Math.random() < 0.5,
+          aiState: 'idle',
+          aiTimer: 0.8 + Math.random() * 1.6,
+          alertTimer: 0,
+          fleeTimer: 0,
+          phase: Math.random() * Math.PI * 2,
+          scale: getDinoVisualScale(speciesId),
+          footRadius: getDinoFootRadius(speciesId)
+        });
+        break;
+      }
+    }
+  }
+
+  function updateHudTimeIndicator(info = null) {
+    const tInfo = info || getTimeOfDayInfo();
+    if (tInfo.phase === lastHudTimePhase) return;
+    const prevPhase = lastHudTimePhase;
+    lastHudTimePhase = tInfo.phase;
+    if (tInfo.phase === 'night' && prevPhase) {
+      spawnNocturnalPredatorPulse();
+    }
+    const timeEl = document.getElementById('hud-time');
+    if (!timeEl) return;
+    timeEl.textContent = tInfo.label;
+    timeEl.classList.remove('phase-day', 'phase-dusk', 'phase-night', 'phase-dawn');
+    timeEl.classList.add(tInfo.cls);
+  }
+
   function updateTopHud() {
     const biomeDef = getBiomeDefAt(state.player.x, state.player.y);
     const creditsEl = document.getElementById('hud-credits');
@@ -4407,6 +5055,7 @@
     if (coordsEl) coordsEl.textContent = `X: ${state.player.x}, Y: ${state.player.y}`;
     if (fragEl) fragEl.textContent = `✦ ${state.fragments} Âmbar`;
     if (dexEl) dexEl.textContent = `DinoDex ${state.dexCaught.length}/${SPECIES_LIST.length}`;
+    updateHudTimeIndicator();
   }
 
   function returnToCamp() {
@@ -4486,6 +5135,32 @@
     saveGame(true);
   }
 
+  function digSpotAt(tx, ty) {
+    removeDigSpotAt(tx, ty);
+    const roll = hashInt2(tx, ty, getWorldSeed() + 1091);
+    let msg = '';
+    if (roll < 0.45) {
+      state.fragments += 1;
+      msg = `Escavação! Desenterrou ✦ +1 Fragmento de Âmbar (${state.fragments} no total)`;
+    } else if (roll < 0.65) {
+      state.bag.amber = (state.bag.amber || 0) + 2;
+      msg = 'Escavação! Desenterrou +2 Âmbares de Captura intactos!';
+    } else if (roll < 0.80) {
+      state.bag.potion = (state.bag.potion || 0) + 1;
+      msg = 'Escavação! Encontrou +1 Poção de Expedição enterrada!';
+    } else if (roll < 0.90) {
+      state.bag.amberGold = (state.bag.amberGold || 0) + 1;
+      msg = 'Escavação rara! Desenterrou +1 Âmbar Dourado!';
+    } else {
+      state.credits += 45;
+      msg = 'Escavação! Amostra fóssil catalogada (+45 CR)!';
+    }
+    Sound.fossil();
+    updateTopHud();
+    showToast(msg);
+    saveGame(true);
+  }
+
   function triggerCampAction(action) {
     if (action === 'heal') {
       healFullParty();
@@ -4537,9 +5212,43 @@
     }
 
     // 3. Cristal de âmbar minerável à frente
+    const underCell = getWorldTileData(state.player.x, state.player.y);
     const cell = getWorldTileData(fx, fy);
     if (cell && cell.amberKey) {
       mineAmberAt(fx, fy);
+      return;
+    }
+
+    // 3b. Ponto de escavação brilhante (sob os pés ou imediatamente à frente)
+    if (underCell && underCell.digKey) {
+      digSpotAt(state.player.x, state.player.y);
+      return;
+    }
+    if (cell && cell.digKey) {
+      digSpotAt(fx, fy);
+      return;
+    }
+
+    // 3c. Ninho com ovos à frente (registra espécie na DinoDex e exibe nota ecológica)
+    if (cell && cell.prop && cell.prop.kind === 'nest') {
+      const sp = SPECIES_MAP[cell.prop.guardSpeciesId];
+      if (sp) {
+        markSeen(sp.id);
+        updateTopHud();
+        Sound.ui();
+        showToast(`Ninho com ovos de ${sp.speciesName}! Um adulto vigia a clareira por perto.`);
+        saveGame(true);
+      } else {
+        showToast('Um ninho aquecido com ovos pré-históricos!');
+      }
+      return;
+    }
+
+    // 3d. Rastros de pegadas na areia ou lama úmida (sob os pés ou à frente)
+    const trackCell = (underCell && underCell.trackSpecies) ? underCell : (cell && cell.trackSpecies) ? cell : null;
+    if (trackCell) {
+      Sound.ui();
+      showToast(`Pegadas frescas de ${trackCell.trackSpecies} na margem do rio!`);
       return;
     }
 
@@ -5522,6 +6231,8 @@
 
     // Garante exatamente os 3x3 chunks ativos ao redor da câmera
     const activeChunks = ensureActiveChunks(camCx, camCy);
+    const timeInfo = getTimeOfDayInfo();
+    updateHudTimeIndicator(timeInfo);
 
     // Atualiza IA dos dinossauros vivos nos chunks ativos
     updateWildDinos(dt, px, py);
@@ -5541,14 +6252,43 @@
       ctx.drawImage(ch.canvases[frame], wx, wy);
     }
 
+    // 1b. Detalhes planos no solo (pegadas na areia/lama e pontos de escavação brilhantes)
+    const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_oak', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern']);
+    const TREE_SCALES = [0.93, 1.0, 1.07];
     const actors = [];
 
-    // 2. Props naturais e estruturas (árvores grandes 2×3 tiles, pinheiros, palmeiras, samambaias, troncos, pedras, veios de âmbar)
     for (const ch of activeChunks) {
       for (const p of ch.props) {
         const sx = p.tx * TILE_SIZE;
         const sy = p.ty * TILE_SIZE;
         if (sx < camX - 110 || sx > camX + viewW + 110 || sy < camY - 140 || sy > camY + viewH + 140) continue;
+
+        if (p.kind === 'footprints') {
+          const spr = getNaturePropSprite('footprints', p.v, p.theme);
+          ctx.drawImage(spr, sx, sy);
+          continue;
+        }
+        if (p.kind === 'dig_spot') {
+          const spr = getNaturePropSprite('dig_spot', p.v, p.theme);
+          ctx.drawImage(spr, sx - 1, sy);
+          // Brilho cintilante dourado indicando ponto de escavação interativo
+          const pulse = 0.5 + 0.5 * Math.sin(animTick * 5.2 + p.tx * 1.7 + p.ty * 1.3);
+          const gx = sx + 16;
+          const gy = sy + 17;
+          ctx.fillStyle = `rgba(255, 224, 108, ${(0.28 + pulse * 0.48).toFixed(2)})`;
+          ctx.fillRect(gx - 4, gy, 9, 1);
+          ctx.fillRect(gx, gy - 4, 1, 9);
+          if (pulse > 0.45) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(gx, gy, 1, 1);
+            const spX = sx + 11 + Math.round(Math.sin(animTick * 3 + p.tx) * 5);
+            const spY = sy + 12 - Math.round(pulse * 5);
+            ctx.fillStyle = '#FFF3A8';
+            ctx.fillRect(spX, spY, 2, 2);
+          }
+          continue;
+        }
+
         actors.push({
           y: sy + 30,
           draw: () => {
@@ -5565,14 +6305,18 @@
               const oy = TILE_SIZE - spr.height + 4;
               ctx.drawImage(spr, 0, 0, spr.width, 16, sx + ox + sway, sy + oy, spr.width, 16);
               ctx.drawImage(spr, 0, 16, spr.width, spr.height - 16, sx + ox, sy + oy + 16, spr.width, spr.height - 16);
-            } else if (p.kind === 'tree_giant' || p.kind === 'tree_leaf' || p.kind === 'tree_pine' || p.kind === 'tree_palm' || p.kind === 'tree_fern') {
+            } else if (SWAY_TREES.has(p.kind)) {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
-              const sway = Math.round(Math.sin(animTick * 1.4 + p.tx * 0.9 + p.ty * 0.5));
-              const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 4;
-              const split = Math.round(spr.height * 0.68);
-              ctx.drawImage(spr, 0, 0, spr.width, split, sx + ox + sway, sy + oy, spr.width, split);
-              ctx.drawImage(spr, 0, split, spr.width, spr.height - split, sx + ox, sy + oy + split, spr.width, spr.height - split);
+              const sc = p.kind === 'tree_fern' ? 1.0 : TREE_SCALES[(Math.abs(p.tx * 7 + p.ty * 13 + (p.v || 0))) % 3];
+              const dw = Math.round(spr.width * sc);
+              const dh = Math.round(spr.height * sc);
+              const sway = p.kind === 'tree_dead' ? 0 : Math.round(Math.sin(animTick * 1.4 + p.tx * 0.9 + p.ty * 0.5));
+              const ox = Math.round((TILE_SIZE - dw) / 2);
+              const oy = TILE_SIZE - dh + 4;
+              const splitSrc = Math.round(spr.height * 0.68);
+              const splitDst = Math.round(dh * 0.68);
+              ctx.drawImage(spr, 0, 0, spr.width, splitSrc, sx + ox + sway, sy + oy, dw, splitDst);
+              ctx.drawImage(spr, 0, splitSrc, spr.width, spr.height - splitSrc, sx + ox, sy + oy + splitDst, dw, dh - splitDst);
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
@@ -5596,7 +6340,26 @@
       });
     }
 
-    // 4. Dinossauros vivos andando, pastando e patrulhando os chunks ativos (com escala realista)
+    // Helper de alerta ! acima da cabeça de predadores territoriais
+    const drawPredatorAlert = (ax, ay, pulse) => {
+      const bob = Math.round(Math.sin(animTick * 14) * 1.5);
+      const bx = Math.round(ax - 9);
+      const by = Math.round(ay - 22 + bob);
+      ctx.fillStyle = '#181314';
+      ctx.fillRect(bx - 1, by - 1, 20, 20);
+      ctx.fillStyle = pulse ? '#E8422C' : '#F4A236';
+      ctx.fillRect(bx, by, 18, 18);
+      ctx.fillStyle = '#FFF6D8';
+      ctx.fillRect(bx + 7, by + 3, 4, 8);
+      ctx.fillRect(bx + 7, by + 13, 4, 3);
+      // Pontinha inferior do balão
+      ctx.fillStyle = '#181314';
+      ctx.fillRect(bx + 7, by + 19, 4, 3);
+      ctx.fillStyle = pulse ? '#E8422C' : '#F4A236';
+      ctx.fillRect(bx + 8, by + 18, 2, 3);
+    };
+
+    // 4. Dinossauros vivos andando, pastando, fugindo em bando ou patrulhando/perseguindo
     for (const ch of activeChunks) {
       for (const d of ch.dinos) {
         const fx = d.x * TILE_SIZE;
@@ -5605,10 +6368,17 @@
         const isFlyer = FLYING.has(SPECIES_MAP[d.speciesId].speciesKey);
         const shRx = Math.round((isFlyer ? 10 : 15) * d.scale);
         const shRy = Math.max(3, Math.round((isFlyer ? 3 : 5) * d.scale));
+        const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee';
         actors.push({
           y: fy,
           shadow: [fx, fy, shRx, shRy],
-          draw: () => drawWorldDino(d.speciesId, d.variant, fx, fy, d.faceRight, d.scale, d.phase, d.aiState === 'walk')
+          draw: () => {
+            drawWorldDino(d.speciesId, d.variant, fx, fy, d.faceRight, d.scale, d.phase, isMoving);
+            if (d.alertTimer > 0 || d.aiState === 'chase') {
+              const topY = fy - Math.round(48 * d.scale * 0.85);
+              drawPredatorAlert(fx, topY, d.alertTimer > 0 || (Math.floor(animTick * 6) % 2 === 0));
+            }
+          }
         });
       }
     }
@@ -5642,6 +6412,7 @@
     };
 
     // 5. Dinossauro acompanhante do jogador (escala realista proporcional)
+    let compGlowPos = null;
     if (state.started && state.party.length > 0) {
       syncCompanion();
       const lead = state.party[0];
@@ -5657,6 +6428,7 @@
       const compInShallow = !isFlyer && Boolean(compCell && compCell.shallow);
       const footX = cx * TILE_SIZE + 16;
       const footY = cy * TILE_SIZE + 30;
+      if (lead.variant) compGlowPos = { x: footX, y: footY - Math.round(22 * compScale), r: Math.round(28 * compScale), variant: lead.variant };
       actors.push({
         y: footY - 1,
         shadow: compInShallow ? null : [footX, footY, Math.round((isFlyer ? 9 : 14) * compScale), Math.max(3, Math.round((isFlyer ? 3 : 4.5) * compScale))],
@@ -5688,42 +6460,118 @@
       }
     });
 
-    // Y-sorting para profundidade 2.5D (dinossauros gigantes se destacam acima das copas)
+    // Y-sorting para profundidade 2.5D + sombras alongadas no Entardecer/Amanhecer
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) {
       if (!a.shadow) continue;
       const [sx, sy, rx, ry] = a.shadow;
-      pixelEllipse(ctx, sx, sy, rx, ry, 'rgba(0, 0, 0, 0.11)');
-      pixelEllipse(ctx, sx, sy, Math.round(rx * 0.68), Math.max(1, Math.round(ry * 0.68)), 'rgba(0, 0, 0, 0.13)');
+      const sRx = Math.round(rx * timeInfo.shadowScaleX);
+      const sOffX = Math.round(timeInfo.shadowStretchX * 0.55);
+      pixelEllipse(ctx, sx + sOffX, sy, sRx, ry, 'rgba(0, 0, 0, 0.12)');
+      pixelEllipse(ctx, sx + Math.round(sOffX * 0.5), sy, Math.round(sRx * 0.68), Math.max(1, Math.round(ry * 0.68)), 'rgba(0, 0, 0, 0.14)');
     }
     for (const a of actors) a.draw();
 
     ctx.restore();
 
-    // Atmosfera do bioma + ciclo dia/noite suave (manhã, dia, entardecer âmbar e noite azulada legível)
-    const currentTheme = getBiomeDefAt(state.player.x, state.player.y).theme;
+    // 7. Atmosfera do bioma + ciclo dinâmico de 6 minutos (Dia quente, Entardecer alaranjado, Noite azulada legível)
+    const currentBiomeDef = getBiomeDefAt(state.player.x, state.player.y);
+    const currentTheme = currentBiomeDef.theme;
     if (THEME_TINT[currentTheme]) {
       ctx.fillStyle = THEME_TINT[currentTheme];
       ctx.fillRect(0, 0, viewW, viewH);
     }
-    const dayPhase = ((animTick / 240) + 0.16) % 1;
-    if (dayPhase > 0.54 && dayPhase < 0.70) {
-      const k = Math.sin(((dayPhase - 0.54) / 0.16) * Math.PI);
-      ctx.fillStyle = `rgba(235, 130, 52, ${(k * 0.14).toFixed(3)})`;
-      ctx.fillRect(0, 0, viewW, viewH);
-    } else if (dayPhase >= 0.70 && dayPhase < 0.90) {
-      const k = Math.sin(((dayPhase - 0.70) / 0.20) * Math.PI);
-      ctx.fillStyle = `rgba(16, 28, 60, ${(k * 0.24).toFixed(3)})`;
-      ctx.fillRect(0, 0, viewW, viewH);
-    } else if (dayPhase >= 0.90) {
-      const k = Math.sin(((dayPhase - 0.90) / 0.10) * Math.PI);
-      ctx.fillStyle = `rgba(246, 186, 118, ${(k * 0.10).toFixed(3)})`;
+    if (timeInfo.duskAlpha > 0.005) {
+      ctx.fillStyle = `rgba(238, 126, 48, ${timeInfo.duskAlpha.toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
     }
+    if (timeInfo.nightAlpha > 0.005) {
+      ctx.fillStyle = `rgba(14, 24, 58, ${timeInfo.nightAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+    if (timeInfo.dawnAlpha > 0.005) {
+      ctx.fillStyle = `rgba(246, 186, 118, ${timeInfo.dawnAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+
+    // 8. Brilhos noturnos acima do filtro azul (lava, cristais de âmbar, fogueira, variantes ✦ e vaga-lumes)
+    const glowFactor = Math.min(1, timeInfo.nightAlpha * 3.4);
+    if (glowFactor > 0.06) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const drawSoftGlow = (gx, gy, r, rCol, gCol, bCol, alpha) => {
+        if (gx < -r || gx > viewW + r || gy < -r || gy > viewH + r) return;
+        const grad = ctx.createRadialGradient(gx, gy, 2, gx, gy, r);
+        grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${(alpha * glowFactor).toFixed(3)})`);
+        grad.addColorStop(0.5, `rgba(${rCol},${gCol},${bCol},${(alpha * 0.42 * glowFactor).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${rCol},${gCol},${bCol},0)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
+      };
+
+      // Fogueira acolhedora do Acampamento Base (0, 0)
+      const fireX = 16 - camX;
+      const fireY = 14 - camY;
+      const firePulse = 0.88 + 0.12 * Math.sin(animTick * 7.5);
+      drawSoftGlow(fireX, fireY, 72 * firePulse, 255, 168, 66, 0.56);
+
+      // Lava, cristais de âmbar, pontos de escavação e variantes Albinas/Melânicas (✦)
+      for (const ch of activeChunks) {
+        const ox = ch.cx * CHUNK_SIZE;
+        const oy = ch.cy * CHUNK_SIZE;
+        for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+          for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+            const c = ch.cells[ly][lx];
+            if (!c.lava) continue;
+            const lxPx = (ox + lx) * TILE_SIZE + 16 - camX;
+            const lyPx = (oy + ly) * TILE_SIZE + 16 - camY;
+            if (lxPx < -48 || lxPx > viewW + 48 || lyPx < -48 || lyPx > viewH + 48) continue;
+            const lPulse = 0.85 + 0.15 * Math.sin(animTick * 4 + ox + lx + oy + ly);
+            drawSoftGlow(lxPx, lyPx, 36 * lPulse, 255, 118, 36, 0.48);
+          }
+        }
+        for (const p of ch.props) {
+          if (p.kind !== 'amber_node' && p.kind !== 'dig_spot') continue;
+          const pxS = p.tx * TILE_SIZE + 16 - camX;
+          const pyS = p.ty * TILE_SIZE + 16 - camY;
+          const aPulse = 0.86 + 0.14 * Math.sin(animTick * 4.5 + p.tx + p.ty);
+          drawSoftGlow(pxS, pyS, (p.kind === 'amber_node' ? 40 : 28) * aPulse, 255, 206, 78, p.kind === 'amber_node' ? 0.52 : 0.36);
+        }
+        for (const d of ch.dinos) {
+          if (!d.variant) continue;
+          const dxS = d.x * TILE_SIZE - camX;
+          const dyS = d.y * TILE_SIZE - Math.round(14 * d.scale) - camY;
+          const r = Math.round(30 * d.scale);
+          if (d.variant === 'albino') drawSoftGlow(dxS, dyS, r, 238, 250, 255, 0.42);
+          else drawSoftGlow(dxS, dyS, r, 255, 210, 92, 0.44);
+        }
+      }
+      if (compGlowPos) {
+        const cxS = compGlowPos.x - camX;
+        const cyS = compGlowPos.y - camY;
+        if (compGlowPos.variant === 'albino') drawSoftGlow(cxS, cyS, compGlowPos.r, 238, 250, 255, 0.42);
+        else drawSoftGlow(cxS, cyS, compGlowPos.r, 255, 210, 92, 0.44);
+      }
+
+      // Vaga-lumes brilhando à noite nas florestas, pradarias e pântanos
+      if (currentBiomeDef.id === 'forest' || currentBiomeDef.id === 'meadow' || currentBiomeDef.id === 'swamp' || currentBiomeDef.id === 'camp') {
+        const fireflyCount = currentBiomeDef.id === 'forest' ? 28 : 16;
+        for (let i = 0; i < fireflyCount; i++) {
+          const fx = ((i * 97 + Math.sin(animTick * 0.7 + i * 2.1) * 34 + animTick * (4 + (i % 4))) % (viewW + 40) + (viewW + 40)) % (viewW + 40) - 20;
+          const fy = ((i * 61 + Math.cos(animTick * 0.9 + i * 1.7) * 26) % (viewH + 30) + (viewH + 30)) % (viewH + 30) - 15;
+          const blink = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(animTick * 2.6 + i * 1.9)), 2);
+          drawSoftGlow(fx, fy, 11, 218, 255, 110, 0.55 * blink);
+          ctx.fillStyle = `rgba(246, 255, 180, ${(0.88 * blink * glowFactor).toFixed(2)})`;
+          ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+        }
+      }
+      ctx.restore();
+    }
+
     updateDrawParticles(dt, currentTheme);
     ctx.drawImage(getVignette(), 0, 0);
 
-    // Dica contextual de interação à frente
+    // Dica contextual de interação sob os pés ou à frente
     if (mode === 'EXPLORE') {
       const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
       const [dx, dy] = offsets[state.player.dir] || [0, 1];
@@ -5731,15 +6579,27 @@
       const fy = state.player.y + dy;
       const npc = CAMP_NPCS.find((n) => n.x === fx && n.y === fy);
       const struct = CAMP_STRUCT_MAP.get(`${fx},${fy}`);
+      const underCell = getWorldTileData(state.player.x, state.player.y);
       const cell = getWorldTileData(fx, fy);
       const hasAmber = Boolean(cell && cell.amberKey);
+      const hasDig = Boolean((underCell && underCell.digKey) || (cell && cell.digKey));
+      const hasNest = Boolean(cell && cell.prop && cell.prop.kind === 'nest');
+      const hasTracks = Boolean((underCell && underCell.trackSpecies) || (cell && cell.trackSpecies));
 
-      if (npc || struct || hasAmber) {
-        const label = hasAmber ? 'A: Minerar' : (npc ? npc.label : struct.label);
+      if (npc || struct || hasAmber || hasDig || hasNest || hasTracks) {
+        const label = hasAmber
+          ? 'A: Minerar'
+          : hasDig
+            ? 'A: Escavar'
+            : hasNest
+              ? 'A: Ninho'
+              : hasTracks
+                ? 'A: Pegadas'
+                : (npc ? npc.label : struct.label);
         const screenPx = Math.round(px * TILE_SIZE - camX);
         const screenPy = Math.round(py * TILE_SIZE - camY);
-        const bw = 128;
-        const bx = Math.min(viewW - bw - 6, Math.max(6, screenPx - 44));
+        const bw = 132;
+        const bx = Math.min(viewW - bw - 6, Math.max(6, screenPx - 46));
         const by = Math.max(6, screenPy - 36);
         ctx.fillStyle = 'rgba(20, 25, 28, 0.94)';
         ctx.fillRect(bx, by, bw, 26);

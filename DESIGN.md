@@ -16,7 +16,7 @@
 | `--rock` | `#8C7A6B` | Tipo Rocha, pedras e molduras internas |
 
 ### HUD Limpa de Exploração
-- **Barra superior:** marca **DinoDex • Mundo Infinito**, créditos (`CR`) e atalhos rápidos (**Equipe**, **DinoDex**, **Save**, **Gamepad** e **Som**).
+- **Barra superior:** marca **DinoDex • Mundo Infinito**, indicador discreto do ciclo **Dia / Entardecer / Noite** (`☀ Dia` / `🌇 Entardecer` / `🌙 Noite`), créditos (`CR`) e atalhos rápidos (**Equipe**, **DinoDex**, **Save**, **Gamepad** e **Som**).
 - **Barra de exploração (`.explore-bar`):** exibe **Bioma Atual**, **Coordenadas (`X, Y`)**, **Âmbar (`✦`)**, **Progresso da DinoDex (`DinoDex X/46`)** e o botão rápido **`⌂ Acampamento (0,0)`** (atalho `H`).
 
 ## 2. Remoção Total de Níveis Numéricos e Biologia Natural
@@ -31,14 +31,21 @@ Todo o visual é pré-renderizado em offscreen canvas em memória (zero imagens 
 - **Seed Determinística (`worldSeed`):** salva em `dinodex_save_v1` (`version: 5`), garantindo persistência exata do terreno, rios, paredões e biomas ao retornar pelo mesmo caminho.
 - **Streaming Dinâmico (`3×3` Chunks):** apenas os 9 chunks `16×16` ao redor da câmera ficam carregados (2 quadros animados por chunk), com descarte automático dos distantes.
 - **Acampamento Base `(0, 0)`:** clareira segura na origem com **Dra. Helena** e **Bancada de Reviver Fósseis** (3 Fragmentos de Âmbar `✦` = 1 filhote raro), **Centro de Cura**, **Loja de Expedição**, fogueira e **Terminal do Cercado**.
-- **Árvores Grandes e Imponentes (`68×96` a `96×128` px, `2×3` tiles visuais):**
-  - Árvores frondosas (`76×108`), pinheiros jurássicos (`72×112`), palmeiras (`68×96`), samambaias gigantes (`54×56`) e árvores colossais da Floresta Densa (`96×128`) com troncos texturizados, raízes, copas largas em camadas sob luz solar dourada e sombras projetadas densas.
-  - **Y-Sorting 2.5D:** jogador e dinossauros passam naturalmente por trás das copas, enquanto *Braquiossauros* adultos elevam o pescoço acima delas.
-- **Rios, Lagos, Pântanos e Cânions:**
+- **Variedade de Árvores e Flora por Bioma (`42×36` a `96×128` px, variação sutil de escala e tom, colisão apenas na base do tronco + Y-Sorting 2.5D):**
+  - **Pradarias e Bosques:** árvores frondosas largas (`76×108`), **carvalhos antigos com raízes aparentes (`88×116`)** e **arbustos floridos (`42×36`)**.
+  - **Floresta Densa:** pinheiros/araucárias altas (`72×112`), árvores colossais (`96×128`), **samambaias arbóreas gigantes jurássicas (`68×92`)** e troncos caídos com musgo.
+  - **Margens de Rios e Pântanos:** **palmeiras tropicais inclinadas (`68×96`)**, **salgueiros com folhagem pendente (`84×112`)** e touceiras de juncos.
+  - **Cânions e Terras Vulcânicas:** **árvores secas retorcidas (`66×92`)**, **suculentas pré-históricas (`44×44`)** e palmeiras de oásis.
+- **Rios, Lagos, Pântanos, Cânions e Terras Vulcânicas:**
   - **Água Rasa Atravessável:** margens claras com pedrinhas e frequentes vaus rasos em todo rio têm colisão liberada (`solid: false`), permitindo caminhar na água com **ondinhas brancas animadas nos pés** e velocidade levemente reduzida (`4.35` tiles/s). Apenas o miolo profundo escuro bloqueia a travessia terrestre.
   - **Pontes de Troncos Estreitas (`2–3` tiles):** faixas transversais estreitas orientadas perpendicularmente ao curso do rio (horizontal ou vertical), ligando uma margem à outra sem preencher trechos longos do rio.
+  - **Lava Limpa e Pontual nas Terras Vulcânicas:** lagos de lava reduzidos a poças e fendas pontuais cercadas por amplo solo basáltico caminhável, com remoção total de grades/pontes listradas sobre lava.
   - **Pedra Natural Rachada nos Cânions e Escarpas:** textura orgânica celular de pedra irregular com fissuras, grãos minerais e transição suave com o solo ao redor (arenito nos Cânions de Âmbar e basalto nas Terras Vulcânicas), além de **veios de âmbar coletáveis**.
-  - **Ciclo Dia/Noite Suave:** transição atmosférica contínua (dia claro → entardecer âmbar → noite azulada legível → amanhecer dourado).
+- **Ecossistema Vivo, Ciclo Dinâmico (6 min) e Detalhes Interativos:**
+  - **Bandos de Herbívoros:** *Triceratops*, *Estegossauro*, *Parassaurolofo* e *Braquiossauro* surgem em grupos de 2 a 3 indivíduos pastando juntos e se dispersam/recuam quando o jogador corre em sua direção.
+  - **Predadores Territoriais:** *Velociraptor*, *T-Rex*, *Carnotauro*, *Espinossauro*, *Dilofossauro*, *Alossauro* e *Giganotossauro* patrulham seu território, exibem ícone **`!`** acima da cabeça ao avistar o jogador e o perseguem até iniciar batalha ou o jogador deixar o território.
+  - **Ciclo Dinâmico Dia / Entardecer / Noite (~6 minutos):** Dia quente e dourado com sombras definidas → Entardecer alaranjado com sombras alongadas → Noite azulada leve e legível com **vaga-lumes nas florestas**, **lava e cristais de âmbar brilhando no escuro**, **halo luminoso sutil em variantes `✦`** e maior presença de predadores noturnos (*Velociraptor*, *Dilofossauro*).
+  - **Pegadas, Ninhos com Ovos e Escavações:** rastros de pegadas na areia/lama úmida perto de rios, ninhos com ovos nas clareiras vigiados por um adulto da espécie e pontos de escavação brilhantes no solo (`dugSpots` persistidos em `dinodex_save_v1`) para desenterrar fragmentos de âmbar e suprimentos.
 - **5 Ecossistemas Naturais (20 Espécies × 46 Estágios):**
   1. **Pradarias e Bosques** — *Triceratops*, *Estegossauro*, *Parassaurolofo*, *Compsognato* e *Velociraptor*.
   2. **Rios, Lagos e Pântanos** — *Espinossauro*, *Baryonyx*, *Braquiossauro*, *Plesiossauro* e *Ictiossauro*.
