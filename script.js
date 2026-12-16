@@ -4846,6 +4846,27 @@
       },
       updateAmbient,
       thunder: playDistantThunder,
+      roar: (giant = false) => {
+        if (muted) return;
+        const base = giant ? 82 : 128;
+        tone(base, giant ? 0.36 : 0.22, 'sawtooth', giant ? 0.11 : 0.075, 0);
+        tone(base * 0.72, giant ? 0.44 : 0.24, 'triangle', giant ? 0.10 : 0.065, 0.12);
+        if (giant) tone(48, 0.52, 'sine', 0.10, 0.22);
+      },
+      companionAlert: (kind = 'fossil') => {
+        if (muted) return;
+        if (kind === 'rare') {
+          tone(784, 0.07, 'sine', 0.07, 0);
+          tone(1046, 0.09, 'sine', 0.075, 0.07);
+          tone(1318, 0.12, 'triangle', 0.07, 0.14);
+        } else if (kind === 'danger') {
+          tone(460, 0.07, 'square', 0.065, 0);
+          tone(350, 0.09, 'sawtooth', 0.065, 0.08);
+        } else {
+          tone(620, 0.06, 'triangle', 0.06, 0);
+          tone(830, 0.08, 'sine', 0.065, 0.065);
+        }
+      },
       stepGrass: () => {
         tone(175, 0.04, 'triangle', 0.045, 0);
         tone(225, 0.03, 'triangle', 0.035, 0.03);
@@ -7757,11 +7778,49 @@
     }
   }
 
-  // IA ecológica: bandos de herbívoros, predadores territoriais (!), predação natural entre espécies, saurópodes bebendo água e atividade na chuva
+  // IA ecológica aprofundada: ciclo circadiano com vigia noturno, rugido territorial de gigantes, proteção de filhotes, afinidade por espécie e migração para água rasa
   const SMALL_PREY_KEYS = new Set(['compsognato', 'parassaurolofo', 'triceratops', 'iguanodonte', 'paquicefalossauro']);
-  const NOCTURNAL_EYE_KEYS = new Set(['velociraptor', 'dilofossauro']);
+  const NOCTURNAL_EYE_KEYS = new Set(['velociraptor', 'dilofossauro', 'carnotauro']);
+  const GIANT_TERRITORIAL_KEYS = new Set(['trex', 'giganotossauro']);
+  const SKITTISH_KEYS = new Set(['triceratops', 'estegossauro', 'parassaurolofo', 'braquiossauro', 'compsognato', 'iguanodonte', 'paquicefalossauro', 'anquilossauro']);
   const GRAZE_PROPS = new Set(['grass_tuft', 'flower_bush', 'berry_bush', 'tree_broad', 'tree_oak', 'tree_fern', 'tree_willow']);
   const dynamicTracks = []; // Pegadas temporárias proporcionais deixadas por dinossauros em movimento
+  const herdWaterSchedules = new Map(); // Controle periódico de migração hídrica por manada (volátil, nunca salvo em dinodex_save_v2)
+
+  function findNearestShallowWaterBank(originX, originY, maxRadius = 11) {
+    const ox = Math.floor(originX);
+    const oy = Math.floor(originY);
+    let best = null;
+    let bestDistSq = maxRadius * maxRadius + 1;
+    for (let dy = -maxRadius; dy <= maxRadius; dy++) {
+      for (let dx = -maxRadius; dx <= maxRadius; dx++) {
+        const dSq = dx * dx + dy * dy;
+        if (dSq >= bestDistSq) continue;
+        const tx = ox + dx;
+        const ty = oy + dy;
+        if (Math.hypot(tx + 0.5, ty + 0.5) < 8.6) continue;
+        const c = getWorldTileData(tx, ty);
+        if (!c || isDeepWaterCell(c) || c.lava) continue;
+        // Margem de água rasa transitável ou terra imediatamente adjacente à água rasa (nunca água profunda!)
+        if (isShallowWaterCell(c) && canDinoStandAt('triceratops', tx + 0.5, ty + 0.5, 0.35)) {
+          best = { bankX: tx + 0.5, bankY: ty + 0.5, waterX: tx + 0.5, waterY: ty + 0.5 };
+          bestDistSq = dSq;
+          continue;
+        }
+        if (!c.water && canDinoStandAt('triceratops', tx + 0.5, ty + 0.5, 0.35)) {
+          for (const [nx, ny] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const wc = getWorldTileData(tx + nx, ty + ny);
+            if (wc && isShallowWaterCell(wc)) {
+              best = { bankX: tx + 0.5, bankY: ty + 0.5, waterX: tx + nx + 0.5, waterY: ty + ny + 0.5 };
+              bestDistSq = dSq;
+              break;
+            }
+          }
+        }
+      }
+    }
+    return best;
+  }
 
   function isPlayerInCover() {
     const c = getWorldTileData(state.player.x, state.player.y);
@@ -7812,29 +7871,119 @@
     const pCenterY = playerY + 0.5;
     const playerOutsideCamp = Math.hypot(pCenterX, pCenterY) > 7.8;
     const isStealth = explorerState.isStealth();
+    const inStealthCover = isStealth && isPlayerInCover();
     const detectMult = getStealthDetectMult();
     const playerRunning = !isStealth && (moveState.moving || moveState.heldDirs.length > 0);
-    const playerSprinting = !isStealth && explorerState.isSprinting() && moveState.moving;
+    const playerSprinting = !isStealth && explorerState.isSprinting() && (moveState.moving || moveState.heldDirs.length > 0);
     const allActive = getActiveWildDinos();
     const isRaining = weatherState.rainIntensity > 0.25;
-    const isNight = getTimeOfDayInfo().phase === 'night';
+    const dayInfo = getTimeOfDayInfo();
+    const isNight = dayInfo.phase === 'night';
+    const isDusk = dayInfo.phase === 'dusk';
+    const activeLeadComp = getActiveLeadCompanion();
+    const leadCompSpKey = activeLeadComp && SPECIES_MAP[activeLeadComp.speciesId]
+      ? SPECIES_MAP[activeLeadComp.speciesId].speciesKey
+      : null;
 
-    // Coleta bandos que entraram em alerta de fuga e espécies com Filhotes ameaçados pelo jogador
+    // 1. Mapeia manadas herbívoras, elege exatamente 1 adulto de vigia noturno por manada e agenda migração periódica para água rasa
+    const herdMembers = new Map();
+    for (const d of allActive) {
+      d.isNightWatch = false;
+      d.affinityCalm = false;
+      if (d.roarCooldown > 0) d.roarCooldown = Math.max(0, d.roarCooldown - dt);
+      if (d.roarTimer > 0) d.roarTimer = Math.max(0, d.roarTimer - dt);
+      if (d.herdId && d.isHerbivoreHerd) {
+        if (!herdMembers.has(d.herdId)) herdMembers.set(d.herdId, []);
+        herdMembers.get(d.herdId).push(d);
+      }
+    }
+
+    for (const [hid, members] of herdMembers.entries()) {
+      // Elege 1 adulto (maior porte não-filhote) como vigia noturno da manada
+      if (isNight && members.length > 0) {
+        let watcher = null;
+        for (const m of members) {
+          const msp = SPECIES_MAP[m.speciesId];
+          if (msp.stage === 'filhote') continue;
+          if (!watcher || m.scale > watcher.scale) watcher = m;
+        }
+        if (!watcher) watcher = members[0];
+        watcher.isNightWatch = true;
+      }
+
+      // Agenda migração periódica da manada para beber na margem de água rasa durante dia/entardecer
+      let sched = herdWaterSchedules.get(hid);
+      if (!sched) {
+        sched = { timer: 24 + (members[0].phase * 9) % 24, active: false, bankX: 0, bankY: 0, waterX: 0, waterY: 0, timeout: 0 };
+        herdWaterSchedules.set(hid, sched);
+      }
+      if (isNight) {
+        sched.active = false;
+      } else if (sched.active) {
+        sched.timeout -= dt;
+        if (sched.timeout <= 0) {
+          sched.active = false;
+          sched.timer = 44 + Math.random() * 24;
+        }
+      } else {
+        sched.timer -= dt;
+        if (sched.timer <= 0) {
+          const anchor = members[0];
+          const bank = findNearestShallowWaterBank(anchor.herdX ?? anchor.homeX, anchor.herdY ?? anchor.homeY, 12);
+          if (bank) {
+            sched.active = true;
+            sched.bankX = bank.bankX;
+            sched.bankY = bank.bankY;
+            sched.waterX = bank.waterX;
+            sched.waterY = bank.waterY;
+            sched.timeout = 15;
+          } else {
+            sched.timer = 28 + Math.random() * 18;
+          }
+        }
+      }
+    }
+    if (herdWaterSchedules.size > 48) {
+      for (const key of herdWaterSchedules.keys()) {
+        if (!herdMembers.has(key)) herdWaterSchedules.delete(key);
+      }
+    }
+
+    // 2. Coleta bandos que entraram em alerta de fuga (incluindo alertas do vigia noturno) e Filhotes ameaçados ou assustados
     const panickedHerds = new Set();
     const threatenedBabies = [];
     for (const d of allActive) {
       const sp = SPECIES_MAP[d.speciesId];
       const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
-      // Proteção de Filhotes: aproximar sem furtividade ou correr perto de um Filhote alerta adultos da espécie (clima severo abafa o som)
-      if (sp.stage === 'filhote' && playerOutsideCamp) {
-        const threatRange = (playerSprinting ? 5.2 : isStealth ? 1.45 : 3.8) * getWeatherStealthFactor();
-        if (distP < threatRange) {
-          threatenedBabies.push({ speciesKey: sp.speciesKey, x: d.x, y: d.y });
+      const sameSpeciesCalm = Boolean(leadCompSpKey && leadCompSpKey === sp.speciesKey);
+      if (sameSpeciesCalm && distP < 6.5) d.affinityCalm = true;
+
+      // Vigia noturno mantém raio de alerta ativo sobre a manada adormecida
+      if (d.isNightWatch && d.herdId && playerOutsideCamp && !inStealthCover && !sameSpeciesCalm) {
+        const watchRadius = (playerSprinting ? 6.4 : isStealth ? 2.4 : 5.0) * getWeatherStealthFactor();
+        if (distP < watchRadius && (playerRunning || distP < 3.0)) {
+          panickedHerds.add(d.herdId);
+          d.alertTimer = Math.max(d.alertTimer || 0, 1.3);
         }
       }
+
+      // Proteção de Filhotes: aproximar sem furtividade, correr perto ou assustar/alertar um Filhote aciona adultos próximos
+      if (sp.stage === 'filhote' && playerOutsideCamp && !sameSpeciesCalm) {
+        const threatRange = (playerSprinting ? 5.6 : inStealthCover ? 0.9 : isStealth ? 1.55 : 4.1) * getWeatherStealthFactor();
+        if (distP < threatRange || d.aiState === 'flee' || d.alertTimer > 0) {
+          if (distP < threatRange && d.aiState !== 'flee') {
+            d.alertTimer = Math.max(d.alertTimer || 0, 1.0);
+          }
+          threatenedBabies.push({ speciesKey: sp.speciesKey, x: d.x, y: d.y, herdId: d.herdId });
+        }
+      }
+
       if (!d.isHerbivoreHerd || !d.herdId) continue;
-      if (distP < (4.2 * detectMult) && playerRunning) {
-        panickedHerds.add(d.herdId);
+      if (!sameSpeciesCalm && !inStealthCover) {
+        const herdAlertDist = (playerSprinting ? 5.4 : 4.0) * detectMult;
+        if (distP < herdAlertDist && (playerRunning || playerSprinting)) {
+          panickedHerds.add(d.herdId);
+        }
       }
     }
 
@@ -7845,6 +7994,9 @@
       const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
       const isSauropod = sp.speciesKey === 'braquiossauro';
       const isNocturnalPred = NOCTURNAL_EYE_KEYS.has(sp.speciesKey);
+      const isGiantTerritorial = GIANT_TERRITORIAL_KEYS.has(sp.speciesKey);
+      const isSkittish = SKITTISH_KEYS.has(sp.speciesKey);
+      const sameSpeciesCalm = Boolean(leadCompSpKey && leadCompSpKey === sp.speciesKey);
       const distToPlayer = Math.hypot(d.x - pCenterX, d.y - pCenterY);
       const distHome = Math.hypot(d.x - d.homeX, d.y - d.homeY);
 
@@ -7880,21 +8032,25 @@
         showToast(`✦ Avistamento raro próximo: ${sp.speciesName}${stageTxt}${varLabel} ✦`);
       }
 
-      // 0. Proteção de Filhotes: adultos/jovens da mesma espécie entram em alerta (!) e avançam para defender o filhote
-      if (sp.stage !== 'filhote' && !isAqua && !isFlyer && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
-        const myThreatBaby = threatenedBabies.find((tb) => tb.speciesKey === sp.speciesKey && Math.hypot(tb.x - d.x, tb.y - d.y) < 10.5);
+      // 0. Proteção de Filhotes: adultos/jovens da mesma espécie entram em alerta (!) e assumem postura defensiva contra a ameaça
+      if (sp.stage !== 'filhote' && !isAqua && !isFlyer && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
+        const myThreatBaby = threatenedBabies.find((tb) => tb.speciesKey === sp.speciesKey && Math.hypot(tb.x - d.x, tb.y - d.y) < 11.2);
         if (myThreatBaby) {
           if (d.aiState !== 'protect') {
             d.aiState = 'protect';
-            d.alertTimer = 1.15;
+            d.alertTimer = 1.25;
+            if ((d.roarCooldown || 0) <= 0) {
+              d.roarCooldown = 5.5;
+              Sound.roar(false);
+            }
             showToast(`⚠ ${sp.speciesName} está protegendo o filhote! Use Furtivo (C) para não assustá-los.`);
           }
-          d.protectTimer = 4.2;
+          d.protectTimer = 4.4;
         }
       }
 
       if (d.aiState === 'protect') {
-        if (d.protectTimer > 0 && distToPlayer < 8.6 && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
+        if (d.protectTimer > 0 && distToPlayer < 8.8 && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
           const protAng = Math.atan2(pCenterY - d.y, pCenterX - d.x);
           const protSpeed = d.scale > 1.75 ? 1.85 : 2.15;
           d.vx = Math.cos(protAng) * protSpeed;
@@ -7908,11 +8064,13 @@
         }
       }
 
-      // A. Comportamento de Bandos de Herbívoros (recuam e se dispersam se o jogador correr na direção deles sem furtividade)
-      if (d.isHerbivoreHerd && !d.isNestGuard && d.aiState !== 'protect') {
-        const triggerFlee = (d.herdId && panickedHerds.has(d.herdId)) || (distToPlayer < (3.6 * detectMult) && playerRunning);
+      // A. Comportamento de Espécies Ariscas e Bandos Herbívoros (recuam se correr perto; ficam calmos em Furtivo na grama alta ou com companheiro da mesma espécie)
+      if ((d.isHerbivoreHerd || isSkittish) && !d.isNestGuard && d.aiState !== 'protect' && !sameSpeciesCalm && !inStealthCover) {
+        const sprintFleeRange = (playerSprinting ? 5.2 : 3.6) * detectMult;
+        const triggerFlee = (d.herdId && panickedHerds.has(d.herdId))
+          || (distToPlayer < sprintFleeRange && (playerSprinting || (playerRunning && !isStealth)));
         if (triggerFlee && encounterCooldown <= 0.5) {
-          d.fleeTimer = Math.max(d.fleeTimer, 2.0);
+          d.fleeTimer = Math.max(d.fleeTimer, 2.2);
           d.fleeFromX = pCenterX;
           d.fleeFromY = pCenterY;
           d.aiState = 'flee';
@@ -7924,7 +8082,7 @@
           const fx = d.fleeFromX ?? pCenterX;
           const fy = d.fleeFromY ?? pCenterY;
           const awayAng = Math.atan2(d.y - fy, d.x - fx) + Math.sin(d.phase) * 0.32;
-          const fleeSpeed = d.scale > 1.8 ? 1.55 : 2.15;
+          const fleeSpeed = d.scale > 1.8 ? 1.6 : 2.2;
           d.vx = Math.cos(awayAng) * fleeSpeed;
           d.vy = Math.sin(awayAng) * fleeSpeed;
           if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
@@ -7936,20 +8094,50 @@
         }
       }
 
-      // B. Comportamento de Predadores Territoriais (respeitando o Modo Furtivo na detecção!)
-      if (d.isPredator && !isAqua && d.aiState !== 'protect' && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
-        const sightRange = (isNight && !isNocturnalPred ? 4.0 : 5.6) * detectMult;
-        const chaseRange = (isStealth ? 4.8 : 7.8);
-        const inSight = distToPlayer < sightRange && distHome < 8.8;
-        const keepChase = d.aiState === 'chase' && distToPlayer < chaseRange && distHome < 10.2;
-        if (inSight && d.aiState !== 'chase') {
-          d.aiState = 'chase';
+      // B. Comportamento de Predadores Territoriais (Gigantes rugem antes de investir; noturnos mais ativos à noite/entardecer)
+      if (d.isPredator && !isAqua && d.aiState !== 'protect' && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
+        const nightSightBoost = (isNocturnalPred && (isNight || isDusk)) ? 1.20 : (isNight && !isNocturnalPred ? 0.72 : 1.0);
+        const sightRange = (isGiantTerritorial ? 6.2 : 5.6) * nightSightBoost * detectMult;
+        const territoryLimit = isGiantTerritorial ? 9.2 : 8.8;
+        const chaseRange = (isStealth ? 4.8 : 8.0);
+        const inSight = distToPlayer < sightRange && distHome < territoryLimit;
+        const keepChase = d.aiState === 'chase' && distToPlayer < chaseRange && distHome < (territoryLimit + 1.4);
+
+        if (d.aiState === 'roar') {
+          d.vx = 0;
+          d.vy = 0;
+          if (Math.abs(pCenterX - d.x) > 0.15) d.faceRight = pCenterX > d.x;
+          if (d.roarTimer <= 0) {
+            if (distToPlayer < chaseRange && distHome < territoryLimit + 1.4) {
+              d.aiState = 'chase';
+              d.alertTimer = 0.85;
+            } else {
+              d.aiState = 'idle';
+              d.aiTimer = 1.2;
+            }
+          }
+        } else if (inSight && d.aiState !== 'chase') {
           d.preyTargetId = null;
-          d.alertTimer = 0.9; // Ícone ! rápido acima da cabeça
-          d.aiTimer = 0.4;
+          if (isGiantTerritorial && (d.roarCooldown || 0) <= 0) {
+            // Gigantes (T-Rex / Giganotossauro) rugem em postura territorial antes de investir!
+            d.aiState = 'roar';
+            d.roarTimer = 0.78;
+            d.roarCooldown = 6.5;
+            d.alertTimer = 1.1;
+            d.vx = 0;
+            d.vy = 0;
+            if (Math.abs(pCenterX - d.x) > 0.15) d.faceRight = pCenterX > d.x;
+            Sound.roar(true);
+            showToast(`⚠ ${sp.speciesName} rugiu em defesa de seu território!`);
+          } else {
+            d.aiState = 'chase';
+            d.alertTimer = 0.9;
+            d.aiTimer = 0.4;
+          }
         } else if (keepChase) {
           const chaseAng = Math.atan2(pCenterY - d.y, pCenterX - d.x);
-          const chaseSpeed = (d.scale > 1.75 ? 1.95 : 2.30) * (isRaining && isSemi ? 1.12 : 1);
+          const noctBoost = (isNocturnalPred && (isNight || isDusk)) ? 1.16 : 1.0;
+          const chaseSpeed = (d.scale > 1.75 ? 1.95 : 2.30) * (isRaining && isSemi ? 1.12 : 1) * noctBoost;
           d.vx = Math.cos(chaseAng) * chaseSpeed;
           d.vy = Math.sin(chaseAng) * chaseSpeed;
           if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
@@ -7957,11 +8145,11 @@
           d.aiState = 'walk';
           d.aiTimer = 2.0;
           const backAng = Math.atan2(d.homeY - d.y, d.homeX - d.x);
-          d.vx = Math.cos(backAng) * 1.3;
-          d.vy = Math.sin(backAng) * 1.3;
+          d.vx = Math.cos(backAng) * 1.35;
+          d.vy = Math.sin(backAng) * 1.35;
           if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
         }
-      } else if (d.aiState === 'chase') {
+      } else if (d.aiState === 'chase' || d.aiState === 'roar') {
         d.aiState = 'idle';
         d.aiTimer = 1.2;
         d.vx = 0;
@@ -7969,7 +8157,7 @@
       }
 
       // B2. Cadeia Alimentar: predadores com fome caçam herbívoros menores no mapa
-      if (d.isPredator && !isAqua && d.aiState !== 'chase' && d.aiState !== 'protect') {
+      if (d.isPredator && !isAqua && d.aiState !== 'chase' && d.aiState !== 'roar' && d.aiState !== 'protect') {
         if (d.aiState === 'hunt_prey') {
           const prey = allActive.find((o) => o.id === d.preyTargetId);
           const preyDist = prey ? Math.hypot(prey.x - d.x, prey.y - d.y) : 99;
@@ -7983,7 +8171,7 @@
           } else {
             d.aiTimer -= dt;
             const ang = Math.atan2(prey.y - d.y, prey.x - d.x);
-            const spHunt = d.scale > 1.7 ? 1.65 : 2.08;
+            const spHunt = (d.scale > 1.7 ? 1.65 : 2.08) * (isNocturnalPred && (isNight || isDusk) ? 1.15 : 1.0);
             d.vx = Math.cos(ang) * spHunt;
             d.vy = Math.sin(ang) * spHunt;
             if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
@@ -7994,7 +8182,7 @@
               prey.fleeFromY = d.y;
             }
           }
-        } else if ((d.aiState === 'idle' || d.aiState === 'walk') && (d.hunger || 0) > 0.58 && (!isNight || isNocturnalPred) && Math.random() < dt * 0.32) {
+        } else if ((d.aiState === 'idle' || d.aiState === 'walk') && (d.hunger || 0) > 0.58 && (!isNight || isNocturnalPred) && Math.random() < dt * (isNocturnalPred && isNight ? 0.48 : 0.32)) {
           const prey = allActive.find((o) =>
             o.id !== d.id &&
             !o.isPredator &&
@@ -8011,15 +8199,47 @@
         }
       }
 
-      // B2b. Rotinas Noturnas: herbívoros dormem em grupo à noite; predadores diurnos descansam perto de rochas/toca
-      if (isNight && !isAqua && !isFlyer && d.aiState !== 'chase' && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'hunt_prey') {
-        if (!d.isPredator && d.aiState !== 'sleep' && Math.random() < dt * 0.45) {
-          d.aiState = 'sleep';
-          d.aiTimer = 8 + Math.random() * 8;
-          d.vx = 0;
-          d.vy = 0;
-        } else if (d.isPredator && !isNocturnalPred && d.aiState !== 'rest' && Math.random() < dt * 0.35) {
-          // Procura rocha/escarpa próxima ou descansa no próprio território
+      // B2b. Rotinas Noturnas: manadas herbívoras agrupam-se em áreas abertas e dormem com 1 adulto de vigia ativo; predadores noturnos ficam mais ativos
+      if (isNight && !isAqua && !isFlyer && d.aiState !== 'chase' && d.aiState !== 'roar' && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'hunt_prey') {
+        if (!d.isPredator) {
+          if (d.isNightWatch) {
+            // Adulto de vigia permanece alerta ao redor do grupo adormecido
+            const wx = d.herdX ?? d.homeX;
+            const wy = d.herdY ?? d.homeY;
+            const distHerd = Math.hypot(d.x - wx, d.y - wy);
+            d.aiState = 'watch';
+            if (distHerd > 3.2) {
+              const ang = Math.atan2(wy - d.y, wx - d.x);
+              d.vx = Math.cos(ang) * 0.95;
+              d.vy = Math.sin(ang) * 0.95;
+              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            } else {
+              // Patrulha sutil / olha ao redor vigiando a manada
+              const patrolAng = animTick * 0.45 + d.phase;
+              d.vx = Math.cos(patrolAng) * 0.32;
+              d.vy = Math.sin(patrolAng) * 0.32;
+              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            }
+          } else {
+            // Demais membros da manada aproximam-se do centro do grupo antes de dormir
+            const gx = d.herdX ?? d.homeX;
+            const gy = d.herdY ?? d.homeY;
+            const distGroup = Math.hypot(d.x - gx, d.y - gy);
+            if (d.herdId && distGroup > 2.8 && d.aiState !== 'sleep') {
+              d.aiState = 'walk';
+              const ang = Math.atan2(gy - d.y, gx - d.x);
+              d.vx = Math.cos(ang) * 1.15;
+              d.vy = Math.sin(ang) * 1.15;
+              d.aiTimer = 1.2;
+              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            } else if (d.aiState !== 'sleep') {
+              d.aiState = 'sleep';
+              d.aiTimer = 10 + Math.random() * 8;
+              d.vx = 0;
+              d.vy = 0;
+            }
+          }
+        } else if (d.isPredator && !isNocturnalPred && !isGiantTerritorial && d.aiState !== 'rest' && Math.random() < dt * 0.35) {
           const tx = Math.floor(d.x);
           const ty = Math.floor(d.y);
           let nearRock = false;
@@ -8037,13 +8257,44 @@
             d.vy = 0;
           }
         }
-      } else if (!isNight && (d.aiState === 'sleep' || d.aiState === 'rest')) {
+      } else if (!isNight && (d.aiState === 'sleep' || d.aiState === 'rest' || d.aiState === 'watch')) {
         d.aiState = 'idle';
         d.aiTimer = 1.2 + Math.random() * 1.5;
       }
 
-      // B3. Interação com rios: Saurópodes (Braquiossauro) param perto da água para beber
-      if (isSauropod && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'sleep') {
+      // B2c. Filhotes seguem adultos da mesma espécie a 1–2 tiles de distância
+      if (sp.stage === 'filhote' && !isAqua && !isFlyer && d.aiState !== 'flee' && d.aiState !== 'sleep' && d.aiState !== 'drink' && d.aiState !== 'migrate_water') {
+        let nearestParent = null;
+        let bestParentDist = 10.5;
+        for (const cand of allActive) {
+          if (cand.id === d.id) continue;
+          const csp = SPECIES_MAP[cand.speciesId];
+          if (csp.speciesKey !== sp.speciesKey || csp.stage === 'filhote') continue;
+          const pd = Math.hypot(cand.x - d.x, cand.y - d.y);
+          if (pd < bestParentDist) {
+            bestParentDist = pd;
+            nearestParent = cand;
+          }
+        }
+        if (nearestParent && bestParentDist > 2.05) {
+          d.aiState = 'follow_parent';
+          const ang = Math.atan2(nearestParent.y - d.y, nearestParent.x - d.x);
+          const followSpd = bestParentDist > 4.0 ? 1.85 : 1.38;
+          d.vx = Math.cos(ang) * followSpd;
+          d.vy = Math.sin(ang) * followSpd;
+          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+        } else if (d.aiState === 'follow_parent') {
+          d.aiState = 'idle';
+          d.aiTimer = 1.2 + Math.random() * 1.4;
+          d.vx = 0;
+          d.vy = 0;
+        }
+      }
+
+      // B3. Migração periódica de manadas (e Saurópodes) até a margem de água rasa mais próxima para beber água
+      const herdWater = d.herdId ? herdWaterSchedules.get(d.herdId) : null;
+      const canDrinkWater = !isNight && !isAqua && !isFlyer && !d.isPredator && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'sleep' && d.aiState !== 'watch';
+      if (canDrinkWater) {
         if (d.aiState === 'drink') {
           d.vx = 0;
           d.vy = 0;
@@ -8051,13 +8302,36 @@
             d.aiState = 'idle';
             d.aiTimer = 1.8 + Math.random() * 2.0;
           }
-        } else if (d.aiState === 'idle' && Math.random() < dt * 0.25) {
+        } else if (herdWater && herdWater.active) {
+          const dBank = Math.hypot(herdWater.bankX - d.x, herdWater.bankY - d.y);
+          if (dBank <= 1.75) {
+            d.aiState = 'drink';
+            d.drinkTimer = 3.6 + Math.random() * 2.0;
+            d.drinkWaterX = herdWater.waterX;
+            d.drinkWaterY = herdWater.waterY;
+            d.vx = 0;
+            d.vy = 0;
+            if (Math.abs(herdWater.waterX - d.x) > 0.15) d.faceRight = herdWater.waterX > d.x;
+          } else {
+            d.aiState = 'migrate_water';
+            const ang = Math.atan2(herdWater.bankY - d.y, herdWater.bankX - d.x);
+            const migSpeed = d.scale > 1.7 ? 1.0 : 1.32;
+            d.vx = Math.cos(ang) * migSpeed;
+            d.vy = Math.sin(ang) * migSpeed;
+            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          }
+        } else if (d.aiState === 'migrate_water') {
+          d.aiState = 'idle';
+          d.aiTimer = 1.2;
+          d.vx = 0;
+          d.vy = 0;
+        } else if (isSauropod && d.aiState === 'idle' && Math.random() < dt * 0.25) {
           const tx = Math.floor(d.x);
           const ty = Math.floor(d.y);
           let foundWater = null;
           for (const [wx, wy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
             const wc = getWorldTileData(tx + wx, ty + wy);
-            if (wc && wc.water) {
+            if (wc && isShallowWaterCell(wc)) {
               foundWater = { x: tx + wx + 0.5, y: ty + wy + 0.5 };
               break;
             }
@@ -8070,6 +8344,10 @@
             if (Math.abs(foundWater.x - d.x) > 0.2) d.faceRight = foundWater.x > d.x;
           }
         }
+      } else if (d.aiState === 'migrate_water' || d.aiState === 'drink') {
+        d.aiState = isNight ? 'sleep' : 'idle';
+        d.vx = 0;
+        d.vy = 0;
       }
 
       // B4. Pastagem natural de herbívoros próximos a arbustos, flores ou árvores
@@ -8089,28 +8367,37 @@
         }
       }
 
-      // C. Patrulha / pastagem padrão (quando não está perseguindo, fugindo, protegendo, caçando, dormindo ou bebendo)
-      if (d.aiState !== 'chase' && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'hunt_prey' && d.aiState !== 'drink') {
+      // C. Patrulha / pastagem padrão (quando não está em estado dirigido)
+      if (d.aiState !== 'chase' && d.aiState !== 'roar' && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'hunt_prey' && d.aiState !== 'drink' && d.aiState !== 'migrate_water' && d.aiState !== 'watch' && d.aiState !== 'follow_parent') {
         d.aiTimer -= dt;
         if (d.aiTimer <= 0) {
           if (d.aiState === 'idle' || d.aiState === 'graze' || d.aiState === 'sleep' || d.aiState === 'rest') {
-            d.aiState = 'walk';
-            const rainBoost = (isRaining && isSemi) ? 1.25 : 1.0;
-            d.aiTimer = (1.1 + Math.random() * 2.1) * rainBoost;
-            const anchorX = d.herdId ? d.herdX : d.homeX;
-            const anchorY = d.herdId ? d.herdY : d.homeY;
-            const maxRadius = d.isNestGuard ? 3.2 : d.herdId ? 4.4 : 8.0;
-            const toAnchorDist = Math.hypot(anchorX - d.x, anchorY - d.y);
-            const angle = toAnchorDist > maxRadius
-              ? Math.atan2(anchorY - d.y, anchorX - d.x) + (Math.random() - 0.5) * 0.9
-              : Math.random() * Math.PI * 2;
-            const baseSpeed = (isFlyer ? 1.85 : d.scale > 1.7 ? 0.85 : d.scale < 0.9 ? 1.55 : 1.2) * rainBoost;
-            d.vx = Math.cos(angle) * baseSpeed;
-            d.vy = Math.sin(angle) * baseSpeed;
-            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            if (isNight && !d.isPredator && !isAqua && !isFlyer && !d.isNightWatch) {
+              // Mantém herbívoros dormindo em grupo à noite
+              d.aiState = 'sleep';
+              d.aiTimer = 8 + Math.random() * 6;
+              d.vx = 0;
+              d.vy = 0;
+            } else {
+              d.aiState = 'walk';
+              const rainBoost = (isRaining && isSemi) ? 1.25 : 1.0;
+              const noctBoost = (isNocturnalPred && (isNight || isDusk)) ? 1.18 : 1.0;
+              d.aiTimer = (1.1 + Math.random() * 2.1) * rainBoost * noctBoost;
+              const anchorX = d.herdId ? d.herdX : d.homeX;
+              const anchorY = d.herdId ? d.herdY : d.homeY;
+              const maxRadius = d.isNestGuard ? 3.2 : isGiantTerritorial ? 6.5 : d.herdId ? 4.4 : 8.0;
+              const toAnchorDist = Math.hypot(anchorX - d.x, anchorY - d.y);
+              const angle = toAnchorDist > maxRadius
+                ? Math.atan2(anchorY - d.y, anchorX - d.x) + (Math.random() - 0.5) * 0.9
+                : Math.random() * Math.PI * 2;
+              const baseSpeed = (isFlyer ? 1.85 : d.scale > 1.7 ? 0.85 : d.scale < 0.9 ? 1.55 : 1.2) * rainBoost * noctBoost;
+              d.vx = Math.cos(angle) * baseSpeed;
+              d.vy = Math.sin(angle) * baseSpeed;
+              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            }
           } else {
             d.aiState = 'idle';
-            const idleScale = (isRaining && isSemi) ? 0.65 : 1.0;
+            const idleScale = ((isRaining && isSemi) || (isNocturnalPred && (isNight || isDusk))) ? 0.60 : 1.0;
             d.aiTimer = (1.4 + Math.random() * 2.6) * idleScale;
             d.vx = 0;
             d.vy = 0;
@@ -8118,7 +8405,7 @@
         }
       }
 
-      if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey') {
+      if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'watch' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water') {
         const curTile = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
         const wadeSlow = (!isFlyer && !isAqua && !isSemi && isShallowWaterCell(curTile)) ? 0.78 : 1.0;
         const stepDx = d.vx * dt * wadeSlow;
@@ -8130,14 +8417,14 @@
         const blockedByTerrain = !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
 
         if (blockedByCamp || blockedByTerrain) {
-          if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey') {
+          if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water') {
             const canX = canDinoStandAt(sp.speciesKey, d.x + stepDx, d.y, d.footRadius);
             const canY = canDinoStandAt(sp.speciesKey, d.x, d.y + stepDy, d.footRadius);
             if (canX && Math.hypot(d.x + stepDx, d.y) >= 8.2) {
               d.x += stepDx;
             } else if (canY && Math.hypot(d.x, d.y + stepDy) >= 8.2) {
               d.y += stepDy;
-            } else if (d.aiState === 'flee' || d.aiState === 'hunt_prey') {
+            } else if (d.aiState === 'flee' || d.aiState === 'hunt_prey' || d.aiState === 'migrate_water') {
               d.fleeTimer = 0;
               d.preyTargetId = null;
               d.aiState = 'idle';
@@ -8151,7 +8438,6 @@
         } else {
           d.x = nx;
           d.y = ny;
-          // Pegadas temporárias proporcionais ao porte na areia/lama/terra
           if (!isFlyer && !isAqua) {
             d.trackStepDist = (d.trackStepDist || 0) + Math.hypot(stepDx, stepDy);
             const strideNeed = Math.max(0.75, d.scale * 0.72);
@@ -8207,7 +8493,7 @@
       return canDinoStandAt(sk, tx, ty, dino.footRadius);
     };
 
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 3; pass++) {
       for (let i = 0; i < allActive.length; i++) {
         const a = allActive[i];
         const flyA = FLYING.has(SPECIES_MAP[a.speciesId].speciesKey);
@@ -8219,13 +8505,13 @@
           const dy = b.y - a.y;
           const dist = Math.hypot(dx, dy);
           const maxSc = Math.max(a.scale, b.scale);
-          const largePad = maxSc >= 1.5 ? (0.42 + (maxSc - 1.4) * 0.48) : 0.22;
-          const minSep = (a.footRadius + b.footRadius) * 1.72 + largePad;
+          const largePad = maxSc >= 1.5 ? (0.44 + (maxSc - 1.4) * 0.48) : 0.24;
+          const minSep = (a.footRadius + b.footRadius) * 1.78 + largePad;
           if (dist >= minSep) continue;
 
           const ang = dist > 0.001 ? Math.atan2(dy, dx) : (a.phase + j * 1.7);
           const overlap = minSep - dist;
-          const push = Math.min(0.34, overlap * Math.min(1, dt * 9.0) + 0.028);
+          const push = Math.min(0.42, overlap * Math.min(1, dt * 11.0) + 0.045);
           const ox = Math.cos(ang) * push * 0.5;
           const oy = Math.sin(ang) * push * 0.5;
 
@@ -10853,6 +11139,9 @@
   const companion = {
     mapId: '', x: -1, y: 2, fromX: -1, fromY: 2, toX: -1, toY: 2, moving: false, faceRight: true,
     leadUid: '', swapPulse: 0, trail: [],
+    reaction: null,     // { kind: 'rare'|'predator'|'fossil', label: string, color: string, border: string, timer: number }
+    scanTimer: 0,
+    alertedKeys: new Set(),
     getDesiredGap() {
       const lead = getActiveLeadCompanion();
       const sc = lead ? getDinoVisualScale(lead.speciesId) : 0.7;
@@ -10949,12 +11238,15 @@
     }
   }
 
-  // Desenha um dinossauro animado (4 quadros) no overworld com escala realista (1.0x = 48px), voo aéreo e brilho ✦ se cromático
-  function drawWorldDino(speciesId, variant, footPxX, footPxY, faceRight, scale, phase, walking, speedMult = 1) {
+  // Desenha um dinossauro animado (4 quadros) no overworld com postura ecológica (sono deitado, beber água inclinado, rugido), voo aéreo e brilho ✦
+  function drawWorldDino(speciesId, variant, footPxX, footPxY, faceRight, scale, phase, walking, speedMult = 1, pose = null) {
     const sp = SPECIES_MAP[speciesId];
     const flyer = FLYING.has(sp.speciesKey);
     const aquatic = AQUATIC.has(sp.speciesKey);
     const stepRate = 7.6 * speedMult;
+    const isSleepPose = pose === 'sleep';
+    const isDrinkPose = pose === 'drink';
+    const isRoarPose = pose === 'roar';
     const walkFrame = (flyer || aquatic)
       ? (Math.floor(animTick * (flyer ? 7.2 : 4.2) * speedMult + phase * 2) & 3)
       : (walking ? (Math.floor(animTick * stepRate + phase * 2) & 3) : 0);
@@ -10964,7 +11256,9 @@
       ? Math.round(Math.sin(animTick * 4.5 + phase) * 3.5) - Math.round(22 * scale)
       : aquatic
         ? Math.round(Math.sin(animTick * 3.2 + phase) * 1.6)
-        : (walking ? Math.round(Math.abs(Math.sin(animTick * stepRate + phase)) * -2) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.8));
+        : isSleepPose
+          ? 3
+          : (walking ? Math.round(Math.abs(Math.sin(animTick * stepRate + phase)) * -2) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.8));
 
     const dx = Math.round(footPxX - drawSize / 2);
     const dy = Math.round(footPxY - drawSize * 0.89 + bob);
@@ -10991,15 +11285,24 @@
       ctx.restore();
     }
 
-    if (faceRight) {
-      ctx.save();
-      ctx.translate(dx + drawSize, dy);
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height, 0, 0, drawSize, drawSize);
-      ctx.restore();
-    } else {
-      ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height, dx, dy, drawSize, drawSize);
-    }
+    const scaleX = faceRight ? -1 : 1;
+    const scaleY = isSleepPose
+      ? (0.78 + Math.sin(animTick * 1.35 + phase) * 0.035) // Deitado com respiração lenta
+      : isRoarPose
+        ? (1.06 + Math.sin(animTick * 14) * 0.03)
+        : 1;
+    const tiltRad = isDrinkPose
+      ? (0.14 + Math.abs(Math.sin(animTick * 2.4 + phase)) * 0.10) * (faceRight ? 1 : -1)
+      : isRoarPose
+        ? -0.09 * (faceRight ? 1 : -1)
+        : 0;
+
+    ctx.save();
+    ctx.translate(Math.round(footPxX), Math.round(footPxY + bob));
+    if (tiltRad !== 0) ctx.rotate(tiltRad);
+    ctx.scale(scaleX, scaleY);
+    ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height, Math.round(-drawSize / 2), Math.round(-drawSize * 0.89), drawSize, drawSize);
+    ctx.restore();
 
     // Partículas douradas sutis em Alfas (quando não são variantes cromáticas, que têm seu próprio destaque completo)
     if (isAlfa && !variant) {
@@ -11329,11 +11632,11 @@
       ctx.fillRect(bx + 8, by + 18, 2, 3);
     };
 
-    // 4. Dinossauros vivos andando, pastando, dormindo à noite, protegendo filhotes, fugindo em bando, caçando presas, bebendo água ou patrulhando/perseguindo
+    // 4. Dinossauros vivos andando, pastando, dormindo em grupo com vigia, protegendo filhotes, rugindo, fugindo, caçando ou migrando para água rasa
     let predatorAlertActive = false;
     for (const ch of activeChunks) {
       for (const d of ch.dinos) {
-        if (d.alertTimer > 0 || d.aiState === 'chase' || d.aiState === 'protect') predatorAlertActive = true;
+        if (d.alertTimer > 0 || d.aiState === 'chase' || d.aiState === 'roar' || d.aiState === 'protect') predatorAlertActive = true;
         const fx = d.x * TILE_SIZE;
         const fy = d.y * TILE_SIZE + 12;
         if (fx < camX - 140 || fx > camX + viewW + 140 || fy < camY - 140 || fy > camY + viewH + 140) continue;
@@ -11344,33 +11647,68 @@
         const wildInWater = Boolean(wildCell && (isShallowWaterCell(wildCell) || isDeepWaterCell(wildCell)));
         const shRx = Math.round((isFlyer ? 16 : 17) * d.scale);
         const shRy = Math.max(3, Math.round((isFlyer ? 5 : 5.5) * d.scale));
-        const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey';
+        const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water' || (d.aiState === 'watch' && Math.hypot(d.vx || 0, d.vy || 0) > 0.15);
         const isSleeping = d.aiState === 'sleep' || d.aiState === 'rest';
+        const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
         actors.push({
           y: fy,
           shadow: (isAqua || wildInWater) ? null : [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0],
           draw: () => {
             const drinkDip = d.aiState === 'drink'
-              ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3)
+              ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3.5)
               : d.aiState === 'graze'
                 ? Math.round(Math.abs(Math.sin(animTick * 3.8 + d.phase)) * 2.2)
-                : isSleeping
-                  ? 3
-                  : 0;
-            drawWorldDino(d.speciesId, d.variant, fx, fy + drinkDip, d.faceRight, d.scale, d.phase, isMoving);
+                : 0;
+            drawWorldDino(d.speciesId, d.variant, fx, fy + drinkDip, d.faceRight, d.scale, d.phase, isMoving, 1, dinoPose);
             if (wildInWater) {
               drawWaterRipples(fx, fy + 1, Math.max(0.8, d.scale * 0.88), isMoving);
             }
             if (isSleeping) {
               // Partículas suaves zZ enquanto dorme em grupo / descansa à noite
-              const zProg = (animTick * 0.75 + d.phase) % 1;
-              const topY = fy - Math.round(34 * d.scale) - Math.round(zProg * 14);
-              const zx = Math.round(fx + (d.faceRight ? 8 : -10) + Math.sin(animTick * 2.4 + d.phase) * 3);
+              const zProg = (animTick * 0.65 + d.phase) % 1;
+              const topY = fy - Math.round(30 * d.scale) - Math.round(zProg * 14);
+              const zx = Math.round(fx + (d.faceRight ? 8 : -10) + Math.sin(animTick * 2.1 + d.phase) * 3);
               ctx.save();
               ctx.globalAlpha = Math.max(0.15, (1 - zProg) * 0.9);
               ctx.fillStyle = '#D4EEFF';
               ctx.font = 'bold 11px monospace';
               ctx.fillText(zProg < 0.5 ? 'z' : 'Z', zx, topY);
+              ctx.restore();
+            }
+            if (d.isNightWatch && d.aiState === 'watch') {
+              // Ícone discreto de vigia noturno ativo acima do adulto sentinela
+              const wy = fy - Math.round(44 * d.scale * 0.85);
+              const pulseW = 0.72 + 0.28 * Math.sin(animTick * 3.5 + d.phase);
+              ctx.save();
+              ctx.globalAlpha = pulseW;
+              ctx.fillStyle = '#18222B';
+              ctx.fillRect(Math.round(fx - 7), Math.round(wy - 5), 14, 9);
+              ctx.fillStyle = '#F6CE62';
+              ctx.fillRect(Math.round(fx - 5), Math.round(wy - 3), 10, 5);
+              ctx.fillStyle = '#18222B';
+              ctx.fillRect(Math.round(fx - 1), Math.round(wy - 2), 3, 3);
+              ctx.restore();
+            }
+            if (d.aiState === 'roar') {
+              // Onda sonora de rugido territorial de gigantes (T-Rex / Giganotossauro)
+              const rp = (animTick * 3.4) % 1;
+              const rx = fx + (d.faceRight ? Math.round(14 * d.scale) : -Math.round(14 * d.scale));
+              const ry = fy - Math.round(28 * d.scale);
+              ctx.save();
+              ctx.strokeStyle = `rgba(255, 212, 108, ${(0.85 * (1 - rp)).toFixed(2)})`;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(Math.round(rx), Math.round(ry), 8 + rp * 26, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+            if (d.affinityCalm && d.aiState !== 'protect' && d.aiState !== 'flee' && !isSleeping) {
+              // Sinal calmo de afinidade quando o companheiro do Explorador é da mesma espécie
+              const ay = fy - Math.round(42 * d.scale * 0.85) + Math.round(Math.sin(animTick * 3 + d.phase) * 2);
+              ctx.save();
+              ctx.fillStyle = '#9BF5B4';
+              ctx.font = 'bold 11px monospace';
+              ctx.fillText('♥', Math.round(fx - 4), Math.round(ay));
               ctx.restore();
             }
             if (d.aiState === 'drink' && d.drinkWaterX !== undefined) {
@@ -11385,7 +11723,7 @@
               ctx.stroke();
               ctx.restore();
             }
-            if (d.alertTimer > 0 || d.aiState === 'chase' || d.aiState === 'protect') {
+            if (d.alertTimer > 0 || d.aiState === 'chase' || d.aiState === 'roar' || d.aiState === 'protect') {
               const topY = fy - Math.round(48 * d.scale * 0.85);
               drawPredatorAlert(fx, topY, d.alertTimer > 0 || (Math.floor(animTick * 6) % 2 === 0));
             }
@@ -11488,6 +11826,90 @@
           });
         }
       }
+      // Reações contextuais do companheiro (Alfa ✦, Albino/Melânico, predador próximo ou fóssil enterrado)
+      if (companion.reaction) {
+        companion.reaction.timer = Math.max(0, companion.reaction.timer - dt);
+        if (companion.reaction.timer <= 0) companion.reaction = null;
+      }
+      if (mode === 'EXPLORE' && retractFactor > 0.5) {
+        companion.scanTimer -= dt;
+        if (companion.scanTimer <= 0) {
+          companion.scanTimer = 0.35;
+          let detected = null;
+          // 1. Prioridade: Alfa ✦ ou Variante Cromática próxima
+          for (const ch of activeChunks) {
+            for (const wd of ch.dinos) {
+              const wsp = SPECIES_MAP[wd.speciesId];
+              const dd = Math.hypot(wd.x - px, wd.y - py);
+              if ((wd.variant || wsp.stage === 'alfa') && dd < 9.5) {
+                detected = {
+                  key: `rare:${wd.id}`,
+                  kind: 'rare',
+                  label: '✦',
+                  bg: '#3B2C12',
+                  border: '#FFE278',
+                  fg: '#FFF3B0',
+                  sound: 'rare'
+                };
+                break;
+              }
+              if (wd.isPredator && (wd.aiState === 'chase' || wd.aiState === 'roar' || wd.aiState === 'protect' || dd < 6.8) && dd < 8.5) {
+                detected = {
+                  key: `pred:${wd.id}`,
+                  kind: 'predator',
+                  label: '!',
+                  bg: '#421614',
+                  border: '#FF6B52',
+                  fg: '#FFE6DF',
+                  sound: 'danger'
+                };
+              }
+            }
+            if (detected && detected.kind === 'rare') break;
+          }
+          // 2. Fóssil / ponto de escavação ou âmbar enterrado próximo
+          if (!detected) {
+            for (const ch of activeChunks) {
+              for (const p of ch.props) {
+                if (p.kind !== 'dig_spot' && p.kind !== 'amber_node') continue;
+                if (Math.hypot(p.tx - px, p.ty - py) < 6.5) {
+                  detected = {
+                    key: `fos:${p.tx},${p.ty}`,
+                    kind: 'fossil',
+                    label: '⛏',
+                    bg: '#16362A',
+                    border: '#72F2B6',
+                    fg: '#D8FFEE',
+                    sound: 'fossil'
+                  };
+                  break;
+                }
+              }
+              if (detected) break;
+            }
+          }
+          if (detected) {
+            const isFresh = !companion.alertedKeys.has(detected.key);
+            if (isFresh) {
+              companion.alertedKeys.add(detected.key);
+              if (companion.alertedKeys.size > 60) {
+                const firstKey = companion.alertedKeys.values().next().value;
+                companion.alertedKeys.delete(firstKey);
+              }
+              Sound.companionAlert(detected.sound);
+            }
+            companion.reaction = {
+              kind: detected.kind,
+              label: detected.label,
+              bg: detected.bg,
+              border: detected.border,
+              fg: detected.fg,
+              timer: isFresh ? 2.8 : 1.1
+            };
+          }
+        }
+      }
+
       if (retractFactor > 0.08) {
         const compSprinting = explorerState.isSprinting() && companion.moving;
         actors.push({
@@ -11501,6 +11923,20 @@
             }
             drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving, compSprinting ? 1.48 : 1);
             if (compInShallow) drawWaterRipples(footX, footY + 1, Math.max(0.85, compScale * (compSprinting ? 1.1 : 0.9)), companion.moving);
+            if (companion.reaction && companion.reaction.timer > 0) {
+              const r = companion.reaction;
+              const rx = Math.round(footX - 9);
+              const ry = Math.round(footY - Math.round(46 * compScale) - 10 + Math.sin(animTick * 7) * 1.5);
+              ctx.save();
+              ctx.fillStyle = r.border;
+              ctx.fillRect(rx - 1, ry - 1, 20, 17);
+              ctx.fillStyle = r.bg;
+              ctx.fillRect(rx, ry, 18, 15);
+              ctx.fillStyle = r.fg;
+              ctx.font = 'bold 11px monospace';
+              ctx.fillText(r.label, rx + 5, ry + 11);
+              ctx.restore();
+            }
             if (companion.swapPulse > 0 || mode === 'TRANSITION') {
               const a = mode === 'TRANSITION' ? 0.55 : (companion.swapPulse / 0.45) * 0.55;
               pixelEllipse(ctx, footX, footY - 14, Math.round(18 * compScale), Math.round(14 * compScale), `rgba(255, 224, 120, ${a.toFixed(2)})`);
@@ -11810,14 +12246,22 @@
             if (d.variant === 'albino') drawSoftGlow(dxS, dyS, r, 238, 250, 255, 0.42);
             else drawSoftGlow(dxS, dyS, r, 255, 210, 92, 0.44);
           }
-          // Olhos brilhantes no escuro para predadores noturnos (Velociraptor, Dilofossauro)
+          // Olhos brilhantes no escuro para predadores noturnos/crepusculares (Velociraptor, Dilofossauro, Carnotauro)
           if (NOCTURNAL_EYE_KEYS.has(spN.speciesKey) && d.aiState !== 'sleep' && d.aiState !== 'rest') {
             const ex = dxS + (d.faceRight ? Math.round(10 * d.scale) : -Math.round(10 * d.scale));
             const ey = dyS - Math.round(6 * d.scale);
             if (ex >= -16 && ex <= viewW + 16 && ey >= -16 && ey <= viewH + 16) {
-              const eCol = spN.speciesKey === 'dilofossauro' ? [120, 255, 110] : [255, 214, 70];
-              drawSoftGlow(ex, ey, Math.max(7, Math.round(9 * d.scale)), eCol[0], eCol[1], eCol[2], 0.65);
-              ctx.fillStyle = spN.speciesKey === 'dilofossauro' ? '#B8FF9E' : '#FFF39A';
+              const eCol = spN.speciesKey === 'dilofossauro'
+                ? [120, 255, 110]
+                : spN.speciesKey === 'carnotauro'
+                  ? [255, 110, 54]
+                  : [255, 214, 70];
+              drawSoftGlow(ex, ey, Math.max(7, Math.round(9 * d.scale)), eCol[0], eCol[1], eCol[2], 0.68);
+              ctx.fillStyle = spN.speciesKey === 'dilofossauro'
+                ? '#B8FF9E'
+                : spN.speciesKey === 'carnotauro'
+                  ? '#FFB27A'
+                  : '#FFF39A';
               ctx.fillRect(Math.round(ex - 2), Math.round(ey), 2, 2);
               ctx.fillRect(Math.round(ex + 1), Math.round(ey), 2, 2);
             }
@@ -13675,6 +14119,135 @@
           ash: weatherState.ashPool.length
         }
       })
+    };
+
+    // API leve de inspeção ecológica para validação automatizada (não altera formato de dinodex_save_v2)
+    window.__dinodexEcology = {
+      setDayPhase: (phase) => {
+        setDayPhaseTarget(phase === 'night' ? 'night' : 'day');
+      },
+      movePlayerTo: (x, y) => {
+        state.player.x = Math.round(x);
+        state.player.y = Math.round(y);
+        moveState.moving = false;
+        moveState.fromX = state.player.x;
+        moveState.fromY = state.player.y;
+        moveState.toX = state.player.x;
+        moveState.toY = state.player.y;
+        companion.reset('world', state.player.x, state.player.y);
+        camera.snap = true;
+        updateTopHud();
+      },
+      spawnTestScenario: (kind) => {
+        const px = state.player.x;
+        const py = state.player.y;
+        const { cx, cy } = worldToChunk(px, py);
+        const ch = getChunk(cx, cy);
+        const makeDino = (speciesId, x, y, extra = {}) => {
+          const sp = SPECIES_MAP[speciesId];
+          const sc = getDinoVisualScale(speciesId);
+          return {
+            id: `eco_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            speciesId,
+            variant: extra.variant || null,
+            x, y,
+            homeX: extra.homeX ?? x,
+            homeY: extra.homeY ?? y,
+            herdX: extra.herdX ?? x,
+            herdY: extra.herdY ?? y,
+            herdId: extra.herdId || null,
+            isHerbivoreHerd: HERBIVORE_HERD.has(sp.speciesKey),
+            isPredator: sp.stage !== 'filhote' && PREDATOR_TERRITORIAL.has(sp.speciesKey),
+            scale: sc,
+            footRadius: Math.max(0.32, sc * 0.34),
+            vx: 0, vy: 0,
+            faceRight: true,
+            phase: Math.random() * 6.28,
+            aiState: 'idle',
+            aiTimer: 0.4,
+            alertTimer: 0,
+            fleeTimer: 0,
+            drinkTimer: 0,
+            protectTimer: 0,
+            roarTimer: 0,
+            roarCooldown: 0
+          };
+        };
+        const allSpecies = Object.values(SPECIES_MAP);
+        const findId = (key, stage) => {
+          const hit = allSpecies.find((s) => s.speciesKey === key && s.stage === stage)
+            || allSpecies.find((s) => s.speciesKey === key);
+          return hit ? hit.id : 1;
+        };
+        if (kind === 'herd_family') {
+          const hid = `eco_herd_${Date.now()}`;
+          const stegoAdult = findId('estegossauro', 'adulto');
+          const stegoBaby = findId('estegossauro', 'filhote');
+          const adult1 = makeDino(stegoAdult, px + 5.6, py - 0.3, { herdId: hid, herdX: px + 5.6, herdY: py });
+          const adult2 = makeDino(stegoAdult, px + 6.9, py - 1.5, { herdId: hid, herdX: px + 5.6, herdY: py });
+          const baby = makeDino(stegoBaby, px + 5.2, py + 1.2, { herdId: hid, herdX: px + 5.6, herdY: py });
+          ch.dinos.push(adult1, adult2, baby);
+          return { herdId: hid, ids: [adult1.id, adult2.id, baby.id] };
+        }
+        if (kind === 'skittish_same_and_diff') {
+          const paraId = findId('parassaurolofo', 'adulto');
+          const triId = findId('triceratops', 'jovem');
+          const para = makeDino(paraId, px + 3.2, py + 0.2, { herdId: `eco_sk_${Date.now()}`, herdX: px + 3.2, herdY: py + 0.2 });
+          const tri = makeDino(triId, px + 3.2, py - 2.2, { herdId: `eco_tri_${Date.now()}`, herdX: px + 3.2, herdY: py - 2.2 });
+          ch.dinos.push(para, tri);
+          return { paraId: para.id, triId: tri.id };
+        }
+        if (kind === 'giant_predator') {
+          const trexId = findId('trex', 'alfa');
+          const trex = makeDino(trexId, px + 4.4, py + 0.2, { variant: 'albino' });
+          ch.dinos.push(trex);
+          return { trexId: trex.id };
+        }
+        return null;
+      },
+      triggerHerdWaterNow: (herdId) => {
+        const sched = herdWaterSchedules.get(herdId);
+        if (sched) sched.timer = 0.01;
+      },
+      getSnapshot: () => {
+        const all = getActiveWildDinos();
+        let minPairRatio = Infinity;
+        let overlappingPairs = 0;
+        for (let i = 0; i < all.length; i++) {
+          const a = all[i];
+          const flyA = FLYING.has(SPECIES_MAP[a.speciesId].speciesKey);
+          for (let j = i + 1; j < all.length; j++) {
+            const b = all[j];
+            const flyB = FLYING.has(SPECIES_MAP[b.speciesId].speciesKey);
+            if (flyA !== flyB) continue;
+            const dist = Math.hypot(b.x - a.x, b.y - a.y);
+            const sumFoot = a.footRadius + b.footRadius;
+            const ratio = dist / sumFoot;
+            if (ratio < minPairRatio) minPairRatio = ratio;
+            if (dist < sumFoot * 0.92) overlappingPairs++;
+          }
+        }
+        return {
+          phase: getTimeOfDayInfo().phase,
+          player: { x: state.player.x, y: state.player.y, stealth: explorerState.isStealth(), cover: isPlayerInCover() },
+          companionReaction: companion.reaction ? { kind: companion.reaction.kind, label: companion.reaction.label } : null,
+          activeCount: all.length,
+          overlappingPairs,
+          minPairRatio: Number.isFinite(minPairRatio) ? Number(minPairRatio.toFixed(3)) : null,
+          dinos: all.map((d) => ({
+            id: d.id,
+            speciesKey: SPECIES_MAP[d.speciesId].speciesKey,
+            stage: SPECIES_MAP[d.speciesId].stage,
+            herdId: d.herdId || null,
+            aiState: d.aiState,
+            isNightWatch: Boolean(d.isNightWatch),
+            affinityCalm: Boolean(d.affinityCalm),
+            alertTimer: Number((d.alertTimer || 0).toFixed(2)),
+            x: Number(d.x.toFixed(2)),
+            y: Number(d.y.toFixed(2))
+          }))
+        };
+      }
     };
 
     requestAnimationFrame(gameLoop);
