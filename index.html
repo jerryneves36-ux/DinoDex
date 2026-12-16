@@ -48,6 +48,12 @@
         <div class="viewport-wrap">
           <canvas id="game-canvas" width="640" height="480" aria-label="Tela do jogo DinoDex"></canvas>
 
+          <!-- Retrato Pixel Art do Explorador na HUD (expressões dinâmicas) -->
+          <div id="hud-portrait-wrap" class="hud-portrait-widget hidden" aria-live="polite" title="O Explorador (Shift para correr)">
+            <canvas id="hud-portrait-canvas" width="48" height="48" aria-hidden="true"></canvas>
+            <span id="hud-portrait-mood" class="hud-portrait-tag">EXPLORADOR</span>
+          </div>
+
           <!-- Minimapa discreto no canto (clique ou tecla M para expandir) -->
           <button id="minimap-btn" class="minimap-widget hidden" type="button" title="Expandir Mapa de Exploração (M)" aria-label="Minimapa de exploração (tecla M)">
             <canvas id="minimap-canvas" width="124" height="124" aria-hidden="true"></canvas>
@@ -67,7 +73,7 @@
                 <button id="btn-continue" class="retro-btn retro-btn-primary hidden" type="button">Continuar Expedição</button>
                 <button id="btn-new-game" class="retro-btn retro-btn-amber" type="button">Nova Expedição</button>
               </div>
-              <p class="title-keys">Teclado: Setas/WASD mover · E/Espaço/Enter interagir · M Mapa · H Acampamento · T Equipe · P DinoDex</p>
+              <p class="title-keys">Teclado: Setas/WASD mover · Shift correr · E/Espaço/Enter interagir · M Mapa · H Acampamento · T Equipe · P DinoDex</p>
             </div>
           </section>
 
@@ -85,13 +91,20 @@
             </div>
           </section>
 
-          <!-- Caixa de Diálogo RPG (Exploração) -->
+          <!-- Caixa de Diálogo RPG (Exploração) com Retrato do Explorador -->
           <section id="dialogue-box" class="dialogue-box hidden" aria-live="polite" aria-label="Diálogo">
-            <div class="dialogue-header">
-              <span id="dialogue-speaker" class="dialogue-speaker">Dra. Helena</span>
-              <span class="dialogue-hint">A / Enter</span>
+            <div class="dialogue-inner">
+              <div class="dialogue-portrait-frame">
+                <canvas id="dialogue-portrait" width="56" height="56" aria-hidden="true"></canvas>
+              </div>
+              <div class="dialogue-content">
+                <div class="dialogue-header">
+                  <span id="dialogue-speaker" class="dialogue-speaker">Dra. Helena</span>
+                  <span class="dialogue-hint">A / E / Enter</span>
+                </div>
+                <p id="dialogue-text" class="dialogue-text"></p>
+              </div>
             </div>
-            <p id="dialogue-text" class="dialogue-text"></p>
             <span class="dialogue-next" aria-hidden="true">▼</span>
           </section>
 
@@ -187,6 +200,7 @@
       </div>
 
       <div class="pad-meta" aria-label="Atalhos rápidos">
+        <button id="pad-btn-run" class="pill-pad-btn pill-pad-run" type="button" aria-pressed="false">CORRER</button>
         <button id="pad-btn-party" class="pill-pad-btn" type="button">EQUIPE</button>
         <button id="pad-btn-dex" class="pill-pad-btn" type="button">DEX</button>
         <button id="pad-btn-map" class="pill-pad-btn" type="button">MAPA</button>

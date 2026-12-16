@@ -2339,7 +2339,315 @@
     return cv;
   }
 
+  // Sprite 16-bit detalhado do Explorador (seguindo a ficha oficial DinoDex • O Explorador)
+  function drawExplorerCanvas(dir, frame = 0, opts = {}) {
+    const baseDir = dir === 'right' ? 'left' : dir;
+    const side = baseDir === 'left';
+    const up = baseDir === 'up';
+    const sprint = Boolean(opts.sprint);
+    const action = opts.action || null; // 'dig' | 'discover' | 'lantern' | null
+
+    const p = createPainter(48, 48, { cx: 24, gy: 45, seed: 17 });
+    p.defFam('skin',   '#F2BE96', { hi: '#FFE0C2', sh: '#C28A64' });
+    p.defFam('hair',   '#5E381E', { hi: '#8A5632', sh: '#331D0E' });
+    p.defFam('cap',    '#C23A2B', { hi: '#EA5B44', sh: '#7A1F16' });
+    p.defFam('capTop', '#EFE4C8', { hi: '#FFFBF0', sh: '#B8A886' });
+    p.defFam('jacket', '#2D5A27', { hi: '#4E8640', sh: '#183615' });
+    p.defFam('tee',    '#DFCFA8', { hi: '#F6EED2', sh: '#A8946D' });
+    p.defFam('pack',   '#6B4423', { hi: '#9A683B', sh: '#3B2310' });
+    p.defFam('roll',   '#C8B084', { hi: '#EDE0BC', sh: '#8A734E' });
+    p.defFam('canteen','#6E7852', { hi: '#98A476', sh: '#3E462C' });
+    p.defFam('jeans',  '#3B4B5A', { hi: '#5A7084', sh: '#202A34' });
+    p.defFam('boots',  '#6E4422', { hi: '#9E683B', sh: '#38210E' });
+    p.defFam('gold',   '#F59E0B', { hi: '#FFE27A', sh: '#9C5C08' });
+    p.defFam('steel',  '#9FB0BC', { hi: '#E6F2FA', sh: '#4E5D66' });
+
+    const swing = frame === 0 ? 0 : frame === 1 ? 1 : -1;
+    const stride = sprint ? 4.4 : 3.0;
+    const leanX = (sprint && side) ? -1.8 : (action === 'dig' && side ? -2.2 : 0);
+    const bodyDip = action === 'dig' ? 2.5 : (sprint && swing !== 0 ? 1.2 : 0);
+
+    // 1. Mochila de expedição por trás (no perfil ou espreitando atrás na frente)
+    if (side) {
+      // Rolo de dormir no topo da mochila + corpo marrom + cantil verde-oliva na base
+      p.ellipse(30.4 + leanX * 0.4, 21.8 + bodyDip, 4.4, 2.5, 'roll');
+      p.ellipse(30.2 + leanX * 0.4, 27.6 + bodyDip, 4.6, 5.8, 'pack');
+      p.rect(28.5 + leanX * 0.4, 26.2 + bodyDip, 3, 1.4, 'gold');
+      p.ellipse(30.6 + leanX * 0.4, 33.0 + bodyDip, 2.5, 2.8, 'canteen');
+    } else if (!up) {
+      // Rolo de dormir e alças visíveis atrás dos ombros
+      p.capsule(16.6, 22.0 + bodyDip, 2.2, 31.4, 22.0 + bodyDip, 2.2, 'roll');
+    }
+
+    // 2. Pernas (calça jeans azul-escura) e botas marrons de expedição
+    if (side) {
+      const fLeg = 24 + swing * stride;
+      const bLeg = 24 - swing * stride;
+      const fLift = swing !== 0 ? (sprint ? 2.6 : 1.5) : 0;
+      p.capsule(24 + leanX * 0.3, 35.5 + bodyDip, 3.1, bLeg, 42.2 - (swing < 0 ? fLift : 0), 2.7, 'jeans');
+      p.ellipse(bLeg - 1.5, 43.8 - (swing < 0 ? fLift : 0), 4.0, 2.1, 'boots');
+      p.capsule(24 + leanX * 0.3, 35.5 + bodyDip, 3.2, fLeg, 42.2 - (swing > 0 ? fLift : 0), 2.8, 'jeans');
+      p.ellipse(fLeg - 1.6, 43.8 - (swing > 0 ? fLift : 0), 4.1, 2.1, 'boots');
+    } else {
+      const liftAmt = sprint ? 3.2 : 2.3;
+      const lifts = [swing === 1 ? liftAmt : 0, swing === -1 ? liftAmt : 0];
+      [20.6, 27.4].forEach((lx, i) => {
+        p.capsule(lx, 35.5 + bodyDip, 3.2, lx, 42.2 - lifts[i], 2.8, 'jeans');
+        p.ellipse(lx, 43.8 - lifts[i], 3.7, 2.1, 'boots');
+      });
+    }
+
+    // 3. Tronco: jaqueta verde-oliva aberta sobre camiseta bege + cinto com fivela dourada
+    p.ellipse(24 + leanX * 0.5, 28.4 + bodyDip, 7.6, 7.8, 'jacket');
+    if (!up && !side) {
+      // Camiseta bege aberta no centro + alças da mochila + cinto
+      p.rect(21.4, 22.2 + bodyDip, 5.2, 12.2, 'tee');
+      p.rect(18.0, 22.6 + bodyDip, 1.8, 9.8, 'pack');
+      p.rect(28.2, 22.6 + bodyDip, 1.8, 9.8, 'pack');
+      p.rect(18.0, 28.4 + bodyDip, 1.8, 1.2, 'gold');
+      p.rect(28.2, 28.4 + bodyDip, 1.8, 1.2, 'gold');
+      p.rect(17.2, 34.0 + bodyDip, 13.6, 1.6, '#3A2412');
+      p.rect(22.8, 34.0 + bodyDip, 2.4, 1.6, 'gold');
+    } else if (side) {
+      // Borda da camiseta bege na frente da jaqueta aberta + cinto
+      p.rect(18.2 + leanX * 0.5, 23.2 + bodyDip, 2.6, 10.6, 'tee');
+      p.rect(18.0 + leanX * 0.5, 34.0 + bodyDip, 11.4, 1.5, '#3A2412');
+      p.rect(19.0 + leanX * 0.5, 34.0 + bodyDip, 2.0, 1.5, 'gold');
+    } else {
+      // Costas: mochila de expedição marrom completa com rolo de dormir no topo, bolsos, fivelas e cantil!
+      p.capsule(17.0, 21.8 + bodyDip, 2.6, 31.0, 21.8 + bodyDip, 2.6, 'roll');
+      p.ellipse(24, 29.0 + bodyDip, 6.4, 6.8, 'pack');
+      p.rect(19.0, 27.6 + bodyDip, 10.0, 1.2, '#3B2310');
+      p.rect(20.0, 27.2 + bodyDip, 1.8, 2.0, 'gold');
+      p.rect(26.2, 27.2 + bodyDip, 1.8, 2.0, 'gold');
+      p.ellipse(31.2, 31.4 + bodyDip, 2.4, 2.8, 'canteen');
+      p.dot(31.2, 28.8 + bodyDip, 'gold');
+    }
+
+    // 4. Braços + Ferramentas de Campo (Picareta, Descoberta ✦ ou Lanterna)
+    if (action === 'discover') {
+      // Braço erguido celebrando a descoberta de âmbar/fóssil acima da cabeça!
+      p.capsule(16.6, 24.0, 2.5, 13.8, 17.0, 2.2, 'jacket');
+      p.ellipse(13.8, 15.8, 2.0, 2.0, 'skin');
+      p.capsule(31.4, 24.0, 2.5, 33.4, 15.2, 2.2, 'jacket');
+      p.ellipse(33.4, 13.8, 2.0, 2.0, 'skin');
+      // Cristal de âmbar erguido cintilante
+      p.poly([[33.4, 3.0], [37.4, 8.2], [35.6, 14.0], [31.2, 14.0], [29.4, 8.2]], 'gold');
+      p.dot(33.0, 6.5, '#FFFFFF');
+    } else if (action === 'dig') {
+      const digSwing = frame % 2 === 0 ? -4.5 : 3.5;
+      if (side) {
+        p.capsule(22.5 + leanX, 24.4 + bodyDip, 2.5, 15.6 + leanX, 29.0 + bodyDip + digSwing * 0.5, 2.1, 'jacket');
+        p.ellipse(15.2 + leanX, 29.6 + bodyDip + digSwing * 0.5, 2.0, 2.0, 'skin');
+        // Picareta de Âmbar
+        p.capsule(15.2 + leanX, 29.6 + bodyDip + digSwing * 0.5, 1.1, 7.2 + leanX, 23.0 + bodyDip + digSwing, 1.0, 'pack');
+        p.capsule(5.2 + leanX, 19.6 + bodyDip + digSwing, 1.4, 10.6 + leanX, 26.8 + bodyDip + digSwing, 1.2, 'steel');
+        p.dot(7.5 + leanX, 23.0 + bodyDip + digSwing, 'gold');
+      } else {
+        p.capsule(16.6, 24.0 + bodyDip, 2.5, 15.6, 30.8 + bodyDip, 2.1, 'jacket');
+        p.ellipse(15.6, 32.0 + bodyDip, 1.9, 1.9, 'skin');
+        p.capsule(31.2, 24.0 + bodyDip, 2.5, 34.4, 27.6 + bodyDip + digSwing * 0.6, 2.1, 'jacket');
+        p.ellipse(34.6, 28.4 + bodyDip + digSwing * 0.6, 1.9, 1.9, 'skin');
+        p.capsule(34.6, 28.4 + bodyDip + digSwing * 0.6, 1.1, 41.0, 21.8 + bodyDip + digSwing, 1.0, 'pack');
+        p.capsule(38.0, 18.4 + bodyDip + digSwing, 1.4, 43.2, 24.6 + bodyDip + digSwing, 1.2, 'steel');
+      }
+    } else if (side) {
+      const armSwing = swing * (sprint ? 3.8 : 2.5);
+      if (action === 'lantern') {
+        p.capsule(22.8 + leanX, 24.0 + bodyDip, 2.6, 16.4 + leanX, 28.4 + bodyDip, 2.2, 'jacket');
+        p.ellipse(15.8 + leanX, 29.0 + bodyDip, 2.0, 2.0, 'skin');
+        // Lanterna de mão acesa
+        p.rect(11.6 + leanX, 27.8 + bodyDip, 4.4, 2.4, 'steel');
+        p.rect(10.6 + leanX, 27.4 + bodyDip, 1.6, 3.2, '#FFF7B8');
+      } else {
+        p.capsule(23.5 + leanX, 23.8 + bodyDip, 2.6, 23.5 + leanX - armSwing, 31.2 + bodyDip, 2.2, 'jacket');
+        p.ellipse(23.5 + leanX - armSwing, 32.6 + bodyDip, 2.0, 2.0, 'skin');
+      }
+    } else {
+      const armSwing = swing * (sprint ? 2.2 : 1.3);
+      p.capsule(16.6, 23.8 + bodyDip, 2.6, 15.6, 31.0 + bodyDip + armSwing, 2.2, 'jacket');
+      p.ellipse(15.6, 32.4 + bodyDip + armSwing, 2.0, 2.0, 'skin');
+      if (action === 'lantern' && !up) {
+        p.capsule(31.4, 23.8 + bodyDip, 2.6, 33.4, 29.6 + bodyDip, 2.2, 'jacket');
+        p.ellipse(33.6, 30.8 + bodyDip, 2.0, 2.0, 'skin');
+        p.rect(32.2, 31.4 + bodyDip, 2.8, 3.4, 'steel');
+        p.rect(32.0, 34.4 + bodyDip, 3.2, 1.6, '#FFF7B8');
+      } else {
+        p.capsule(31.4, 23.8 + bodyDip, 2.6, 32.4, 31.0 + bodyDip - armSwing, 2.2, 'jacket');
+        p.ellipse(32.4, 32.4 + bodyDip - armSwing, 2.0, 2.0, 'skin');
+      }
+    }
+
+    // 5. Cabeça, cabelo castanho e boné vermelho com aba característica
+    const hx = 24 + leanX;
+    const hy = 15.8 + bodyDip;
+    if (side) {
+      p.ellipse(hx, hy, 7.8, 7.4, 'skin');
+      // Cabelo castanho saindo atrás e na nuca
+      p.ellipse(hx + 3.2, hy - 0.8, 5.4, 6.2, 'hair');
+      p.capsule(hx + 4.4, hy + 2.8, 2.2, hx + 6.4, hy + 5.2, 1.3, 'hair');
+      // Boné vermelho com painel frontal creme e aba longa para a frente
+      p.ellipse(hx - 0.4, hy - 4.8, 8.6, 5.0, 'cap');
+      p.ellipse(hx - 4.4, hy - 4.8, 3.0, 2.8, 'capTop');
+      p.capsule(hx - 10.2, hy - 2.0, 1.4, hx - 1.6, hy - 2.6, 1.4, 'cap');
+      // Olho expressivo e sorriso leve
+      p.rect(hx - 4.8, hy + 0.2, 1.7, 2.7, '#2A180D');
+      p.dot(hx - 4.8, hy + 0.2, '#FFFFFF');
+      p.dot(hx - 7.0, hy + 2.6, '#C28A64');
+      p.dot(hx - 3.6, hy + 4.6, '#8A4A3A');
+    } else if (up) {
+      p.ellipse(hx, hy, 8.0, 7.4, 'skin');
+      p.ellipse(hx, hy + 0.2, 8.4, 7.6, 'hair');
+      p.ellipse(hx, hy - 4.6, 8.8, 5.4, 'cap');
+      p.rect(hx - 2.4, hy - 1.4, 4.8, 1.4, '#3B2310'); // fecho traseiro do boné
+    } else {
+      p.ellipse(hx, hy, 8.0, 7.4, 'skin');
+      // Franja e mechas laterais castanhas
+      p.ellipse(hx - 7.0, hy + 0.2, 2.2, 4.8, 'hair');
+      p.ellipse(hx + 7.0, hy + 0.2, 2.2, 4.8, 'hair');
+      p.poly([[hx - 6.0, hy - 2.4], [hx - 3.0, hy - 0.4], [hx - 0.6, hy - 2.4]], 'hair');
+      p.poly([[hx + 0.8, hy - 2.4], [hx + 3.4, hy - 0.2], [hx + 6.0, hy - 2.4]], 'hair');
+      // Boné vermelho com painel frontal creme e aba frontal
+      p.ellipse(hx, hy - 5.0, 9.0, 5.2, 'cap');
+      p.ellipse(hx, hy - 5.2, 4.2, 2.8, 'capTop');
+      p.capsule(hx - 7.8, hy - 2.2, 1.4, hx + 7.8, hy - 2.2, 1.4, 'cap');
+      // Olhos expressivos e bochechas saudáveis
+      [hx - 3.6, hx + 2.4].forEach((ex) => {
+        p.rect(ex, hy + 0.4, 1.7, 2.8, '#2A180D');
+        p.dot(ex, hy + 0.4, '#FFFFFF');
+      });
+      if (action === 'discover') {
+        p.rect(hx - 1.4, hy + 4.4, 2.8, 1.8, '#A63A32'); // sorriso aberto entusiasmado
+      } else {
+        p.rect(hx - 1.2, hy + 4.6, 2.4, 0.9, '#8A4A3A');
+      }
+      p.dot(hx - 5.6, hy + 3.4, '#E89B84');
+      p.dot(hx + 5.4, hy + 3.4, '#E89B84');
+    }
+
+    p.outline('#1A1410');
+    let cv = p.toCanvas();
+    if (dir === 'right') cv = flipCanvasH(cv);
+    addGroundShadow(cv, 24, 45.6, 10.8, 2.9, 0.32);
+    return cv;
+  }
+
+  function getExplorerActionSprite(action, dir, frame = 0, sprint = false) {
+    const key = `explorer_${action || 'walk'}_${dir}_${frame}_${sprint ? 1 : 0}`;
+    if (spriteCache.has(key)) return spriteCache.get(key);
+    const cv = drawExplorerCanvas(dir, frame, { action, sprint });
+    spriteCache.set(key, cv);
+    return cv;
+  }
+
+  // Retratos Pixel Art 56×56 do Explorador para Diálogos e HUD (neutral | happy | alert)
+  function getExplorerPortrait(mood = 'neutral') {
+    const key = `portrait_explorer_${mood}`;
+    if (spriteCache.has(key)) return spriteCache.get(key);
+    const p = createPainter(56, 56, { cx: 28, gy: 54, seed: 42 });
+    p.defFam('skin',   '#F2BE96', { hi: '#FFE0C2', sh: '#C28A64' });
+    p.defFam('hair',   '#5E381E', { hi: '#8A5632', sh: '#331D0E' });
+    p.defFam('cap',    '#C23A2B', { hi: '#EA5B44', sh: '#7A1F16' });
+    p.defFam('capTop', '#EFE4C8', { hi: '#FFFBF0', sh: '#B8A886' });
+    p.defFam('jacket', '#2D5A27', { hi: '#4E8640', sh: '#183615' });
+    p.defFam('tee',    '#DFCFA8', { hi: '#F6EED2', sh: '#A8946D' });
+    p.defFam('pack',   '#6B4423', { hi: '#9A683B', sh: '#3B2310' });
+    p.defFam('roll',   '#C8B084', { hi: '#EDE0BC', sh: '#8A734E' });
+    p.defFam('gold',   '#F59E0B', { hi: '#FFE27A', sh: '#9C5C08' });
+    p.defFam('blush',  '#E88E7A', { hi: '#F5ADA0', sh: '#C96D5A' });
+    p.defFam('mouth',  '#8A2B24', { hi: '#A83830', sh: '#5A1914' });
+    p.defFam('tongue', '#E06B5E', { hi: '#F29285', sh: '#B84A3E' });
+
+    // Ombros, jaqueta verde-oliva, camiseta bege, alças da mochila e rolo de dormir atrás
+    p.capsule(10, 44, 4.0, 46, 44, 4.0, 'roll');
+    p.ellipse(28, 52, 20, 13, 'jacket');
+    p.rect(22, 42, 12, 14, 'tee');
+    p.rect(14, 42, 4, 14, 'pack');
+    p.rect(38, 42, 4, 14, 'pack');
+    p.rect(14, 49, 4, 2, 'gold');
+    p.rect(38, 49, 4, 2, 'gold');
+    p.capsule(28, 44, 5.2, 28, 37, 4.8, 'skin');
+
+    // Cabeça + orelhas + cabelo repicado
+    p.ellipse(14.5, 29, 3.0, 4.2, 'skin');
+    p.ellipse(41.5, 29, 3.0, 4.2, 'skin');
+    p.ellipse(28, 28, 13.5, 13.2, 'skin');
+    p.ellipse(15.2, 25, 3.6, 8.2, 'hair');
+    p.ellipse(40.8, 25, 3.6, 8.2, 'hair');
+    // Franja detalhada sob a aba do boné
+    p.poly([[15, 20], [19, 25], [23, 20]], 'hair');
+    p.poly([[23, 20], [28, 24], [32, 20]], 'hair');
+    p.poly([[32, 20], [37, 25], [41, 20]], 'hair');
+
+    // Boné vermelho grande e bem marcado
+    p.ellipse(28, 14.2, 15.8, 8.8, 'cap');
+    p.ellipse(28, 13.8, 7.6, 4.6, 'capTop');
+    p.capsule(11.5, 19.6, 2.2, 44.5, 19.6, 2.2, 'cap');
+
+    // Expressões faciais da ficha (Neutro/Determinado, Entusiasmado!, Surpreso/Alerta!)
+    if (mood === 'alert') {
+      // Olhos bem arregalados + sobrancelhas altas + boca em "O"
+      p.rect(19, 22, 5, 1.5, '#3A2010');
+      p.rect(32, 22, 5, 1.5, '#3A2010');
+      [20, 32].forEach((ex) => {
+        p.rect(ex, 25.5, 4.5, 5.5, '#FFFFFF');
+        p.rect(ex + 1.2, 27.0, 2.2, 3.0, '#2A180D');
+        p.dot(ex + 1.2, 27.0, '#FFFFFF');
+      });
+      p.ellipse(28, 36.2, 3.2, 3.6, 'mouth');
+      p.ellipse(28, 36.8, 2.0, 2.2, 'tongue');
+    } else if (mood === 'happy') {
+      // Olhos brilhantes + bochechas rosadas + sorriso aberto entusiasmado
+      p.rect(19, 23.2, 5, 1.4, '#3A2010');
+      p.rect(32, 23.2, 5, 1.4, '#3A2010');
+      [20.2, 32.2].forEach((ex) => {
+        p.rect(ex, 26.2, 3.6, 4.2, '#2A180D');
+        p.dot(ex + 0.5, 26.5, '#FFFFFF');
+        p.dot(ex + 2.2, 29.0, '#D49456');
+      });
+      p.ellipse(17.5, 32.5, 2.6, 1.5, 'blush');
+      p.ellipse(38.5, 32.5, 2.6, 1.5, 'blush');
+      p.poly([[23, 34.4], [33, 34.4], [31.5, 38.6], [24.5, 38.6]], 'mouth');
+      p.rect(24.2, 34.6, 7.6, 1.4, '#FFFFFF');
+    } else {
+      // Neutro / Determinado (sobrancelhas firmes + sorriso confiante)
+      p.rect(19, 24.0, 5.2, 1.5, '#3A2010');
+      p.rect(31.8, 24.0, 5.2, 1.5, '#3A2010');
+      [20.2, 32.2].forEach((ex) => {
+        p.rect(ex, 26.5, 3.4, 4.2, '#2A180D');
+        p.dot(ex + 0.5, 26.8, '#FFFFFF');
+      });
+      p.ellipse(18.0, 32.5, 2.2, 1.2, 'blush');
+      p.ellipse(38.0, 32.5, 2.2, 1.2, 'blush');
+      p.rect(24.5, 35.6, 7.0, 1.4, '#7E3D2E');
+      p.dot(31.4, 34.8, '#7E3D2E');
+    }
+
+    p.outline('#1A1410');
+    const cv = p.toCanvas();
+    const cc = cv.getContext('2d');
+    // Fundo temático sutil + ícone de estado nos cantos
+    cc.globalCompositeOperation = 'destination-over';
+    cc.fillStyle = mood === 'alert' ? '#3D2220' : mood === 'happy' ? '#2A3B28' : '#25312D';
+    cc.fillRect(0, 0, 56, 56);
+    cc.globalCompositeOperation = 'source-over';
+    if (mood === 'happy') {
+      cc.fillStyle = '#FFE47A';
+      cc.fillRect(6, 7, 5, 1); cc.fillRect(8, 5, 1, 5);
+      cc.fillRect(46, 10, 5, 1); cc.fillRect(48, 8, 1, 5);
+    } else if (mood === 'alert') {
+      cc.fillStyle = '#E8422C';
+      cc.fillRect(45, 5, 6, 14);
+      cc.fillStyle = '#FFF6D8';
+      cc.fillRect(47, 7, 2, 6);
+      cc.fillRect(47, 15, 2, 2);
+    }
+    spriteCache.set(key, cv);
+    return cv;
+  }
+
   function getCharacterSprite(style, dir, frame) {
+    if (style === 'player') return getExplorerActionSprite(null, dir, frame, false);
     const key = `char_${style}_${dir}_${frame}`;
     if (spriteCache.has(key)) return spriteCache.get(key);
     const cv = drawCharacterCanvas(style, dir, frame);
@@ -5893,12 +6201,21 @@
 
   function markCaught(speciesId, variant = null) {
     markSeen(speciesId);
-    if (!state.dexCaught.includes(speciesId)) state.dexCaught.push(speciesId);
+    const isNew = !state.dexCaught.includes(speciesId);
+    if (isNew) {
+      state.dexCaught.push(speciesId);
+      if (typeof explorerState !== 'undefined' && state.started) {
+        explorerState.triggerMood('happy', 3.0);
+      }
+    }
     if (variant) {
       if (!state.dexVariants) state.dexVariants = {};
       if (!state.dexVariants[speciesId]) state.dexVariants[speciesId] = [];
       if (!state.dexVariants[speciesId].includes(variant)) {
         state.dexVariants[speciesId].push(variant);
+        if (typeof explorerState !== 'undefined' && state.started) {
+          explorerState.triggerMood('happy', 3.0);
+        }
       }
     }
   }
@@ -6015,8 +6332,76 @@
     speaker: '',
     lines: [],
     index: 0,
-    onComplete: null
+    onComplete: null,
+    mood: 'neutral'
   };
+
+  // Estado do Explorador: corrida (Shift / botão CORRER), ações de campo (escavar/descoberta) e expressões
+  const explorerState = {
+    shiftHeld: false,
+    touchRunToggle: false,
+    action: null,       // 'dig' | 'discover' | null
+    actionTimer: 0,
+    mood: 'neutral',    // 'neutral' | 'happy' | 'alert'
+    moodTimer: 0,
+    lastHudKey: '',
+    isSprinting() {
+      return this.shiftHeld || this.touchRunToggle;
+    },
+    triggerAction(kind, dur = 0.7) {
+      this.action = kind;
+      this.actionTimer = Math.max(this.actionTimer, dur);
+    },
+    triggerMood(nextMood, dur = 2.4) {
+      this.mood = nextMood;
+      this.moodTimer = Math.max(this.moodTimer, dur);
+    }
+  };
+
+  function paintExplorerPortraitCanvas(canvasEl, mood = 'neutral') {
+    if (!canvasEl) return;
+    const pCtx = canvasEl.getContext('2d');
+    if (!pCtx) return;
+    pCtx.imageSmoothingEnabled = false;
+    pCtx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+    const src = getExplorerPortrait(mood);
+    pCtx.drawImage(src, 0, 0, src.width, src.height, 0, 0, canvasEl.width, canvasEl.height);
+  }
+
+  function updateExplorerHudPortrait(predatorAlertActive = false) {
+    const wrap = document.getElementById('hud-portrait-wrap');
+    if (!wrap) return;
+    const shouldShow = state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE' || mode === 'TRANSITION');
+    if (!shouldShow) {
+      if (!wrap.classList.contains('hidden')) {
+        wrap.classList.add('hidden');
+        explorerState.lastHudKey = '';
+      }
+      return;
+    }
+    wrap.classList.remove('hidden');
+
+    const resolvedMood = predatorAlertActive
+      ? 'alert'
+      : (explorerState.moodTimer > 0 ? explorerState.mood : 'neutral');
+    const isRunningNow = explorerState.isSprinting() && moveState.moving && mode === 'EXPLORE';
+    const moodLabel = resolvedMood === 'alert'
+      ? 'ALERTA!'
+      : resolvedMood === 'happy'
+        ? '✦ NOVO!'
+        : isRunningNow
+          ? 'CORRENDO'
+          : 'EXPLORADOR';
+    const hudKey = `${resolvedMood}_${moodLabel}`;
+    if (hudKey === explorerState.lastHudKey) return;
+    explorerState.lastHudKey = hudKey;
+
+    wrap.classList.toggle('mood-happy', resolvedMood === 'happy');
+    wrap.classList.toggle('mood-alert', resolvedMood === 'alert');
+    const tagEl = document.getElementById('hud-portrait-mood');
+    if (tagEl) tagEl.textContent = moodLabel;
+    paintExplorerPortraitCanvas(document.getElementById('hud-portrait-canvas'), resolvedMood);
+  }
 
   const transitionState = {
     timer: 0,
@@ -6140,12 +6525,13 @@
     saveGame(true);
   }
 
-  function startDialogue(speaker, lines, onComplete = null) {
+  function startDialogue(speaker, lines, onComplete = null, mood = null) {
     mode = 'DIALOGUE';
     dialogueState.speaker = speaker;
     dialogueState.lines = lines;
     dialogueState.index = 0;
     dialogueState.onComplete = onComplete;
+    dialogueState.mood = mood || (explorerState.moodTimer > 0 ? explorerState.mood : 'neutral');
     renderDialogueBox();
   }
 
@@ -6157,6 +6543,7 @@
     }
     document.getElementById('dialogue-speaker').textContent = dialogueState.speaker;
     document.getElementById('dialogue-text').textContent = dialogueState.lines[dialogueState.index] || '';
+    paintExplorerPortraitCanvas(document.getElementById('dialogue-portrait'), dialogueState.mood || 'neutral');
     box.classList.remove('hidden');
   }
 
@@ -6187,6 +6574,24 @@
   function mineAmberAt(tx, ty) {
     removeAmberNodeAt(tx, ty);
     state.fragments += 1;
+    explorerState.triggerAction('discover', 0.95);
+    explorerState.triggerMood('happy', 2.5);
+    const sx = state.player.x * TILE_SIZE + 16;
+    const sy = state.player.y * TILE_SIZE - 4;
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2 + Math.random() * 0.4;
+      const spd = 16 + Math.random() * 24;
+      stepFx.push({
+        kind: 'sparkle',
+        x: sx + (Math.random() - 0.5) * 10,
+        y: sy + (Math.random() - 0.5) * 8,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 14,
+        t: 0,
+        dur: 0.58 + Math.random() * 0.25,
+        col: i % 2 === 0 ? '#FFE680' : '#FFFFFF'
+      });
+    }
     Sound.fossil();
     updateTopHud();
     showToast(`Veio de âmbar coletado! ✦ +1 Fragmento (${state.fragments} no total)`);
@@ -6195,6 +6600,22 @@
 
   function digSpotAt(tx, ty) {
     removeDigSpotAt(tx, ty);
+    explorerState.triggerAction('dig', 0.68);
+    explorerState.triggerMood('happy', 2.2);
+    const dx = tx * TILE_SIZE + 16;
+    const dy = ty * TILE_SIZE + 22;
+    for (let i = 0; i < 9; i++) {
+      stepFx.push({
+        kind: 'dirt',
+        x: dx + (Math.random() - 0.5) * 10,
+        y: dy + (Math.random() - 0.5) * 5,
+        vx: (Math.random() - 0.5) * 58,
+        vy: -38 - Math.random() * 34,
+        t: 0,
+        dur: 0.44 + Math.random() * 0.2,
+        col: i % 3 === 0 ? '#9A6C42' : i % 3 === 1 ? '#6E4624' : '#D4B07A'
+      });
+    }
     const roll = hashInt2(tx, ty, getWorldSeed() + 1091);
     let msg = '';
     if (roll < 0.45) {
@@ -6257,6 +6678,7 @@
         dino.moves = buildMovesFor(nextId);
         recalcDino(dino, true);
         markCaught(nextId, dino.variant);
+        explorerState.triggerMood('happy', 3.0);
         Sound.evolve();
         updateTopHud();
         showToast(`Crescimento natural! Tornou-se ${formatDinoDisplayName(dino)}!`);
@@ -6402,33 +6824,82 @@
     moveState.toY = ny;
     moveState.progress = 0;
     moveState.stepCount += 1;
-    spawnStepParticles(moveState.fromX, moveState.fromY, getWorldTileData(moveState.fromX, moveState.fromY));
+    spawnStepParticles(moveState.fromX, moveState.fromY, getWorldTileData(moveState.fromX, moveState.fromY), explorerState.isSprinting());
     companion.begin(moveState.fromX, moveState.fromY);
   }
 
   let lastBiomeId = 'camp';
   const stepFx = [];
 
-  function spawnStepParticles(tx, ty, cell) {
-    if (!cell || cell.water) return;
+  function spawnStepParticles(tx, ty, cell, sprinting = false) {
+    if (!cell) return;
     const footX = tx * TILE_SIZE + 16;
     const footY = ty * TILE_SIZE + 28;
+    const backVec = {
+      up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0]
+    }[state.player.dir] || [0, 1];
+
+    // Respingos maiores ao correr na água rasa
+    if (cell.shallow) {
+      if (sprinting) {
+        for (let i = 0; i < 6; i++) {
+          stepFx.push({
+            kind: 'splash',
+            x: footX + (Math.random() - 0.5) * 12,
+            y: footY + (Math.random() - 0.5) * 4,
+            vx: backVec[0] * (16 + Math.random() * 18) + (Math.random() - 0.5) * 34,
+            vy: -26 - Math.random() * 24,
+            t: 0,
+            dur: 0.34 + Math.random() * 0.14,
+            col: i % 2 === 0 ? '#E8FCFF' : '#8BE3FA'
+          });
+        }
+      }
+      if (stepFx.length > 64) stepFx.splice(0, stepFx.length - 64);
+      return;
+    }
+
+    if (cell.water) return;
     const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush'));
     const isDusty = cell.ground === 2 || cell.ground === 29 || cell.ground === 11 || cell.ground === 13;
-    if (hasFoliage) {
+
+    // Nuvens pixeladas de poeira saindo atrás das botas durante corrida (terra, grama ou areia)
+    if (sprinting) {
+      const puffCol = cell.ground === 29 ? '#F0DFB0'
+        : cell.ground === 13 ? '#88808C'
+        : cell.ground === 11 ? '#D6A478'
+        : cell.ground === 2 ? '#DFC290'
+        : '#D4CCA2';
+      const puffHi = cell.ground === 13 ? '#B4ACB8' : '#F8F0D4';
       for (let i = 0; i < 4; i++) {
+        stepFx.push({
+          kind: 'puff',
+          x: footX + backVec[0] * (5 + i * 2) + (Math.random() - 0.5) * 8,
+          y: footY + backVec[1] * 3 + (Math.random() - 0.5) * 4,
+          vx: backVec[0] * (14 + Math.random() * 16) + (Math.random() - 0.5) * 12,
+          vy: -6 - Math.random() * 10 + backVec[1] * 6,
+          t: 0,
+          dur: 0.42 + Math.random() * 0.18,
+          col: i % 2 === 0 ? puffCol : puffHi,
+          size: 3 + (i % 2)
+        });
+      }
+    }
+
+    if (hasFoliage) {
+      for (let i = 0; i < (sprinting ? 5 : 4); i++) {
         stepFx.push({
           kind: 'leaf',
           x: footX + (Math.random() - 0.5) * 14,
           y: footY - 4 + (Math.random() - 0.5) * 6,
-          vx: (Math.random() - 0.5) * 32,
-          vy: -18 - Math.random() * 20,
+          vx: (Math.random() - 0.5) * (sprinting ? 44 : 32),
+          vy: -(sprinting ? 24 : 18) - Math.random() * 20,
           t: 0,
           dur: 0.42 + Math.random() * 0.16,
           col: i % 2 === 0 ? '#7ED466' : '#4C9E48'
         });
       }
-    } else if (isDusty) {
+    } else if (isDusty && !sprinting) {
       const dustCol = cell.ground === 29 ? '#E8D5A0' : cell.ground === 13 ? '#6E6670' : '#D4B483';
       for (let i = 0; i < 3; i++) {
         stepFx.push({
@@ -6443,7 +6914,7 @@
         });
       }
     }
-    if (stepFx.length > 40) stepFx.splice(0, stepFx.length - 40);
+    if (stepFx.length > 64) stepFx.splice(0, stepFx.length - 64);
   }
 
   function finishStep() {
@@ -6456,7 +6927,9 @@
     const cell = getWorldTileData(state.player.x, state.player.y);
     if (cell) {
       const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush'));
-      if (hasFoliage) spawnStepParticles(state.player.x, state.player.y, cell);
+      if (hasFoliage || (cell.shallow && explorerState.isSprinting())) {
+        spawnStepParticles(state.player.x, state.player.y, cell, explorerState.isSprinting());
+      }
       if (cell.shallow || hasFoliage || cell.ground === 1 || cell.ground === 12 || cell.ground === 15 || cell.ground === 21 || cell.ground === 25) {
         Sound.stepGrass();
       }
@@ -7317,26 +7790,28 @@
       renderTransitionOverlay(dt);
     } else if (mode === 'BATTLE' && battle) {
       updateMinimapVisibility();
+      updateExplorerHudPortrait(false);
       Sound.updateAmbient(dt, { explore: false });
       renderBattleScene(dt);
     }
   }
 
   // Desenha um dinossauro animado (4 quadros) no overworld com escala realista (1.0x = 48px), voo aéreo e brilho ✦ se cromático
-  function drawWorldDino(speciesId, variant, footPxX, footPxY, faceRight, scale, phase, walking) {
+  function drawWorldDino(speciesId, variant, footPxX, footPxY, faceRight, scale, phase, walking, speedMult = 1) {
     const sp = SPECIES_MAP[speciesId];
     const flyer = FLYING.has(sp.speciesKey);
     const aquatic = AQUATIC.has(sp.speciesKey);
+    const stepRate = 7.6 * speedMult;
     const walkFrame = (flyer || aquatic)
-      ? (Math.floor(animTick * (flyer ? 7.2 : 4.2) + phase * 2) & 3)
-      : (walking ? (Math.floor(animTick * 7.6 + phase * 2) & 3) : 0);
+      ? (Math.floor(animTick * (flyer ? 7.2 : 4.2) * speedMult + phase * 2) & 3)
+      : (walking ? (Math.floor(animTick * stepRate + phase * 2) & 3) : 0);
     const sprite = getDinoMapSprite(speciesId, variant, walkFrame);
     const drawSize = Math.round(48 * scale);
     const bob = flyer
       ? Math.round(Math.sin(animTick * 4.5 + phase) * 3.5) - Math.round(22 * scale)
       : aquatic
         ? Math.round(Math.sin(animTick * 3.2 + phase) * 1.6)
-        : (walking ? Math.round(Math.abs(Math.sin(animTick * 7.6 + phase)) * -2) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.8));
+        : (walking ? Math.round(Math.abs(Math.sin(animTick * stepRate + phase)) * -2) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.8));
 
     const dx = Math.round(footPxX - drawSize / 2);
     const dy = Math.round(footPxY - drawSize * 0.89 + bob);
@@ -7427,6 +7902,16 @@
     const activeChunks = ensureActiveChunks(camCx, camCy);
     const timeInfo = getTimeOfDayInfo();
     updateHudTimeIndicator(timeInfo);
+
+    // Atualiza timers de ações/expressões do Explorador
+    if (explorerState.actionTimer > 0) {
+      explorerState.actionTimer = Math.max(0, explorerState.actionTimer - dt);
+      if (explorerState.actionTimer === 0) explorerState.action = null;
+    }
+    if (explorerState.moodTimer > 0) {
+      explorerState.moodTimer = Math.max(0, explorerState.moodTimer - dt);
+      if (explorerState.moodTimer === 0) explorerState.mood = 'neutral';
+    }
 
     // Atualiza IA dos dinossauros vivos nos chunks ativos
     updateWildDinos(dt, px, py);
@@ -7568,8 +8053,10 @@
     };
 
     // 4. Dinossauros vivos andando, pastando, fugindo em bando, caçando presas, bebendo água ou patrulhando/perseguindo
+    let predatorAlertActive = false;
     for (const ch of activeChunks) {
       for (const d of ch.dinos) {
+        if (d.alertTimer > 0 || d.aiState === 'chase') predatorAlertActive = true;
         const fx = d.x * TILE_SIZE;
         const fy = d.y * TILE_SIZE + 12;
         if (fx < camX - 140 || fx > camX + viewW + 140 || fy < camY - 140 || fy > camY + viewH + 140) continue;
@@ -7658,12 +8145,13 @@
       const footY = cy * TILE_SIZE + 30;
       if (lead.variant && retractFactor > 0.3) compGlowPos = { x: footX, y: footY - Math.round(22 * compScale), r: Math.round(28 * compScale), variant: lead.variant };
       if (retractFactor > 0.08) {
+        const compSprinting = explorerState.isSprinting() && companion.moving;
         actors.push({
           y: footY - 1,
           shadow: compInShallow ? null : [footX, footY, Math.round((isFlyer ? 9 : 14) * compScale), Math.max(3, Math.round((isFlyer ? 3 : 4.5) * compScale))],
           draw: () => {
-            drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving);
-            if (compInShallow) drawWaterRipples(footX, footY + 1, Math.max(0.85, compScale * 0.9), companion.moving);
+            drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving, compSprinting ? 1.48 : 1);
+            if (compInShallow) drawWaterRipples(footX, footY + 1, Math.max(0.85, compScale * (compSprinting ? 1.1 : 0.9)), companion.moving);
             if (companion.swapPulse > 0 || mode === 'TRANSITION') {
               const a = mode === 'TRANSITION' ? 0.55 : (companion.swapPulse / 0.45) * 0.55;
               pixelEllipse(ctx, footX, footY - 14, Math.round(18 * compScale), Math.round(14 * compScale), `rgba(255, 224, 120, ${a.toFixed(2)})`);
@@ -7673,8 +8161,21 @@
       }
     }
 
-    // 6. Personagem Jogador (referência 1.0x = 48px — com ondinhas brancas nos pés ao caminhar em água rasa)
-    const walkFrame = moveState.moving ? 1 + (moveState.stepCount & 1) : 0;
+    // Atualiza retrato de expressão na HUD (Neutro / Entusiasmado / Alerta de predador)
+    updateExplorerHudPortrait(predatorAlertActive);
+
+    // 6. Personagem Jogador ("O Explorador" — 3 quadros direcionais, corrida com inclinação, ações de campo e lanterna noturna)
+    const isSprinting = explorerState.isSprinting() && moveState.moving;
+    const isNightLantern = state.started && timeInfo.nightAlpha > 0.08 && mode === 'EXPLORE';
+    const activeAction = explorerState.actionTimer > 0
+      ? explorerState.action
+      : (isNightLantern ? 'lantern' : null);
+    const walkFrame = activeAction === 'dig'
+      ? (Math.floor(animTick * 12) % 2 === 0 ? 1 : 2)
+      : activeAction === 'discover'
+        ? 0
+        : (moveState.moving ? (1 + ((isSprinting ? Math.floor(animTick * 15) : moveState.stepCount) & 1)) : 0);
+    const drawDir = activeAction === 'discover' ? 'down' : state.player.dir;
     const playerCell = getWorldTileData(Math.round(px), Math.round(py));
     const playerInShallow = Boolean(playerCell && playerCell.shallow);
     const pFootX = Math.round(px * TILE_SIZE) + 16;
@@ -7683,13 +8184,29 @@
       y: py * TILE_SIZE + 30,
       shadow: playerInShallow ? null : [pFootX, pFootY, 13, 4],
       draw: () => {
-        const spr = getCharacterSprite('player', state.player.dir, walkFrame);
+        const spr = getExplorerActionSprite(activeAction, drawDir, walkFrame, isSprinting && explorerState.actionTimer <= 0);
+        const drawX = Math.round(px * TILE_SIZE) - 8;
+        const drawY = Math.round(py * TILE_SIZE) - 13;
         if (playerInShallow) {
-          // Desenha o personagem com as botas parcialmente imersas e ondinhas brancas nos pés
-          ctx.drawImage(spr, 0, 0, 48, 43, Math.round(px * TILE_SIZE) - 8, Math.round(py * TILE_SIZE) - 10, 48, 43);
-          drawWaterRipples(pFootX, pFootY + 1, 1.0, moveState.moving);
+          // Desenha o Explorador com botas parcialmente imersas e ondinhas/respingos nos pés
+          ctx.drawImage(spr, 0, 0, 48, 43, drawX, drawY + 3, 48, 43);
+          drawWaterRipples(pFootX, pFootY + 1, isSprinting ? 1.24 : 1.0, moveState.moving);
         } else {
-          ctx.drawImage(spr, Math.round(px * TILE_SIZE) - 8, Math.round(py * TILE_SIZE) - 13);
+          ctx.drawImage(spr, drawX, drawY);
+        }
+        // Brilho dourado de descoberta ✦ acima do cristal erguido
+        if (activeAction === 'discover') {
+          const cxG = pFootX;
+          const cyG = drawY + 2;
+          const pulse = 0.65 + 0.35 * Math.sin(animTick * 14);
+          pixelEllipse(ctx, cxG, cyG, 13, 10, `rgba(255, 224, 102, ${(0.28 * pulse).toFixed(2)})`);
+          ctx.fillStyle = '#FFF9D0';
+          ctx.fillRect(cxG - 6, cyG, 13, 1);
+          ctx.fillRect(cxG, cyG - 6, 1, 13);
+          ctx.fillStyle = '#FFE066';
+          ctx.font = 'bold 12px monospace';
+          ctx.fillText('✦', cxG + 7, cyG - 2);
+          ctx.fillText('✦', cxG - 15, cyG + 4);
         }
       }
     });
@@ -7728,7 +8245,7 @@
     }
     for (const a of actors) a.draw();
 
-    // 6b. Partículas sutis de poeira nos pés (terra/areia) e folhinhas ao atravessar mato alto
+    // 6b. Partículas de passos, nuvens de poeira da corrida, respingos na água, terra da escavação e faíscas ✦
     for (let i = stepFx.length - 1; i >= 0; i--) {
       const pf = stepFx[i];
       pf.t += dt;
@@ -7738,12 +8255,43 @@
       }
       pf.x += pf.vx * dt;
       pf.y += pf.vy * dt;
-      pf.vy += (pf.kind === 'leaf' ? 42 : 12) * dt;
-      const alpha = Math.max(0, 1 - pf.t / pf.dur);
-      ctx.globalAlpha = pf.kind === 'leaf' ? alpha * 0.9 : alpha * 0.68;
-      ctx.fillStyle = pf.col;
-      const sz = pf.kind === 'leaf' ? 3 : 2;
-      ctx.fillRect(Math.round(pf.x), Math.round(pf.y), sz, sz);
+      const prog = pf.t / pf.dur;
+      const alpha = Math.max(0, 1 - prog);
+      if (pf.kind === 'puff') {
+        pf.vx *= (1 - Math.min(0.9, dt * 3.2));
+        pf.vy -= 5 * dt;
+        const r = (pf.size || 3) + prog * 3.2;
+        const rx = Math.round(pf.x);
+        const ry = Math.round(pf.y);
+        ctx.globalAlpha = alpha * 0.78;
+        ctx.fillStyle = pf.col;
+        ctx.fillRect(Math.round(rx - r), Math.round(ry - r * 0.75), Math.round(r * 2), Math.round(r * 1.5));
+        ctx.fillRect(Math.round(rx - r * 0.65), Math.round(ry - r), Math.round(r * 1.3), Math.round(r * 2));
+      } else if (pf.kind === 'splash') {
+        pf.vy += 120 * dt;
+        ctx.globalAlpha = alpha * 0.92;
+        ctx.fillStyle = pf.col;
+        ctx.fillRect(Math.round(pf.x), Math.round(pf.y), 3, 2);
+      } else if (pf.kind === 'dirt') {
+        pf.vy += 150 * dt;
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.fillStyle = pf.col;
+        ctx.fillRect(Math.round(pf.x), Math.round(pf.y), 3, 3);
+      } else if (pf.kind === 'sparkle') {
+        pf.vy += 22 * dt;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pf.col;
+        const rx = Math.round(pf.x);
+        const ry = Math.round(pf.y);
+        ctx.fillRect(rx - 2, ry, 5, 1);
+        ctx.fillRect(rx, ry - 2, 1, 5);
+      } else {
+        pf.vy += (pf.kind === 'leaf' ? 42 : 12) * dt;
+        ctx.globalAlpha = pf.kind === 'leaf' ? alpha * 0.9 : alpha * 0.68;
+        ctx.fillStyle = pf.col;
+        const sz = pf.kind === 'leaf' ? 3 : 2;
+        ctx.fillRect(Math.round(pf.x), Math.round(pf.y), sz, sz);
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -7825,6 +8373,35 @@
       const fireY = 14 - camY;
       const firePulse = 0.88 + 0.12 * Math.sin(animTick * 7.5);
       drawSoftGlow(fireX, fireY, 72 * firePulse, 255, 168, 66, 0.56);
+
+      // Lanterna de mão automática do Explorador à noite: halo quente + cone direcional suave
+      if (state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE')) {
+        const dirAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+        const dirHand = { right: [10, -14], left: [-10, -14], down: [6, -12], up: [7, -15] }[state.player.dir] || [6, -12];
+        const lOriginX = pFootX + dirHand[0] - camX;
+        const lOriginY = pFootY + dirHand[1] - camY;
+        const lAng = dirAngles[state.player.dir] ?? (Math.PI / 2);
+        const lPulse = 0.94 + 0.06 * Math.sin(animTick * 9.5);
+        const coneLen = 142 * lPulse;
+        const halfSpread = 0.54; // ~62° de abertura natural
+
+        // Halo quente ao redor da mão e do Explorador
+        drawSoftGlow(lOriginX, lOriginY, 44 * lPulse, 255, 224, 148, 0.44);
+
+        // Cone direcional suave apontado para onde o Explorador olha
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(lOriginX, lOriginY);
+        ctx.arc(lOriginX, lOriginY, coneLen, lAng - halfSpread, lAng + halfSpread);
+        ctx.closePath();
+        const coneGrad = ctx.createRadialGradient(lOriginX, lOriginY, 4, lOriginX, lOriginY, coneLen);
+        coneGrad.addColorStop(0, `rgba(255, 240, 178, ${(0.56 * glowFactor).toFixed(3)})`);
+        coneGrad.addColorStop(0.45, `rgba(255, 214, 122, ${(0.32 * glowFactor).toFixed(3)})`);
+        coneGrad.addColorStop(1, 'rgba(255, 196, 92, 0)');
+        ctx.fillStyle = coneGrad;
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Lava, cristais de âmbar, pontos de escavação e variantes Albinas/Melânicas (✦)
       for (const ch of activeChunks) {
@@ -9293,6 +9870,10 @@
 
   window.addEventListener('keydown', (e) => {
     Sound.unlock();
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      explorerState.shiftHeld = true;
+      return;
+    }
     if (isAnyDialogOpen()) {
       const mapDlg = document.getElementById('modal-map');
       if (e.code === 'KeyM' && mapDlg && mapDlg.open) {
@@ -9328,8 +9909,17 @@
   });
 
   window.addEventListener('keyup', (e) => {
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      explorerState.shiftHeld = false;
+      return;
+    }
     const dir = KEY_TO_DIR[e.code];
     if (dir) releaseHeldDir(dir);
+  });
+
+  window.addEventListener('blur', () => {
+    explorerState.shiftHeld = false;
+    moveState.heldDirs = [];
   });
 
   function bindUiEvents() {
@@ -9383,6 +9973,15 @@
     document.getElementById('pad-btn-dex').addEventListener('click', openDinoDexModal);
     const padMapBtn = document.getElementById('pad-btn-map');
     if (padMapBtn) padMapBtn.addEventListener('click', openMapModal);
+    const padRunBtn = document.getElementById('pad-btn-run');
+    if (padRunBtn) {
+      padRunBtn.addEventListener('click', () => {
+        explorerState.touchRunToggle = !explorerState.touchRunToggle;
+        padRunBtn.setAttribute('aria-pressed', String(explorerState.touchRunToggle));
+        padRunBtn.classList.toggle('active', explorerState.touchRunToggle);
+        Sound.ui();
+      });
+    }
     const miniMapBtn = document.getElementById('minimap-btn');
     if (miniMapBtn) miniMapBtn.addEventListener('click', openMapModal);
     document.getElementById('btn-save').addEventListener('click', openSaveModal);
@@ -9499,7 +10098,8 @@
         const destCell = getWorldTileData(moveState.toX, moveState.toY);
         const curCell = getWorldTileData(moveState.fromX, moveState.fromY);
         const inShallow = Boolean((destCell && destCell.shallow) || (curCell && curCell.shallow));
-        const speed = inShallow ? 4.35 : 6.5; // Velocidade levemente reduzida ao caminhar na água rasa
+        const sprintMult = explorerState.isSprinting() ? 1.5 : 1.0;
+        const speed = (inShallow ? 4.35 : 6.5) * sprintMult; // 1.5x ao correr (Shift / CORRER), mais lento na água rasa
         moveState.progress += dt * speed;
         if (moveState.progress >= 1) finishStep();
       }
