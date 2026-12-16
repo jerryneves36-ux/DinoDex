@@ -4667,7 +4667,9 @@
     let breezeGain = null;
     let riverGain = null;
     let rainGain = null;
+    let windGain = null;
     let breezeFilter = null;
+    let windFilter = null;
     let cricketTimer = 1.6;
     let ambientClock = 0;
 
@@ -4685,7 +4687,7 @@
     function ensureAmbientGraph() {
       if (ambientReady || muted || !ctx || ctx.state !== 'running') return;
       try {
-        // Buffer de ruído suave em loop (2s) compartilhado entre brisa, água corrente e chuva
+        // Buffer de ruído suave em loop (2s) compartilhado entre brisa, água corrente, chuva e vento forte
         const len = Math.max(22050, Math.floor(ctx.sampleRate * 2));
         const buf = ctx.createBuffer(1, len, ctx.sampleRate);
         const data = buf.getChannelData(0);
@@ -4720,14 +4722,42 @@
         const b = makeNoiseBed('bandpass', 420, 0.9);
         const r = makeNoiseBed('bandpass', 780, 1.3);
         const rn = makeNoiseBed('bandpass', 1850, 0.7);
+        const wd = makeNoiseBed('bandpass', 260, 1.5);
         breezeFilter = b.filter;
         breezeGain = b.gain;
         riverGain = r.gain;
         rainGain = rn.gain;
+        windFilter = wd.filter;
+        windGain = wd.gain;
         ambientReady = true;
       } catch {
         ambientReady = false;
       }
+    }
+
+    function playDistantThunder() {
+      if (muted || !ctx || ctx.state !== 'running') return;
+      try {
+        const now = ctx.currentTime;
+        const dur = 1.65 + Math.random() * 0.7;
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(76 + Math.random() * 18, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + dur);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(160, now);
+        filter.frequency.exponentialRampToValueAtTime(62, now + dur);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ambientMaster || ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.04);
+      } catch {}
     }
 
     function tone(freq, duration, type = 'square', gainVal = 0.08, delay = 0) {
@@ -4772,20 +4802,28 @@
       ambientMaster.gain.setTargetAtTime(active ? 1 : 0.18, now, 0.25);
 
       const rainAmt = active ? Math.max(0, Math.min(1, env.rain || 0)) : 0;
+      const stormAmt = active ? Math.max(0, Math.min(1, env.storm || 0)) : 0;
+      const windAmt = active ? Math.max(0, Math.min(1, env.wind || 0)) : 0;
       const riverAmt = active ? Math.max(0, Math.min(1, env.nearWater || 0)) : 0;
       const windWave = 0.65 + 0.35 * Math.sin(ambientClock * 0.42) * Math.cos(ambientClock * 0.19);
-      const isOpenBiome = env && (env.biome === 'meadow' || env.biome === 'canyon' || env.biome === 'camp' || env.biome === 'forest');
+      const gustWave = 0.72 + 0.28 * Math.sin(ambientClock * 1.15) * Math.sin(ambientClock * 0.47 + 1.2);
+      const isOpenBiome = env && (env.biome === 'meadow' || env.biome === 'canyon' || env.biome === 'camp' || env.biome === 'forest' || env.biome === 'snow');
       const breezeTarget = active ? (isOpenBiome ? 0.022 : 0.012) * windWave : 0.0001;
       const riverTarget = active ? 0.0001 + riverAmt * 0.044 : 0.0001;
-      const rainTarget = active ? 0.0001 + rainAmt * 0.052 : 0.0001;
+      const rainTarget = active ? 0.0001 + rainAmt * 0.036 + stormAmt * 0.044 : 0.0001;
+      const windTarget = active ? 0.0001 + windAmt * 0.058 * gustWave : 0.0001;
 
       breezeFilter.frequency.setTargetAtTime(340 + windWave * 210, now, 0.35);
       breezeGain.gain.setTargetAtTime(breezeTarget, now, 0.3);
       riverGain.gain.setTargetAtTime(riverTarget, now, 0.28);
       rainGain.gain.setTargetAtTime(rainTarget, now, 0.35);
+      if (windFilter && windGain) {
+        windFilter.frequency.setTargetAtTime(220 + windAmt * 320 * gustWave, now, 0.3);
+        windGain.gain.setTargetAtTime(windTarget, now, 0.32);
+      }
 
-      // Grilos noturnos suaves e não repetitivos (pausados durante chuva forte ou no vulcão)
-      if (active && env.isNight && rainAmt < 0.35 && env.biome !== 'volcano') {
+      // Grilos noturnos suaves e não repetitivos (pausados durante clima severo, chuva, neve ou vulcão)
+      if (active && env.isNight && rainAmt < 0.28 && windAmt < 0.35 && env.biome !== 'volcano' && env.biome !== 'snow') {
         cricketTimer -= dt;
         if (cricketTimer <= 0) {
           playCricketChirp();
@@ -4807,6 +4845,7 @@
         ensureAmbientGraph();
       },
       updateAmbient,
+      thunder: playDistantThunder,
       stepGrass: () => {
         tone(175, 0.04, 'triangle', 0.045, 0);
         tone(225, 0.03, 'triangle', 0.035, 0.03);
@@ -5487,30 +5526,242 @@
     }
   }
 
-  /* ---- Clima Dinâmico Natural (Chuva Leve e Neblina por Bioma e Hora do Dia) ---- */
+  /* ---- Clima Dinâmico Sazonal por Bioma (Zero-Alocação em Offscreen Canvas) ---- */
+  const WEATHER_DEFS = {
+    clear:      { id: 'clear',      label: '⛅ Limpo',        cls: 'weather-clear',     severe: false, stealthBonus: 0,    drainMult: 1.0  },
+    drizzle:    { id: 'drizzle',    label: '🌦 Garoa',        cls: 'weather-drizzle',   severe: false, stealthBonus: 0.12, drainMult: 1.0  },
+    heavy_rain: { id: 'heavy_rain', label: '⛈ Chuva Forte',  cls: 'weather-storm',     severe: true,  stealthBonus: 0.30, drainMult: 1.12 },
+    fog:        { id: 'fog',        label: '🌫 Neblina',      cls: 'weather-fog',       severe: false, stealthBonus: 0.16, drainMult: 1.0  },
+    heat:       { id: 'heat',       label: '☀ Calor Seco',    cls: 'weather-heat',      severe: false, stealthBonus: 0,    drainMult: 1.15 },
+    sandstorm:  { id: 'sandstorm',  label: '🌪 Temp. Areia',  cls: 'weather-sandstorm', severe: true,  stealthBonus: 0.34, drainMult: 1.55 },
+    light_snow: { id: 'light_snow', label: '❄ Neve Leve',     cls: 'weather-snow',      severe: false, stealthBonus: 0.10, drainMult: 1.08 },
+    blizzard:   { id: 'blizzard',   label: '🌨 Nevasca',      cls: 'weather-blizzard',  severe: true,  stealthBonus: 0.35, drainMult: 1.60 },
+    ashfall:    { id: 'ashfall',    label: '🌋 Chuva Cinzas', cls: 'weather-ash',       severe: false, stealthBonus: 0.14, drainMult: 1.18 },
+    sulfur_fog: { id: 'sulfur_fog', label: '🌫 Névoa Sulf.',  cls: 'weather-sulfur',    severe: false, stealthBonus: 0.20, drainMult: 1.12 }
+  };
+
+  const WEATHER_CLASSES = [
+    'weather-clear', 'weather-rain', 'weather-drizzle', 'weather-storm',
+    'weather-fog', 'weather-heat', 'weather-sandstorm', 'weather-snow',
+    'weather-blizzard', 'weather-ash', 'weather-sulfur'
+  ];
+
+  const BIOME_WEATHER_POOLS = {
+    camp:    ['clear', 'drizzle', 'heavy_rain', 'fog'],
+    meadow:  ['clear', 'drizzle', 'heavy_rain', 'fog'],
+    forest:  ['clear', 'drizzle', 'heavy_rain', 'fog'],
+    swamp:   ['clear', 'fog', 'drizzle', 'heavy_rain'],
+    canyon:  ['heat', 'clear', 'sandstorm'],
+    snow:    ['light_snow', 'blizzard'],
+    volcano: ['ashfall', 'sulfur_fog']
+  };
+
+  const WEATHER_TARGETS = {
+    clear:      { rain: 0,    storm: 0,   fog: 0,    heat: 0,   sand: 0,   snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0    },
+    drizzle:    { rain: 0.52, storm: 0,   fog: 0.10, heat: 0,   sand: 0,   snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.18 },
+    heavy_rain: { rain: 1.0,  storm: 1.0, fog: 0.24, heat: 0,   sand: 0,   snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.68 },
+    fog:        { rain: 0,    storm: 0,   fog: 0.92, heat: 0,   sand: 0,   snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.08 },
+    heat:       { rain: 0,    storm: 0,   fog: 0,    heat: 0.9, sand: 0.16, snow: 0,   blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.22 },
+    sandstorm:  { rain: 0,    storm: 0,   fog: 0,    heat: 0.4, sand: 1.0, snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.95 },
+    light_snow: { rain: 0,    storm: 0,   fog: 0.12, heat: 0,   sand: 0,   snow: 0.62, blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.26 },
+    blizzard:   { rain: 0,    storm: 0,   fog: 0.30, heat: 0,   sand: 0,   snow: 1.0,  blizzard: 1.0, ash: 0,    sulfur: 0,   wind: 1.0  },
+    ashfall:    { rain: 0,    storm: 0,   fog: 0,    heat: 0.25, sand: 0,  snow: 0,    blizzard: 0,   ash: 0.95, sulfur: 0.28, wind: 0.34 },
+    sulfur_fog: { rain: 0,    storm: 0,   fog: 0,    heat: 0.2, sand: 0,   snow: 0,    blizzard: 0,   ash: 0.42, sulfur: 0.95, wind: 0.20 }
+  };
+
+  function normalizeWeatherId(id) {
+    if (id === 'rain') return 'drizzle';
+    return WEATHER_DEFS[id] ? id : 'clear';
+  }
+
   const weatherState = {
-    current: 'clear',        // 'clear' | 'rain' | 'fog'
-    rainIntensity: 0,        // 0..1
-    fogIntensity: 0,         // 0..1
-    evalTimer: 0,
-    forcedWeather: null,     // usado opcionalmente para estabilizar eventos climáticos
-    drops: [],
-    splashes: [],
+    current: 'clear',
+    lastBiome: 'camp',
+    changeTimer: 36,
+    forcedWeather: null,
+    // Intensidades interpoladas suavemente (0..1)
+    rainIntensity: 0,
+    stormIntensity: 0,
+    fogIntensity: 0,
+    heatIntensity: 0,
+    sandIntensity: 0,
+    snowIntensity: 0,
+    blizzardIntensity: 0,
+    ashIntensity: 0,
+    sulfurIntensity: 0,
+    windIntensity: 0,
+    severity: 0,
+    // Relâmpago e trovão distante na Chuva Forte
+    thunderTimer: 9,
+    lightningFlash: 0,
+    // Pools pré-alocados (zero alocação por frame)
+    poolsReady: false,
+    rainPool: [],
+    splashPool: [],
+    splashCursor: 0,
+    sandPool: [],
+    snowPool: [],
+    ashPool: [],
     rainSplashTick: 0,
     lastHudKey: ''
   };
 
-  function ensureRainDrops() {
-    if (weatherState.drops.length > 0) return;
+  let severeVignetteCanvas = null;
+
+  function getSevereVignette() {
+    if (severeVignetteCanvas && severeVignetteCanvas.width === viewW && severeVignetteCanvas.height === viewH) {
+      return severeVignetteCanvas;
+    }
+    severeVignetteCanvas = makeOffscreen(viewW, viewH);
+    const c = severeVignetteCanvas.getContext('2d');
+    const cx = viewW / 2;
+    const cy = viewH / 2;
+    const innerR = Math.min(viewW, viewH) * 0.22;
+    const outerR = Math.max(viewW, viewH) * 0.66;
+    const grad = c.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+    grad.addColorStop(0, 'rgba(10, 14, 22, 0)');
+    grad.addColorStop(0.58, 'rgba(10, 14, 22, 0.28)');
+    grad.addColorStop(1, 'rgba(10, 14, 22, 0.72)');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, viewW, viewH);
+    return severeVignetteCanvas;
+  }
+
+  function ensureWeatherPools() {
+    if (weatherState.poolsReady) return;
+    weatherState.poolsReady = true;
     const rng = mulberry32(9091);
-    for (let i = 0; i < 64; i++) {
-      weatherState.drops.push({
+
+    for (let i = 0; i < 140; i++) {
+      weatherState.rainPool.push({
         x: rng() * 960,
-        y: rng() * 704,
-        len: 8 + rng() * 7,
-        speed: 310 + rng() * 140
+        y: rng() * 640,
+        len: 7 + rng() * 9,
+        speed: 310 + rng() * 190
       });
     }
+    for (let i = 0; i < 36; i++) {
+      weatherState.splashPool.push({
+        active: false,
+        x: 0,
+        y: 0,
+        t: 0,
+        dur: 0.32,
+        big: false
+      });
+    }
+    for (let i = 0; i < 130; i++) {
+      weatherState.sandPool.push({
+        x: rng() * 960,
+        y: rng() * 640,
+        speed: 220 + rng() * 260,
+        w: 2 + ((rng() * 5) | 0),
+        h: rng() > 0.75 ? 2 : 1,
+        vy: -18 + rng() * 44,
+        phase: rng() * 6.28
+      });
+    }
+    for (let i = 0; i < 150; i++) {
+      weatherState.snowPool.push({
+        x: rng() * 960,
+        y: rng() * 640,
+        speed: 44 + rng() * 64,
+        size: rng() > 0.65 ? 3 : 2,
+        phase: rng() * 6.28,
+        drift: 14 + rng() * 26
+      });
+    }
+    for (let i = 0; i < 90; i++) {
+      weatherState.ashPool.push({
+        x: rng() * 960,
+        y: rng() * 640,
+        speed: 22 + rng() * 36,
+        ember: rng() < 0.34,
+        size: rng() > 0.7 ? 2 : 1,
+        phase: rng() * 6.28
+      });
+    }
+  }
+
+  function getWeatherStealthFactor() {
+    // Redução contínua do raio de detecção auditiva dos dinossauros em climas severos/adversos
+    const stormRed = weatherState.stormIntensity * 0.30;
+    const sandRed = weatherState.sandIntensity * 0.34;
+    const blizRed = weatherState.blizzardIntensity * 0.35;
+    const drizzleRed = weatherState.rainIntensity * 0.12;
+    const fogRed = weatherState.fogIntensity * 0.16;
+    const snowRed = weatherState.snowIntensity * 0.10;
+    const ashRed = weatherState.ashIntensity * 0.14;
+    const sulfurRed = weatherState.sulfurIntensity * 0.20;
+    const bestBonus = Math.max(stormRed, sandRed, blizRed, drizzleRed, fogRed, snowRed, ashRed, sulfurRed);
+    return Math.max(0.62, 1 - bestBonus);
+  }
+
+  function getWeatherEnergyDrainMult() {
+    // Tempestade de Areia e Nevasca drenam energia mais rápido ao correr com Shift
+    const harsh = Math.max(weatherState.blizzardIntensity * 0.60, weatherState.sandIntensity * 0.55);
+    const moderate = Math.max(weatherState.heatIntensity * 0.15, weatherState.ashIntensity * 0.18, weatherState.stormIntensity * 0.12);
+    return 1 + Math.max(harsh, moderate);
+  }
+
+  function applyWeatherImmediate(weatherId, opts = {}) {
+    const id = normalizeWeatherId(weatherId);
+    weatherState.current = id;
+    if (opts.force) weatherState.forcedWeather = id;
+    else if (opts.force === false) weatherState.forcedWeather = null;
+    if (typeof opts.changeTimer === 'number' && Number.isFinite(opts.changeTimer)) {
+      weatherState.changeTimer = Math.max(4, opts.changeTimer);
+    }
+    if (opts.biome) weatherState.lastBiome = opts.biome;
+
+    if (opts.instant) {
+      const t = WEATHER_TARGETS[id] || WEATHER_TARGETS.clear;
+      const isSwampRain = (opts.biome || weatherState.lastBiome) === 'swamp' && (id === 'heavy_rain' || id === 'drizzle');
+      weatherState.rainIntensity = t.rain;
+      weatherState.stormIntensity = t.storm;
+      weatherState.fogIntensity = isSwampRain ? Math.max(t.fog, id === 'heavy_rain' ? 0.55 : 0.32) : t.fog;
+      weatherState.heatIntensity = t.heat;
+      weatherState.sandIntensity = t.sand;
+      weatherState.snowIntensity = t.snow;
+      weatherState.blizzardIntensity = t.blizzard;
+      weatherState.ashIntensity = t.ash;
+      weatherState.sulfurIntensity = t.sulfur;
+      weatherState.windIntensity = t.wind;
+      weatherState.severity = Math.max(t.storm, t.sand, t.blizzard);
+    }
+    updateHudWeatherIndicator();
+  }
+
+  function pickBiomeWeather(biome, nearWater, timeInfo) {
+    const b = BIOME_WEATHER_POOLS[biome] ? biome : 'meadow';
+    const seedVal = Math.sin((animTick + dayTimeOffset + 17) * 0.041 + getWorldSeed() * 0.0017) * 0.5 + 0.5;
+    const roll = (seedVal * 0.55 + Math.random() * 0.45);
+    const isMistHour = timeInfo && (timeInfo.phase === 'dawn' || timeInfo.phase === 'night');
+
+    if (b === 'snow') {
+      return roll > 0.66 ? 'blizzard' : 'light_snow';
+    }
+    if (b === 'canyon') {
+      if (roll > 0.72) return 'sandstorm';
+      if (roll > 0.24) return 'heat';
+      return 'clear';
+    }
+    if (b === 'volcano') {
+      return roll > 0.56 ? 'sulfur_fog' : 'ashfall';
+    }
+    if (b === 'swamp') {
+      const wet = roll + nearWater * 0.18;
+      if (wet > 0.82) return 'heavy_rain';
+      if (wet > 0.58) return 'drizzle';
+      if (isMistHour || roll > 0.30) return 'fog';
+      return 'clear';
+    }
+    // camp, meadow, forest
+    const wetBias = (b === 'forest' ? 0.16 : 0.06) + nearWater * 0.16;
+    if (roll + wetBias > 0.88) return 'heavy_rain';
+    if (roll + wetBias > 0.66) return 'drizzle';
+    if (isMistHour && roll > 0.44 && b !== 'camp') return 'fog';
+    return 'clear';
   }
 
   function measureNearWater(tx, ty) {
@@ -5527,66 +5778,98 @@
   }
 
   function updateHudWeatherIndicator() {
-    const label = weatherState.rainIntensity > 0.25
-      ? '🌧 Chuva'
-      : weatherState.fogIntensity > 0.25
-        ? '🌫 Neblina'
-        : '⛅ Limpo';
-    const cls = weatherState.rainIntensity > 0.25
-      ? 'weather-rain'
-      : weatherState.fogIntensity > 0.25
-        ? 'weather-fog'
-        : 'weather-clear';
-    if (cls === weatherState.lastHudKey) return;
-    weatherState.lastHudKey = cls;
+    const def = WEATHER_DEFS[weatherState.current] || WEATHER_DEFS.clear;
+    const key = `${def.id}:${def.cls}`;
+    if (key === weatherState.lastHudKey) return;
+    weatherState.lastHudKey = key;
     const el = document.getElementById('hud-weather');
     if (!el) return;
-    el.textContent = label;
-    el.classList.remove('weather-clear', 'weather-rain', 'weather-fog');
-    el.classList.add(cls);
+    el.textContent = def.label;
+    for (const c of WEATHER_CLASSES) el.classList.remove(c);
+    el.classList.add(def.cls);
+    const stealthPct = Math.round((1 - getWeatherStealthFactor()) * 100);
+    el.title = def.severe
+      ? `${def.label} — Clima severo: visão reduzida, furtividade +${Math.max(25, stealthPct)}%${def.drainMult > 1.2 ? ' e corrida gasta mais energia' : ''}`
+      : `${def.label} — Clima dinâmico do bioma atual`;
   }
 
   function updateWeather(dt, biome, nearWater, timeInfo) {
-    weatherState.evalTimer -= dt;
-    if (weatherState.evalTimer <= 0) {
-      weatherState.evalTimer = 18;
-      if (weatherState.forcedWeather) {
-        weatherState.current = weatherState.forcedWeather;
-      } else {
-        // Ondas naturais determinísticas ligadas ao tempo e bioma
-        const wave = Math.sin((animTick + dayTimeOffset) * 0.032 + getWorldSeed() * 0.001) * 0.5 + 0.5;
-        const wetBias = (biome === 'swamp' ? 0.34 : biome === 'forest' ? 0.24 : biome === 'meadow' ? 0.12 : 0) + nearWater * 0.22;
-        const isMistHour = timeInfo.phase === 'dawn' || timeInfo.phase === 'night';
-        const isMistBiome = biome === 'swamp' || biome === 'canyon';
+    const resolvedBiome = BIOME_WEATHER_POOLS[biome] ? biome : 'meadow';
+    const biomeChanged = resolvedBiome !== weatherState.lastBiome;
+    weatherState.lastBiome = resolvedBiome;
 
-        if (biome === 'volcano') {
-          weatherState.current = 'clear';
-        } else if (wave + wetBias > 0.86) {
-          weatherState.current = 'rain';
-        } else if (isMistHour && isMistBiome && wave > 0.34) {
-          weatherState.current = 'fog';
-        } else {
-          weatherState.current = 'clear';
-        }
+    if (weatherState.forcedWeather) {
+      weatherState.current = normalizeWeatherId(weatherState.forcedWeather);
+    } else {
+      const pool = BIOME_WEATHER_POOLS[resolvedBiome];
+      weatherState.changeTimer -= dt;
+      if ((biomeChanged && !pool.includes(weatherState.current)) || weatherState.changeTimer <= 0) {
+        weatherState.current = pickBiomeWeather(resolvedBiome, nearWater, timeInfo);
+        weatherState.changeTimer = 32 + Math.random() * 24;
       }
     }
 
-    const targetRain = weatherState.current === 'rain' ? 0.85 : 0;
-    const targetFog = weatherState.current === 'fog' ? 0.85 : (weatherState.current === 'rain' && biome === 'swamp' ? 0.32 : 0);
-    const lerp = Math.min(1, dt * 1.15);
-    weatherState.rainIntensity += (targetRain - weatherState.rainIntensity) * lerp;
+    const t = WEATHER_TARGETS[weatherState.current] || WEATHER_TARGETS.clear;
+    const swampFogBonus = resolvedBiome === 'swamp' && (weatherState.current === 'heavy_rain' || weatherState.current === 'drizzle')
+      ? (weatherState.current === 'heavy_rain' ? 0.54 : 0.30)
+      : 0;
+    const targetFog = Math.max(t.fog, swampFogBonus);
+    const lerp = Math.min(1, dt * 0.85);
+
+    weatherState.rainIntensity += (t.rain - weatherState.rainIntensity) * lerp;
+    weatherState.stormIntensity += (t.storm - weatherState.stormIntensity) * lerp;
     weatherState.fogIntensity += (targetFog - weatherState.fogIntensity) * lerp;
+    weatherState.heatIntensity += (t.heat - weatherState.heatIntensity) * lerp;
+    weatherState.sandIntensity += (t.sand - weatherState.sandIntensity) * lerp;
+    weatherState.snowIntensity += (t.snow - weatherState.snowIntensity) * lerp;
+    weatherState.blizzardIntensity += (t.blizzard - weatherState.blizzardIntensity) * lerp;
+    weatherState.ashIntensity += (t.ash - weatherState.ashIntensity) * lerp;
+    weatherState.sulfurIntensity += (t.sulfur - weatherState.sulfurIntensity) * lerp;
+    weatherState.windIntensity += (t.wind - weatherState.windIntensity) * lerp;
+    weatherState.severity = Math.max(weatherState.stormIntensity, weatherState.sandIntensity, weatherState.blizzardIntensity);
+
+    // Trovões distantes ocasionais e clarão sutil durante Chuva Forte
+    if (weatherState.lightningFlash > 0) {
+      weatherState.lightningFlash = Math.max(0, weatherState.lightningFlash - dt * 2.4);
+    }
+    if (weatherState.stormIntensity > 0.55 && state.started && mode === 'EXPLORE') {
+      weatherState.thunderTimer -= dt;
+      if (weatherState.thunderTimer <= 0) {
+        weatherState.thunderTimer = 8.5 + Math.random() * 11;
+        weatherState.lightningFlash = 0.24;
+        Sound.thunder();
+      }
+    }
+
     updateHudWeatherIndicator();
   }
 
   function drawWeatherOverlay(dt, timeInfo) {
-    // 1. Neblina matinal/noturna suave nos pântanos e cânions
+    ensureWeatherPools();
+
+    // 1. Calor seco do Cânion: ondas sutis de distorção térmica e brilho quente
+    if (weatherState.heatIntensity > 0.03) {
+      const h = weatherState.heatIntensity;
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 190, 86, ${(h * 0.09).toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+      for (let i = 0; i < 4; i++) {
+        const y = Math.round(((i + 0.45) / 4) * viewH + Math.sin(animTick * 2.1 + i * 1.7) * 6);
+        const shift = Math.round(Math.sin(animTick * 3.4 + i * 2.3) * 18);
+        ctx.fillStyle = `rgba(255, 224, 150, ${(h * 0.055).toFixed(3)})`;
+        ctx.fillRect(shift, y, viewW, 3);
+        ctx.fillRect(-shift, y + 6, viewW, 2);
+      }
+      ctx.restore();
+    }
+
+    // 2. Neblina baixa (Pântano, amanhecer/noite, ou acoplada à Chuva Forte no Pântano)
     if (weatherState.fogIntensity > 0.03) {
       const f = weatherState.fogIntensity;
       ctx.save();
       ctx.fillStyle = timeInfo.phase === 'night'
-        ? `rgba(170, 204, 218, ${(f * 0.14).toFixed(3)})`
-        : `rgba(222, 238, 232, ${(f * 0.18).toFixed(3)})`;
+        ? `rgba(162, 198, 214, ${(f * 0.14).toFixed(3)})`
+        : `rgba(220, 238, 232, ${(f * 0.18).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
       for (let i = 0; i < 6; i++) {
         const bandW = 240 + (i % 3) * 90;
@@ -5601,59 +5884,193 @@
       ctx.restore();
     }
 
-    // 2. Chuva leve: céu levemente escurecido + gotas diagonais + respingos no chão
-    if (weatherState.rainIntensity > 0.03) {
-      ensureRainDrops();
-      const r = weatherState.rainIntensity;
+    // 3. Névoa sulfurosa das Terras Vulcânicas
+    if (weatherState.sulfurIntensity > 0.03) {
+      const sf = weatherState.sulfurIntensity;
       ctx.save();
-      ctx.fillStyle = `rgba(16, 30, 52, ${(r * 0.17).toFixed(3)})`;
+      ctx.fillStyle = `rgba(148, 136, 44, ${(sf * 0.13).toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+      for (let i = 0; i < 5; i++) {
+        const bandW = 210 + (i % 3) * 80;
+        const mx = ((animTick * (8 + i * 2.5) + i * 149) % (viewW + bandW)) - bandW;
+        const my = Math.round(((i + 0.4) / 5) * viewH + Math.sin(animTick * 0.8 + i) * 12);
+        ctx.fillStyle = `rgba(198, 186, 76, ${(sf * 0.12).toFixed(3)})`;
+        ctx.fillRect(Math.round(mx), my, bandW, 16);
+      }
+      ctx.restore();
+    }
+
+    // 4. Garoa leve e Chuva forte (pool reciclado + poças/ondulações + clarão de relâmpago)
+    if (weatherState.rainIntensity > 0.03) {
+      const r = weatherState.rainIntensity;
+      const st = weatherState.stormIntensity;
+      ctx.save();
+      ctx.fillStyle = `rgba(14, 28, 52, ${(r * 0.14 + st * 0.14).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      ctx.strokeStyle = `rgba(198, 234, 255, ${(0.26 + r * 0.42).toFixed(2)})`;
+      const windTilt = 0.24 + st * 0.16;
+      const speedMult = 1 + st * 0.42;
+      const count = Math.max(16, Math.min(weatherState.rainPool.length, Math.round(weatherState.rainPool.length * (0.28 + r * 0.72))));
+      ctx.strokeStyle = st > 0.4
+        ? `rgba(202, 232, 255, ${(0.34 + r * 0.42).toFixed(2)})`
+        : `rgba(198, 234, 255, ${(0.24 + r * 0.36).toFixed(2)})`;
       ctx.lineWidth = 1;
-      const count = Math.max(12, Math.round(weatherState.drops.length * r));
       ctx.beginPath();
       for (let i = 0; i < count; i++) {
-        const d = weatherState.drops[i];
-        d.x -= d.speed * 0.24 * dt;
-        d.y += d.speed * dt;
-        if (d.y > viewH + 12) {
-          d.y = -10 - Math.random() * 24;
-          d.x = Math.random() * (viewW + 120);
+        const d = weatherState.rainPool[i];
+        d.x -= d.speed * windTilt * speedMult * dt;
+        d.y += d.speed * speedMult * dt;
+        if (d.y > viewH + 14) {
+          d.y = -10 - (i % 19);
+          d.x = ((d.x + i * 53) % (viewW + 140) + (viewW + 140)) % (viewW + 140);
         }
-        if (d.x < -20) d.x = viewW + 20;
-        const rx = Math.round(d.x);
-        const ry = Math.round(d.y);
+        if (d.x < -24) d.x = viewW + 24;
+        const rx = d.x | 0;
+        const ry = d.y | 0;
+        const len = d.len + st * 4;
         ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 3, ry + d.len);
+        ctx.lineTo(rx - Math.round(3 + st * 3), ry + len);
       }
       ctx.stroke();
 
-      // Respingos sutis de gotas atingindo o chão
-      weatherState.rainSplashTick += dt * r * 26;
-      while (weatherState.rainSplashTick >= 1 && weatherState.splashes.length < 22) {
+      // Pool fixo de respingos e ondulações de poças (zero alocação por frame)
+      weatherState.rainSplashTick += dt * (r * 22 + st * 28);
+      const spPool = weatherState.splashPool;
+      while (weatherState.rainSplashTick >= 1) {
         weatherState.rainSplashTick -= 1;
-        weatherState.splashes.push({
-          x: Math.random() * viewW,
-          y: Math.random() * viewH,
-          t: 0,
-          dur: 0.28 + Math.random() * 0.16
-        });
+        const slot = spPool[weatherState.splashCursor];
+        weatherState.splashCursor = (weatherState.splashCursor + 1) % spPool.length;
+        slot.active = true;
+        slot.x = Math.random() * viewW;
+        slot.y = Math.random() * viewH;
+        slot.t = 0;
+        slot.dur = 0.26 + Math.random() * 0.22;
+        slot.big = st > 0.35 && Math.random() < 0.5;
       }
-      for (let i = weatherState.splashes.length - 1; i >= 0; i--) {
-        const sp = weatherState.splashes[i];
+      for (let i = 0; i < spPool.length; i++) {
+        const sp = spPool[i];
+        if (!sp.active) continue;
         sp.t += dt;
         if (sp.t >= sp.dur) {
-          weatherState.splashes.splice(i, 1);
+          sp.active = false;
           continue;
         }
         const u = sp.t / sp.dur;
-        const rad = 2 + u * 5;
-        ctx.strokeStyle = `rgba(218, 244, 255, ${(0.55 * (1 - u) * r).toFixed(2)})`;
+        const rad = (sp.big ? 3.5 : 2) + u * (sp.big ? 7.5 : 4.5);
+        ctx.strokeStyle = `rgba(218, 244, 255, ${(0.52 * (1 - u) * r).toFixed(2)})`;
         ctx.beginPath();
-        ctx.ellipse(Math.round(sp.x), Math.round(sp.y), rad, Math.max(1, rad * 0.42), 0, 0, Math.PI * 2);
+        ctx.ellipse(sp.x | 0, sp.y | 0, rad, Math.max(1, rad * 0.42), 0, 0, Math.PI * 2);
         ctx.stroke();
       }
+
+      if (weatherState.lightningFlash > 0.01) {
+        ctx.fillStyle = `rgba(232, 245, 255, ${weatherState.lightningFlash.toFixed(3)})`;
+        ctx.fillRect(0, 0, viewW, viewH);
+      }
+      ctx.restore();
+    }
+
+    // 5. Poeira seca e Tempestade de Areia (Cânion/Âmbar)
+    if (weatherState.sandIntensity > 0.03) {
+      const sa = weatherState.sandIntensity;
+      ctx.save();
+      ctx.fillStyle = `rgba(182, 128, 62, ${(sa * 0.26).toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Faixas de poeira varrendo em rajadas
+      if (sa > 0.25) {
+        for (let i = 0; i < 4; i++) {
+          const bandW = 260 + (i % 2) * 110;
+          const mx = viewW - (((animTick * (140 + i * 32) + i * 211) % (viewW + bandW)));
+          const my = Math.round(((i + 0.35) / 4) * viewH + Math.sin(animTick * 2.2 + i) * 16);
+          ctx.fillStyle = `rgba(228, 178, 108, ${(sa * 0.14).toFixed(3)})`;
+          ctx.fillRect(mx | 0, my, bandW, 18);
+        }
+      }
+
+      const count = Math.max(16, Math.min(weatherState.sandPool.length, Math.round(weatherState.sandPool.length * sa)));
+      const speedMult = 0.45 + sa * 1.15;
+      ctx.fillStyle = `rgba(244, 206, 142, ${(0.35 + sa * 0.48).toFixed(2)})`;
+      for (let i = 0; i < count; i++) {
+        const g = weatherState.sandPool[i];
+        g.x -= g.speed * speedMult * dt;
+        g.y += (g.vy + Math.sin(animTick * 3.1 + g.phase) * 18) * dt;
+        if (g.x < -12) {
+          g.x = viewW + 8 + (i % 17);
+          g.y = ((g.y + i * 37) % viewH + viewH) % viewH;
+        }
+        if (g.y < -8) g.y = viewH + 6;
+        else if (g.y > viewH + 8) g.y = -6;
+        const wLen = g.w + (sa > 0.55 ? 4 : 0);
+        ctx.fillRect(g.x | 0, g.y | 0, wLen, g.h);
+      }
+      ctx.restore();
+    }
+
+    // 6. Neve leve contínua e Nevasca intensa (Tundra Nevada)
+    if (weatherState.snowIntensity > 0.03) {
+      const sn = weatherState.snowIntensity;
+      const bz = weatherState.blizzardIntensity;
+      ctx.save();
+      ctx.fillStyle = `rgba(204, 228, 250, ${(sn * 0.06 + bz * 0.22).toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      const count = Math.max(24, Math.min(weatherState.snowPool.length, Math.round(weatherState.snowPool.length * (0.35 + sn * 0.65))));
+      const vxBase = -22 - bz * 240;
+      const vyMult = 1 + bz * 1.45;
+      ctx.fillStyle = `rgba(244, 252, 255, ${(0.58 + sn * 0.34).toFixed(2)})`;
+      for (let i = 0; i < count; i++) {
+        const fl = weatherState.snowPool[i];
+        fl.x += (vxBase + Math.sin(animTick * 1.8 + fl.phase) * fl.drift) * dt;
+        fl.y += fl.speed * vyMult * dt;
+        if (fl.y > viewH + 8) {
+          fl.y = -6 - (i % 13);
+          fl.x = ((fl.x + i * 47) % (viewW + 120) + (viewW + 120)) % (viewW + 120);
+        }
+        if (fl.x < -10) fl.x = viewW + 8;
+        else if (fl.x > viewW + 12) fl.x = -8;
+        ctx.fillRect(fl.x | 0, fl.y | 0, fl.size + (bz > 0.5 ? 1 : 0), fl.size);
+      }
+      ctx.restore();
+    }
+
+    // 7. Chuva de cinzas e brasas flutuantes (Terras Vulcânicas)
+    if (weatherState.ashIntensity > 0.03) {
+      const ash = weatherState.ashIntensity;
+      ctx.save();
+      ctx.fillStyle = `rgba(64, 30, 22, ${(ash * 0.14).toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      const count = Math.max(18, Math.min(weatherState.ashPool.length, Math.round(weatherState.ashPool.length * ash)));
+      for (let i = 0; i < count; i++) {
+        const a = weatherState.ashPool[i];
+        a.x += (Math.sin(animTick * 1.3 + a.phase) * 20 - 12) * dt;
+        a.y += (a.ember ? -a.speed * 0.85 : a.speed) * dt;
+        if (a.y > viewH + 8) {
+          a.y = -6;
+          a.x = ((a.x + i * 41) % viewW + viewW) % viewW;
+        } else if (a.y < -8) {
+          a.y = viewH + 6;
+          a.x = ((a.x + i * 29) % viewW + viewW) % viewW;
+        }
+        if (a.x < -8) a.x = viewW + 6;
+        else if (a.x > viewW + 8) a.x = -6;
+        if (a.ember) {
+          const glow = 0.65 + 0.35 * Math.sin(animTick * 6 + a.phase);
+          ctx.fillStyle = `rgba(255, 148, 52, ${(glow * ash).toFixed(2)})`;
+        } else {
+          ctx.fillStyle = `rgba(182, 174, 168, ${(0.55 * ash).toFixed(2)})`;
+        }
+        ctx.fillRect(a.x | 0, a.y | 0, a.size, a.size);
+      }
+      ctx.restore();
+    }
+
+    // 8. Redução de raio de visão em climas severos via offscreen canvas pré-renderizado
+    if (weatherState.severity > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.88, weatherState.severity * 0.82);
+      ctx.drawImage(getSevereVignette(), 0, 0);
       ctx.restore();
     }
   }
@@ -7353,8 +7770,10 @@
   }
 
   function getStealthDetectMult() {
-    if (!explorerState.isStealth()) return explorerState.isSprinting() ? 1.25 : 1.0;
-    return isPlayerInCover() ? 0.34 : 0.52;
+    const base = !explorerState.isStealth()
+      ? (explorerState.isSprinting() ? 1.25 : 1.0)
+      : (isPlayerInCover() ? 0.34 : 0.52);
+    return Number((base * getWeatherStealthFactor()).toFixed(3));
   }
 
   function pushDynamicTrack(dino) {
@@ -7406,9 +7825,9 @@
     for (const d of allActive) {
       const sp = SPECIES_MAP[d.speciesId];
       const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
-      // Proteção de Filhotes: aproximar sem furtividade ou correr perto de um Filhote alerta adultos da espécie
+      // Proteção de Filhotes: aproximar sem furtividade ou correr perto de um Filhote alerta adultos da espécie (clima severo abafa o som)
       if (sp.stage === 'filhote' && playerOutsideCamp) {
-        const threatRange = playerSprinting ? 5.2 : isStealth ? 1.45 : 3.8;
+        const threatRange = (playerSprinting ? 5.2 : isStealth ? 1.45 : 3.8) * getWeatherStealthFactor();
         if (distP < threatRange) {
           threatenedBabies.push({ speciesKey: sp.speciesKey, x: d.x, y: d.y });
         }
@@ -7960,6 +8379,11 @@
       dexSeen: [],
       dexCaught: [],
       dexVariants: {},
+      weather: {
+        current: 'clear',
+        changeTimer: 36,
+        biome: 'camp'
+      },
       savedAt: null
     };
   }
@@ -7993,6 +8417,11 @@
 
   function saveGame(silent = false) {
     if (!state.started) return;
+    state.weather = {
+      current: normalizeWeatherId(weatherState.current),
+      changeTimer: Math.max(4, Math.round(weatherState.changeTimer || 36)),
+      biome: weatherState.lastBiome || 'camp'
+    };
     state.savedAt = new Date().toISOString();
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
@@ -8067,6 +8496,15 @@
       dexSeen: Array.isArray(parsed.dexSeen) ? parsed.dexSeen : [],
       dexCaught: Array.isArray(parsed.dexCaught) ? parsed.dexCaught : [],
       dexVariants: parsed.dexVariants || {},
+      weather: {
+        current: normalizeWeatherId(parsed.weather && parsed.weather.current),
+        changeTimer: (parsed.weather && typeof parsed.weather.changeTimer === 'number' && Number.isFinite(parsed.weather.changeTimer))
+          ? Math.max(4, Math.min(90, Math.round(parsed.weather.changeTimer)))
+          : 36,
+        biome: (parsed.weather && typeof parsed.weather.biome === 'string' && BIOME_WEATHER_POOLS[parsed.weather.biome])
+          ? parsed.weather.biome
+          : 'camp'
+      },
       savedAt: parsed.savedAt || null
     };
     return merged;
@@ -8119,11 +8557,14 @@
     mood: 'neutral'
   };
 
-  // Estado do Explorador: corrida (Shift / CORRER), furtividade (C / Ctrl / FURTIVO), ações de campo (picareta/machado/descoberta) e expressões
+  // Estado do Explorador: corrida (Shift / CORRER), furtividade (C / Ctrl / FURTIVO), energia, ações de campo e expressões
   const explorerState = {
     shiftHeld: false,
     touchRunToggle: false,
     stealthToggle: false,
+    energy: 100,        // 0..100 (drena ao correr com Shift; mais rápido em Nevasca / Tempestade de Areia)
+    exhausted: false,
+    lastEnergyKey: '',
     action: null,       // 'dig' | 'axe' | 'discover' | null
     actionTimer: 0,
     mood: 'neutral',    // 'neutral' | 'happy' | 'alert'
@@ -8133,7 +8574,64 @@
       return this.stealthToggle;
     },
     isSprinting() {
-      return !this.stealthToggle && (this.shiftHeld || this.touchRunToggle);
+      return !this.stealthToggle && !this.exhausted && this.energy > 0 && (this.shiftHeld || this.touchRunToggle);
+    },
+    isNearWarmShelter() {
+      if (!state || !state.player) return false;
+      // Perto do Acampamento Base / Cabana (0,0) ou Fogueira Portátil acesa (F)
+      if (Math.hypot(state.player.x, state.player.y) <= 5.2) return true;
+      if (state.activeCampfire && Math.hypot(state.player.x - state.activeCampfire.x, state.player.y - state.activeCampfire.y) <= 4.2) return true;
+      return false;
+    },
+    restoreEnergy() {
+      this.energy = 100;
+      this.exhausted = false;
+      this.syncEnergyBar();
+    },
+    updateEnergy(dt) {
+      if (!state.started || mode !== 'EXPLORE') return;
+      const nearShelter = this.isNearWarmShelter();
+      const sprintingNow = this.isSprinting() && (moveState.moving || moveState.heldDirs.length > 0);
+      const bootsLv = (state.upgrades && state.upgrades.boots) || 0;
+      const bootsSave = Math.max(0.72, 1 - bootsLv * 0.12);
+      const drainMult = getWeatherEnergyDrainMult();
+
+      if (sprintingNow) {
+        const drainRate = 10.5 * drainMult * bootsSave;
+        this.energy = Math.max(0, this.energy - drainRate * dt);
+        if (this.energy <= 0) {
+          this.exhausted = true;
+          if (drainMult > 1.35) {
+            showToast('❄ Energia baixa no clima severo! Acenda uma Fogueira (F) ou abrigue-se na Cabana (0,0).');
+          }
+        }
+      } else {
+        const harshColdOrSand = Math.max(weatherState.blizzardIntensity, weatherState.sandIntensity);
+        const regenRate = nearShelter ? 36 : (14.5 - harshColdOrSand * 7.5);
+        this.energy = Math.min(100, this.energy + regenRate * dt);
+        if (this.exhausted && this.energy >= 22) {
+          this.exhausted = false;
+        }
+      }
+      this.syncEnergyBar(nearShelter);
+    },
+    syncEnergyBar(nearShelter = false) {
+      const pct = Math.round(this.energy);
+      const cls = nearShelter && pct < 100
+        ? 'warm'
+        : (this.exhausted || pct <= 25)
+          ? 'low'
+          : pct <= 55
+            ? 'mid'
+            : '';
+      const key = `${pct}:${cls}`;
+      if (key === this.lastEnergyKey) return;
+      this.lastEnergyKey = key;
+      const fill = document.getElementById('hud-energy-fill');
+      if (!fill) return;
+      fill.style.width = `${pct}%`;
+      fill.classList.remove('mid', 'low', 'warm');
+      if (cls) fill.classList.add(cls);
     },
     setStealth(next) {
       this.stealthToggle = Boolean(next);
@@ -8834,9 +9332,10 @@
       d.hp = d.maxHp;
       for (const m of d.moves) m.pp = m.maxPp;
     }
+    explorerState.restoreEnergy();
     Sound.heal();
     saveGame(true);
-    showToast('Equipe curada e jogo salvo!');
+    showToast('Energia e equipe restauradas! Jogo salvo.');
   }
 
   function mineAmberAt(tx, ty) {
@@ -9973,6 +10472,7 @@
       canvas.height = h;
       ctx.imageSmoothingEnabled = false;
       vignetteCanvas = null;
+      severeVignetteCanvas = null;
       Object.keys(battleBgCache).forEach((k) => delete battleBgCache[k]);
       particleTheme = '';
       camera.snap = true;
@@ -11169,15 +11669,18 @@
       biome: currentBiomeDef.id,
       nearWater: nearWaterAmt,
       rain: weatherState.rainIntensity,
+      storm: weatherState.stormIntensity,
+      wind: weatherState.windIntensity,
       isNight: timeInfo.phase === 'night'
     });
     if (THEME_TINT[currentTheme]) {
       ctx.fillStyle = THEME_TINT[currentTheme];
       ctx.fillRect(0, 0, viewW, viewH);
     }
-    // Iluminação global dourada de fim de tarde + raios de sol diagonais suaves entre as folhas (estilo REF6ED4004.jpg)
-    if (timeInfo.nightAlpha < 0.12 && weatherState.rainIntensity < 0.45 && currentBiomeDef.id !== 'volcano') {
-      const sunStrength = (1 - timeInfo.nightAlpha * 6) * (1 - weatherState.rainIntensity * 0.8);
+    // Iluminação global dourada de fim de tarde + raios de sol diagonais suaves entre as folhas (atenuada em climas severos)
+    const cloudCover = Math.max(weatherState.rainIntensity, weatherState.severity, weatherState.blizzardIntensity, weatherState.sulfurIntensity * 0.7);
+    if (timeInfo.nightAlpha < 0.12 && cloudCover < 0.45 && currentBiomeDef.id !== 'volcano') {
+      const sunStrength = (1 - timeInfo.nightAlpha * 6) * (1 - cloudCover * 0.85);
       ctx.save();
       // Banho quente dourado sutil vindo do canto superior esquerdo
       const warmGrad = ctx.createLinearGradient(0, 0, viewW * 0.85, viewH);
@@ -12681,6 +13184,14 @@
     state = saved;
     clearWorldChunks();
     companion.reset('world', state.player.x, state.player.y);
+    explorerState.restoreEnergy();
+    const savedWeather = state.weather || { current: 'clear', changeTimer: 36, biome: getBiomeDefAt(state.player.x, state.player.y).id };
+    applyWeatherImmediate(savedWeather.current, {
+      force: false,
+      changeTimer: savedWeather.changeTimer,
+      biome: savedWeather.biome || getBiomeDefAt(state.player.x, state.player.y).id,
+      instant: true
+    });
     camera.snap = true;
     document.getElementById('title-overlay').classList.add('hidden');
     mode = 'EXPLORE';
@@ -13086,6 +13597,7 @@
     lastFrameTime = timestamp;
 
     if (mode === 'EXPLORE') {
+      explorerState.updateEnergy(dt);
       if (moveState.moving) {
         const destCell = getWorldTileData(moveState.toX, moveState.toY);
         const curCell = getWorldTileData(moveState.fromX, moveState.fromY);
@@ -13122,6 +13634,49 @@
     preloadGraphics();
     setupTitleScreen();
     registerPwa();
+
+    // API leve de inspeção e controle climático (útil para testes automatizados e depuração)
+    window.__dinodexWeather = {
+      setWeather: (weatherId, opts = {}) => {
+        applyWeatherImmediate(weatherId, {
+          force: opts.force !== false,
+          instant: Boolean(opts.instant),
+          changeTimer: typeof opts.changeTimer === 'number' ? opts.changeTimer : 45,
+          biome: opts.biome || weatherState.lastBiome
+        });
+        if (opts.save && state.started) saveGame(true);
+      },
+      clearForced: () => { weatherState.forcedWeather = null; },
+      saveNow: () => saveGame(true),
+      getState: () => ({
+        current: weatherState.current,
+        biome: weatherState.lastBiome,
+        changeTimer: Math.round(weatherState.changeTimer),
+        rain: Number(weatherState.rainIntensity.toFixed(3)),
+        storm: Number(weatherState.stormIntensity.toFixed(3)),
+        fog: Number(weatherState.fogIntensity.toFixed(3)),
+        heat: Number(weatherState.heatIntensity.toFixed(3)),
+        sand: Number(weatherState.sandIntensity.toFixed(3)),
+        snow: Number(weatherState.snowIntensity.toFixed(3)),
+        blizzard: Number(weatherState.blizzardIntensity.toFixed(3)),
+        ash: Number(weatherState.ashIntensity.toFixed(3)),
+        sulfur: Number(weatherState.sulfurIntensity.toFixed(3)),
+        wind: Number(weatherState.windIntensity.toFixed(3)),
+        severity: Number(weatherState.severity.toFixed(3)),
+        stealthFactor: Number(getWeatherStealthFactor().toFixed(3)),
+        stealthDetectMult: getStealthDetectMult(),
+        energyDrainMult: Number(getWeatherEnergyDrainMult().toFixed(3)),
+        explorerEnergy: Number(explorerState.energy.toFixed(2)),
+        pools: {
+          rain: weatherState.rainPool.length,
+          splash: weatherState.splashPool.length,
+          sand: weatherState.sandPool.length,
+          snow: weatherState.snowPool.length,
+          ash: weatherState.ashPool.length
+        }
+      })
+    };
+
     requestAnimationFrame(gameLoop);
   }
 

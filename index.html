@@ -31,7 +31,7 @@
           </span>
           <span id="hud-dex-progress" class="hud-chip hud-dex" title="Progresso da DinoDex (estágios catalogados)">DinoDex: 0/46</span>
           <span id="hud-time" class="hud-chip pill-time phase-day" title="Ciclo dinâmico de Dia, Entardecer e Noite">☀ Dia</span>
-          <span id="hud-weather" class="hud-chip pill-weather weather-clear" title="Clima dinâmico por bioma">⛅ Limpo</span>
+          <span id="hud-weather" class="hud-chip pill-weather weather-clear" title="Clima dinâmico por bioma (influencia visibilidade, furtividade e energia)">⛅ Limpo</span>
           <span id="hud-credits" class="hud-chip hud-credits" title="Créditos de Expedição">150 CR</span>
         </div>
       </div>
@@ -63,10 +63,13 @@
         <div class="viewport-wrap">
           <canvas id="game-canvas" width="640" height="480" aria-label="Tela do jogo DinoDex"></canvas>
 
-          <!-- Retrato Pixel Art do Explorador na HUD (expressões dinâmicas) -->
-          <div id="hud-portrait-wrap" class="hud-portrait-widget hidden" aria-live="polite" title="O Explorador (Shift para correr)">
+          <!-- Retrato Pixel Art do Explorador na HUD (expressões dinâmicas + energia de corrida) -->
+          <div id="hud-portrait-wrap" class="hud-portrait-widget hidden" aria-live="polite" title="O Explorador (Shift para correr · Fogueira/Cabana recupera energia)">
             <canvas id="hud-portrait-canvas" width="48" height="48" aria-hidden="true"></canvas>
             <span id="hud-portrait-mood" class="hud-portrait-tag">EXPLORADOR</span>
+            <div id="hud-energy-bar" class="hud-energy-track" title="Energia do Explorador (drena ao correr com Shift; mais rápido em Nevasca ou Tempestade de Areia)">
+              <div id="hud-energy-fill" class="hud-energy-fill" style="width: 100%"></div>
+            </div>
           </div>
 
           <!-- Minimapa discreto no canto (clique ou tecla M para expandir) -->

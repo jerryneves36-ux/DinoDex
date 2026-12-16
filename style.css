@@ -223,16 +223,62 @@ label.file-btn:focus-within {
   transition: background-color 0.4s ease, color 0.4s ease;
 }
 
-.pill-weather.weather-rain {
+.pill-weather.weather-rain,
+.pill-weather.weather-drizzle {
   background: rgba(24, 54, 78, 0.88);
   color: #9EE0FF;
   border-color: #4886B0;
+}
+
+.pill-weather.weather-storm {
+  background: rgba(20, 36, 68, 0.92);
+  color: #B4D8FF;
+  border-color: #5C8CE0;
+  box-shadow: 0 0 6px rgba(102, 162, 255, 0.3);
 }
 
 .pill-weather.weather-fog {
   background: rgba(48, 62, 66, 0.88);
   color: #DCECE8;
   border-color: #6B8286;
+}
+
+.pill-weather.weather-heat {
+  background: rgba(82, 52, 22, 0.9);
+  color: #FFD68A;
+  border-color: #C7893A;
+}
+
+.pill-weather.weather-sandstorm {
+  background: rgba(94, 58, 24, 0.94);
+  color: #FFE09E;
+  border-color: #E09B42;
+  box-shadow: 0 0 6px rgba(230, 160, 62, 0.32);
+}
+
+.pill-weather.weather-snow {
+  background: rgba(34, 60, 82, 0.88);
+  color: #E2F4FF;
+  border-color: #7BB6DC;
+}
+
+.pill-weather.weather-blizzard {
+  background: rgba(28, 52, 82, 0.94);
+  color: #FFFFFF;
+  border-color: #A2DCFF;
+  box-shadow: 0 0 7px rgba(154, 218, 255, 0.35);
+}
+
+.pill-weather.weather-ash {
+  background: rgba(66, 34, 28, 0.92);
+  color: #FFC19E;
+  border-color: #C46442;
+}
+
+.pill-weather.weather-sulfur {
+  background: rgba(58, 56, 26, 0.92);
+  color: #E8E68C;
+  border-color: #A69D42;
 }
 
 .bar-actions {
@@ -1866,6 +1912,35 @@ html.is-fullscreen .hud-field-hints {
 
 .hud-portrait-widget.mood-happy .hud-portrait-tag { color: #FFE484; }
 .hud-portrait-widget.mood-alert .hud-portrait-tag { color: #FF9482; }
+
+.hud-energy-track {
+  width: 48px;
+  height: 5px;
+  margin-top: 2px;
+  background: #13191B;
+  border: 1px solid #4A5450;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.hud-energy-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #56C97D 0%, #8AE68F 100%);
+  transition: width 0.14s linear, background-color 0.25s ease;
+}
+
+.hud-energy-fill.mid {
+  background: linear-gradient(90deg, #D99B29 0%, #F4C852 100%);
+}
+
+.hud-energy-fill.low {
+  background: linear-gradient(90deg, #C83E28 0%, #F06D4F 100%);
+}
+
+.hud-energy-fill.warm {
+  background: linear-gradient(90deg, #F09638 0%, #FFE07D 100%);
+}
 
 .pill-pad-run[aria-pressed="true"],
 .pill-pad-run.active {
