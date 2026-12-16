@@ -5065,7 +5065,7 @@
       }
       if (!canPlaceBigTree && rMain < 0.068) {
         const bKind = rSub < 0.76 ? 'flower_bush' : 'tree_fern';
-        return { ground, biome, solid: false, prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: bKind === 'tree_fern', prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.974) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (rMain > 0.956) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
@@ -5117,7 +5117,7 @@
       }
       if (rMain >= 0.085 && rMain < 0.14) {
         const kind = rSub < 0.60 ? 'succulent' : 'boulder';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: kind !== 'succulent', prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.972) {
         return { ground, biome, solid: true, prop: { kind: 'amber_rock', tx, ty, v, theme }, water: false, shallow: false };
@@ -5131,7 +5131,8 @@
       return { ground, biome, solid: true, prop: { kind: 'tree_dead', tx, ty, v, theme }, water: false, shallow: false };
     }
     if (rMain >= 0.065 && rMain < 0.115) {
-      return { ground, biome, solid: true, prop: { kind: rSub < 0.45 ? 'succulent' : 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      const kind = rSub < 0.45 ? 'succulent' : 'boulder';
+      return { ground, biome, solid: kind !== 'succulent', prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
     }
     if (rMain < 0.18) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
     return { ground, biome, solid: false, prop: null, water: false, shallow: false };
@@ -5691,20 +5692,43 @@
   const chunkCache = new Map();
   let encounterCooldown = 0;
 
+  // Regra canônica de colisão baseada diretamente no sprite desenhado (não depende de flags salvas/antigas!):
+  // - Qualquer palmeira/árvore/cicadácea com tronco vertical: SEMPRE sólida na base do tronco
+  // - Qualquer arbusto pontiagudo rasteiro (succulent/agave/yucca), flor, tufo, junco ou toco: SEMPRE atravessável
+  const SOLID_TRUNK_PROPS = new Set([
+    'tree_palm', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_pine',
+    'tree_willow', 'tree_giant', 'tree_fern_giant', 'tree_fern', 'tree_dead'
+  ]);
+  const SOLID_OBJECT_PROPS = new Set([
+    'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'nest', 'struct', 'river_rock'
+  ]);
+  const WALKABLE_LOW_FLORA = new Set([
+    'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'reeds', 'stump', 'footprints', 'dig_spot', 'fish_spot'
+  ]);
+
+  function isCellSolidByRule(cell) {
+    if (!cell) return true;
+    const terrainSolid = (
+      cell.ground === 4 || cell.ground === 20 || cell.ground === 14 ||
+      cell.ground === 5 || cell.ground === 32 || cell.ground === 35 ||
+      Boolean(cell.lava)
+    );
+    if (cell.prop && cell.prop.kind) {
+      const k = cell.prop.kind;
+      if (SOLID_TRUNK_PROPS.has(k) || SOLID_OBJECT_PROPS.has(k)) return true;
+      if (WALKABLE_LOW_FLORA.has(k)) return terrainSolid;
+    }
+    return terrainSolid;
+  }
+
   function clearWorldChunks() {
     chunkCache.clear();
     miniChunkCache.clear();
   }
 
   function isTileSolidWorld(tx, ty) {
-    const { cx, cy } = worldToChunk(tx, ty);
-    const ch = chunkCache.get(chunkKey(cx, cy));
-    if (ch) {
-      const lx = tx - cx * CHUNK_SIZE;
-      const ly = ty - cy * CHUNK_SIZE;
-      return ch.solid[ly][lx];
-    }
-    return sampleWorldTile(tx, ty).solid;
+    const cell = getWorldTileData(tx, ty);
+    return isCellSolidByRule(cell);
   }
 
   function getWorldTileData(tx, ty) {
@@ -5990,28 +6014,183 @@
           if (isWaterOrBridge(nU) && isWaterOrBridge(nR) && !isWaterOrBridge(nUR)) roundDiagTip(1, 0, nUR);
           if (isWaterOrBridge(nD) && isWaterOrBridge(nL) && !isWaterOrBridge(nDL)) roundDiagTip(0, 1, nDL);
           if (isWaterOrBridge(nD) && isWaterOrBridge(nR) && !isWaterOrBridge(nDR)) roundDiagTip(1, 1, nDR);
-        } else if (cell.ground === 5 || cell.ground === 32) {
-          // Transição orgânica de escarpas/rochas rachadas com o solo ao redor
+        } else if (cell.ground === 14) {
+          // Poças de lava arredondadas (zero retângulos!): margem de rocha basáltica escurecida/derretida + anel incandescente
+          const isLava = (nb) => Boolean(nb && nb.ground === 14);
+          const basaltCol = '#38343B';
+          const crustDark = '#241B20';
+          const crustHot = '#5B2218';
+          const magmaEdge = '#F07820';
+          const magmaGlow = '#FFC94A';
+          const openU = !isLava(nU);
+          const openD = !isLava(nD);
+          const openL = !isLava(nL);
+          const openR = !isLava(nR);
+
+          const drawLavaBank = (side) => {
+            for (let i = 0; i < 32; i += 2) {
+              const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+              const d = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.16) * 2));
+              if (side === 'u') {
+                c.fillStyle = basaltCol; c.fillRect(px + i, py, 2, Math.max(1, d - 3));
+                c.fillStyle = crustDark; c.fillRect(px + i, py + d - 3, 2, 2);
+                c.fillStyle = crustHot;  c.fillRect(px + i, py + d - 1, 2, 2);
+                c.fillStyle = magmaEdge; c.fillRect(px + i, py + d + 1, 2, 1);
+              } else if (side === 'd') {
+                c.fillStyle = basaltCol; c.fillRect(px + i, py + 32 - Math.max(1, d - 3), 2, Math.max(1, d - 3));
+                c.fillStyle = crustDark; c.fillRect(px + i, py + 32 - d + 1, 2, 2);
+                c.fillStyle = crustHot;  c.fillRect(px + i, py + 32 - d - 1, 2, 2);
+                c.fillStyle = magmaGlow; c.fillRect(px + i, py + 31 - d - 1, 2, 1);
+              } else if (side === 'l') {
+                c.fillStyle = basaltCol; c.fillRect(px, py + i, Math.max(1, d - 3), 2);
+                c.fillStyle = crustDark; c.fillRect(px + d - 3, py + i, 2, 2);
+                c.fillStyle = crustHot;  c.fillRect(px + d - 1, py + i, 2, 2);
+                c.fillStyle = magmaEdge; c.fillRect(px + d + 1, py + i, 1, 2);
+              } else if (side === 'r') {
+                c.fillStyle = basaltCol; c.fillRect(px + 32 - Math.max(1, d - 3), py + i, Math.max(1, d - 3), 2);
+                c.fillStyle = crustDark; c.fillRect(px + 32 - d + 1, py + i, 2, 2);
+                c.fillStyle = crustHot;  c.fillRect(px + 32 - d - 1, py + i, 2, 2);
+                c.fillStyle = magmaEdge; c.fillRect(px + 31 - d - 1, py + i, 1, 2);
+              }
+            }
+          };
+          if (openU) drawLavaBank('u');
+          if (openD) drawLavaBank('d');
+          if (openL) drawLavaBank('l');
+          if (openR) drawLavaBank('r');
+
+          // Cantos externos arredondados (R=16) expondo basalto vulcânico fora da curva
+          const roundLavaCorner = (cxOff, cyOff) => {
+            const R = 16;
+            for (let dy = 0; dy < R; dy++) {
+              for (let dx = 0; dx < R; dx++) {
+                const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.25 + dy * 0.25) * 0.7;
+                const dist = Math.hypot(R - dx, R - dy) + wob;
+                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                if (dist > R + 0.2) { c.fillStyle = basaltCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 1.8) { c.fillStyle = crustDark; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 3.6) { c.fillStyle = crustHot; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 4.8) { c.fillStyle = magmaEdge; c.fillRect(rx, ry, 1, 1); }
+              }
+            }
+          };
+          if (openU && openL) roundLavaCorner(0, 0);
+          if (openU && openR) roundLavaCorner(1, 0);
+          if (openD && openL) roundLavaCorner(0, 1);
+          if (openD && openR) roundLavaCorner(1, 1);
+        } else if (cell.ground === 5 || cell.ground === 32 || cell.ground === 35) {
+          // Morros, colinas rochosas e pequenas montanhas 16-bit com relevo real (paredão vertical/inclinado, topo arredondado e zero quinas 90°!)
           const isVolc = cell.ground === 32;
-          const rimHi = isVolc ? '#7E748A' : '#DEC092';
-          const rimSh = isVolc ? '#16131A' : '#402B1C';
-          const isRock = (nb) => nb.ground === 5 || nb.ground === 32;
-          if (!isRock(nU)) {
-            c.fillStyle = rimHi;
-            for (let i = 0; i < 32; i += 4) c.fillRect(px + i, py, 4, 2 + (Math.abs(tx * 7 + i) % 2));
+          const isSnowR = cell.ground === 35;
+          const soilBg = isVolc ? '#38343B' : isSnowR ? '#DAEBF5' : '#B28454';
+          const crestHi = isVolc ? '#9A8EA4' : isSnowR ? '#F4FBFF' : '#F0D29E';
+          const topMid = isVolc ? '#5C5464' : isSnowR ? '#8AA6BC' : '#C68D54';
+          const wallMid = isVolc ? '#3F3848' : isSnowR ? '#5A758C' : '#945B32';
+          const wallSh = isVolc ? '#241F2B' : isSnowR ? '#364B5E' : '#5E341A';
+          const crackCol = isVolc ? '#130F18' : isSnowR ? '#1B2836' : '#30180A';
+          const isRock = (nb) => Boolean(nb && (nb.ground === 5 || nb.ground === 32 || nb.ground === 35));
+          const openU = !isRock(nU);
+          const openD = !isRock(nD);
+          const openL = !isRock(nL);
+          const openR = !isRock(nR);
+
+          // Interior / topo da colina: camadas escalonadas suaves para dar volume de montanha em vez de bloco plano
+          if (!openU && !openD && !openL && !openR) {
+            if (((Math.abs(tx * 7 + ty * 13)) % 2) === 0) {
+              c.fillStyle = wallSh;
+              c.fillRect(px + 6, py + 15, 20, 4);
+              c.fillStyle = topMid;
+              c.fillRect(px + 7, py + 10, 18, 6);
+              c.fillStyle = crestHi;
+              c.fillRect(px + 9, py + 9, 14, 2);
+            }
           }
-          if (!isRock(nD)) {
-            c.fillStyle = rimSh;
-            for (let i = 0; i < 32; i += 4) c.fillRect(px + i, py + 28, 4, 4);
+
+          // Topo norte: recuo ondulado expondo solo natural + crista iluminada em camadas
+          if (openU) {
+            for (let i = 0; i < 32; i += 2) {
+              const gCoord = tx * 32 + i;
+              const rec = Math.max(3, 5 + Math.round(Math.sin(gCoord * 0.14) * 2));
+              c.fillStyle = soilBg; c.fillRect(px + i, py, 2, rec);
+              c.fillStyle = crackCol; c.fillRect(px + i, py + rec, 2, 1);
+              c.fillStyle = crestHi; c.fillRect(px + i, py + rec + 1, 2, 3);
+              c.fillStyle = topMid; c.fillRect(px + i, py + rec + 4, 2, 3);
+            }
           }
-          if (!isRock(nL)) {
-            c.fillStyle = rimHi;
-            for (let i = 0; i < 32; i += 4) c.fillRect(px, py + i, 2, 4);
+
+          // Laterais inclinadas (taludes rochosos contínuos)
+          if (openL) {
+            for (let i = 0; i < 32; i += 2) {
+              const gCoord = ty * 32 + i;
+              const rec = Math.max(3, 5 + Math.round(Math.sin(gCoord * 0.15) * 2));
+              c.fillStyle = soilBg; c.fillRect(px, py + i, rec, 2);
+              c.fillStyle = crackCol; c.fillRect(px + rec, py + i, 1, 2);
+              c.fillStyle = crestHi; c.fillRect(px + rec + 1, py + i, 2, 2);
+              c.fillStyle = wallMid; c.fillRect(px + rec + 3, py + i, 3, 2);
+            }
           }
-          if (!isRock(nR)) {
-            c.fillStyle = rimSh;
-            for (let i = 0; i < 32; i += 4) c.fillRect(px + 29, py + i, 3, 4);
+          if (openR) {
+            for (let i = 0; i < 32; i += 2) {
+              const gCoord = ty * 32 + i;
+              const rec = Math.max(3, 5 + Math.round(Math.sin(gCoord * 0.15 + 1.2) * 2));
+              c.fillStyle = soilBg; c.fillRect(px + 32 - rec, py + i, rec, 2);
+              c.fillStyle = crackCol; c.fillRect(px + 31 - rec, py + i, 1, 2);
+              c.fillStyle = wallSh; c.fillRect(px + 28 - rec, py + i, 3, 2);
+              c.fillStyle = wallMid; c.fillRect(px + 26 - rec, py + i, 2, 2);
+            }
           }
+
+          // Face frontal sul: PAREDÃO DE PENHASCO VERTICAL/INCLINADO (16px de relevo 2.5D com camadas, fissuras e base rochosa!)
+          if (openD) {
+            for (let i = 0; i < 32; i += 2) {
+              const gCoord = tx * 32 + i;
+              const ridgeY = 12 + Math.round(Math.sin(gCoord * 0.13) * 2);
+              const baseY = 29 + Math.round(Math.cos(gCoord * 0.17) * 1.2);
+              const isColCrack = ((Math.abs(gCoord) >> 1) % 5) === 0;
+              const isLedge = ((Math.abs(gCoord) >> 1) % 3) === 0;
+              // Crista iluminada no topo do penhasco
+              c.fillStyle = crestHi; c.fillRect(px + i, py + ridgeY, 2, 2);
+              c.fillStyle = topMid;  c.fillRect(px + i, py + ridgeY + 2, 2, 2);
+              // Face inclinada sombreada com estrias geológicas verticais
+              c.fillStyle = isColCrack ? crackCol : wallMid;
+              c.fillRect(px + i, py + ridgeY + 4, 2, Math.max(3, (baseY - ridgeY) - 8));
+              c.fillStyle = isColCrack ? crackCol : wallSh;
+              c.fillRect(px + i, py + baseY - 4, 2, 4);
+              // Degrau de camada horizontal no meio do paredão
+              if (isLedge) {
+                c.fillStyle = crestHi;
+                c.fillRect(px + i, py + ridgeY + 7, 2, 1);
+              }
+              // Contorno firme na base e pedacinho de solo abaixo
+              c.fillStyle = crackCol; c.fillRect(px + i, py + baseY, 2, 1);
+              if (baseY + 1 < 32) {
+                c.fillStyle = soilBg;
+                c.fillRect(px + i, py + baseY + 1, 2, 32 - (baseY + 1));
+              }
+            }
+          }
+
+          // Cantos externos arredondados (R=16) eliminando qualquer quina reta de 90° nas colinas/montanhas!
+          const roundMountainCorner = (cxOff, cyOff, isFront) => {
+            const R = 16;
+            for (let dy = 0; dy < R; dy++) {
+              for (let dx = 0; dx < R; dx++) {
+                const wob = Math.sin(tx * 5 + ty * 7 + dx * 0.24 + dy * 0.24) * 0.7;
+                const dist = Math.hypot(R - dx, R - dy) + wob;
+                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                if (dist > R + 0.5) { c.fillStyle = soilBg; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 0.8) { c.fillStyle = crackCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 3.0) { c.fillStyle = isFront ? wallSh : (cxOff === 0 ? crestHi : wallSh); c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 5.2) { c.fillStyle = isFront ? wallMid : topMid; c.fillRect(rx, ry, 1, 1); }
+              }
+            }
+          };
+          if (openU && openL) roundMountainCorner(0, 0, false);
+          if (openU && openR) roundMountainCorner(1, 0, false);
+          if (openD && openL) roundMountainCorner(0, 1, true);
+          if (openD && openR) roundMountainCorner(1, 1, true);
         } else if (!cell.water && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 14) {
           // Faixa orgânica de areia/solo úmido mais escuro junto à linha d'água (coordenadas globais contínuas)
           const wetSoil = cell.biome === 'swamp' ? '#2A3E2D' : cell.ground === 33 ? '#9CBCD0' : '#8A6940';
@@ -6084,12 +6263,15 @@
             }
           }
 
-          // Sombra projetada suave ao sul de paredões rochosos
-          if (nU.ground === 5 || nU.ground === 32) {
-            c.fillStyle = 'rgba(20, 14, 10, 0.28)';
-            for (let i = 0; i < 32; i += 4) {
-              const sh = 4 + (Math.abs(tx * 11 + i) % 4);
-              c.fillRect(px + i, py, 4, sh);
+          // Sombra projetada suave e longa na base sul dos morros e montanhas (dá altura 2.5D real)
+          if (nU.ground === 5 || nU.ground === 32 || nU.ground === 35) {
+            for (let i = 0; i < 32; i += 2) {
+              const gCoord = tx * 32 + i;
+              const sh = Math.max(6, 9 + Math.round(Math.sin(gCoord * 0.14) * 2));
+              c.fillStyle = 'rgba(18, 12, 8, 0.34)';
+              c.fillRect(px + i, py, 2, Math.max(3, sh - 3));
+              c.fillStyle = 'rgba(18, 12, 8, 0.16)';
+              c.fillRect(px + i, py + Math.max(3, sh - 3), 2, 4);
             }
           }
 
@@ -6263,10 +6445,11 @@
     const checkPoint = (px, py) => {
       const t = getWorldTileData(Math.floor(px), Math.floor(py));
       if (!t) return false;
+      const tSolid = isCellSolidByRule(t);
       if (isAqua) return Boolean(t.water);
-      if (isSemi) return !t.lava && !(t.solid && !t.shallow);
-      // Estritamente terrestre: nunca pode pisar em água (nem rasa), lava ou obstáculo sólido
-      return !t.solid && !t.water && !t.shallow && !t.lava;
+      if (isSemi) return !t.lava && !(tSolid && !t.shallow);
+      // Estritamente terrestre: nunca pode pisar em água (nem rasa), lava ou tronco/rocha/morro sólido
+      return !tSolid && !t.water && !t.shallow && !t.lava;
     };
     if (!checkPoint(x, y)) return false;
     const r = isAqua ? 0.24 : Math.min(0.46, Math.max(0.28, footRadius * 0.72));
@@ -6518,7 +6701,10 @@
   }
 
   // Árvores e troncos derrubáveis com o Machado (2–3 golpes → toco caminhável + Madeira + chance de Frutas + regeneração após ciclos)
-  const CHOPPABLE_PROPS = new Set(['tree_broad', 'tree_oak', 'tree_pine', 'tree_palm', 'tree_fern', 'tree_willow', 'tree_dead', 'fallen_log']);
+  const CHOPPABLE_PROPS = new Set([
+    'tree_leaf', 'tree_broad', 'tree_oak', 'tree_pine', 'tree_palm',
+    'tree_fern', 'tree_fern_giant', 'tree_giant', 'tree_willow', 'tree_dead', 'fallen_log'
+  ]);
   const TREE_REGROW_CYCLES = 2.5;
   const chopProgressMap = new Map(); // key "tx,ty" -> { hits, maxHits, shakeT }
 
@@ -6555,6 +6741,7 @@
               : { kind: 'stump', tx, ty, v: cell.prop.v || 0, theme: cell.prop.theme };
           }
         }
+        cell.solid = isCellSolidByRule(cell);
         rowC.push(cell);
         rowS.push(cell.solid);
         if (cell.prop) props.push(cell.prop);
@@ -6637,7 +6824,7 @@
   function isPlayerInCover() {
     const c = getWorldTileData(state.player.x, state.player.y);
     if (!c || !c.prop) return false;
-    return c.prop.kind === 'grass_tuft' || c.prop.kind === 'flower_bush' || c.prop.kind === 'berry_bush' || c.prop.kind === 'reeds';
+    return c.prop.kind === 'grass_tuft' || c.prop.kind === 'flower_bush' || c.prop.kind === 'berry_bush' || c.prop.kind === 'reeds' || c.prop.kind === 'succulent';
   }
 
   function getStealthDetectMult() {
@@ -7041,14 +7228,26 @@
         }
       }
 
-      // Verifica colisão da base/pés com o jogador para iniciar batalha ao encostar (modo furtivo evita encontro acidental se não estiver sendo perseguido)
+      // Verifica colisão da base/pés com o jogador + afastamento físico confortável (impede sobreposição ao Explorador!)
+      const distPlayerNow = Math.hypot(d.x - pCenterX, d.y - pCenterY);
+      const minComfortSep = isFlyer ? 0 : (d.footRadius + 0.68);
       if (encounterCooldown <= 0 && !isAnyDialogOpen()) {
-        const hitDist = Math.hypot(d.x - pCenterX, d.y - pCenterY);
         const allowStealthPass = isStealth && d.aiState !== 'chase' && d.aiState !== 'protect';
-        const triggerRadius = allowStealthPass ? Math.max(0.28, d.footRadius * 0.55) : (d.footRadius + 0.34);
-        if (hitDist < triggerRadius) {
+        const triggerRadius = allowStealthPass ? 0 : (d.footRadius + 0.36);
+        if (triggerRadius > 0 && distPlayerNow < triggerRadius) {
           startWildDinoEncounter(d);
           return;
+        }
+      }
+      // Repulsão física suave se o dinossauro chegar perto demais do Explorador (furtivo, pós-batalha ou patrulha)
+      if (!isFlyer && distPlayerNow < minComfortSep) {
+        const pushAng = distPlayerNow > 0.001 ? Math.atan2(d.y - pCenterY, d.x - pCenterX) : (d.phase || 0.7);
+        const pushStep = Math.min(0.26, (minComfortSep - distPlayerNow) * Math.min(1, dt * 8.0) + 0.025);
+        const rx = d.x + Math.cos(pushAng) * pushStep;
+        const ry = d.y + Math.sin(pushAng) * pushStep;
+        if (Math.hypot(rx, ry) >= 8.2 && canDinoStandAt(sp.speciesKey, rx, ry, d.footRadius)) {
+          d.x = rx;
+          d.y = ry;
         }
       }
     }
@@ -8375,6 +8574,21 @@
     }
     if (isTileSolidWorld(nx, ny)) return;
 
+    // Colisão física com dinossauros selvagens: nunca atravessa o corpo de um dino!
+    // (Fora do modo furtivo e sem cooldown, encostar intencionalmente inicia a batalha; caso contrário bloqueia a passagem.)
+    const blockerWild = getActiveWildDinos().find((d) => {
+      const sk = SPECIES_MAP[d.speciesId].speciesKey;
+      if (FLYING.has(sk)) return false;
+      const hitR = Math.max(0.62, d.footRadius + 0.36);
+      return Math.hypot(d.x - (nx + 0.5), d.y - (ny + 0.5)) < hitR;
+    });
+    if (blockerWild) {
+      if (!explorerState.isStealth() && encounterCooldown <= 0 && !isAnyDialogOpen()) {
+        startWildDinoEncounter(blockerWild);
+      }
+      return;
+    }
+
     moveState.moving = true;
     moveState.fromX = state.player.x;
     moveState.fromY = state.player.y;
@@ -8418,7 +8632,7 @@
     }
 
     if (cell.water) return;
-    const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush'));
+    const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush' || cell.prop.kind === 'succulent'));
     const isDusty = cell.ground === 2 || cell.ground === 29 || cell.ground === 11 || cell.ground === 13;
 
     // Nuvens pixeladas de poeira saindo atrás das botas durante corrida (terra, grama ou areia)
@@ -8484,7 +8698,7 @@
 
     const cell = getWorldTileData(state.player.x, state.player.y);
     if (cell) {
-      const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush'));
+      const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush' || cell.prop.kind === 'succulent'));
       if (hasFoliage || (cell.shallow && explorerState.isSprinting())) {
         spawnStepParticles(state.player.x, state.player.y, cell, explorerState.isSprinting());
       }
@@ -9316,20 +9530,85 @@
     ctx.globalAlpha = 1;
   }
 
-  /* ---- Dinossauro companheiro (48×48) que segue o jogador no mapa e se recolhe em batalha ---- */
+  /* ---- Dinossauro companheiro que segue o Explorador mantendo distância confortável (1 a 2 tiles atrás/ao lado, sem sobrepor!) ---- */
+  function findCompanionOffsetSpot(px, py, dir = 'down', desiredSteps = 1) {
+    // Prioriza posições laterais/diagonais ou a 2 tiles verticalmente para o companheiro nunca ficar escondido atrás do boné do Explorador!
+    const backMap = {
+      up:    [[-1, 1], [1, 1], [0, 2], [-1, 0], [1, 0], [0, 1]],
+      down:  [[-1, -1], [1, -1], [-1, 0], [1, 0], [0, -2], [0, -1]],
+      left:  [[1, 0], [2, 0], [1, 1], [1, -1], [0, 1], [0, -1]],
+      right: [[-1, 0], [-2, 0], [-1, 1], [-1, -1], [0, 1], [0, -1]]
+    };
+    const baseList = backMap[dir] || backMap.down;
+    // Se o companheiro for médio/grande, prefere ficar a ~2 tiles atrás/diagonal para não cobrir o Explorador
+    const list = desiredSteps >= 2
+      ? [[baseList[0][0] * 2, baseList[0][1] * 2], [baseList[1][0] * 2, baseList[1][1] * 2], [baseList[2][0], baseList[2][1]], ...baseList]
+      : baseList;
+    for (const [ox, oy] of list) {
+      const tx = px + ox;
+      const ty = py + oy;
+      if (!isTileSolidWorld(tx, ty)) return { x: tx, y: ty };
+    }
+    return { x: px + baseList[0][0], y: py + baseList[0][1] };
+  }
+
   const companion = {
-    mapId: '', x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, moving: false, faceRight: false,
-    leadUid: '', swapPulse: 0,
-    reset(mapId, x, y) {
-      this.mapId = mapId; this.x = x; this.y = y; this.moving = false;
+    mapId: '', x: -1, y: 2, fromX: -1, fromY: 2, toX: -1, toY: 2, moving: false, faceRight: true,
+    leadUid: '', swapPulse: 0, trail: [],
+    getDesiredGap() {
+      const lead = getActiveLeadCompanion();
+      const sc = lead ? getDinoVisualScale(lead.speciesId) : 0.7;
+      return sc >= 1.15 ? 2 : 1; // Filhotes: 1 tile; Jovens/Adultos/Alfas: 2 tiles de folga!
     },
-    begin(px, py) {
-      this.fromX = this.x; this.fromY = this.y; this.toX = px; this.toY = py; this.moving = true;
+    reset(mapId, px, py) {
+      this.mapId = mapId;
+      const gap = this.getDesiredGap();
+      const spot = findCompanionOffsetSpot(px, py, state.player.dir || 'down', gap);
+      this.x = spot.x;
+      this.y = spot.y;
+      this.fromX = spot.x;
+      this.fromY = spot.y;
+      this.toX = spot.x;
+      this.toY = spot.y;
+      this.moving = false;
+      this.trail = [{ x: px, y: py }];
+      this.faceRight = px >= spot.x;
+    },
+    begin(prevPx, prevPy) {
+      this.trail.push({ x: prevPx, y: prevPy });
+      if (this.trail.length > 5) this.trail.shift();
+      const gap = this.getDesiredGap();
+      const distToNewPlayer = Math.hypot(this.x - moveState.toX, this.y - moveState.toY);
+      // Só avança se estiver além da distância de folga confortável (1–2 tiles), sem nunca invadir o tile do Explorador!
+      if (distToNewPlayer <= gap + 0.15) {
+        this.moving = false;
+        this.fromX = this.x;
+        this.fromY = this.y;
+        this.toX = this.x;
+        this.toY = this.y;
+        return;
+      }
+      const targetIdx = Math.max(0, this.trail.length - gap);
+      let target = this.trail[targetIdx] || { x: prevPx, y: prevPy };
+      if ((target.x === moveState.toX && target.y === moveState.toY) || isTileSolidWorld(target.x, target.y)) {
+        target = findCompanionOffsetSpot(moveState.toX, moveState.toY, state.player.dir || 'down', gap);
+      }
+      this.fromX = this.x;
+      this.fromY = this.y;
+      this.toX = target.x;
+      this.toY = target.y;
+      this.moving = (this.toX !== this.fromX || this.toY !== this.fromY);
       if (this.toX > this.fromX) this.faceRight = true;
       else if (this.toX < this.fromX) this.faceRight = false;
     },
     end() {
       if (this.moving) { this.x = this.toX; this.y = this.toY; this.moving = false; }
+      // Garantia extra: se por qualquer motivo ficar colado no mesmo tile do jogador, desliza 1 tile atrás
+      if (this.x === state.player.x && this.y === state.player.y) {
+        const spot = findCompanionOffsetSpot(state.player.x, state.player.y, state.player.dir || 'down', this.getDesiredGap());
+        this.x = spot.x;
+        this.y = spot.y;
+      }
     },
     notifyLeaderChanged() {
       this.swapPulse = 0.45;
@@ -9342,8 +9621,10 @@
   }
 
   function syncCompanion() {
-    const far = Math.abs(companion.x - state.player.x) + Math.abs(companion.y - state.player.y) > 2;
-    if (companion.mapId !== 'world' || (far && !moveState.moving)) {
+    const distP = Math.hypot(companion.x - state.player.x, companion.y - state.player.y);
+    const tooFar = distP > 3.5;
+    const overlapping = distP < 0.85;
+    if (companion.mapId !== 'world' || ((tooFar || overlapping) && !moveState.moving)) {
       companion.reset('world', state.player.x, state.player.y);
     }
     const lead = getActiveLeadCompanion();
@@ -9605,7 +9886,7 @@
               const glow = 0.22 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.1;
               pixelEllipse(ctx, sx + 16, sy + 27, 15, 5, `rgba(246, 206, 98, ${glow.toFixed(2)})`);
               ctx.drawImage(getObjectTile(22, frame), sx, sy - 2);
-            } else if (p.kind === 'grass_tuft' || p.kind === 'flower_bush' || p.kind === 'berry_bush' || p.kind === 'reeds') {
+            } else if (p.kind === 'grass_tuft' || p.kind === 'flower_bush' || p.kind === 'berry_bush' || p.kind === 'reeds' || p.kind === 'succulent') {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const nearP = Math.hypot(px - p.tx, py - p.ty) < 1.15;
               const rustle = nearP ? Math.sin(animTick * 18 + p.tx) * 2.4 : Math.sin(animTick * 2.2 + p.tx * 0.7 + p.ty * 0.5) * 1.1;
