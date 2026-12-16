@@ -2255,7 +2255,7 @@
     ictiossauro:       (c) => drawIchthyosaur(c)
   };
 
-  const AQUATIC = new Set(['plesiossauro', 'ictiossauro']);
+  const AQUATIC = new Set(['plesiossauro', 'ictiossauro', 'mosassauro']);
   const FLYING = new Set(['pteranodon', 'quetzalcoatlus']);
   const SEMI_AQUATIC = new Set(['espinossauro', 'baryonyx']);
 
@@ -3319,35 +3319,36 @@
     }
   }
 
-  // Lago/rio congelado da Tundra Nevada (gelo cristalino com reflexos e rachaduras)
+  // Lago/rio congelado da Tundra Nevada: superfície contínua de gelo translúcido sem risco diagonal repetido
   function paintIce(c, v, frame) {
-    const rng = mulberry32(1520 + v * 53);
-    for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#7EC4DC', '#A6DFEE', (y / 32) * 0.72);
-      c.fillRect(0, y, 32, 2);
+    const rng = mulberry32(1520 + v * 79);
+    // Base contínua e uniforme de gelo translúcido (sem gradiente vertical por tile para eliminar emendas de grade)
+    c.fillStyle = '#89CBE0';
+    c.fillRect(0, 0, 32, 32);
+
+    // Nuvens suaves translúcidas de profundidade sob o gelo (wrap seamless entre tiles)
+    c.fillStyle = 'rgba(54, 118, 148, 0.13)';
+    for (let i = 0; i < 5; i++) {
+      wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 7 + ((rng() * 8) | 0), 3 + ((rng() * 4) | 0));
     }
-    // Faixas translúcidas sob o gelo
-    c.fillStyle = 'rgba(54, 118, 146, 0.25)';
-    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 28) | 0, (rng() * 28) | 0, 8 + ((rng() * 7) | 0), 3);
-    // Reflexo diagonal cristalino brilhando suavemente
-    const sh = frame ? 2 : 0;
-    c.fillStyle = 'rgba(244, 252, 255, 0.56)';
-    for (let i = 0; i < 10; i++) {
-      wrapRect(c, 5 + i + sh, 4 + i, 3, 1);
-      wrapRect(c, 18 + i - sh, 12 + i, 2, 1);
+    c.fillStyle = 'rgba(196, 238, 250, 0.15)';
+    for (let i = 0; i < 4; i++) {
+      wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 6 + ((rng() * 7) | 0), 2 + ((rng() * 4) | 0));
     }
-    // Rachadura delicada no gelo
-    c.fillStyle = 'rgba(220, 248, 255, 0.78)';
-    if (v !== 2) {
-      c.fillRect(10, 14, 5, 1);
-      c.fillRect(14, 15, 4, 1);
-      c.fillRect(17, 16, 2, 3);
+
+    // Microtextura sutil de geada/neve fina sobre o gelo (orgânica e sem padrão linear repetido)
+    for (let i = 0; i < 18; i++) {
+      const gx = (rng() * 32) | 0;
+      const gy = (rng() * 32) | 0;
+      c.fillStyle = i % 3 === 0 ? 'rgba(236, 250, 255, 0.26)' : 'rgba(66, 134, 162, 0.14)';
+      c.fillRect(gx, gy, (i % 4 === 0) ? 2 : 1, 1);
     }
-    c.fillStyle = '#FFFFFF';
-    const sx = (8 + v * 9 + (frame ? 5 : 0)) % 28;
-    const sy = (7 + v * 7) % 26;
-    c.fillRect(sx, sy, 3, 1);
-    c.fillRect(sx + 1, sy - 1, 1, 3);
+
+    // Brilho ambiente muito sutil que pulsa suavemente entre os quadros
+    if (frame) {
+      c.fillStyle = 'rgba(240, 252, 255, 0.12)';
+      wrapRect(c, 4 + v * 9, 6 + v * 7, 5, 2);
+    }
   }
 
   // Pedra rachada e rocha irregular orgânica (arenito, basalto vulcânico ou rocha glacial nevada)
@@ -5000,21 +5001,34 @@
 
   // Amostra pura (sem recursão) para saber se (tx, ty) faz parte do campo de água (rio ou lago)
   function sampleWaterMask(tx, ty, seed) {
-    if (isInCampBounds(tx, ty)) return { water: false, river: false, lake: false };
+    if (isInCampBounds(tx, ty)) return { water: false, river: false, lake: false, frozen: false };
     const dist = Math.hypot(tx, ty);
-    if (dist < 9.5) return { water: false, river: false, lake: false };
+    if (dist < 9.5) return { water: false, river: false, lake: false, frozen: false };
     const biome = getBiomeAt(tx, ty);
-    if (biome === 'volcano') return { water: false, river: false, lake: false };
+    if (biome === 'volcano') return { water: false, river: false, lake: false, frozen: false };
     const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
     const riverBand = Math.abs(riverField - 0.5) * 2;
     const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
-    const river = riverBand < 0.095;
-    const lake = biome !== 'canyon' && lakeNoise > 0.768;
+    const river = riverBand < 0.112;
+    const lake = biome !== 'canyon' && lakeNoise > 0.752;
+    const frozen = (river || lake) && biome === 'snow';
     const water = (river || lake) && biome !== 'snow';
-    return { water, river, lake };
+    return { water, river, lake, frozen };
   }
 
-  // Verifica se (tx, ty) pertence a um estreito de rio entre 2 e 5 tiles ligando exatamente duas margens de terra firme
+  // Verifica se (tx, ty) está a até 1 tile (8 direções) da margem de terra firme para garantir faixa costeira de água rasa
+  function touchesDryLandNear(tx, ty, seed, radius = 1) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const m = sampleWaterMask(tx + dx, ty + dy, seed);
+        if (!m.water && !m.frozen) return true;
+      }
+    }
+    return false;
+  }
+
+  // Verifica se (tx, ty) pertence a um estreito de rio entre 2 e 6 tiles ligando exatamente duas margens de terra firme
   function isValidNarrowBridgeSpan(tx, ty, vertical, seed) {
     const dx = vertical ? 0 : 1;
     const dy = vertical ? 1 : 0;
@@ -5022,13 +5036,13 @@
     let pos = 0;
     let foundNegBank = false;
     let foundPosBank = false;
-    for (let s = 1; s <= 6; s++) {
+    for (let s = 1; s <= 7; s++) {
       const m = sampleWaterMask(tx - dx * s, ty - dy * s, seed);
       if (m.lake) return false;
       if (!m.water) { foundNegBank = true; break; }
       neg += 1;
     }
-    for (let s = 1; s <= 6; s++) {
+    for (let s = 1; s <= 7; s++) {
       const m = sampleWaterMask(tx + dx * s, ty + dy * s, seed);
       if (m.lake) return false;
       if (!m.water) { foundPosBank = true; break; }
@@ -5036,7 +5050,7 @@
     }
     if (!foundNegBank || !foundPosBank) return false;
     const span = neg + pos + 1;
-    return span >= 2 && span <= 5;
+    return span >= 2 && span <= 6;
   }
 
   // Gera deterministicamente o terreno, colisão e objeto natural de qualquer coordenada (tx, ty)
@@ -5085,23 +5099,23 @@
       }
     }
 
-    // 2b. Rios contínuos e lagos orgânicos (fora das Terras Vulcânicas) com margens de água rasa e pontes estreitas (2–3 tiles)
+    // 2b. Rios contínuos e lagos orgânicos (fora das Terras Vulcânicas) com margens garantidas de água rasa (1–2 tiles) e pontes estreitas
     if (dist >= 9.5 && biome !== 'volcano') {
       const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
       const riverBand = Math.abs(riverField - 0.5) * 2;
       const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
 
-      const isRiverDeep    = riverBand < 0.046;
-      const isRiverShallow = riverBand >= 0.046 && riverBand < 0.095;
+      const isRiverDeep    = riverBand < 0.052;
+      const isRiverShallow = riverBand >= 0.052 && riverBand < 0.112;
       const isRiverWater   = isRiverDeep || isRiverShallow;
-      const isRiverBank    = riverBand < 0.148;
-      const isLakeDeep     = biome !== 'canyon' && lakeNoise > 0.812;
-      const isLakeShallow  = biome !== 'canyon' && lakeNoise > 0.768 && !isLakeDeep;
+      const isRiverBank    = riverBand < 0.162;
+      const isLakeDeep     = biome !== 'canyon' && lakeNoise > 0.808;
+      const isLakeShallow  = biome !== 'canyon' && lakeNoise > 0.752 && !isLakeDeep;
       const isLakeWater    = isLakeDeep || isLakeShallow;
-      const isLakeBank     = biome !== 'canyon' && lakeNoise > 0.732;
+      const isLakeBank     = biome !== 'canyon' && lakeNoise > 0.718;
 
       if (isRiverWater || isLakeWater) {
-        // Pontes estreitas (2 a 3 tiles de largura) orientadas perpendicularmente ao curso do rio
+        // Pontes estreitas (2 a 6 tiles de largura) orientadas perpendicularmente ao curso do rio
         const bCell = 26;
         const bcx = Math.floor(tx / bCell);
         const bcy = Math.floor(ty / bCell);
@@ -5112,7 +5126,7 @@
         if (isRiverWater && !isLakeWater && biome !== 'snow' && hasBridgeInCell) {
           const bx = bcx * bCell + 7 + Math.floor(hashInt2(bcx, bcy, seed + 811) * 12);
           const by = bcy * bCell + 7 + Math.floor(hashInt2(bcx, bcy, seed + 823) * 12);
-          // Ponte rústica SOMENTE em estreitos de 2 a 5 tiles conectando duas margens de terra firme frente a frente!
+          // Ponte rústica SOMENTE em estreitos de 2 a 6 tiles conectando duas margens de terra firme frente a frente!
           const gx = Math.abs(fbm2D((tx + 1) * 0.024, ty * 0.024, seed + 701, 3) - fbm2D((tx - 1) * 0.024, ty * 0.024, seed + 701, 3));
           const gy = Math.abs(fbm2D(tx * 0.024, (ty + 1) * 0.024, seed + 701, 3) - fbm2D(tx * 0.024, (ty - 1) * 0.024, seed + 701, 3));
           if (gx >= gy) {
@@ -5137,13 +5151,14 @@
           return { ground: 34, biome, solid: false, prop: null, water: false, shallow: false, ice: true };
         }
 
-        // Margens de água rasa são SEMPRE atravessáveis; rios também têm vaus rasos frequentes e cardumes pescáveis
+        // Garante pelo menos 1 a 2 tiles de água rasa (shallow_water) em TODAS as margens de rios e lagos antes da água profunda
+        const nearDryShore = touchesDryLandNear(tx, ty, seed, 1);
         const fordNoise = fbm2D(tx * 0.085, ty * 0.085, seed + 809, 2);
-        const periodicFord = isRiverDeep && (Math.abs(tx % 22) <= 2 || Math.abs(ty % 22) <= 2);
-        if (isRiverShallow || isLakeShallow || (isRiverDeep && (fordNoise > 0.48 || periodicFord))) {
+        const periodicFord = isRiverDeep && (Math.abs(tx % 24) <= 1 || Math.abs(ty % 24) <= 1);
+        if (nearDryShore || isRiverShallow || isLakeShallow || (isRiverDeep && !isLakeDeep && (fordNoise > 0.62 || periodicFord))) {
           let fishProp = null;
           let forageKey = null;
-          if ((isRiverShallow || isLakeShallow) && hashInt2(tx, ty, seed + 1013) < 0.042) {
+          if ((nearDryShore || isRiverShallow || isLakeShallow) && hashInt2(tx, ty, seed + 1013) < 0.042) {
             const fKey = `${tx},${ty}`;
             const taken = state.foragedSpots && state.foragedSpots.includes(fKey);
             if (!taken) {
@@ -5151,13 +5166,31 @@
               fishProp = { kind: 'fish_spot', tx, ty, key: fKey, forageKind: 'fish', v: (rSub * 3) | 0, theme };
             }
           }
-          return { ground: biome === 'swamp' ? 36 : 30, biome, solid: false, prop: fishProp, forageKey, forageKind: forageKey ? 'fish' : null, water: true, shallow: true };
+          return {
+            ground: biome === 'swamp' ? 36 : 30,
+            biome,
+            solid: false,
+            prop: fishProp,
+            forageKey,
+            forageKind: forageKey ? 'fish' : null,
+            water: true,
+            shallow: true,
+            waterType: 'shallow_water'
+          };
         }
 
-        // Apenas o miolo profundo escuro bloqueia passagem terrestre
+        // Miolo profundo escuro (deep_water): colisão sólida para o Explorador e dinossauros estritamente terrestres
         const waterGround = biome === 'swamp' ? 20 : 4;
         const prop = rMain < 0.085 ? { kind: 'river_rock', tx, ty, v: (rSub * 3) | 0, theme } : null;
-        return { ground: waterGround, biome, solid: true, prop, water: true, shallow: false };
+        return {
+          ground: waterGround,
+          biome,
+          solid: true,
+          prop,
+          water: true,
+          shallow: false,
+          waterType: 'deep_water'
+        };
       }
 
       if (isRiverBank || isLakeBank) {
@@ -5871,7 +5904,7 @@
     drawMapOnCanvas(document.getElementById('fullmap-canvas'), 7.5, true);
   }
 
-  // Tabelas exclusivas de fauna por ecossistema/bioma (incluindo Tundra Nevada) com separação real entre Filhotes, Jovens, Adultos e Alfas ✦
+  // Tabelas exclusivas de fauna por ecossistema/bioma (incluindo Tundra Nevada) com separação real entre Filhotes, Jovens, Adultos normais e Alfas ✦
   const WILD_POOLS = {
     near: {
       meadow:  [1, 4, 10, 24, 32],             // Filhotes dos Campos Abertos
@@ -5882,20 +5915,20 @@
       volcano: [21, 43]                        // Filhotes das Terras Vulcânicas
     },
     mid: {
-      meadow:  [2, 5, 10, 25, 32],             // Jovens e intermediários dos Campos Abertos
-      swamp:   [19, 34, 16, 8, 28],            // Jovens de Rios, Lagos e Pântanos
-      forest:  [36, 38, 41],                   // Jovens da Floresta Densa
-      canyon:  [12, 26, 14, 30],               // Intermediários dos Cânions
-      snow:    [11, 27, 41, 15, 8, 29],        // Fauna intermediária da Tundra Nevada
-      volcano: [22, 45, 43]                    // Jovens das Terras Vulcânicas
+      meadow:  [2, 5],                         // Jovens dos Campos Abertos (Triceratops e Velociraptor)
+      swamp:   [19, 8],                        // Jovens de Rios, Lagos e Pântanos (Espinossauro e Plesiossauro)
+      forest:  [41, 41, 37, 39],               // Jovens e fauna madura da Floresta Densa
+      canyon:  [13, 27, 15],                   // Espécies maduras dos Cânions (espécies de 2 estágios)
+      snow:    [41, 8, 22, 11, 27],            // Jovens e fauna adaptada ao frio da Tundra Nevada
+      volcano: [22, 45]                        // Jovens das Terras Vulcânicas (T-Rex e Giganotossauro)
     },
     far: {
-      meadow:  [6, 11, 25, 33],                // Adultos ocasionais (sem Alfas)
-      swamp:   [35, 17, 9, 29],                // Adultos de Rios, Lagos e Pântanos
-      forest:  [37, 39],                       // Adultos da Floresta Densa
-      canyon:  [13, 27, 15],                   // Adultos dos Cânions
-      snow:    [11, 27, 15, 9, 29, 22],        // Adultos robustos da Tundra Nevada
-      volcano: [22, 45]                        // Jovens/Adultos das Terras Vulcânicas
+      meadow:  [6, 11, 25, 33],                // Adultos normais dos Campos Abertos (sem Alfas)
+      swamp:   [35, 17, 9, 29],                // Adultos normais de Rios, Lagos e Pântanos
+      forest:  [37, 39],                       // Adultos normais da Floresta Densa
+      canyon:  [13, 27, 15],                   // Adultos normais dos Cânions
+      snow:    [11, 27, 15, 9, 29],            // Adultos normais da Tundra Nevada
+      volcano: [22, 45]                        // Jovens robustos das Terras Vulcânicas (Alfas ficam apenas no pool alfa)
     },
     alfa: {
       meadow:  [3],                            // Triceratops Alfa
@@ -5936,12 +5969,22 @@
     'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'reeds', 'stump', 'footprints', 'dig_spot', 'fish_spot'
   ]);
 
+  function isShallowWaterCell(cell) {
+    if (!cell) return false;
+    return cell.waterType === 'shallow_water' || Boolean(cell.shallow) || cell.ground === 30 || cell.ground === 36;
+  }
+
+  function isDeepWaterCell(cell) {
+    if (!cell) return false;
+    if (isShallowWaterCell(cell)) return false;
+    return cell.waterType === 'deep_water' || cell.ground === 4 || cell.ground === 20 || Boolean(cell.water);
+  }
+
   function isCellSolidByRule(cell) {
     if (!cell) return true;
-    // Bloqueio total da água na margem (tanto rasa quanto profunda) — somente pontes rústicas (6/31) e gelo (34) permitem travessia!
+    // Separação explícita de colisão: Água Rasa (shallow_water: 30/36) é transitável; apenas Água Profunda (deep_water: 4/20) bloqueia!
     const terrainSolid = (
-      Boolean(cell.water) || Boolean(cell.shallow) ||
-      cell.ground === 4 || cell.ground === 20 || cell.ground === 30 || cell.ground === 36 ||
+      isDeepWaterCell(cell) ||
       cell.ground === 14 || cell.ground === 5 || cell.ground === 32 || cell.ground === 35 ||
       Boolean(cell.lava)
     );
@@ -6080,18 +6123,78 @@
             if (!isWaterOrBridge(nD)) { drawBridgePost(1, 22); drawBridgePost(25, 22); }
           }
         } else if (cell.water || cell.ground === 34) {
-          // Borda plana e orgânica estilo poça de lava para TODAS as águas e lagos congelados (zero barrancos retos ou buracos!)
-          const isIce = cell.ground === 34 || cell.biome === 'snow';
+          // Borda plana e orgânica para TODAS as águas e lagos congelados (zero quinas de 90° ou cortes retos!)
+          const isIce = cell.ground === 34;
           const isSwamp = !isIce && cell.biome === 'swamp';
-          const shoreLineCol = isIce ? '#5B9BC0' : isSwamp ? '#1B2E24' : '#315D6E';
-          const foamSoftCol = isIce ? 'rgba(238, 250, 255, 0.72)' : isSwamp ? 'rgba(170, 224, 202, 0.44)' : 'rgba(228, 248, 255, 0.58)';
+          const shoreLineCol = isIce ? 'rgba(130, 188, 214, 0.45)' : isSwamp ? '#1B2E24' : '#315D6E';
+          const foamSoftCol = isIce ? 'rgba(240, 252, 255, 0.62)' : isSwamp ? 'rgba(170, 224, 202, 0.44)' : 'rgba(228, 248, 255, 0.58)';
           const wetTintFor = (nb) => {
-            if (isIce) return '#AED7EE';
+            if (isIce) return '#C0E2F2';
             if (isSwamp) return '#273A2B';
             if (nb && (nb.ground === 0 || nb.ground === 24)) return '#4A632C';
-            if (nb && nb.ground === 33) return '#AED7EE';
+            if (nb && nb.ground === 33) return '#B8DDF0';
             return '#886842';
           };
+
+          // 1a-gelo. Superfície contínua translúcida + rachaduras orgânicas esparsas e únicas (em coordenadas de mundo, sem repetição!)
+          if (isIce) {
+            const worldSeed = getWorldSeed();
+            const iceDepth = fbm2D(tx * 0.16, ty * 0.16, worldSeed + 1601, 2);
+            const iceFrost = fbm2D(tx * 0.24, ty * 0.24, worldSeed + 1627, 2);
+            if (iceDepth < 0.44) {
+              const a = Math.min(0.20, (0.44 - iceDepth) * 0.55);
+              c.fillStyle = `rgba(38, 96, 128, ${a.toFixed(3)})`;
+              c.fillRect(px, py, 32, 32);
+            } else if (iceFrost > 0.58) {
+              const a = Math.min(0.22, (iceFrost - 0.58) * 0.58);
+              c.fillStyle = `rgba(232, 248, 255, ${a.toFixed(3)})`;
+              c.fillRect(px, py, 32, 32);
+            }
+
+            // Variação orgânica suave entre tiles com manchas translúcidas e rachaduras naturais esparsas
+            const crackHash = hashInt2(tx, ty, worldSeed + 1657);
+            if (crackHash < 0.30) {
+              const crng = mulberry32((((tx * 73856093) ^ (ty * 19349663) ^ (worldSeed + 1699)) >>> 0));
+              let cx0 = 6 + ((crng() * 18) | 0);
+              let cy0 = 6 + ((crng() * 18) | 0);
+              let dirX = crng() < 0.5 ? 1 : -1;
+              let dirY = crng() < 0.5 ? 1 : -1;
+              const steps = 6 + ((crng() * 8) | 0);
+              for (let s = 0; s < steps; s++) {
+                if (cx0 >= 2 && cx0 <= 29 && cy0 >= 2 && cy0 <= 29) {
+                  c.fillStyle = 'rgba(54, 114, 144, 0.30)';
+                  c.fillRect(px + cx0, py + cy0 + 1, 1, 1);
+                  c.fillStyle = 'rgba(236, 251, 255, 0.58)';
+                  c.fillRect(px + cx0, py + cy0, 1, 1);
+                }
+                // Pequena ramificação orgânica ocasional
+                if (s === 3 && crng() < 0.55) {
+                  let bx = cx0;
+                  let by = cy0;
+                  const bDirX = -dirX;
+                  for (let b = 0; b < 4; b++) {
+                    bx += (crng() < 0.7 ? bDirX : 0);
+                    by += (crng() < 0.7 ? dirY : 0);
+                    if (bx >= 2 && bx <= 29 && by >= 2 && by <= 29) {
+                      c.fillStyle = 'rgba(230, 248, 255, 0.42)';
+                      c.fillRect(px + bx, py + by, 1, 1);
+                    }
+                  }
+                }
+                if (crng() < 0.65) cx0 += dirX;
+                if (crng() < 0.58) cy0 += dirY;
+                if (crng() < 0.14) dirY = -dirY;
+              }
+            }
+            // Cintilação cristalina discreta e esparsa (em apenas ~14% dos tiles)
+            if (hashInt2(tx, ty, worldSeed + 1721) < 0.14) {
+              const gx = px + 5 + ((Math.abs(tx * 19 + ty * 11 + (frame ? 3 : 0))) % 22);
+              const gy = py + 5 + ((Math.abs(tx * 13 + ty * 23)) % 22);
+              c.fillStyle = frame ? 'rgba(255, 255, 255, 0.72)' : 'rgba(236, 252, 255, 0.45)';
+              c.fillRect(gx, gy, 2, 1);
+              if (frame) c.fillRect(gx, gy - 1, 1, 3);
+            }
+          }
 
           // 1b. Transição suave (dithering + degradê) entre Água Limpa (azul) e Água do Pântano (esverdeada)
           if (!isIce) {
@@ -6138,6 +6241,63 @@
             if (nDL.water && isSwampW(nDL) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nL.water || isSwampW(nL) === isSwamp)) blendWaterBiomeCorner(0, 1, isSwampW(nDL));
             if (nDR.water && isSwampW(nDR) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nR.water || isSwampW(nR) === isSwamp)) blendWaterBiomeCorner(1, 1, isSwampW(nDR));
 
+            // 1b-gelo. Gelo flutuante/quebrado + dithering suave na água aberta quando encosta em tiles de Gelo (34)
+            const drawFloatingIceIntoWater = (side) => {
+              for (let i = 0; i < 32; i += 2) {
+                const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+                const wave = Math.round(Math.sin(gCoord * 0.17) * 2.4 + Math.cos(gCoord * 0.41) * 1.6);
+                const ditherSpan = Math.max(4, 7 + wave);
+                for (let d = 0; d < ditherSpan; d += 2) {
+                  const dense = d < 3;
+                  const keepDither = dense
+                    ? (((tx + ty + (i >> 1) + (d >> 1)) & 1) === 0)
+                    : (((tx * 3 + ty * 5 + (i >> 1) + (d >> 1)) % 3) === 0);
+                  if (!keepDither) continue;
+                  c.fillStyle = dense ? 'rgba(202, 240, 252, 0.56)' : 'rgba(182, 232, 246, 0.34)';
+                  if (side === 'u') c.fillRect(px + i, py + d, 2, 2);
+                  if (side === 'd') c.fillRect(px + i, py + 30 - d, 2, 2);
+                  if (side === 'l') c.fillRect(px + d, py + i, 2, 2);
+                  if (side === 'r') c.fillRect(px + 30 - d, py + i, 2, 2);
+                }
+                // Pequenas lascas/placas irregulares de gelo flutuando à deriva na água aberta
+                if (((Math.abs(gCoord * 7 + tx * 13 + ty * 17)) % 9) === 0) {
+                  const floeDist = Math.min(18, ditherSpan + 2 + (Math.abs(gCoord) % 6));
+                  const fw = 4 + (Math.abs(gCoord >> 1) % 4);
+                  const fh = 3 + (Math.abs(gCoord >> 2) % 2);
+                  const fx = side === 'l' ? px + floeDist : side === 'r' ? px + 31 - floeDist - fw : px + Math.min(25, i);
+                  const fy = side === 'u' ? py + floeDist : side === 'd' ? py + 31 - floeDist - fh : py + Math.min(25, i);
+                  c.fillStyle = 'rgba(30, 82, 108, 0.44)';
+                  c.fillRect(fx, fy + fh - 1, fw, 2);
+                  c.fillStyle = '#B4E3F3';
+                  c.fillRect(fx, fy, fw, fh);
+                  c.fillStyle = '#EAF9FF';
+                  c.fillRect(fx + 1, fy, Math.max(1, fw - 2), 1);
+                }
+              }
+            };
+            const drawFloatingIceCorner = (cxOff, cyOff) => {
+              const R = 10;
+              for (let dy = 0; dy < R; dy += 2) {
+                for (let dx = 0; dx < R; dx += 2) {
+                  const dist = Math.hypot(dx, dy);
+                  if (dist > R) continue;
+                  if ((((dx + dy) >> 1) & 1) !== 0) continue;
+                  const rx = cxOff === 0 ? px + dx : px + 30 - dx;
+                  const ry = cyOff === 0 ? py + dy : py + 30 - dy;
+                  c.fillStyle = dist < R * 0.55 ? 'rgba(206, 242, 254, 0.56)' : 'rgba(182, 232, 246, 0.34)';
+                  c.fillRect(rx, ry, 2, 2);
+                }
+              }
+            };
+            if (nU.ground === 34) drawFloatingIceIntoWater('u');
+            if (nD.ground === 34) drawFloatingIceIntoWater('d');
+            if (nL.ground === 34) drawFloatingIceIntoWater('l');
+            if (nR.ground === 34) drawFloatingIceIntoWater('r');
+            if (nUL.ground === 34 && nU.ground !== 34 && nL.ground !== 34) drawFloatingIceCorner(0, 0);
+            if (nUR.ground === 34 && nU.ground !== 34 && nR.ground !== 34) drawFloatingIceCorner(1, 0);
+            if (nDL.ground === 34 && nD.ground !== 34 && nL.ground !== 34) drawFloatingIceCorner(0, 1);
+            if (nDR.ground === 34 && nD.ground !== 34 && nR.ground !== 34) drawFloatingIceCorner(1, 1);
+
             // Faixa turquesa suave onde água profunda encontra água rasa
             if (!cell.shallow) {
               const turq = isSwamp ? 'rgba(64, 144, 120, 0.42)' : 'rgba(92, 198, 212, 0.40)';
@@ -6157,20 +6317,135 @@
               if (nL.water && nL.shallow) drawShallowGrad('l');
               if (nR.water && nR.shallow) drawShallowGrad('r');
             }
+          } else {
+            // 1b-gelo-aberto. Borda irregular de gelo quebrado/flutuante onde Gelo (34) encontra Água Aberta (sem linha reta!)
+            const waterTintOf = (nb) => {
+              if (nb && nb.biome === 'swamp') return nb.shallow ? '#3E826E' : '#245B56';
+              return (nb && nb.shallow) ? '#55AAB9' : '#3C8BA2';
+            };
+            const drawBrokenIceEdge = (side, nb) => {
+              const wCol = waterTintOf(nb);
+              const subIce = 'rgba(34, 88, 116, 0.56)';
+              const rimHi = '#E8F9FF';
+              const slush = 'rgba(176, 228, 244, 0.48)';
+              for (let i = 0; i < 32; i += 2) {
+                const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+                const d = Math.max(3, 6 + Math.round(Math.sin(gCoord * 0.15) * 2.6 + Math.cos(gCoord * 0.34) * 1.6));
+                if (side === 'u') {
+                  c.fillStyle = wCol;   c.fillRect(px + i, py, 2, d);
+                  c.fillStyle = subIce; c.fillRect(px + i, py + d - 1, 2, 2);
+                  c.fillStyle = rimHi;  c.fillRect(px + i, py + d + 1, 2, 2);
+                  if ((((tx + (i >> 1)) & 1) === 0)) { c.fillStyle = slush; c.fillRect(px + i, py + d - 3, 2, 2); }
+                } else if (side === 'd') {
+                  c.fillStyle = wCol;   c.fillRect(px + i, py + 32 - d, 2, d);
+                  c.fillStyle = subIce; c.fillRect(px + i, py + 31 - d, 2, 2);
+                  c.fillStyle = rimHi;  c.fillRect(px + i, py + 29 - d, 2, 2);
+                  if ((((tx + (i >> 1)) & 1) === 0)) { c.fillStyle = slush; c.fillRect(px + i, py + 33 - d, 2, 2); }
+                } else if (side === 'l') {
+                  c.fillStyle = wCol;   c.fillRect(px, py + i, d, 2);
+                  c.fillStyle = subIce; c.fillRect(px + d - 1, py + i, 2, 2);
+                  c.fillStyle = rimHi;  c.fillRect(px + d + 1, py + i, 2, 2);
+                  if ((((ty + (i >> 1)) & 1) === 0)) { c.fillStyle = slush; c.fillRect(px + d - 3, py + i, 2, 2); }
+                } else if (side === 'r') {
+                  c.fillStyle = wCol;   c.fillRect(px + 32 - d, py + i, d, 2);
+                  c.fillStyle = subIce; c.fillRect(px + 31 - d, py + i, 2, 2);
+                  c.fillStyle = rimHi;  c.fillRect(px + 29 - d, py + i, 2, 2);
+                  if ((((ty + (i >> 1)) & 1) === 0)) { c.fillStyle = slush; c.fillRect(px + 33 - d, py + i, 2, 2); }
+                }
+              }
+            };
+            const roundBrokenIceOuter = (cxOff, cyOff, nbRef) => {
+              const R = 17;
+              const wCol = waterTintOf(nbRef);
+              for (let dy = 0; dy < R; dy++) {
+                for (let dx = 0; dx < R; dx++) {
+                  const wob = Math.sin(tx * 7 + ty * 5 + dx * 0.28 + dy * 0.24) * 1.4;
+                  const dist = Math.hypot(R - dx, R - dy) + wob;
+                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                  if (dist > R + 0.2) { c.fillStyle = wCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 1.3) { c.fillStyle = 'rgba(34, 88, 116, 0.52)'; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 3.0) { c.fillStyle = '#E6F8FF'; c.fillRect(rx, ry, 1, 1); }
+                }
+              }
+            };
+            const roundBrokenIceInner = (cxOff, cyOff, nbDiag) => {
+              const r = 13;
+              const wCol = waterTintOf(nbDiag);
+              for (let dy = 0; dy < r; dy++) {
+                for (let dx = 0; dx < r; dx++) {
+                  const wob = Math.sin(tx * 5 + ty * 7 + dx * 0.3 + dy * 0.25) * 0.9;
+                  const d = Math.hypot(dx, dy) + wob;
+                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                  if (d < r - 3.5) { c.fillStyle = wCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 2.0) { c.fillStyle = 'rgba(34, 88, 116, 0.50)'; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 0.4) { c.fillStyle = '#E6F8FF'; c.fillRect(rx, ry, 1, 1); }
+                }
+              }
+            };
+            const waterU = Boolean(nU && nU.water);
+            const waterD = Boolean(nD && nD.water);
+            const waterL = Boolean(nL && nL.water);
+            const waterR = Boolean(nR && nR.water);
+            if (waterU) drawBrokenIceEdge('u', nU);
+            if (waterD) drawBrokenIceEdge('d', nD);
+            if (waterL) drawBrokenIceEdge('l', nL);
+            if (waterR) drawBrokenIceEdge('r', nR);
+            if (waterU && waterL) roundBrokenIceOuter(0, 0, nU);
+            if (waterU && waterR) roundBrokenIceOuter(1, 0, nU);
+            if (waterD && waterL) roundBrokenIceOuter(0, 1, nD);
+            if (waterD && waterR) roundBrokenIceOuter(1, 1, nD);
+            if (!waterU && !waterL && nUL && nUL.water) roundBrokenIceInner(0, 0, nUL);
+            if (!waterU && !waterR && nUR && nUR.water) roundBrokenIceInner(1, 0, nUR);
+            if (!waterD && !waterL && nDL && nDL.water) roundBrokenIceInner(0, 1, nDL);
+            if (!waterD && !waterR && nDR && nDR.water) roundBrokenIceInner(1, 1, nDR);
           }
 
-          // 1c. Margem plana e orgânica estilo lava: faixa de solo externo → solo úmido mais escuro → linha d'água ondulada → brilho/espuma sutil
+          // 1c. Margem plana e orgânica: para Gelo ↔ Neve/Terra usa autotiling arredondado com dithering suave de neve/geada!
           const openU = !isWaterOrBridge(nU);
           const openD = !isWaterOrBridge(nD);
           const openL = !isWaterOrBridge(nL);
           const openR = !isWaterOrBridge(nR);
 
           const drawOrganicShore = (side, nb) => {
-            const outerCol = isIce ? '#DAEBF5' : landTintOf(nb);
+            const outerCol = isIce ? (nb && nb.ground === 33 ? '#DAEBF5' : landTintOf(nb)) : landTintOf(nb);
             const wetCol = wetTintFor(nb);
             for (let i = 0; i < 32; i += 2) {
               const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-              const d = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.15) * 2));
+              const d = isIce
+                ? Math.max(4, 7 + Math.round(Math.sin(gCoord * 0.14) * 2.4 + Math.cos(gCoord * 0.29) * 1.2))
+                : Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.15) * 2));
+              if (isIce) {
+                // Transição suave neve/terra → geada dithered → gelo translúcido (zero linha azul dura!)
+                const dith1 = (((tx + ty + (i >> 1)) & 1) === 0);
+                if (side === 'u') {
+                  c.fillStyle = outerCol; c.fillRect(px + i, py, 2, Math.max(2, d - 3));
+                  c.fillStyle = wetCol;   c.fillRect(px + i, py + d - 3, 2, 3);
+                  if (dith1) { c.fillStyle = foamSoftCol; c.fillRect(px + i, py + d, 2, 2); }
+                  else { c.fillStyle = 'rgba(182, 226, 244, 0.45)'; c.fillRect(px + i, py + d, 2, 2); }
+                  if (!dith1) { c.fillStyle = 'rgba(218, 242, 252, 0.34)'; c.fillRect(px + i, py + d + 2, 2, 2); }
+                } else if (side === 'd') {
+                  c.fillStyle = outerCol; c.fillRect(px + i, py + 32 - Math.max(2, d - 3), 2, Math.max(2, d - 3));
+                  c.fillStyle = wetCol;   c.fillRect(px + i, py + 32 - d, 2, 3);
+                  if (dith1) { c.fillStyle = foamSoftCol; c.fillRect(px + i, py + 30 - d, 2, 2); }
+                  else { c.fillStyle = 'rgba(182, 226, 244, 0.45)'; c.fillRect(px + i, py + 30 - d, 2, 2); }
+                  if (!dith1) { c.fillStyle = 'rgba(218, 242, 252, 0.34)'; c.fillRect(px + i, py + 28 - d, 2, 2); }
+                } else if (side === 'l') {
+                  c.fillStyle = outerCol; c.fillRect(px, py + i, Math.max(2, d - 3), 2);
+                  c.fillStyle = wetCol;   c.fillRect(px + d - 3, py + i, 3, 2);
+                  if (dith1) { c.fillStyle = foamSoftCol; c.fillRect(px + d, py + i, 2, 2); }
+                  else { c.fillStyle = 'rgba(182, 226, 244, 0.45)'; c.fillRect(px + d, py + i, 2, 2); }
+                  if (!dith1) { c.fillStyle = 'rgba(218, 242, 252, 0.34)'; c.fillRect(px + d + 2, py + i, 2, 2); }
+                } else if (side === 'r') {
+                  c.fillStyle = outerCol; c.fillRect(px + 32 - Math.max(2, d - 3), py + i, Math.max(2, d - 3), 2);
+                  c.fillStyle = wetCol;   c.fillRect(px + 32 - d, py + i, 3, 2);
+                  if (dith1) { c.fillStyle = foamSoftCol; c.fillRect(px + 30 - d, py + i, 2, 2); }
+                  else { c.fillStyle = 'rgba(182, 226, 244, 0.45)'; c.fillRect(px + 30 - d, py + i, 2, 2); }
+                  if (!dith1) { c.fillStyle = 'rgba(218, 242, 252, 0.34)'; c.fillRect(px + 28 - d, py + i, 2, 2); }
+                }
+                continue;
+              }
               if (side === 'u') {
                 c.fillStyle = outerCol;     c.fillRect(px + i, py, 2, Math.max(1, d - 3));
                 c.fillStyle = wetCol;       c.fillRect(px + i, py + d - 3, 2, 3);
@@ -6199,21 +6474,27 @@
           if (openL) drawOrganicShore('l', nL);
           if (openR) drawOrganicShore('r', nR);
 
-          // Cantos externos arredondados (R=16, igual à lava!) — zero quinas de 90°!
+          // Cantos externos arredondados (R=16) — com dithering de neve/geada no gelo e zero quinas de 90°!
           const roundShoreOuter = (cxOff, cyOff, nbRef) => {
             const R = 16;
-            const outerCol = isIce ? '#DAEBF5' : landTintOf(nbRef);
+            const outerCol = isIce ? (nbRef && nbRef.ground === 33 ? '#DAEBF5' : landTintOf(nbRef)) : landTintOf(nbRef);
             const wetCol = wetTintFor(nbRef);
             for (let dy = 0; dy < R; dy++) {
               for (let dx = 0; dx < R; dx++) {
-                const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.25 + dy * 0.25) * 0.7;
+                const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.25 + dy * 0.25) * (isIce ? 1.0 : 0.7);
                 const dist = Math.hypot(R - dx, R - dy) + wob;
                 const rx = cxOff === 0 ? px + dx : px + 31 - dx;
                 const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (dist > R + 0.3) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 3.9) { c.fillStyle = shoreLineCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 5.0) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
+                if (isIce) {
+                  if (dist > R + 0.2) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 2.8) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 5.2 && (((rx + ry) & 1) === 0)) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
+                } else {
+                  if (dist > R + 0.3) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 3.9) { c.fillStyle = shoreLineCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 5.0) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
+                }
               }
             }
           };
@@ -6222,20 +6503,26 @@
           if (openD && openL) roundShoreOuter(0, 1, nD);
           if (openD && openR) roundShoreOuter(1, 1, nD);
 
-          // Cantos internos côncavos (2 faces são água/gelo e a diagonal é terra → curva suave r=11)
+          // Cantos internos côncavos (2 faces são água/gelo e a diagonal é terra → curva suave r=11..12)
           const roundShoreInner = (cxOff, cyOff, nbDiag) => {
-            const r = 11;
-            const outerCol = isIce ? '#DAEBF5' : landTintOf(nbDiag);
+            const r = isIce ? 12 : 11;
+            const outerCol = isIce ? (nbDiag && nbDiag.ground === 33 ? '#DAEBF5' : landTintOf(nbDiag)) : landTintOf(nbDiag);
             const wetCol = wetTintFor(nbDiag);
             for (let dy = 0; dy < r; dy++) {
               for (let dx = 0; dx < r; dx++) {
                 const d = Math.hypot(dx, dy);
                 const rx = cxOff === 0 ? px + dx : px + 31 - dx;
                 const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (d < r - 5.4) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 1.3) { c.fillStyle = shoreLineCol; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
+                if (isIce) {
+                  if (d < r - 5.6) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 2.8) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r && (((rx + ry) & 1) === 0)) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
+                } else {
+                  if (d < r - 5.4) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 1.3) { c.fillStyle = shoreLineCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
+                }
               }
             }
           };
@@ -6419,23 +6706,39 @@
           if (!openD && !openL && !isRock(nDL)) roundMountainInnerCorner(0, 1);
           if (!openD && !openR && !isRock(nDR)) roundMountainInnerCorner(1, 1);
         } else if (!cell.water && cell.ground !== 34 && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 14) {
-          // Faixa suave de solo úmido mais escuro junto à linha d'água (sem barrancos nem recortes de promontório)
-          const wetSoilSoft = cell.biome === 'swamp' ? 'rgba(36, 56, 40, 0.44)' : cell.ground === 33 ? 'rgba(164, 206, 232, 0.44)' : 'rgba(116, 86, 50, 0.36)';
-          const drawWetApron = (side) => {
-            c.fillStyle = wetSoilSoft;
+          // Faixa suave de solo úmido junto à linha d'água (ou dithering suave de geada na neve junto ao gelo!)
+          const wetSoilSoft = cell.biome === 'swamp' ? 'rgba(36, 56, 40, 0.44)' : cell.ground === 33 ? 'rgba(164, 214, 236, 0.42)' : 'rgba(116, 86, 50, 0.36)';
+          const drawWetApron = (side, nearIce = false) => {
             for (let i = 0; i < 32; i += 2) {
               const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
               const d = Math.max(3, 5 + Math.round(Math.sin(gCoord * 0.14) * 2));
+              if (nearIce && cell.ground === 33) {
+                const dith = (((tx + ty + (i >> 1)) & 1) === 0);
+                c.fillStyle = 'rgba(166, 216, 238, 0.46)';
+                if (side === 'u') c.fillRect(px + i, py, 2, Math.max(2, d - 2));
+                if (side === 'd') c.fillRect(px + i, py + 32 - Math.max(2, d - 2), 2, Math.max(2, d - 2));
+                if (side === 'l') c.fillRect(px, py + i, Math.max(2, d - 2), 2);
+                if (side === 'r') c.fillRect(px + 32 - Math.max(2, d - 2), py + i, Math.max(2, d - 2), 2);
+                if (dith) {
+                  c.fillStyle = 'rgba(188, 228, 246, 0.36)';
+                  if (side === 'u') c.fillRect(px + i, py + Math.max(2, d - 2), 2, 2);
+                  if (side === 'd') c.fillRect(px + i, py + 30 - Math.max(2, d - 2), 2, 2);
+                  if (side === 'l') c.fillRect(px + Math.max(2, d - 2), py + i, 2, 2);
+                  if (side === 'r') c.fillRect(px + 30 - Math.max(2, d - 2), py + i, 2, 2);
+                }
+                continue;
+              }
+              c.fillStyle = wetSoilSoft;
               if (side === 'u') c.fillRect(px + i, py, 2, d);
               if (side === 'd') c.fillRect(px + i, py + 32 - d, 2, d);
               if (side === 'l') c.fillRect(px, py + i, d, 2);
               if (side === 'r') c.fillRect(px + 32 - d, py + i, d, 2);
             }
           };
-          if (nU.water || nU.ground === 34) drawWetApron('u');
-          if (nD.water || nD.ground === 34) drawWetApron('d');
-          if (nL.water || nL.ground === 34) drawWetApron('l');
-          if (nR.water || nR.ground === 34) drawWetApron('r');
+          if (nU.water || nU.ground === 34) drawWetApron('u', nU.ground === 34);
+          if (nD.water || nD.ground === 34) drawWetApron('d', nD.ground === 34);
+          if (nL.water || nL.ground === 34) drawWetApron('l', nL.ground === 34);
+          if (nR.water || nR.ground === 34) drawWetApron('r', nR.ground === 34);
 
           // Pedrinhas e lajes cinza-bege espalhadas pelos caminhos de terra batida e margens (estilo imagem de referência!)
           if (cell.ground === 2 || cell.ground === 29) {
@@ -6598,6 +6901,23 @@
     return baby ? baby.id : speciesId;
   }
 
+  function getNormalAdultStageId(speciesId) {
+    const sp = SPECIES_MAP[speciesId];
+    if (!sp) return speciesId;
+    const line = SPECIES_BY_KEY[sp.speciesKey] || [];
+    // Nunca promove para Alfa automaticamente: retorna Adulto normal (ou Jovem caso a espécie só tenha Filhote → Jovem → Alfa)
+    const adult = line.find((s) => s.stage === 'adulto') || line.find((s) => s.stage === 'jovem') || line[0];
+    return adult ? adult.id : speciesId;
+  }
+
+  function getJuvenileStageId(speciesId) {
+    const sp = SPECIES_MAP[speciesId];
+    if (!sp) return speciesId;
+    const line = SPECIES_BY_KEY[sp.speciesKey] || [];
+    const juv = line.find((s) => s.stage === 'jovem') || line.find((s) => s.stage === 'adulto') || line[0];
+    return juv ? juv.id : speciesId;
+  }
+
   function isTileOffscreen(tx, ty, marginTiles = 2) {
     const px = tx * TILE_SIZE + 16;
     const py = ty * TILE_SIZE + 16;
@@ -6615,25 +6935,22 @@
   }
 
   function pickStageTier(dist, biome, rng, allowAlpha = false) {
-    const r = rng();
-    // Perto do Acampamento (0,0): Filhotes e Jovens são os encontros padrão; 0% Alfas!
-    if (dist < 30) {
-      return r < 0.70 ? 'near' : 'mid';
-    }
-    // Distância média: Filhotes e Jovens dominam, Adultos são ocasionais, 0% Alfas!
-    if (dist < 68) {
-      return r < 0.42 ? 'near' : r < 0.82 ? 'mid' : 'far';
-    }
-    // Regiões distantes / biomas extremos (Neve e Vulcão): Alfas genuinamente raros (1% a 2%), nunca vários juntos!
-    const isExtreme = biome === 'volcano' || biome === 'snow';
-    if (allowAlpha) {
+    // Preserva intacta a raridade genuína de Alfas (✦) apenas em regiões distantes / biomas extremos
+    if (dist >= 68 && allowAlpha) {
+      const isExtreme = biome === 'volcano' || biome === 'snow';
       const alphaRate = isExtreme ? ALPHA_EXTREME_RATE : 0.004;
-      if (r < alphaRate) return 'alfa';
+      if (rng() < alphaRate) return 'alfa';
     }
-    return r < 0.30 ? 'near' : r < 0.72 ? 'mid' : 'far';
+    // Distribuição natural equilibrada para spawns normais em todos os biomas: 20% Filhotes, 45% Jovens, 35% Adultos
+    const u = rng();
+    if (u < 0.20) return 'near';
+    if (u < 0.65) return 'mid';
+    return 'far';
   }
 
-  // Validação rigorosa de terreno/água por categoria ecológica: impede terrestres de nascerem ou andarem sobre água!
+  // Validação rigorosa de terreno/água por categoria ecológica:
+  // - Água rasa (shallow_water): transitável para terrestres, semiaquáticos e aquáticos
+  // - Água profunda (deep_water): restrita a espécies aquáticas (Plesiossauro, Ictiossauro, Mosassauro) e semiaquáticas (Espinossauro, Baryonyx)
   function canDinoStandAt(speciesKey, x, y, footRadius = 0.42) {
     if (FLYING.has(speciesKey)) return true;
     const isAqua = AQUATIC.has(speciesKey);
@@ -6641,11 +6958,14 @@
     const checkPoint = (px, py) => {
       const t = getWorldTileData(Math.floor(px), Math.floor(py));
       if (!t) return false;
-      const tSolid = isCellSolidByRule(t);
-      if (isAqua) return Boolean(t.water);
-      if (isSemi) return !t.lava && !(tSolid && !t.shallow);
-      // Estritamente terrestre: nunca pode pisar em água (nem rasa), lava ou tronco/rocha/morro sólido
-      return !tSolid && !t.water && !t.shallow && !t.lava;
+      const tDeep = isDeepWaterCell(t);
+      const tShallow = isShallowWaterCell(t);
+      const tPropSolid = Boolean(t.prop && t.prop.kind && (SOLID_TRUNK_PROPS.has(t.prop.kind) || SOLID_OBJECT_PROPS.has(t.prop.kind)));
+      const tCliffOrLava = t.ground === 14 || t.ground === 5 || t.ground === 32 || t.ground === 35 || Boolean(t.lava);
+      if (isAqua) return (tDeep || tShallow) && !tPropSolid;
+      if (isSemi) return !tCliffOrLava && !tPropSolid;
+      // Terrestre: caminha em terra firme e água rasa; bloqueado por água profunda, lava, morros e props sólidos
+      return !tDeep && !tCliffOrLava && !tPropSolid;
     };
     if (!checkPoint(x, y)) return false;
     const r = isAqua ? 0.24 : Math.min(0.46, Math.max(0.28, footRadius * 0.72));
@@ -6723,13 +7043,8 @@
       if (requireOffscreen && !isTileOffscreen(prop.tx, prop.ty, 1)) continue;
       const gSp = SPECIES_MAP[prop.guardSpeciesId];
       if (!gSp || AQUATIC.has(gSp.speciesKey)) continue;
-      const nestDist = Math.hypot(prop.tx, prop.ty);
       const babyId = getBabyStageId(prop.guardSpeciesId);
-      const line = SPECIES_BY_KEY[gSp.speciesKey] || [gSp];
-      const nonAlfaAdult = line.find((s) => s.stage === 'adulto') || line.find((s) => s.stage === 'jovem') || line[0];
-      const guardId = nestDist < 34
-        ? ((line.find((s) => s.stage === 'jovem') || line[0]).id)
-        : nonAlfaAdult.id;
+      const guardId = getNormalAdultStageId(prop.guardSpeciesId);
 
       const candOffsets = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1]];
       let guardPlaced = false;
@@ -6789,7 +7104,7 @@
       const isRaining = weatherState.rainIntensity > 0.25;
       let speciesId;
       if (tier !== 'alfa' && isRaining && (isRiparian || cell.biome === 'swamp') && rng() < 0.40) {
-        const rainPool = tier === 'near' ? [18, 34] : tier === 'mid' ? [19, 34] : [35, 19];
+        const rainPool = tier === 'near' ? [18, 34] : tier === 'mid' ? [19, 35] : [35, 19];
         speciesId = rainPool[(rng() * rainPool.length) | 0];
       } else if (tier !== 'alfa' && isNight && !isRiparian && (cell.biome === 'meadow' || cell.biome === 'forest') && rng() < 0.30) {
         const nocPool = NOCTURNAL_PREDATORS[tier] || NOCTURNAL_PREDATORS.mid;
@@ -6819,10 +7134,24 @@
       }));
       groupsSpawned += 1;
 
-      // Bando compacto (até +1 companheiro ou 1 filhote da família, respeitando o teto reduzido do chunk)
+      // Bando compacto: manadas de herbívoros têm boa chance de incluir pelo menos 1 Adulto ao lado de Jovens ou Filhotes
       if (dinos.length < maxChunkDinos && !isAqua && !isFlyer && (herdId || (sp.stage !== 'filhote' && rng() < 0.34))) {
         const babyId = getBabyStageId(speciesId);
-        const companionId = (sp.stage !== 'filhote' && rng() < 0.72) ? babyId : speciesId;
+        const adultId = getNormalAdultStageId(speciesId);
+        const juvId = getJuvenileStageId(speciesId);
+        let companionId;
+        if (herdId) {
+          if (sp.stage === 'filhote') {
+            companionId = rng() < 0.72 ? adultId : juvId;
+          } else if (sp.stage === 'jovem') {
+            const roll = rng();
+            companionId = roll < 0.48 ? adultId : roll < 0.76 ? juvId : babyId;
+          } else {
+            companionId = rng() < 0.56 ? juvId : babyId;
+          }
+        } else {
+          companionId = rng() < 0.55 ? juvId : babyId;
+        }
         for (const [hdx, hdy] of [[2, 1], [-2, 1], [1, -2], [-1, 2], [2, -1]]) {
           const hlx = lx + hdx;
           const hly = ly + hdy;
@@ -6863,7 +7192,7 @@
         const [atx, aty] = waterTiles[(rng() * waterTiles.length) | 0];
         if (!dinos.some((d) => Math.hypot(d.x - (atx + 0.5), d.y - (aty + 0.5)) < 5.0)) {
           const aTier = pickStageTier(Math.hypot(atx, aty), 'swamp', rng, false);
-          const aquaPool = aTier === 'near' ? [7, 28] : aTier === 'mid' ? [8, 28] : [9, 29];
+          const aquaPool = aTier === 'near' ? [7, 28] : aTier === 'mid' ? [8, 29] : [9, 29];
           const aSpId = aquaPool[(rng() * aquaPool.length) | 0];
           dinos.push(makeDinoObj(aSpId, rollRareVariant(false), atx, aty));
         }
@@ -7371,20 +7700,24 @@
       }
 
       if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey') {
-        const nx = d.x + d.vx * dt;
-        const ny = d.y + d.vy * dt;
+        const curTile = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
+        const wadeSlow = (!isFlyer && !isAqua && !isSemi && isShallowWaterCell(curTile)) ? 0.78 : 1.0;
+        const stepDx = d.vx * dt * wadeSlow;
+        const stepDy = d.vy * dt * wadeSlow;
+        const nx = d.x + stepDx;
+        const ny = d.y + stepDy;
         const distCamp = Math.hypot(nx, ny);
         const blockedByCamp = distCamp < 8.2;
         const blockedByTerrain = !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
 
         if (blockedByCamp || blockedByTerrain) {
           if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey') {
-            const canX = canDinoStandAt(sp.speciesKey, d.x + d.vx * dt, d.y, d.footRadius);
-            const canY = canDinoStandAt(sp.speciesKey, d.x, d.y + d.vy * dt, d.footRadius);
-            if (canX && Math.hypot(d.x + d.vx * dt, d.y) >= 8.2) {
-              d.x += d.vx * dt;
-            } else if (canY && Math.hypot(d.x, d.y + d.vy * dt) >= 8.2) {
-              d.y += d.vy * dt;
+            const canX = canDinoStandAt(sp.speciesKey, d.x + stepDx, d.y, d.footRadius);
+            const canY = canDinoStandAt(sp.speciesKey, d.x, d.y + stepDy, d.footRadius);
+            if (canX && Math.hypot(d.x + stepDx, d.y) >= 8.2) {
+              d.x += stepDx;
+            } else if (canY && Math.hypot(d.x, d.y + stepDy) >= 8.2) {
+              d.y += stepDy;
             } else if (d.aiState === 'flee' || d.aiState === 'hunt_prey') {
               d.fleeTimer = 0;
               d.preyTargetId = null;
@@ -7401,7 +7734,7 @@
           d.y = ny;
           // Pegadas temporárias proporcionais ao porte na areia/lama/terra
           if (!isFlyer && !isAqua) {
-            d.trackStepDist = (d.trackStepDist || 0) + Math.hypot(d.vx * dt, d.vy * dt);
+            d.trackStepDist = (d.trackStepDist || 0) + Math.hypot(stepDx, stepDy);
             const strideNeed = Math.max(0.75, d.scale * 0.72);
             if (d.trackStepDist >= strideNeed) {
               d.trackStepDist = 0;
@@ -7411,7 +7744,7 @@
         }
       }
 
-      // Garantia extra: se um dinossauro estritamente terrestre acabou tocando água, retorna ao tile seco vizinho mais próximo
+      // Garantia extra: se um dinossauro estritamente terrestre acabou em água profunda ou obstáculo sólido, retorna ao tile transitável vizinho mais próximo
       if (!isFlyer && !isAqua && !isSemi && !canDinoStandAt(sp.speciesKey, d.x, d.y, d.footRadius * 0.6)) {
         const bx = Math.floor(d.x);
         const by = Math.floor(d.y);
@@ -9001,21 +9334,20 @@
       up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0]
     }[state.player.dir] || [0, 1];
 
-    // Respingos maiores ao correr na água rasa
-    if (cell.shallow) {
-      if (sprinting) {
-        for (let i = 0; i < 6; i++) {
-          stepFx.push({
-            kind: 'splash',
-            x: footX + (Math.random() - 0.5) * 12,
-            y: footY + (Math.random() - 0.5) * 4,
-            vx: backVec[0] * (16 + Math.random() * 18) + (Math.random() - 0.5) * 34,
-            vy: -26 - Math.random() * 24,
-            t: 0,
-            dur: 0.34 + Math.random() * 0.14,
-            col: i % 2 === 0 ? '#E8FCFF' : '#8BE3FA'
-          });
-        }
+    // Ondulações e respingos na água rasa (leves ao caminhar, maiores ao correr)
+    if (isShallowWaterCell(cell)) {
+      const dropCount = sprinting ? 6 : 3;
+      for (let i = 0; i < dropCount; i++) {
+        stepFx.push({
+          kind: 'splash',
+          x: footX + (Math.random() - 0.5) * (sprinting ? 12 : 9),
+          y: footY + (Math.random() - 0.5) * 4,
+          vx: backVec[0] * ((sprinting ? 16 : 8) + Math.random() * (sprinting ? 18 : 10)) + (Math.random() - 0.5) * (sprinting ? 34 : 20),
+          vy: (sprinting ? -26 : -15) - Math.random() * (sprinting ? 24 : 12),
+          t: 0,
+          dur: (sprinting ? 0.34 : 0.28) + Math.random() * 0.12,
+          col: i % 2 === 0 ? '#E8FCFF' : '#8BE3FA'
+        });
       }
       if (stepFx.length > 64) stepFx.splice(0, stepFx.length - 64);
       return;
@@ -9089,10 +9421,10 @@
     const cell = getWorldTileData(state.player.x, state.player.y);
     if (cell) {
       const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush' || cell.prop.kind === 'succulent'));
-      if (hasFoliage || (cell.shallow && explorerState.isSprinting())) {
+      if (hasFoliage || isShallowWaterCell(cell)) {
         spawnStepParticles(state.player.x, state.player.y, cell, explorerState.isSprinting());
       }
-      if (cell.shallow || hasFoliage || cell.ground === 1 || cell.ground === 12 || cell.ground === 15 || cell.ground === 21 || cell.ground === 25) {
+      if (isShallowWaterCell(cell) || hasFoliage || cell.ground === 1 || cell.ground === 12 || cell.ground === 15 || cell.ground === 21 || cell.ground === 25) {
         Sound.stepGrass();
       }
       if (cell.biome !== lastBiomeId) {
@@ -10432,13 +10764,15 @@
         const spWild = SPECIES_MAP[d.speciesId];
         const isFlyer = FLYING.has(spWild.speciesKey);
         const isAqua = AQUATIC.has(spWild.speciesKey);
+        const wildCell = (!isFlyer && !isAqua) ? getWorldTileData(Math.floor(d.x), Math.floor(d.y)) : null;
+        const wildInWater = Boolean(wildCell && (isShallowWaterCell(wildCell) || isDeepWaterCell(wildCell)));
         const shRx = Math.round((isFlyer ? 16 : 17) * d.scale);
         const shRy = Math.max(3, Math.round((isFlyer ? 5 : 5.5) * d.scale));
         const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey';
         const isSleeping = d.aiState === 'sleep' || d.aiState === 'rest';
         actors.push({
           y: fy,
-          shadow: isAqua ? null : [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0],
+          shadow: (isAqua || wildInWater) ? null : [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0],
           draw: () => {
             const drinkDip = d.aiState === 'drink'
               ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3)
@@ -10448,6 +10782,9 @@
                   ? 3
                   : 0;
             drawWorldDino(d.speciesId, d.variant, fx, fy + drinkDip, d.faceRight, d.scale, d.phase, isMoving);
+            if (wildInWater) {
+              drawWaterRipples(fx, fy + 1, Math.max(0.8, d.scale * 0.88), isMoving);
+            }
             if (isSleeping) {
               // Partículas suaves zZ enquanto dorme em grupo / descansa à noite
               const zProg = (animTick * 0.75 + d.phase) % 1;
@@ -10532,7 +10869,7 @@
       const isFlyer = FLYING.has(leadSpKey);
       const isAquaComp = AQUATIC.has(leadSpKey);
       const compCell = getWorldTileData(Math.round(cx), Math.round(cy));
-      const compInShallow = !isFlyer && Boolean(compCell && compCell.shallow);
+      const compInShallow = !isFlyer && isShallowWaterCell(compCell);
       const footX = cx * TILE_SIZE + 16;
       const footY = cy * TILE_SIZE + 30;
       const compPassive = getCompanionPassive(lead);
@@ -10614,7 +10951,7 @@
         : (moveState.moving ? (1 + ((isSprinting ? Math.floor(animTick * 15) : moveState.stepCount) & 1)) : 0);
     const drawDir = activeAction === 'discover' ? 'down' : state.player.dir;
     const playerCell = getWorldTileData(Math.round(px), Math.round(py));
-    const playerInShallow = Boolean(playerCell && playerCell.shallow);
+    const playerInShallow = isShallowWaterCell(playerCell);
     const inCoverStealth = isStealthNow && isPlayerInCover();
     const pFootX = Math.round(px * TILE_SIZE) + 16;
     const pFootY = Math.round(py * TILE_SIZE) + 31;
@@ -12657,11 +12994,11 @@
       if (moveState.moving) {
         const destCell = getWorldTileData(moveState.toX, moveState.toY);
         const curCell = getWorldTileData(moveState.fromX, moveState.fromY);
-        const inShallow = Boolean((destCell && destCell.shallow) || (curCell && curCell.shallow));
+        const inShallow = isShallowWaterCell(destCell) || isShallowWaterCell(curCell);
         const bootsLv = (state.upgrades && state.upgrades.boots) || 0;
         const bootsMult = 1 + bootsLv * 0.12;
         const stanceMult = explorerState.isStealth() ? 0.64 : (explorerState.isSprinting() ? 1.5 : 1.0);
-        const speed = (inShallow ? 4.35 : 6.5) * stanceMult * bootsMult; // 1.5x correndo, 0.64x furtivo, +12%/nv de Botas
+        const speed = (inShallow ? 4.85 : 6.5) * stanceMult * bootsMult; // Leve redução na água rasa; 1.5x correndo, 0.64x furtivo, +12%/nv de Botas
         moveState.progress += dt * speed;
         if (moveState.progress >= 1) finishStep();
       }
