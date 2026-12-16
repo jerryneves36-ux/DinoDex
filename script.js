@@ -4130,6 +4130,128 @@
       return cv;
     }
 
+    // Ruínas Antigas de pedra musgosa com tesouro (56×56 px)
+    if (kind === 'ancient_ruins') {
+      const p = createPainter(56, 56, { cx: 28, gy: 50, seed: 821 + v * 19, grain: true });
+      p.defFam('stone', '#7A8388', { hi: '#B4BFC4', sh: '#41494E' });
+      p.defFam('moss', '#3F7D43', { hi: '#78BE66', sh: '#204926' });
+      p.defFam('gold', '#E6A832', { hi: '#FFF2A6', sh: '#8C5210' });
+      // Base de lajes quebradas
+      p.ellipse(28, 46, 22, 7.5, 'stone');
+      // Pilares laterais e arco antigo parcialmente preservado
+      p.capsule(13, 46, 5.2, 14, 18, 4.6, 'stone');
+      p.capsule(43, 46, 5.2, 42, 22, 4.4, 'stone');
+      p.capsule(13, 18, 4.4, 34, 16, 4.0, 'stone');
+      // Musgo e heras nas pedras
+      p.ellipse(15, 22, 6, 4, 'moss');
+      p.ellipse(26, 17, 7, 3.5, 'moss');
+      p.ellipse(42, 30, 5, 4.5, 'moss');
+      // Baú/relicário dourado entre os pilares (se ainda não saqueado: v === 0)
+      if (v === 0) {
+        p.ellipse(28, 42, 6.5, 4.5, 'gold');
+        p.dot(28, 40, '#FFF8C8');
+      }
+      p.outline(ci('#192022'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(8, 12, 10, 0.34)';
+      cc.beginPath(); cc.ellipse(28, 50, 23, 6.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Esqueleto Gigante Enterrado (afloramento ósseo escavável: 58×42 px)
+    if (kind === 'giant_skeleton') {
+      const p = createPainter(58, 42, { cx: 29, gy: 36, seed: 853 + v * 23, grain: true });
+      p.defFam('bone', '#E6DEC6', { hi: '#FFFDF4', sh: '#9C9076' });
+      p.defFam('dirt', '#7A5B3E', { hi: '#A8825C', sh: '#46301D' });
+      p.ellipse(29, 32, 24, 7.5, 'dirt');
+      // Coluna vertebral + costelas gigantes curvadas saindo da terra
+      p.capsule(11, 30, 3.2, 46, 28, 3.0, 'bone');
+      p.capsule(18, 31, 2.3, 17, 13, 2.0, 'bone');
+      p.capsule(25, 31, 2.4, 24, 10, 2.0, 'bone');
+      p.capsule(33, 30, 2.3, 33, 12, 1.9, 'bone');
+      p.capsule(40, 29, 2.1, 41, 16, 1.7, 'bone');
+      // Crânio fóssil à esquerda (se ainda não escavado: v === 0)
+      if (v === 0) {
+        p.ellipse(12, 22, 6.5, 5.2, 'bone');
+        p.dot(10, 21, '#2B241B');
+        p.dot(11, 21, '#2B241B');
+      }
+      p.outline(ci('#282018'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(10, 12, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(29, 35, 25, 6.0, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Fonte Termal Fumegante (Tundra e Terras Vulcânicas: piscina transitável 54×42 px)
+    if (kind === 'hot_spring') {
+      const cv = makeOffscreen(54, 42);
+      const c = cv.getContext('2d');
+      // Borda mineral rochosa arredondada
+      c.fillStyle = theme === 'snow' ? '#7E909C' : '#584B4A';
+      c.beginPath(); c.ellipse(27, 24, 24, 13, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = theme === 'snow' ? '#CBDCE6' : '#8A766E';
+      c.beginPath(); c.ellipse(27, 23, 21, 11, 0, 0, Math.PI * 2); c.fill();
+      // Água termal turquesa luminosa
+      c.fillStyle = '#25A8BA';
+      c.beginPath(); c.ellipse(27, 23, 17.5, 8.8, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#6BEAF5';
+      c.beginPath(); c.ellipse(26, 22, 12.5, 5.8, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#D8FFFF';
+      c.fillRect(19, 19, 6, 2);
+      c.fillRect(29, 23, 5, 2);
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Cratera / Afloramento de Âmbar (Cânion: 52×40 px)
+    if (kind === 'amber_crater') {
+      const cv = makeOffscreen(52, 40);
+      const c = cv.getContext('2d');
+      c.fillStyle = 'rgba(34, 20, 10, 0.42)';
+      c.beginPath(); c.ellipse(26, 23, 23, 12, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#7D5432';
+      c.beginPath(); c.ellipse(26, 22, 20, 10.2, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#4B2E18';
+      c.beginPath(); c.ellipse(26, 23, 14, 6.8, 0, 0, Math.PI * 2); c.fill();
+      // Veios dourados de âmbar no fundo da cratera
+      c.fillStyle = '#E89B24';
+      c.fillRect(19, 20, 5, 4); c.fillRect(28, 22, 6, 3); c.fillRect(23, 25, 4, 3);
+      c.fillStyle = '#FFF09E';
+      c.fillRect(20, 20, 2, 2); c.fillRect(30, 22, 2, 1);
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Cratera de Meteoro Noturno com núcleo incandescente (44×36 px)
+    if (kind === 'meteor_crater') {
+      const cv = makeOffscreen(44, 36);
+      const c = cv.getContext('2d');
+      c.fillStyle = 'rgba(18, 12, 10, 0.55)';
+      c.beginPath(); c.ellipse(22, 21, 19, 10, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#463A38';
+      c.beginPath(); c.ellipse(22, 20, 16, 8.2, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#241E20';
+      c.beginPath(); c.ellipse(22, 20, 10.5, 5.5, 0, 0, Math.PI * 2); c.fill();
+      // Fragmento meteórico brilhando no centro
+      c.fillStyle = '#D95D2B';
+      c.fillRect(18, 16, 8, 7);
+      c.fillStyle = '#FFD966';
+      c.fillRect(20, 17, 4, 4);
+      c.fillStyle = '#FFFFFF';
+      c.fillRect(21, 18, 2, 2);
+      tileCache.set(key, cv);
+      return cv;
+    }
+
     // Ninho Pré-Histórico com Ovos (clareiras: 42×34 px)
     if (kind === 'nest') {
       const p = createPainter(42, 34, { cx: 21, gy: 30, seed: 512 + v * 17, grain: true });
@@ -6201,7 +6323,7 @@
       mc.drawImage(getMiniChunkCanvas(cx, cy), sx, sy, chunkDrawSize, chunkDrawSize);
     }
 
-    // 2. Pontos de interesse descobertos (ninhos, âmbar, raros ✦)
+    // 2. Pontos de interesse descobertos (ninhos, âmbar, POIs procedurais, meteoro e raros ✦)
     const pois = Array.isArray(state.poiMarkers) ? state.poiMarkers : [];
     for (const m of pois) {
       const mx = toScreenX(m.x + 0.5);
@@ -6210,9 +6332,23 @@
       if (m.type === 'nest') {
         mc.fillStyle = '#1E1A12'; mc.fillRect(mx - 3, my - 3, 6, 6);
         mc.fillStyle = '#FFF2B2'; mc.fillRect(mx - 2, my - 2, 4, 4);
-      } else if (m.type === 'amber') {
+      } else if (m.type === 'amber' || m.type === 'crater') {
         mc.fillStyle = '#2B1806'; mc.fillRect(mx - 3, my - 3, 6, 6);
         mc.fillStyle = '#F5AE24'; mc.fillRect(mx - 2, my - 2, 4, 4);
+      } else if (m.type === 'ruins') {
+        mc.fillStyle = '#1B2226'; mc.fillRect(mx - 3, my - 3, 7, 7);
+        mc.fillStyle = '#B8C2C8'; mc.fillRect(mx - 2, my - 2, 5, 5);
+        mc.fillStyle = '#56A364'; mc.fillRect(mx - 1, my - 2, 2, 2);
+      } else if (m.type === 'skeleton') {
+        mc.fillStyle = '#241C14'; mc.fillRect(mx - 3, my - 3, 7, 7);
+        mc.fillStyle = '#F3EBD8'; mc.fillRect(mx - 2, my - 2, 5, 5);
+      } else if (m.type === 'spring') {
+        mc.fillStyle = '#102C36'; mc.fillRect(mx - 3, my - 3, 7, 7);
+        mc.fillStyle = '#56E0F5'; mc.fillRect(mx - 2, my - 2, 5, 5);
+      } else if (m.type === 'meteor') {
+        mc.fillStyle = '#33140A'; mc.fillRect(mx - 4, my - 4, 8, 8);
+        mc.fillStyle = '#FF8A4C'; mc.fillRect(mx - 2, my - 2, 4, 4);
+        mc.fillStyle = '#FFF4A8'; mc.fillRect(mx - 1, my - 1, 2, 2);
       } else if (m.type === 'rare') {
         mc.fillStyle = '#0D2630'; mc.fillRect(mx - 4, my - 4, 8, 8);
         mc.fillStyle = '#7CF5FF'; mc.fillRect(mx - 3, my - 1, 6, 2); mc.fillRect(mx - 1, my - 3, 2, 6);
@@ -6401,10 +6537,12 @@
   ]);
   const SOLID_OBJECT_PROPS = new Set([
     'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'nest', 'struct', 'river_rock',
+    'ancient_ruins', 'giant_skeleton', 'meteor_crater',
     'camp_cabin', 'camp_tent', 'camp_blocker', 'camp_table', 'camp_crates', 'camp_rack', 'camp_bench'
   ]);
   const WALKABLE_LOW_FLORA = new Set([
-    'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'reeds', 'stump', 'footprints', 'dig_spot', 'fish_spot'
+    'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'reeds', 'stump', 'footprints', 'dig_spot', 'fish_spot',
+    'hot_spring', 'amber_crater'
   ]);
 
   function isShallowWaterCell(cell) {
@@ -7713,10 +7851,96 @@
       solid.push(rowS);
     }
 
+    // Injeta Estruturas/POIs procedurais raros e determinísticos por chunk/seed (longe de 0,0 e fora de grade)
+    injectChunkProceduralPoi(cx, cy, ox, oy, cells, solid, props);
+
     const chunk = { cx, cy, cells, solid, props, canvases: null, dinos: [] };
     chunk.canvases = [bakeChunkCanvas(chunk, 0), bakeChunkCanvas(chunk, 1)];
     chunk.dinos = spawnChunkDinos(chunk);
     return chunk;
+  }
+
+  const POI_META = {
+    ancient_ruins:  { markerType: 'ruins',    name: 'Ruínas Antigas' },
+    giant_skeleton: { markerType: 'skeleton', name: 'Esqueleto Gigante' },
+    hot_spring:     { markerType: 'spring',   name: 'Fonte Termal' },
+    amber_crater:   { markerType: 'crater',   name: 'Cratera de Âmbar' }
+  };
+
+  function injectChunkProceduralPoi(cx, cy, ox, oy, cells, solid, props) {
+    const centerDist = Math.hypot(ox + CHUNK_SIZE / 2, oy + CHUNK_SIZE / 2);
+    if (centerDist < 20) return; // Sempre longe do Acampamento Base (0, 0)
+
+    const seed = getWorldSeed();
+    const roll = hashInt2(cx * 31 + 7, cy * 47 + 13, (seed ^ 0x5A17) >>> 0);
+    if (roll > 0.16) return; // Raro e orgânico (~16% dos chunks distantes)
+
+    // Posição fora de grade dentro do chunk (margem de 3 tiles)
+    const lx = 3 + Math.floor(hashInt2(cx + 19, cy - 11, seed + 101) * (CHUNK_SIZE - 6));
+    const ly = 3 + Math.floor(hashInt2(cx - 23, cy + 29, seed + 211) * (CHUNK_SIZE - 6));
+    const cell = cells[ly] && cells[ly][lx];
+    if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp') return;
+    if (cell.ground === 14 || cell.ground === 5 || cell.ground === 32 || cell.ground === 35) return;
+
+    const tx = ox + lx;
+    const ty = oy + ly;
+    const b = cell.biome;
+    let poiKind = 'ancient_ruins';
+    const subRoll = hashInt2(tx, ty, seed + 307);
+    if (b === 'snow' || b === 'volcano') {
+      poiKind = subRoll < 0.56 ? 'hot_spring' : (subRoll < 0.80 ? 'giant_skeleton' : 'ancient_ruins');
+    } else if (b === 'canyon') {
+      poiKind = subRoll < 0.52 ? 'amber_crater' : (subRoll < 0.82 ? 'giant_skeleton' : 'ancient_ruins');
+    } else {
+      poiKind = subRoll < 0.54 ? 'ancient_ruins' : 'giant_skeleton';
+    }
+
+    const poiKey = `${poiKind}:${tx},${ty}`;
+    const alreadyLooted = Array.isArray(state.lootedPois) && state.lootedPois.includes(poiKey);
+    const theme = BIOME_DEFS[b] ? BIOME_DEFS[b].theme : 'valley';
+
+    // Remove eventual prop anterior exatamente naquele tile para acomodar o POI limpo
+    for (let i = props.length - 1; i >= 0; i--) {
+      if (props[i].tx === tx && props[i].ty === ty) props.splice(i, 1);
+    }
+
+    const poiProp = {
+      kind: poiKind,
+      tx,
+      ty,
+      v: alreadyLooted ? 1 : 0,
+      theme,
+      poiKey,
+      poiType: poiKind
+    };
+    cell.prop = poiProp;
+    cell.poiKind = poiKind;
+    cell.poiKey = poiKey;
+    cell.solid = isCellSolidByRule(cell);
+    solid[ly][lx] = cell.solid;
+    props.push(poiProp);
+
+    // Cratera de Âmbar no Cânion gera 2–3 cristais de âmbar extras nas bordas transitáveis!
+    if (poiKind === 'amber_crater') {
+      const amberOffsets = [[1, 0], [-1, 1], [0, -1], [1, -1]];
+      let placed = 0;
+      for (const [adx, ady] of amberOffsets) {
+        if (placed >= 3) break;
+        const ax = lx + adx;
+        const ay = ly + ady;
+        const ac = cells[ay] && cells[ay][ax];
+        if (!ac || ac.water || ac.lava || ac.prop) continue;
+        const ak = `amber:${ox + ax},${oy + ay}`;
+        if (Array.isArray(state.minedAmber) && state.minedAmber.includes(ak)) continue;
+        const aProp = { kind: 'amber_node', tx: ox + ax, ty: oy + ay, v: placed % 2, theme };
+        ac.prop = aProp;
+        ac.amberKey = ak;
+        ac.solid = isCellSolidByRule(ac);
+        solid[ay][ax] = ac.solid;
+        props.push(aProp);
+        placed++;
+      }
+    }
   }
 
   function getChunk(cx, cy) {
@@ -8651,6 +8875,11 @@
       foragedSpots: [],
       exploredChunks: [],
       poiMarkers: [],
+      discoveredPois: [],
+      lootedPois: [],
+      scannedNests: [],
+      incubatingEggs: [],
+      worldEvents: { meteorCrater: null },
       steps: 0,
       party: [],
       storage: [],
@@ -8775,6 +9004,32 @@
       foragedSpots: Array.isArray(parsed.foragedSpots) ? parsed.foragedSpots : [],
       exploredChunks: Array.isArray(parsed.exploredChunks) ? parsed.exploredChunks : [],
       poiMarkers: Array.isArray(parsed.poiMarkers) ? parsed.poiMarkers : [],
+      discoveredPois: Array.isArray(parsed.discoveredPois) ? parsed.discoveredPois : [],
+      lootedPois: Array.isArray(parsed.lootedPois) ? parsed.lootedPois : [],
+      scannedNests: Array.isArray(parsed.scannedNests) ? parsed.scannedNests : [],
+      incubatingEggs: Array.isArray(parsed.incubatingEggs)
+        ? parsed.incubatingEggs
+            .filter((e) => e && typeof e.speciesId === 'number' && SPECIES_MAP[e.speciesId])
+            .slice(0, 3)
+            .map((e) => ({
+              id: e.id || `egg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              speciesId: e.speciesId,
+              speciesName: e.speciesName || SPECIES_MAP[e.speciesId].speciesName,
+              collectedCycle: typeof e.collectedCycle === 'number' ? e.collectedCycle : 0,
+              readyCycle: typeof e.readyCycle === 'number' ? e.readyCycle : 1,
+              variant: e.variant || null
+            }))
+        : [],
+      worldEvents: {
+        meteorCrater: (parsed.worldEvents && parsed.worldEvents.meteorCrater && typeof parsed.worldEvents.meteorCrater.x === 'number' && typeof parsed.worldEvents.meteorCrater.y === 'number' && !parsed.worldEvents.meteorCrater.collected)
+          ? {
+              x: Math.round(parsed.worldEvents.meteorCrater.x),
+              y: Math.round(parsed.worldEvents.meteorCrater.y),
+              createdCycle: typeof parsed.worldEvents.meteorCrater.createdCycle === 'number' ? parsed.worldEvents.meteorCrater.createdCycle : 0,
+              collected: false
+            }
+          : null
+      },
       steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
       party: Array.isArray(parsed.party) ? parsed.party.map(sanitizeDino).filter(Boolean) : [],
       storage: Array.isArray(parsed.storage) ? parsed.storage.map(sanitizeDino).filter(Boolean) : [],
@@ -8864,9 +9119,15 @@
     },
     isNearWarmShelter() {
       if (!state || !state.player) return false;
-      // Perto do Acampamento Base / Cabana (0,0) ou Fogueira Portátil acesa (F)
+      // Perto do Acampamento Base / Cabana (0,0), Fogueira Portátil acesa (F) ou Fonte Termal (Tundra/Vulcão)
       if (Math.hypot(state.player.x, state.player.y) <= 5.2) return true;
       if (state.activeCampfire && Math.hypot(state.player.x - state.activeCampfire.x, state.player.y - state.activeCampfire.y) <= 4.2) return true;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const c = getWorldTileData(state.player.x + dx, state.player.y + dy);
+          if (c && c.prop && c.prop.kind === 'hot_spring') return true;
+        }
+      }
       return false;
     },
     restoreEnergy() {
@@ -9502,6 +9763,47 @@
     gRest.appendChild(btnRestNight);
     body.appendChild(secRest);
 
+    // 1b. Incubadora de Ovos Coletados de Ninhos (chocam após 1 ciclo dia/noite)
+    const eggs = Array.isArray(state.incubatingEggs) ? state.incubatingEggs : [];
+    const secEggs = document.createElement('section');
+    secEggs.className = 'campfire-section';
+    secEggs.innerHTML = `<h3>🥚 Incubadora de Ovos (${eggs.length}/3)</h3><div class="shop-list"></div>`;
+    const eggList = secEggs.querySelector('.shop-list');
+    if (eggs.length === 0) {
+      const note = document.createElement('p');
+      note.className = 'campfire-note';
+      note.textContent = 'Colete ovos em ninhos selvagens (E) e traga-os ao Acampamento Base para chocar filhotes após 1 ciclo de dia/noite.';
+      eggList.appendChild(note);
+    } else {
+      const curCycle = state.dayCycles || 0;
+      eggs.forEach((egg) => {
+        const sp = SPECIES_MAP[egg.speciesId];
+        const remaining = Math.max(0, Number(((egg.readyCycle || 1) - curCycle).toFixed(1)));
+        const ready = remaining <= 0;
+        const row = document.createElement('div');
+        row.className = `egg-card${ready ? ' ready' : ''}`;
+        const info = document.createElement('span');
+        info.textContent = ready
+          ? `🥚 Ovo de ${sp ? sp.speciesName : 'Dinossauro'} — Pronto para chocar!`
+          : `🥚 Ovo de ${sp ? sp.speciesName : 'Dinossauro'} — Faltam ${remaining} ciclo(s)`;
+        row.appendChild(info);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `mini-btn ${ready ? 'mini-btn-primary' : ''}`;
+        btn.textContent = ready ? 'Chocar Filhote' : 'Incubando...';
+        btn.disabled = !ready;
+        if (ready) {
+          btn.addEventListener('click', () => {
+            hatchIncubatingEgg(egg.id);
+            renderCabinModal();
+          });
+        }
+        row.appendChild(btn);
+        eggList.appendChild(row);
+      });
+    }
+    body.appendChild(secEggs);
+
     // 2. Trocar Companheiro (qualquer dinossauro já catalogado na DinoDex!)
     const secComp = document.createElement('section');
     secComp.className = 'campfire-section';
@@ -10006,18 +10308,27 @@
       return;
     }
 
-    // 3c. Ninho com ovos à frente (registra espécie na DinoDex e exibe nota ecológica)
+    // 3c. Estruturas / POIs Procedurais e Cratera de Meteoro (sob os pés ou à frente)
+    const meteorCrater = state.worldEvents && state.worldEvents.meteorCrater;
+    if (meteorCrater && !meteorCrater.collected && (
+      (meteorCrater.x === fx && meteorCrater.y === fy) ||
+      (meteorCrater.x === state.player.x && meteorCrater.y === state.player.y)
+    )) {
+      collectMeteorCrater();
+      return;
+    }
+    if (underCell && underCell.prop && POI_META[underCell.prop.kind]) {
+      interactPoiAt(underCell.prop, state.player.x, state.player.y);
+      return;
+    }
+    if (cell && cell.prop && POI_META[cell.prop.kind]) {
+      interactPoiAt(cell.prop, fx, fy);
+      return;
+    }
+
+    // 3c2. Ninho com ovos à frente (Escanear em Furtivo ou Coletar Ovo para incubar no Acampamento Base)
     if (cell && cell.prop && cell.prop.kind === 'nest') {
-      const sp = SPECIES_MAP[cell.prop.guardSpeciesId];
-      if (sp) {
-        markSeen(sp.id);
-        updateTopHud();
-        Sound.ui();
-        showToast(`Ninho com ovos de ${sp.speciesName}! Um adulto vigia a clareira por perto.`);
-        saveGame(true);
-      } else {
-        showToast('Um ninho aquecido com ovos pré-históricos!');
-      }
+      openNestModal(cell.prop);
       return;
     }
 
@@ -10062,6 +10373,490 @@
     const wild = getActiveWildDinos().find((d) => Math.hypot(d.x - (fx + 0.5), d.y - (fy + 0.5)) < d.footRadius + 0.65);
     if (wild) {
       startWildDinoEncounter(wild);
+    }
+  }
+
+  /* ---- POIs Procedurais, Ninhos Interativos, Incubação e Pequenos Eventos de Mundo ---- */
+  function discoverPoiAt(poiKind, tx, ty, silent = false) {
+    const meta = POI_META[poiKind];
+    if (!meta || !state.started) return false;
+    const key = `${poiKind}:${tx},${ty}`;
+    if (!Array.isArray(state.discoveredPois)) state.discoveredPois = [];
+    const isNew = !state.discoveredPois.includes(key);
+    if (isNew) {
+      state.discoveredPois.push(key);
+      if (state.discoveredPois.length > 240) state.discoveredPois.shift();
+      registerPoiMarker(meta.markerType, tx, ty, meta.name);
+      if (!silent) {
+        Sound.scan();
+        showToast(`📍 POI descoberto: ${meta.name}! Marcado no minimapa (M).`);
+      }
+    } else {
+      registerPoiMarker(meta.markerType, tx, ty, meta.name);
+    }
+    return isNew;
+  }
+
+  function interactPoiAt(prop, tx, ty) {
+    const kind = prop.kind;
+    const key = prop.poiKey || `${kind}:${tx},${ty}`;
+    if (!Array.isArray(state.lootedPois)) state.lootedPois = [];
+    discoverPoiAt(kind, tx, ty, true);
+
+    if (kind === 'hot_spring') {
+      explorerState.restoreEnergy();
+      Sound.heal();
+      explorerState.triggerMood('happy', 2.2);
+      showToast('♨ Você se aqueceu na Fonte Termal! Energia 100% restaurada sem gastar madeira.');
+      saveGame(true);
+      return;
+    }
+
+    if (state.lootedPois.includes(key)) {
+      Sound.ui();
+      if (kind === 'ancient_ruins') showToast('🏛 Ruínas Antigas já exploradas. As inscrições pré-históricas permanecem intactas.');
+      else if (kind === 'giant_skeleton') showToast('🦴 Esqueleto Gigante já escavado.');
+      else if (kind === 'amber_crater') showToast('✦ Cratera de Âmbar já minerada. Verifique os cristais ao redor!');
+      return;
+    }
+
+    state.lootedPois.push(key);
+    prop.v = 1;
+
+    if (kind === 'ancient_ruins') {
+      const r = hashInt2(tx, ty, getWorldSeed() + 991);
+      const bonusCr = 45 + Math.floor(r * 45);
+      state.credits = (state.credits || 0) + bonusCr;
+      let extraMsg = '';
+      if (r < 0.45) {
+        state.fragments = (state.fragments || 0) + 2;
+        extraMsg = ' e +2 Âmbar ✦';
+      } else {
+        state.fossils = (state.fossils || 0) + 1;
+        extraMsg = ' e +1 Fóssil Raro 🦴';
+      }
+      explorerState.triggerAction('discover', 0.85);
+      explorerState.triggerMood('happy', 2.6);
+      Sound.fossil();
+      updateTopHud();
+      showToast(`🏛 Tesouro das Ruínas Antigas! +${bonusCr} CR${extraMsg}.`);
+      saveGame(true);
+      return;
+    }
+
+    if (kind === 'giant_skeleton') {
+      const toolsLv = (state.upgrades && state.upgrades.tools) || 0;
+      const fossilsGain = 2 + (toolsLv > 0 || hashInt2(tx, ty, getWorldSeed() + 733) > 0.55 ? 1 : 0);
+      const bonusCr = 30;
+      state.fossils = (state.fossils || 0) + fossilsGain;
+      state.credits = (state.credits || 0) + bonusCr;
+      explorerState.triggerAction('dig', 0.85);
+      explorerState.triggerMood('happy', 2.8);
+      Sound.fossil();
+      updateTopHud();
+      showToast(`⛏ Esqueleto Gigante escavado! +${fossilsGain} Fósseis 🦴 e +${bonusCr} CR!`);
+      saveGame(true);
+      return;
+    }
+
+    if (kind === 'amber_crater') {
+      state.fragments = (state.fragments || 0) + 2;
+      explorerState.triggerAction('dig', 0.72);
+      explorerState.triggerMood('happy', 2.4);
+      Sound.fossil();
+      updateTopHud();
+      showToast('✦ Cratera de Âmbar! +2 Fragmentos de Âmbar ✦ extraídos da rocha.');
+      saveGame(true);
+    }
+  }
+
+  function alertAdultsNearNest(speciesKey, tx, ty) {
+    let alerted = 0;
+    for (const d of getActiveWildDinos()) {
+      const sp = SPECIES_MAP[d.speciesId];
+      if (!sp || sp.stage === 'filhote') continue;
+      if (sp.speciesKey !== speciesKey) continue;
+      if (Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 13.5) {
+        d.aiState = 'protect';
+        d.alertTimer = 1.6;
+        d.protectTimer = 5.4;
+        alerted++;
+      }
+    }
+    if (alerted > 0) Sound.roar(false);
+    return alerted;
+  }
+
+  function openNestModal(nestProp) {
+    const dlg = document.getElementById('modal-nest');
+    const title = document.getElementById('nest-title');
+    const sub = document.getElementById('nest-subtitle');
+    const body = document.getElementById('nest-body');
+    if (!dlg || !body) return;
+
+    const sp = SPECIES_MAP[nestProp.guardSpeciesId] || SPECIES_MAP[1];
+    const nestKey = `nest:${nestProp.tx},${nestProp.ty}`;
+    const alreadyScanned = Array.isArray(state.scannedNests) && state.scannedNests.includes(nestKey);
+    const alreadyCollected = Array.isArray(state.lootedPois) && state.lootedPois.includes(nestKey);
+    const isStealth = explorerState.isStealth();
+    const eggs = Array.isArray(state.incubatingEggs) ? state.incubatingEggs : [];
+
+    if (title) title.textContent = `🥚 Ninho de ${sp.speciesName}`;
+    if (sub) sub.textContent = isStealth
+      ? 'Modo Furtivo ativo: você pode escanear sem enfurecer os adultos!'
+      : 'Cuidado: coletar um ovo alerta os adultos próximos.';
+
+    body.innerHTML = '';
+    const info = document.createElement('div');
+    info.className = 'nest-info-box';
+    info.textContent = `Ninho aquecido de ${sp.speciesName}. Escanear registra a espécie na DinoDex (+35 CR) sem perturbar em Modo Furtivo; coletar um ovo permite chocá-lo na Cabana do Acampamento Base (0, 0) após 1 ciclo dia/noite.`;
+    body.appendChild(info);
+
+    const actions = document.createElement('div');
+    actions.className = 'nest-actions';
+
+    const btnScan = document.createElement('button');
+    btnScan.id = 'btn-nest-scan';
+    btnScan.type = 'button';
+    btnScan.className = 'retro-btn retro-btn-primary';
+    btnScan.textContent = alreadyScanned ? '🔍 Já Escaneado' : '🔍 Escanear (+35 CR)';
+    btnScan.addEventListener('click', () => {
+      if (!Array.isArray(state.scannedNests)) state.scannedNests = [];
+      markSeen(sp.id);
+      const babyId = getBabyStageId(sp.id);
+      markSeen(babyId);
+      if (!alreadyScanned) {
+        state.scannedNests.push(nestKey);
+        state.credits = (state.credits || 0) + 35;
+      }
+      registerPoiMarker('nest', nestProp.tx, nestProp.ty, sp.speciesName);
+      Sound.scan();
+      explorerState.triggerMood('happy', 2.2);
+      updateTopHud();
+      if (!isStealth) {
+        // Sem furtividade, adultos ficam atentos (mas não entram em fúria total)
+        for (const d of getActiveWildDinos()) {
+          if (SPECIES_MAP[d.speciesId].speciesKey === sp.speciesKey && Math.hypot(d.x - nestProp.tx, d.y - nestProp.ty) < 9.5) {
+            d.alertTimer = Math.max(d.alertTimer || 0, 0.9);
+          }
+        }
+      }
+      showToast(alreadyScanned
+        ? `🔍 Ninho de ${sp.speciesName} catalogado na DinoDex.`
+        : `🔍 Ninho de ${sp.speciesName} escaneado${isStealth ? ' em sigilo' : ''}! +35 CR e registro na DinoDex.`);
+      saveGame(true);
+      dlg.close();
+    });
+    actions.appendChild(btnScan);
+
+    const btnCollect = document.createElement('button');
+    btnCollect.id = 'btn-nest-collect';
+    btnCollect.type = 'button';
+    btnCollect.className = 'retro-btn retro-btn-amber';
+    btnCollect.textContent = alreadyCollected
+      ? '🥚 Ovo já coletado'
+      : eggs.length >= 3
+        ? '🥚 Incubadora Cheia (3/3)'
+        : '🥚 Coletar Ovo';
+    btnCollect.disabled = alreadyCollected || eggs.length >= 3;
+    btnCollect.addEventListener('click', () => {
+      if (!Array.isArray(state.incubatingEggs)) state.incubatingEggs = [];
+      if (!Array.isArray(state.lootedPois)) state.lootedPois = [];
+      const babyId = getBabyStageId(sp.id);
+      const varRoll = Math.random();
+      const variant = varRoll < CHROMATIC_RATE ? (Math.random() < 0.5 ? 'albino' : 'melanico') : null;
+      const curCycle = state.dayCycles || 0;
+      state.incubatingEggs.push({
+        id: `egg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        speciesId: babyId,
+        speciesName: sp.speciesName,
+        collectedCycle: curCycle,
+        readyCycle: curCycle + 1,
+        variant
+      });
+      state.lootedPois.push(nestKey);
+      markSeen(babyId);
+      const alerted = alertAdultsNearNest(sp.speciesKey, nestProp.tx, nestProp.ty);
+      Sound.fossil();
+      updateTopHud();
+      showToast(alerted > 0
+        ? `🥚 Ovo de ${sp.speciesName} coletado! ⚠ Adultos próximos estão furiosos — leve ao Acampamento (0,0)!`
+        : `🥚 Ovo de ${sp.speciesName} coletado! Leve à Cabana (0,0) para chocar após 1 ciclo dia/noite.`);
+      saveGame(true);
+      dlg.close();
+    });
+    actions.appendChild(btnCollect);
+
+    body.appendChild(actions);
+    if (!dlg.open) {
+      Sound.ui();
+      dlg.showModal();
+    }
+  }
+
+  function hatchIncubatingEgg(eggId) {
+    if (!Array.isArray(state.incubatingEggs)) return null;
+    const idx = state.incubatingEggs.findIndex((e) => e.id === eggId);
+    if (idx < 0) return null;
+    const egg = state.incubatingEggs[idx];
+    const babyId = getBabyStageId(egg.speciesId);
+    const dino = createDinoInstance(babyId, egg.variant || null);
+    state.incubatingEggs.splice(idx, 1);
+    markCaught(dino.speciesId, dino.variant);
+    let where = 'sua Equipe';
+    if (state.party.length < 6) {
+      state.party.push(dino);
+    } else {
+      state.storage.push(dino);
+      where = 'o Cercado';
+    }
+    Sound.evolve();
+    explorerState.triggerMood('happy', 3.4);
+    updateTopHud();
+    showToast(`🐣 Um ${formatDinoDisplayName(dino)} chocou e entrou para ${where}!`);
+    saveGame(true);
+    return dino;
+  }
+
+  /* ---- Pequenos Eventos de Mundo (Manadas, Meteoro Noturno e Sombras de Pterossauros) ---- */
+  const worldEventsState = {
+    pteroTimer: 26,
+    pteroActive: false,
+    pteroPool: [], // 6 sombras pré-alocadas (zero alocação por frame)
+    meteorTimer: 44,
+    meteorAnim: null, // { sx, sy, ex, ey, t, dur, targetTx, targetTy }
+    herdEventTimer: 52,
+    activeHerdRoute: null // { herdId, vx, vy, timer }
+  };
+
+  function ensurePteroPool() {
+    if (worldEventsState.pteroPool.length > 0) return;
+    for (let i = 0; i < 6; i++) {
+      worldEventsState.pteroPool.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, scale: 1, phase: i * 1.1 });
+    }
+  }
+
+  function triggerPteroFlockEvent() {
+    ensurePteroPool();
+    const count = 4 + ((Math.random() * 3) | 0);
+    const fromLeft = Math.random() < 0.5;
+    const baseVx = fromLeft ? (135 + Math.random() * 45) : -(135 + Math.random() * 45);
+    const baseVy = -26 + Math.random() * 52;
+    const baseY = viewH * (0.2 + Math.random() * 0.55);
+    for (let i = 0; i < worldEventsState.pteroPool.length; i++) {
+      const sh = worldEventsState.pteroPool[i];
+      if (i < count) {
+        sh.active = true;
+        sh.x = fromLeft ? (-40 - i * 44) : (viewW + 40 + i * 44);
+        sh.y = baseY + (i - count / 2) * 34 + Math.sin(i * 2.1) * 18;
+        sh.vx = baseVx * (0.94 + (i % 3) * 0.04);
+        sh.vy = baseVy;
+        sh.scale = 0.85 + (i % 3) * 0.22;
+        sh.phase = i * 1.3;
+      } else {
+        sh.active = false;
+      }
+    }
+    worldEventsState.pteroActive = true;
+    return count;
+  }
+
+  function findAccessibleMeteorSpot(px, py) {
+    for (let attempt = 0; attempt < 28; attempt++) {
+      const ang = (attempt / 28) * Math.PI * 2 + Math.random() * 0.3;
+      const dist = 5 + (attempt % 5);
+      const tx = Math.round(px + Math.cos(ang) * dist);
+      const ty = Math.round(py + Math.sin(ang) * dist);
+      if (Math.hypot(tx, ty) < 9.5) continue; // Nunca no Acampamento Base
+      const c = getWorldTileData(tx, ty);
+      if (!c || c.water || c.shallow || c.lava || c.solid || c.prop) continue;
+      return { tx, ty };
+    }
+    return null;
+  }
+
+  function triggerMeteorEvent() {
+    if (!state.started) return null;
+    const spot = findAccessibleMeteorSpot(state.player.x, state.player.y);
+    if (!spot) return null;
+    const endScreenX = spot.tx * TILE_SIZE + 16 - Math.round(camera.x);
+    const endScreenY = spot.ty * TILE_SIZE + 16 - Math.round(camera.y);
+    worldEventsState.meteorAnim = {
+      sx: endScreenX - 240,
+      sy: Math.max(-40, endScreenY - 260),
+      ex: endScreenX,
+      ey: endScreenY,
+      t: 0,
+      dur: 1.25,
+      targetTx: spot.tx,
+      targetTy: spot.ty
+    };
+    Sound.chromatic();
+    showToast('☄ Um meteoro cruzou o céu noturno! Procure a cratera brilhante por perto.');
+    return spot;
+  }
+
+  function spawnMeteorCraterAt(tx, ty) {
+    if (!state.worldEvents) state.worldEvents = { meteorCrater: null };
+    if (state.worldEvents.meteorCrater) {
+      removePoiMarker('meteor', state.worldEvents.meteorCrater.x, state.worldEvents.meteorCrater.y);
+    }
+    state.worldEvents.meteorCrater = {
+      x: tx,
+      y: ty,
+      createdCycle: state.dayCycles || 0,
+      collected: false
+    };
+    registerPoiMarker('meteor', tx, ty, 'Cratera de Meteoro');
+    saveGame(true);
+  }
+
+  function collectMeteorCrater() {
+    const mc = state.worldEvents && state.worldEvents.meteorCrater;
+    if (!mc || mc.collected) return;
+    mc.collected = true;
+    removePoiMarker('meteor', mc.x, mc.y);
+    state.worldEvents.meteorCrater = null;
+    state.fragments = (state.fragments || 0) + 2;
+    state.fossils = (state.fossils || 0) + 1;
+    explorerState.triggerAction('dig', 0.85);
+    explorerState.triggerMood('happy', 3.0);
+    Sound.fossil();
+    updateTopHud();
+    showToast('☄ Cratera de Meteoro escavada! +2 Âmbar ✦ e +1 Fóssil Raro 🦴!');
+    saveGame(true);
+  }
+
+  function updateWorldEvents(dt, timeInfo) {
+    if (!state.started || mode !== 'EXPLORE') return;
+
+    // 1. Sombras de Pterossauros (dia/entardecer, pool reciclado zero-alocação)
+    if (worldEventsState.pteroActive) {
+      let anyAlive = false;
+      for (let i = 0; i < worldEventsState.pteroPool.length; i++) {
+        const sh = worldEventsState.pteroPool[i];
+        if (!sh.active) continue;
+        sh.x += sh.vx * dt;
+        sh.y += sh.vy * dt;
+        if (sh.x < -120 || sh.x > viewW + 120 || sh.y < -120 || sh.y > viewH + 120) {
+          sh.active = false;
+        } else {
+          anyAlive = true;
+        }
+      }
+      if (!anyAlive) worldEventsState.pteroActive = false;
+    } else if (timeInfo.phase !== 'night') {
+      worldEventsState.pteroTimer -= dt;
+      if (worldEventsState.pteroTimer <= 0) {
+        worldEventsState.pteroTimer = 34 + Math.random() * 28;
+        triggerPteroFlockEvent();
+      }
+    }
+
+    // 2. Meteoro Noturno (rastro no céu → cratera temporária acessível com Âmbar/Fóssil)
+    if (worldEventsState.meteorAnim) {
+      const m = worldEventsState.meteorAnim;
+      m.t += dt;
+      if (m.t >= m.dur) {
+        const tx = m.targetTx;
+        const ty = m.targetTy;
+        worldEventsState.meteorAnim = null;
+        spawnMeteorCraterAt(tx, ty);
+        Sound.thunder();
+      }
+    } else if (timeInfo.phase === 'night' && !(state.worldEvents && state.worldEvents.meteorCrater)) {
+      worldEventsState.meteorTimer -= dt;
+      if (worldEventsState.meteorTimer <= 0) {
+        worldEventsState.meteorTimer = 55 + Math.random() * 45;
+        triggerMeteorEvent();
+      }
+    }
+
+    // Expira cratera antiga após 2 ciclos completos sem coleta
+    const mc = state.worldEvents && state.worldEvents.meteorCrater;
+    if (mc && (state.dayCycles || 0) - (mc.createdCycle || 0) >= 2) {
+      removePoiMarker('meteor', mc.x, mc.y);
+      state.worldEvents.meteorCrater = null;
+    }
+
+    // 3. Manadas em deslocamento suave entre biomas durante o dia
+    if (worldEventsState.activeHerdRoute) {
+      const hr = worldEventsState.activeHerdRoute;
+      hr.timer -= dt;
+      if (hr.timer <= 0 || timeInfo.phase === 'night') {
+        worldEventsState.activeHerdRoute = null;
+      } else {
+        for (const d of getActiveWildDinos()) {
+          if (d.herdId === hr.herdId && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'drink') {
+            d.herdX += hr.vx * dt;
+            d.herdY += hr.vy * dt;
+          }
+        }
+      }
+    } else if (timeInfo.phase !== 'night') {
+      worldEventsState.herdEventTimer -= dt;
+      if (worldEventsState.herdEventTimer <= 0) {
+        worldEventsState.herdEventTimer = 56 + Math.random() * 34;
+        const candidate = getActiveWildDinos().find((d) => d.isHerbivoreHerd && d.herdId);
+        if (candidate) {
+          const ang = Math.random() * Math.PI * 2;
+          worldEventsState.activeHerdRoute = {
+            herdId: candidate.herdId,
+            vx: Math.cos(ang) * 0.55,
+            vy: Math.sin(ang) * 0.55,
+            timer: 14
+          };
+        }
+      }
+    }
+  }
+
+  function drawWorldEventOverlays() {
+    // 1. Sombras rápidas e suaves de bando de Pterossauros passando alto no céu (sem colisão)
+    if (worldEventsState.pteroActive) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 16, 20, 0.24)';
+      for (let i = 0; i < worldEventsState.pteroPool.length; i++) {
+        const sh = worldEventsState.pteroPool[i];
+        if (!sh.active) continue;
+        const flap = Math.sin(animTick * 8.5 + sh.phase);
+        const wingW = Math.round((24 + flap * 4) * sh.scale);
+        const wingH = Math.round((7 - flap * 1.5) * sh.scale);
+        const cx = sh.x | 0;
+        const cy = sh.y | 0;
+        ctx.beginPath();
+        ctx.moveTo(cx - wingW, cy + Math.round(flap * 3));
+        ctx.lineTo(cx, cy - wingH);
+        ctx.lineTo(cx + wingW, cy + Math.round(flap * 3));
+        ctx.lineTo(cx, cy + Math.round(wingH * 0.7));
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 2. Meteoro Noturno cruzando o céu com rastro luminoso
+    if (worldEventsState.meteorAnim) {
+      const m = worldEventsState.meteorAnim;
+      const u = Math.min(1, m.t / m.dur);
+      const mx = m.sx + (m.ex - m.sx) * u;
+      const my = m.sy + (m.ey - m.sy) * u;
+      const tx = m.sx + (m.ex - m.sx) * Math.max(0, u - 0.26);
+      const ty = m.sy + (m.ey - m.sy) * Math.max(0, u - 0.26);
+      ctx.save();
+      const grad = ctx.createLinearGradient(tx, ty, mx, my);
+      grad.addColorStop(0, 'rgba(120, 200, 255, 0)');
+      grad.addColorStop(0.6, 'rgba(255, 186, 82, 0.72)');
+      grad.addColorStop(1, 'rgba(255, 252, 224, 0.98)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(Math.round(mx - 3), Math.round(my - 3), 6, 6);
+      ctx.restore();
     }
   }
 
@@ -11458,6 +12253,29 @@
           }
           continue;
         }
+        if (p.kind === 'hot_spring') {
+          if (state.started && Math.hypot(px - p.tx, py - p.ty) < 8.5) discoverPoiAt('hot_spring', p.tx, p.ty);
+          const spr = getNaturePropSprite('hot_spring', 0, p.theme);
+          ctx.drawImage(spr, sx - Math.round((spr.width - TILE_SIZE) / 2), sy - Math.round((spr.height - TILE_SIZE) / 2));
+          // Vapor suave subindo continuamente da Fonte Termal
+          for (let sv = 0; sv < 3; sv++) {
+            const vp = (animTick * 0.65 + sv * 0.33 + p.tx * 0.2) % 1;
+            const vx = Math.round(sx + 8 + sv * 8 + Math.sin(animTick * 2.2 + sv * 2) * 3);
+            const vy = Math.round(sy + 14 - vp * 16);
+            ctx.fillStyle = `rgba(232, 252, 255, ${(0.52 * (1 - vp)).toFixed(2)})`;
+            ctx.fillRect(vx, vy, 3, 3);
+          }
+          continue;
+        }
+        if (p.kind === 'amber_crater') {
+          if (state.started && Math.hypot(px - p.tx, py - p.ty) < 8.5) discoverPoiAt('amber_crater', p.tx, p.ty);
+          const spr = getNaturePropSprite('amber_crater', p.v, p.theme);
+          ctx.drawImage(spr, sx - Math.round((spr.width - TILE_SIZE) / 2), sy - Math.round((spr.height - TILE_SIZE) / 2));
+          continue;
+        }
+        if (p.kind === 'ancient_ruins' || p.kind === 'giant_skeleton') {
+          if (state.started && Math.hypot(px - p.tx, py - p.ty) < 8.5) discoverPoiAt(p.kind, p.tx, p.ty);
+        }
         if (p.kind === 'dig_spot') {
           const spr = getNaturePropSprite('dig_spot', p.v, p.theme);
           ctx.drawImage(spr, sx - 1, sy);
@@ -11598,6 +12416,20 @@
             ctx.fillRect(cfX + 15 + Math.round(Math.sin(animTick * 6) * 3), eY, 2, 2);
           }
         });
+      }
+    }
+
+    // 2d. Cratera temporária de Meteoro Noturno (com brilho quente e interagível com Picareta)
+    const activeMeteorCrater = state.worldEvents && state.worldEvents.meteorCrater;
+    if (activeMeteorCrater && !activeMeteorCrater.collected) {
+      const msx = activeMeteorCrater.x * TILE_SIZE;
+      const msy = activeMeteorCrater.y * TILE_SIZE;
+      if (msx >= camX - 64 && msx <= camX + viewW + 64 && msy >= camY - 64 && msy <= camY + viewH + 64) {
+        const mSpr = getNaturePropSprite('meteor_crater', 0, 'canyon');
+        ctx.drawImage(mSpr, msx - Math.round((mSpr.width - TILE_SIZE) / 2), msy - Math.round((mSpr.height - TILE_SIZE) / 2));
+        const pulseM = 0.5 + 0.5 * Math.sin(animTick * 6.0);
+        ctx.fillStyle = `rgba(255, 224, 118, ${(0.38 + pulseM * 0.45).toFixed(2)})`;
+        ctx.fillRect(msx + 14, msy + 14, 4, 4);
       }
     }
 
@@ -12184,6 +13016,11 @@
         const pFireY = state.activeCampfire.y * TILE_SIZE + 14 - camY;
         drawSoftGlow(pFireX, pFireY, 84 * firePulse, 255, 174, 72, 0.62);
       }
+      if (state.worldEvents && state.worldEvents.meteorCrater && !state.worldEvents.meteorCrater.collected) {
+        const mcX = state.worldEvents.meteorCrater.x * TILE_SIZE + 16 - camX;
+        const mcY = state.worldEvents.meteorCrater.y * TILE_SIZE + 16 - camY;
+        drawSoftGlow(mcX, mcY, 64 * firePulse, 255, 160, 74, 0.64);
+      }
 
       // Lanterna de mão automática do Explorador à noite (alcance ampliado por melhorias da oficina de campo)
       if (state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE')) {
@@ -12291,6 +13128,8 @@
       ctx.restore();
     }
 
+    updateWorldEvents(dt, timeInfo);
+    drawWorldEventOverlays();
     drawWeatherOverlay(dt, timeInfo);
     updateDrawParticles(dt, currentTheme);
     ctx.drawImage(getVignette(), 0, 0);
@@ -12314,6 +13153,15 @@
       const hasAmber = Boolean(cell && cell.amberKey);
       const hasDig = Boolean((underCell && underCell.digKey) || (cell && cell.digKey));
       const forageKind = (underCell && underCell.forageKey) ? underCell.forageKind : (cell && cell.forageKey) ? cell.forageKind : null;
+      const hasMeteor = Boolean(state.worldEvents && state.worldEvents.meteorCrater && !state.worldEvents.meteorCrater.collected && (
+        (state.worldEvents.meteorCrater.x === fx && state.worldEvents.meteorCrater.y === fy) ||
+        (state.worldEvents.meteorCrater.x === state.player.x && state.worldEvents.meteorCrater.y === state.player.y)
+      ));
+      const poiProp = (underCell && underCell.prop && POI_META[underCell.prop.kind])
+        ? underCell.prop
+        : (cell && cell.prop && POI_META[cell.prop.kind])
+          ? cell.prop
+          : null;
       const hasNest = Boolean(cell && cell.prop && cell.prop.kind === 'nest');
       const hasChop = Boolean(cell && cell.prop && CHOPPABLE_PROPS.has(cell.prop.kind));
       const hasBoulder = Boolean(cell && cell.prop && (cell.prop.kind === 'boulder' || cell.prop.kind === 'amber_rock'));
@@ -12323,12 +13171,17 @@
         : null;
 
       let label = '';
-      if (hasAmber) label = 'E: ⛏ Minerar';
+      if (hasMeteor) label = 'E: ☄ Meteoro';
+      else if (poiProp && poiProp.kind === 'giant_skeleton') label = 'E: ⛏ Esqueleto';
+      else if (poiProp && poiProp.kind === 'ancient_ruins') label = 'E: 🏛 Ruínas';
+      else if (poiProp && poiProp.kind === 'hot_spring') label = 'E: ♨ Fonte Termal';
+      else if (poiProp && poiProp.kind === 'amber_crater') label = 'E: ✦ Cratera';
+      else if (hasAmber) label = 'E: ⛏ Minerar';
       else if (hasDig) label = 'E: ⛏ Escavar';
       else if (nearCampfire) label = 'E: 🔥 Fogueira';
       else if (forageKind === 'fish') label = 'E: Pescar';
       else if (forageKind === 'berries') label = 'E: Colher';
-      else if (hasNest) label = 'E: Ninho';
+      else if (hasNest) label = 'E: 🥚 Ninho';
       else if (stealthScan) label = 'E: 🔍 Escanear';
       else if (hasChop) label = 'E: 🪓 Machado';
       else if (hasBoulder) label = 'E: ⛏ Picareta';
@@ -14248,6 +15101,69 @@
           }))
         };
       }
+    };
+
+    // API leve para validação de POIs procedurais, Ninhos/Incubação e Pequenos Eventos de Mundo
+    window.__dinodexWorldEvents = {
+      placeTestPoiAndNest: () => {
+        const px = state.player.x;
+        const py = state.player.y;
+        const placeAt = (tx, ty, propObj) => {
+          const { cx, cy } = worldToChunk(tx, ty);
+          const ch = getChunk(cx, cy);
+          const lx = tx - cx * CHUNK_SIZE;
+          const ly = ty - cy * CHUNK_SIZE;
+          const cell = ch.cells[ly][lx];
+          for (let i = ch.props.length - 1; i >= 0; i--) {
+            if (ch.props[i].tx === tx && ch.props[i].ty === ty) ch.props.splice(i, 1);
+          }
+          cell.water = false;
+          cell.shallow = false;
+          cell.lava = false;
+          cell.prop = propObj;
+          cell.solid = isCellSolidByRule(cell);
+          ch.solid[ly][lx] = cell.solid;
+          ch.props.push(propObj);
+        };
+        const skelKey = `giant_skeleton:${px + 1},${py}`;
+        placeAt(px + 1, py, { kind: 'giant_skeleton', tx: px + 1, ty: py, v: 0, theme: 'valley', poiKey: skelKey, poiType: 'giant_skeleton' });
+        const sprKey = `hot_spring:${px},${py + 1}`;
+        placeAt(px, py + 1, { kind: 'hot_spring', tx: px, ty: py + 1, v: 0, theme: 'snow', poiKey: sprKey, poiType: 'hot_spring' });
+        const stegoAdultId = Object.values(SPECIES_MAP).find((s) => s.speciesKey === 'estegossauro' && s.stage === 'adulto')?.id || 10;
+        placeAt(px - 1, py, { kind: 'nest', tx: px - 1, ty: py, v: 0, theme: 'valley', guardSpeciesId: stegoAdultId });
+        return {
+          skeleton: { x: px + 1, y: py },
+          hotSpring: { x: px, y: py + 1 },
+          nest: { x: px - 1, y: py, guardSpeciesId: stegoAdultId }
+        };
+      },
+      triggerMeteor: () => triggerMeteorEvent(),
+      triggerPteroFlock: () => triggerPteroFlockEvent(),
+      setPlayerFacing: (dir) => { state.player.dir = dir; },
+      interactNow: () => interactFacing(),
+      openCabinNow: () => openCabinModal(),
+      advanceCycle: (delta = 1) => {
+        state.dayCycles = (state.dayCycles || 0) + delta;
+        saveGame(true);
+      },
+      getState: () => ({
+        credits: state.credits,
+        fragments: state.fragments,
+        fossils: state.fossils,
+        dayCycles: state.dayCycles,
+        partyLen: state.party.length,
+        discoveredPois: [...(state.discoveredPois || [])],
+        lootedPois: [...(state.lootedPois || [])],
+        scannedNests: [...(state.scannedNests || [])],
+        incubatingEggs: [...(state.incubatingEggs || [])],
+        meteorCrater: state.worldEvents ? state.worldEvents.meteorCrater : null,
+        meteorAnimActive: Boolean(worldEventsState.meteorAnim),
+        pteroActive: worldEventsState.pteroActive,
+        pteroPoolSize: worldEventsState.pteroPool.length,
+        poiMarkersCount: (state.poiMarkers || []).length,
+        explorerEnergy: Number(explorerState.energy.toFixed(1)),
+        nearWarmShelter: explorerState.isNearWarmShelter()
+      })
     };
 
     requestAnimationFrame(gameLoop);

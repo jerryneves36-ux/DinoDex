@@ -2136,6 +2136,50 @@ html.is-fullscreen .hud-field-hints {
   width: min(540px, calc(100vw - 20px));
 }
 
+.nest-dialog {
+  width: min(460px, calc(100vw - 20px));
+}
+
+.nest-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nest-info-box {
+  padding: 10px 12px;
+  background: #FAF4E3;
+  border: 2px solid var(--border-dark);
+  border-radius: 5px;
+  font-size: 0.86rem;
+  line-height: 1.42;
+  color: #2B3336;
+}
+
+.nest-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.egg-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #FFF9EB;
+  border: 2px solid #96896E;
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.82rem;
+}
+
+.egg-card.ready {
+  border-color: var(--jungle);
+  background: #EFFAEF;
+}
+
 .campfire-body {
   display: flex;
   flex-direction: column;

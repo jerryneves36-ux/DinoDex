@@ -21,6 +21,7 @@ Jogo **sandbox de exploração livre em mundo aberto infinito** em pixel art 16-
   - **Tundra Nevada (raro e distante `>= 72m`):** pinheiros com neve, rochas geladas, lagos congelados e fauna adaptada ao frio.
   - **Terras Vulcânicas (raro e distante `>= 72m`):** *T-Rex*, *Carnotauro* e *Giganotossauro*.
 - **DinoDex Ecológica:** exibe `Habitat: ???` até a espécie ser avistada, revelando o habitat natural, porte e crescimento biológico ao catalogar.
+- **Estruturas/POIs Procedurais, Ninhos Interativos e Pequenos Eventos de Mundo:** longe do Acampamento Base `(0, 0)`, o gerador determinístico cria **Ruínas Antigas** (tesouros de CR/âmbar/fósseis), **Esqueletos Gigantes Enterrados** (escaváveis com Picareta `E` para múltiplos fósseis), **Fontes Termais** fumegantes transitáveis na Tundra e no Vulcão (recuperam energia rapidamente sem gastar madeira) e **Crateras de Âmbar** no Cânion — todos registrados no minimapa (`M`) ao serem descobertos; **Ninhos (`E`)** permitem **Escanear** (bônus na DinoDex e CR sem enfurecer adultos em Modo Furtivo) ou **Coletar Ovo** (alerta adultos próximos) para chocar filhotes na **Incubadora da Cabana `(0, 0)`** após 1 ciclo dia/noite; e eventos de mundo incluem **manadas em deslocamento**, **meteoros noturnos** com cratera temporária rica em âmbar/fóssil e **sombras rápidas de bandos de pterossauros** sobrevoando o chão.
 - **Save Automático & Backup:** persistência em `localStorage` (`dinodex_save_v2`, removendo automaticamente o legado `dinodex_save_v1` para regenerar o mundo limpo), com **Exportar/Importar `.json`** e **Novo Jogo**.
 
 ## Controles
@@ -31,7 +32,7 @@ Jogo **sandbox de exploração livre em mundo aberto infinito** em pixel art 16-
 Salvo automaticamente no `localStorage` sob a chave `dinodex_save_v2` (`version: 5`):
 - `worldSeed` (inteiro determinístico do mundo infinito)
 - `player` (`x`, `y`, `dir` em coordenadas livres)
-- `credits`, `fragments`, `fossils`, `wood`, `dayCycles`, `upgrades` (`lantern`, `boots`, `tools`), `choppedTrees` (regeneração natural após ciclos), `activeCampfire`, `minedAmber`, `dugSpots`, `foragedSpots`, `exploredChunks`, `poiMarkers`, `steps` e `weather` (`current`, `changeTimer`, `biome`)
+- `credits`, `fragments`, `fossils`, `wood`, `dayCycles`, `upgrades` (`lantern`, `boots`, `tools`), `choppedTrees` (regeneração natural após ciclos), `activeCampfire`, `minedAmber`, `dugSpots`, `foragedSpots`, `exploredChunks`, `poiMarkers`, `discoveredPois`, `lootedPois`, `scannedNests`, `incubatingEggs`, `worldEvents` (`meteorCrater`), `steps` e `weather` (`current`, `changeTimer`, `biome`)
 - `party` (até 6 dinos biológicos com `speciesId`, `growth`, `hp`, `maxHp`, `atk`, `def`, `spd`, `variant`, `moves` — sem `level`/`xp`) e `storage` (Cercado)
 - `bag` (`amber`, `amberGold`, `potion`, `superPotion`, `berries`, `fish`)
 - `dexSeen`, `dexCaught` (IDs `1–46`) e `dexVariants`
@@ -39,4 +40,4 @@ Salvo automaticamente no `localStorage` sob a chave `dinodex_save_v2` (`version:
 ## Como Executar Localmente e Publicar no GitHub Pages
 1. **Localmente:** execute `python -m http.server 8080` na raiz e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). Todos os caminhos de `manifest.webmanifest` e `sw.js` são relativos (`./`).
-   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v26`).
+   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v27`).

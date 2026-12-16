@@ -272,7 +272,11 @@
           <strong>Marcadores:</strong>
           <span class="leg-item"><i class="leg-dot" style="background:#4FE38A"></i>Acampamento (0,0)</span>
           <span class="leg-item"><i class="leg-dot" style="background:#FFF2B2"></i>Ninho</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#F5AE24"></i>Âmbar</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#F5AE24"></i>Âmbar / Cratera</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#B8C2C8"></i>Ruínas</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#F3EBD8"></i>Esqueleto</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#56E0F5"></i>Fonte Termal</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#FF8A4C"></i>Meteoro</span>
           <span class="leg-item"><i class="leg-dot" style="background:#7CF5FF"></i>Raro ✦</span>
         </div>
       </div>
@@ -361,6 +365,18 @@
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Cabana">✕</button>
     </div>
     <div id="cabin-body" class="dialog-body campfire-body"></div>
+  </dialog>
+
+  <!-- Modal Ninho de Dinossauro (Escanear ou Coletar Ovo) -->
+  <dialog id="modal-nest" class="retro-dialog nest-dialog" aria-labelledby="nest-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="nest-title">🥚 Ninho de Dinossauro</h2>
+        <p id="nest-subtitle" class="dialog-subtitle">Escolha como interagir com o ninho</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Ninho">✕</button>
+    </div>
+    <div id="nest-body" class="dialog-body nest-body"></div>
   </dialog>
 
   <!-- Modal Save & Backup -->
