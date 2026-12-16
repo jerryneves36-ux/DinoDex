@@ -45,6 +45,15 @@
         <button id="btn-save" class="hud-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">Save</button>
         <button id="btn-toggle-pad" class="hud-btn" type="button" aria-pressed="false" title="Mostrar ou ocultar controles na tela">Gamepad</button>
         <button id="btn-mute" class="hud-btn hud-btn-sound" type="button" aria-pressed="false" title="Mutar ou ativar som">Som: ON</button>
+        <button id="btn-fullscreen" class="hud-btn hud-btn-fullscreen" type="button" aria-pressed="false" title="Alternar Tela Cheia (F11 ou Alt+Enter)">
+          <svg class="fs-icon fs-icon-enter" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2 6V2H6M10 2H14V6M14 10V14H10M6 14H2V10" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+          </svg>
+          <svg class="fs-icon fs-icon-exit hidden" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6 2V6H2M14 6H10V2M10 14V10H14M2 10H6V14" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+          </svg>
+          <span id="btn-fullscreen-label">Tela Cheia</span>
+        </button>
       </nav>
     </header>
 
@@ -69,7 +78,7 @@
           <!-- Dica discreta de controles de campo e ação contextual -->
           <div id="hud-field-hints" class="hud-field-hints hidden" aria-live="polite">
             <span id="hud-context-action" class="field-hint-ctx hidden"></span>
-            <span class="field-hint-keys">WASD Mover · Shift Correr · C/Ctrl Furtivo · E Ferramenta · F Fogueira · M Mapa</span>
+            <span class="field-hint-keys">WASD Mover · Shift Correr · C/Ctrl Furtivo · E Ferramenta · F Fogueira · M Mapa · F11 Tela Cheia</span>
           </div>
 
           <!-- Aviso rápido (auto-save, nova área, fóssil, captura) -->
@@ -85,7 +94,7 @@
                 <button id="btn-continue" class="retro-btn retro-btn-primary hidden" type="button">Continuar Expedição</button>
                 <button id="btn-new-game" class="retro-btn retro-btn-amber" type="button">Nova Expedição</button>
               </div>
-              <p class="title-keys">Teclado: Setas/WASD mover · Shift correr · C/Ctrl furtivo · E/Espaço picareta/machado/ação · F Fogueira · M Mapa · H Acampamento · T Equipe · P DinoDex</p>
+              <p class="title-keys">Teclado: Setas/WASD mover · Shift correr · C/Ctrl furtivo · E/Espaço picareta/machado/ação · F Fogueira · M Mapa · H Acampamento · T Equipe · P DinoDex · F11 / Alt+Enter Tela Cheia</p>
             </div>
           </section>
 

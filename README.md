@@ -24,7 +24,7 @@ Jogo **sandbox de exploração livre em mundo aberto infinito** em pixel art 16-
 - **Save Automático & Backup:** persistência em `localStorage` (`dinodex_save_v2`, removendo automaticamente o legado `dinodex_save_v1` para regenerar o mundo limpo), com **Exportar/Importar `.json`** e **Novo Jogo**.
 
 ## Controles
-- **Desktop:** `Setas`/`WASD` mover · `Shift` correr (`1.5×`) · `C`/`Ctrl` Modo Furtivo · `E`/`Espaço`/`Enter`/`Z` Cabana/Picareta/Machado/Escanear/Interagir (`A`) · `F` Fogueira Portátil · `M` Mapa Expandido · `Esc`/`X` voltar (`B`) · `H` Acampamento `(0,0)` · `T` Equipe · `P` DinoDex.
+- **Desktop:** `Setas`/`WASD` mover · `Shift` correr (`1.5×`) · `C`/`Ctrl` Modo Furtivo · `E`/`Espaço`/`Enter`/`Z` Cabana/Picareta/Machado/Escanear/Interagir (`A`) · `F` Fogueira Portátil · `M` Mapa Expandido · `Esc`/`X` voltar (`B`) · `H` Acampamento `(0,0)` · `T` Equipe · `P` DinoDex · `F11` / `Alt + Enter` Tela Cheia (também pelo botão na barra superior).
 - **Celular / Touch:** D-Pad direcional, atalhos `CORRER`, `FURTIVO`, `FOGUEIRA`, `EQUIPE`, `DEX` e `MAPA` e botões grandes `A` e `B` (`>= 48px`), exibidos automaticamente em telas touch ou alternáveis pelo botão **Gamepad**.
 
 ## Estrutura do Save (`dinodex_save_v2`)
@@ -39,4 +39,4 @@ Salvo automaticamente no `localStorage` sob a chave `dinodex_save_v2` (`version:
 ## Como Executar Localmente e Publicar no GitHub Pages
 1. **Localmente:** execute `python -m http.server 8080` na raiz e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). Todos os caminhos de `manifest.webmanifest` e `sw.js` são relativos (`./`).
-   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v23`).
+   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v24`).

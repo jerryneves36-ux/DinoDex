@@ -9919,27 +9919,52 @@
     const rect = wrap.getBoundingClientRect();
     if (rect.width < 32 || rect.height < 32) return;
 
-    const aspect = rect.width / rect.height;
+    // Mantém resolução lógica dentro dos 3x3 chunks ativos (1024x1024 px garantidos)
+    // priorizando escala inteira nítida para pixel art sem distorcer o aspect ratio
+    const MIN_W = 352;
+    const MAX_W = 960;
+    const MIN_H = 320;
+    const MAX_H = 640;
+    const TARGET_H = 460;
+
+    const minIntScale = Math.max(1, Math.ceil(Math.max(rect.width / MAX_W, rect.height / MAX_H)));
+    const maxIntScale = Math.floor(Math.min(rect.width / MIN_W, rect.height / MIN_H));
+
     let w;
     let h;
-    if (aspect >= 1) {
-      h = 448;
-      w = Math.round(h * aspect);
-      if (w > 896) {
-        w = 896;
-        h = Math.round(w / aspect);
+    if (minIntScale <= maxIntScale) {
+      let bestScale = minIntScale;
+      let bestDiff = Infinity;
+      for (let s = minIntScale; s <= maxIntScale; s++) {
+        const diff = Math.abs(rect.height / s - TARGET_H);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestScale = s;
+        }
       }
+      w = Math.round(rect.width / bestScale);
+      h = Math.round(rect.height / bestScale);
     } else {
-      w = 416;
-      h = Math.round(w / aspect);
-      if (h > 672) {
-        h = 672;
+      const aspect = rect.width / rect.height;
+      if (aspect >= 1) {
+        h = 448;
         w = Math.round(h * aspect);
+        if (w > MAX_W) {
+          w = MAX_W;
+          h = Math.round(w / aspect);
+        }
+      } else {
+        w = 416;
+        h = Math.round(w / aspect);
+        if (h > MAX_H) {
+          h = MAX_H;
+          w = Math.round(h * aspect);
+        }
       }
     }
-    // Todos os mapas têm no mínimo 32x24 tiles (1024x768 px), garantindo 100% de preenchimento sem bordas escuras
-    w = Math.max(352, Math.min(960, w & ~1));
-    h = Math.max(352, Math.min(704, h & ~1));
+
+    w = Math.max(MIN_W, Math.min(MAX_W, w));
+    h = Math.max(MIN_H, Math.min(MAX_H, h));
 
     if (w !== viewW || h !== viewH || canvas.width !== w || canvas.height !== h) {
       viewW = w;
@@ -9951,6 +9976,57 @@
       Object.keys(battleBgCache).forEach((k) => delete battleBgCache[k]);
       particleTheme = '';
       camera.snap = true;
+    }
+  }
+
+  function getFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function isFullscreenActive() {
+    return Boolean(getFullscreenElement());
+  }
+
+  function syncFullscreenUi() {
+    const active = isFullscreenActive();
+    document.documentElement.classList.toggle('is-fullscreen', active);
+    const fsBtn = document.getElementById('btn-fullscreen');
+    const fsLabel = document.getElementById('btn-fullscreen-label');
+    if (fsBtn) {
+      fsBtn.setAttribute('aria-pressed', String(active));
+      fsBtn.title = active
+        ? 'Sair da Tela Cheia (Esc, F11 ou Alt+Enter)'
+        : 'Alternar Tela Cheia (F11 ou Alt+Enter)';
+      const enterIcon = fsBtn.querySelector('.fs-icon-enter');
+      const exitIcon = fsBtn.querySelector('.fs-icon-exit');
+      if (enterIcon) enterIcon.classList.toggle('hidden', active);
+      if (exitIcon) exitIcon.classList.toggle('hidden', !active);
+    }
+    if (fsLabel) {
+      fsLabel.textContent = active ? 'Sair Tela Cheia' : 'Tela Cheia';
+    }
+    resizeViewportCanvas();
+    requestAnimationFrame(() => resizeViewportCanvas());
+  }
+
+  async function toggleFullscreen() {
+    const root = document.documentElement;
+    try {
+      if (!isFullscreenActive()) {
+        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (!req) {
+          showToast('Tela Cheia não suportada neste navegador.');
+          return;
+        }
+        await req.call(root);
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) await exit.call(document);
+      }
+    } catch {
+      // Fallback silencioso caso o navegador bloqueie ou cancele a transição
+    } finally {
+      syncFullscreenUi();
     }
   }
 
@@ -12731,6 +12807,14 @@
 
   window.addEventListener('keydown', (e) => {
     Sound.unlock();
+    if (e.code === 'F11' || (e.altKey && (e.code === 'Enter' || e.code === 'NumpadEnter'))) {
+      e.preventDefault();
+      if (!e.repeat) {
+        Sound.ui();
+        toggleFullscreen();
+      }
+      return;
+    }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       explorerState.shiftHeld = true;
       return;
@@ -12891,6 +12975,17 @@
       muteBtn.classList.toggle('muted', nextMuted);
       muteBtn.setAttribute('aria-pressed', String(nextMuted));
     });
+
+    const fsBtn = document.getElementById('btn-fullscreen');
+    if (fsBtn) {
+      fsBtn.addEventListener('click', () => {
+        Sound.ui();
+        toggleFullscreen();
+      });
+    }
+    document.addEventListener('fullscreenchange', syncFullscreenUi);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenUi);
+    syncFullscreenUi();
 
     const padEl = document.getElementById('gamepad');
     const togglePadBtn = document.getElementById('btn-toggle-pad');
