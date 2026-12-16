@@ -3201,9 +3201,35 @@
     }
     // Ondinhas finas de correnteza
     const sh = frame ? 6 : 0;
-    c.fillStyle = 'rgba(234, 252, 255, 0.72)';
+    c.fillStyle = 'rgba(234, 252, 255, 0.56)';
     for (let i = 0; i < 3; i++) {
       wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 5 + i * 9, 6, 1);
+    }
+  }
+
+  // Água rasa esverdeada do Pântano (evita corte azul-verde nas margens pantanosas)
+  function paintShallowSwampWater(c, v, frame) {
+    const rng = mulberry32(842 + v * 41);
+    for (let y = 0; y < 32; y += 2) {
+      c.fillStyle = mixHex('#317264', '#4A8E76', (y / 32) * 0.65);
+      c.fillRect(0, y, 32, 2);
+    }
+    c.fillStyle = 'rgba(130, 168, 108, 0.22)';
+    for (let i = 0; i < 5; i++) {
+      wrapRect(c, (rng() * 26) | 0, (rng() * 26) | 0, 6 + ((rng() * 6) | 0), 3 + ((rng() * 4) | 0));
+    }
+    if (v === 1) {
+      c.fillStyle = 'rgba(18, 44, 34, 0.34)';
+      c.fillRect(12, 15, 10, 5);
+      c.fillStyle = '#3A7436';
+      c.fillRect(12, 13, 9, 5);
+      c.fillStyle = '#84B852';
+      c.fillRect(13, 14, 5, 2);
+    }
+    const sh = frame ? 5 : 0;
+    c.fillStyle = 'rgba(186, 232, 208, 0.44)';
+    for (let i = 0; i < 3; i++) {
+      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 6 + i * 9, 6, 1);
     }
   }
 
@@ -3435,7 +3461,7 @@
     c.fillRect(14, 15 + (frame ? 1 : 0), 4, 4);
   }
 
-  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 27, 30, 31, 34]);
+  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 27, 30, 31, 34, 36]);
   const tileCache = new Map();
 
   function getGroundTile(id, frame = 0, v = 0) {
@@ -3472,6 +3498,7 @@
       case 33: paintSoil(c, SOIL_THEMES.snow, v); break;
       case 34: paintIce(c, v, f); break;
       case 35: paintCliff(c, v, 'snow'); break;
+      case 36: paintShallowSwampWater(c, v, f); break;
       default: paintSoil(c, SOIL_THEMES.grass, v);
     }
     tileCache.set(key, cv);
@@ -4238,6 +4265,43 @@
       return cv;
     }
 
+    // Formação Rochosa Natural de Arenito e Âmbar (52×58 px — substitui o pilar geométrico no Cânion/Deserto!)
+    if (kind === 'amber_rock') {
+      const p = createPainter(52, 58, { cx: 26, gy: 52, seed: 331 + v * 23, grain: true });
+      p.defFam('sand', '#B87C48', { hi: '#EAC088', sh: '#6B401F' });
+      p.defFam('strata', '#9A6134', { hi: '#D4A16A', sh: '#502C14' });
+      p.defFam('amber', '#F4A624', { hi: '#FFF5AE', sh: '#9C480C' });
+      // Formação irregular assimétrica em camadas de arenito (base larga + torre natural erodida + bloco lateral)
+      p.poly([[6, 48], [9, 34], [15, 22], [23, 9], [31, 13], [36, 25], [43, 33], [45, 48]], 'sand');
+      p.poly([[9, 44], [13, 35], [27, 33], [39, 36], [44, 46]], 'strata');
+      p.poly([[15, 26], [22, 16], [32, 18], [35, 27]], 'strata');
+      p.poly([[18, 12], [23, 9], [29, 13], [24, 17]], 'sand');
+      // Bloco secundário irregular encostado à direita
+      p.poly([[34, 49], [37, 36], [44, 34], [48, 42], [47, 50]], 'sand');
+      // Linhas horizontais de estratificação geológica e fissuras
+      for (let y = 18; y <= 44; y += 6) {
+        const w = y < 26 ? 12 : y < 36 ? 20 : 28;
+        p.rect(26 - (w >> 1), y, w, 1, '#5A3418');
+        p.rect(26 - (w >> 1) + 2, y + 1, Math.max(4, w - 6), 1, '#E8BE86');
+      }
+      // Veios e cristais de âmbar brilhantes incrustados nas fendas da rocha
+      p.poly([[17, 32], [21, 21], [25, 29], [21, 37]], 'amber');
+      p.poly([[27, 38], [32, 26], [36, 34], [31, 42]], 'amber');
+      p.poly([[12, 42], [15, 36], [18, 43]], 'amber');
+      p.dot(21, 24, '#FFFFFF');
+      p.dot(32, 29, '#FFFFFF');
+      p.dot(15, 38, '#FFF9D0');
+      p.outline(ci('#28160A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(26, 16, 10, 0.38)';
+      cc.beginPath(); cc.ellipse(28, 51, 22, 6.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
     // Toco de madeira deixado após derrubar uma árvore com o Machado (32×26 px — caminhável, regenera após ciclos)
     if (kind === 'stump') {
       const p = createPainter(32, 26, { cx: 16, gy: 23, seed: 307 + v * 11, grain: false });
@@ -4725,6 +4789,47 @@
     return BIOME_DEFS[getBiomeAt(tx, ty)] || BIOME_DEFS.meadow;
   }
 
+  // Amostra pura (sem recursão) para saber se (tx, ty) faz parte do campo de água (rio ou lago)
+  function sampleWaterMask(tx, ty, seed) {
+    if (isInCampBounds(tx, ty)) return { water: false, river: false, lake: false };
+    const dist = Math.hypot(tx, ty);
+    if (dist < 9.5) return { water: false, river: false, lake: false };
+    const biome = getBiomeAt(tx, ty);
+    if (biome === 'volcano') return { water: false, river: false, lake: false };
+    const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
+    const riverBand = Math.abs(riverField - 0.5) * 2;
+    const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
+    const river = riverBand < 0.095;
+    const lake = biome !== 'canyon' && lakeNoise > 0.768;
+    const water = (river || lake) && biome !== 'snow';
+    return { water, river, lake };
+  }
+
+  // Verifica se (tx, ty) pertence a um estreito de rio entre 2 e 5 tiles ligando exatamente duas margens de terra firme
+  function isValidNarrowBridgeSpan(tx, ty, vertical, seed) {
+    const dx = vertical ? 0 : 1;
+    const dy = vertical ? 1 : 0;
+    let neg = 0;
+    let pos = 0;
+    let foundNegBank = false;
+    let foundPosBank = false;
+    for (let s = 1; s <= 6; s++) {
+      const m = sampleWaterMask(tx - dx * s, ty - dy * s, seed);
+      if (m.lake) return false;
+      if (!m.water) { foundNegBank = true; break; }
+      neg += 1;
+    }
+    for (let s = 1; s <= 6; s++) {
+      const m = sampleWaterMask(tx + dx * s, ty + dy * s, seed);
+      if (m.lake) return false;
+      if (!m.water) { foundPosBank = true; break; }
+      pos += 1;
+    }
+    if (!foundNegBank || !foundPosBank) return false;
+    const span = neg + pos + 1;
+    return span >= 2 && span <= 5;
+  }
+
   // Gera deterministicamente o terreno, colisão e objeto natural de qualquer coordenada (tx, ty)
   function sampleWorldTile(tx, ty) {
     const seed = getWorldSeed();
@@ -4792,19 +4897,19 @@
         let isNarrowBridge = false;
         let bridgeVertical = false;
 
-        if (isRiverWater && !isLakeWater && hasBridgeInCell) {
+        if (isRiverWater && !isLakeWater && biome !== 'snow' && hasBridgeInCell) {
           const bx = bcx * bCell + 7 + Math.floor(hashInt2(bcx, bcy, seed + 811) * 12);
           const by = bcy * bCell + 7 + Math.floor(hashInt2(bcx, bcy, seed + 823) * 12);
-          // Ponte pênsil estreita (exatamente 1 tile de faixa para parecer passarela artesanal de troncos e cordas)
+          // Ponte rústica SOMENTE em estreitos de 2 a 5 tiles conectando duas margens de terra firme frente a frente!
           const gx = Math.abs(fbm2D((tx + 1) * 0.024, ty * 0.024, seed + 701, 3) - fbm2D((tx - 1) * 0.024, ty * 0.024, seed + 701, 3));
           const gy = Math.abs(fbm2D(tx * 0.024, (ty + 1) * 0.024, seed + 701, 3) - fbm2D(tx * 0.024, (ty - 1) * 0.024, seed + 701, 3));
           if (gx >= gy) {
-            if (ty === by) {
+            if (ty === by && isValidNarrowBridgeSpan(tx, ty, false, seed)) {
               isNarrowBridge = true;
               bridgeVertical = false;
             }
           } else {
-            if (tx === bx) {
+            if (tx === bx && isValidNarrowBridgeSpan(tx, ty, true, seed)) {
               isNarrowBridge = true;
               bridgeVertical = true;
             }
@@ -4837,7 +4942,7 @@
               fishProp = { kind: 'fish_spot', tx, ty, key: fKey, forageKind: 'fish', v: (rSub * 3) | 0, theme };
             }
           }
-          return { ground: 30, biome, solid: false, prop: fishProp, forageKey, forageKind: forageKey ? 'fish' : null, water: true, shallow: true };
+          return { ground: biome === 'swamp' ? 36 : 30, biome, solid: false, prop: fishProp, forageKey, forageKind: forageKey ? 'fish' : null, water: true, shallow: true };
         }
 
         // Apenas o miolo profundo escuro bloqueia passagem terrestre
@@ -5014,8 +5119,8 @@
         const kind = rSub < 0.60 ? 'succulent' : 'boulder';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.978) {
-        return { ground, biome, solid: true, prop: { kind: 'struct', tile: 23, tx, ty }, water: false, shallow: false };
+      if (rMain > 0.972) {
+        return { ground, biome, solid: true, prop: { kind: 'amber_rock', tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain < 0.22) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
@@ -5719,25 +5824,70 @@
             if (!isWaterOrBridge(nD)) { drawBridgePost(1, 22); drawBridgePost(25, 22); }
           }
         } else if (cell.water) {
-          // Autotiling de 8 direções da água: barranco terroso em relevo 2.5D onde encontra terra + espuma + zero quinas 90°
+          // Autotiling contínuo de 8 direções (47-tile blob/marching squares): curvas suaves, areia úmida, espuma sutil e transição água limpa ↔ pântano
           const isSwamp = cell.biome === 'swamp';
-          const bankHi = isSwamp ? '#5D704A' : '#CAA06A';
-          const bankMid = isSwamp ? '#43543A' : '#9E7246';
-          const bankSh = isSwamp ? '#273322' : '#654225';
-          const bankDeep = isSwamp ? '#162015' : '#3C2512';
-          const foamCol = isSwamp ? 'rgba(186, 234, 218, 0.72)' : 'rgba(240, 252, 255, 0.84)';
+          const bankHi = isSwamp ? '#5A6D49' : '#B58E5A';
+          const bankMid = isSwamp ? '#3E5035' : '#8C643C';
+          const bankSh = isSwamp ? '#253220' : '#5B3D22';
+          const bankDeep = isSwamp ? '#162015' : '#3C2715';
+          const foamCol = isSwamp ? 'rgba(176, 224, 206, 0.38)' : 'rgba(226, 248, 255, 0.48)';
+
+          // 1b. Transição suave (dithering + degradê) entre Água Limpa (azul) e Água do Pântano (esverdeada)
+          const isSwampW = (nb) => Boolean(nb && nb.water && nb.biome === 'swamp');
+          const blendWaterBiomeSide = (side, toSwamp) => {
+            const colA = toSwamp ? 'rgba(42, 114, 96, 0.52)' : 'rgba(72, 166, 190, 0.48)';
+            const colB = toSwamp ? 'rgba(54, 134, 108, 0.28)' : 'rgba(92, 188, 208, 0.25)';
+            for (let i = 0; i < 32; i += 2) {
+              const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+              const wave = Math.round(Math.sin(gCoord * 0.14) * 3);
+              const spanA = Math.max(4, 9 + wave);
+              const spanB = spanA + 6;
+              for (let d = 0; d < spanB; d += 2) {
+                const dither = d < spanA ? true : (((tx + ty + (i >> 1) + (d >> 1)) & 1) === 0);
+                if (!dither) continue;
+                c.fillStyle = d < spanA ? colA : colB;
+                if (side === 'u') c.fillRect(px + i, py + d, 2, 2);
+                if (side === 'd') c.fillRect(px + i, py + 30 - d, 2, 2);
+                if (side === 'l') c.fillRect(px + d, py + i, 2, 2);
+                if (side === 'r') c.fillRect(px + 30 - d, py + i, 2, 2);
+              }
+            }
+          };
+          const blendWaterBiomeCorner = (cxOff, cyOff, toSwamp) => {
+            const col = toSwamp ? 'rgba(46, 120, 100, 0.42)' : 'rgba(78, 172, 196, 0.38)';
+            const R = 14;
+            c.fillStyle = col;
+            for (let dy = 0; dy < R; dy += 2) {
+              for (let dx = 0; dx < R; dx += 2) {
+                const dist = Math.hypot(dx, dy);
+                if (dist > R || (dist > R * 0.62 && (((dx + dy) >> 1) & 1) === 1)) continue;
+                const rx = cxOff === 0 ? px + dx : px + 30 - dx;
+                const ry = cyOff === 0 ? py + dy : py + 30 - dy;
+                c.fillRect(rx, ry, 2, 2);
+              }
+            }
+          };
+          if (nU.water && isSwampW(nU) !== isSwamp) blendWaterBiomeSide('u', isSwampW(nU));
+          if (nD.water && isSwampW(nD) !== isSwamp) blendWaterBiomeSide('d', isSwampW(nD));
+          if (nL.water && isSwampW(nL) !== isSwamp) blendWaterBiomeSide('l', isSwampW(nL));
+          if (nR.water && isSwampW(nR) !== isSwamp) blendWaterBiomeSide('r', isSwampW(nR));
+          if (nUL.water && isSwampW(nUL) !== isSwamp && (!nU.water || isSwampW(nU) === isSwamp) && (!nL.water || isSwampW(nL) === isSwamp)) blendWaterBiomeCorner(0, 0, isSwampW(nUL));
+          if (nUR.water && isSwampW(nUR) !== isSwamp && (!nU.water || isSwampW(nU) === isSwamp) && (!nR.water || isSwampW(nR) === isSwamp)) blendWaterBiomeCorner(1, 0, isSwampW(nUR));
+          if (nDL.water && isSwampW(nDL) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nL.water || isSwampW(nL) === isSwamp)) blendWaterBiomeCorner(0, 1, isSwampW(nDL));
+          if (nDR.water && isSwampW(nDR) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nR.water || isSwampW(nR) === isSwamp)) blendWaterBiomeCorner(1, 1, isSwampW(nDR));
 
           // Faixa turquesa suave onde água profunda encontra água rasa
           if (!cell.shallow) {
-            const turq = isSwamp ? 'rgba(64, 144, 126, 0.45)' : 'rgba(92, 198, 212, 0.44)';
+            const turq = isSwamp ? 'rgba(64, 144, 120, 0.42)' : 'rgba(92, 198, 212, 0.40)';
             const drawShallowGrad = (side) => {
               c.fillStyle = turq;
-              for (let i = 0; i < 32; i += 4) {
-                const w = 4 + (Math.abs(tx * 11 + ty * 7 + i) % 4);
-                if (side === 'u') c.fillRect(px + i, py, 4, w);
-                if (side === 'd') c.fillRect(px + i, py + 32 - w, 4, w);
-                if (side === 'l') c.fillRect(px, py + i, w, 4);
-                if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 4);
+              for (let i = 0; i < 32; i += 2) {
+                const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+                const w = 5 + Math.round(Math.sin(gCoord * 0.16) * 2.2);
+                if (side === 'u') c.fillRect(px + i, py, 2, w);
+                if (side === 'd') c.fillRect(px + i, py + 32 - w, 2, w);
+                if (side === 'l') c.fillRect(px, py + i, w, 2);
+                if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 2);
               }
             };
             if (nU.water && nU.shallow) drawShallowGrad('u');
@@ -5746,14 +5896,14 @@
             if (nR.water && nR.shallow) drawShallowGrad('r');
           }
 
-          // Barranco terroso em relevo 2.5D nas faces que tocam terra firme (igual à imagem de referência!)
+          // 1c. Barranco terroso contínuo (onda em coordenadas globais → zero degraus nas emendas entre tiles!)
           const drawReliefBank = (side, nb) => {
             const grassCol = landTintOf(nb);
             for (let i = 0; i < 32; i += 2) {
-              const wave = Math.round(Math.sin(tx * 2.7 + ty * 2.1 + i * 0.24) * 1.8);
-              const fissure = ((tx * 13 + ty * 7 + i) % 10) === 0;
+              const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+              const wave = Math.round(Math.sin(gCoord * 0.11) * 1.8 + Math.cos(gCoord * 0.23) * 0.8);
+              const fissure = ((Math.abs(gCoord) >> 1) % 9) === 0;
               if (side === 'u') {
-                // Barranco voltado para o sul: mais alto e bem sombreado em relevo 2.5D!
                 const d = Math.max(6, 9 + wave);
                 c.fillStyle = grassCol; c.fillRect(px + i, py, 2, 2);
                 c.fillStyle = bankHi;   c.fillRect(px + i, py + 2, 2, 2);
@@ -5783,9 +5933,8 @@
                 c.fillStyle = foamCol;  c.fillRect(px + 31 - d, py + i, 1, 2);
               }
             }
-            // Pedrinha ocasional encostada na base do barranco
             if ((Math.abs(tx * 7 + ty * 13) % 3) === 0) {
-              const off = 8 + (Math.abs(tx * 11 + ty * 5) % 14);
+              const off = 9 + (Math.abs(tx * 11 + ty * 5) % 12);
               const rx = side === 'l' ? px + 5 : side === 'r' ? px + 23 : px + off;
               const ry = side === 'u' ? py + 7 : side === 'd' ? py + 23 : py + off;
               c.fillStyle = '#4B4B44'; c.fillRect(rx, ry, 5, 3);
@@ -5798,19 +5947,20 @@
           if (!isWaterOrBridge(nL)) drawReliefBank('l', nL);
           if (!isWaterOrBridge(nR)) drawReliefBank('r', nR);
 
-          // Autotiling de cantos internos (2 lados adjacentes são terra → curva orgânica com barranco em relevo)
+          // Autotiling de cantos internos arredondados (raio amplo R=20 para curvas contínuas, zero ângulo de 90°)
           const roundInnerCorner = (cxOff, cyOff, grassCol) => {
-            const R = 16;
+            const R = 20;
             for (let dy = 0; dy < R; dy++) {
               for (let dx = 0; dx < R; dx++) {
-                const dist = Math.hypot(R - dx, R - dy);
+                const wob = Math.sin((tx * 5 + ty * 3 + dx * 0.28 + dy * 0.28)) * 0.7;
+                const dist = Math.hypot(R - dx, R - dy) + wob;
                 const rx = cxOff === 0 ? px + dx : px + 31 - dx;
                 const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (dist > R + 2.2) { c.fillStyle = grassCol; c.fillRect(rx, ry, 1, 1); }
+                if (dist > R + 2.4) { c.fillStyle = grassCol; c.fillRect(rx, ry, 1, 1); }
                 else if (dist > R + 0.6) { c.fillStyle = bankHi; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 1.4) { c.fillStyle = bankMid; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 1.5) { c.fillStyle = bankMid; c.fillRect(rx, ry, 1, 1); }
                 else if (dist > R - 2.6) { c.fillStyle = bankDeep; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 3.7) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 3.6) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
               }
             }
           };
@@ -5819,19 +5969,19 @@
           if (!isWaterOrBridge(nD) && !isWaterOrBridge(nL)) roundInnerCorner(0, 1, landTintOf(nD));
           if (!isWaterOrBridge(nD) && !isWaterOrBridge(nR)) roundInnerCorner(1, 1, landTintOf(nD));
 
-          // Autotiling de cantos diagonais (2 faces são água mas a diagonal é terra)
+          // Autotiling de cantos externos diagonais (2 faces são água mas a diagonal é terra → arco suave r=12)
           const roundDiagTip = (cxOff, cyOff, nbDiag) => {
-            const r = 9;
+            const r = 12;
             const grassCol = landTintOf(nbDiag);
             for (let dy = 0; dy < r; dy++) {
               for (let dx = 0; dx < r; dx++) {
                 const d = Math.hypot(dx, dy);
                 const rx = cxOff === 0 ? px + dx : px + 31 - dx;
                 const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (d < r - 5.2) { c.fillStyle = grassCol; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 3.4) { c.fillStyle = bankHi; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 1.8) { c.fillStyle = bankMid; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 0.9) { c.fillStyle = bankDeep; c.fillRect(rx, ry, 1, 1); }
+                if (d < r - 6.0) { c.fillStyle = grassCol; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 4.0) { c.fillStyle = bankHi; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 2.1) { c.fillStyle = bankMid; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 1.0) { c.fillStyle = bankDeep; c.fillRect(rx, ry, 1, 1); }
                 else if (d < r) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
               }
             }
@@ -5863,13 +6013,20 @@
             for (let i = 0; i < 32; i += 4) c.fillRect(px + 29, py + i, 3, 4);
           }
         } else if (!cell.water && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 14) {
-          // Borda superior de barranco de terra batida onde o solo encontra a água + contorno recortado
-          const bankRimHi = cell.biome === 'swamp' ? '#586A48' : '#CFA770';
-          const bankRimSh = cell.biome === 'swamp' ? '#2A3B28' : '#7C5430';
+          // Faixa orgânica de areia/solo úmido mais escuro junto à linha d'água (coordenadas globais contínuas)
+          const wetSoil = cell.biome === 'swamp' ? '#2A3E2D' : cell.ground === 33 ? '#9CBCD0' : '#8A6940';
+          const wetSoilSoft = cell.biome === 'swamp' ? 'rgba(42, 62, 45, 0.48)' : cell.ground === 33 ? 'rgba(156, 188, 208, 0.45)' : 'rgba(138, 105, 64, 0.52)';
+          const bankRimSh = cell.biome === 'swamp' ? '#1E2D20' : '#5E4224';
           const drawLandBankLip = (side) => {
             for (let i = 0; i < 32; i += 2) {
-              const d = 3 + ((Math.abs(tx * 13 + ty * 7 + i) % 3));
-              c.fillStyle = bankRimHi;
+              const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+              const d = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.13) * 2));
+              c.fillStyle = wetSoilSoft;
+              if (side === 'u') c.fillRect(px + i, py, 2, d + 3);
+              if (side === 'd') c.fillRect(px + i, py + 32 - (d + 3), 2, d + 3);
+              if (side === 'l') c.fillRect(px, py + i, d + 3, 2);
+              if (side === 'r') c.fillRect(px + 32 - (d + 3), py + i, d + 3, 2);
+              c.fillStyle = wetSoil;
               if (side === 'u') { c.fillRect(px + i, py, 2, d); c.fillStyle = bankRimSh; c.fillRect(px + i, py, 2, 1); }
               if (side === 'd') { c.fillRect(px + i, py + 32 - d, 2, d); c.fillStyle = bankRimSh; c.fillRect(px + i, py + 31, 2, 1); }
               if (side === 'l') { c.fillRect(px, py + i, d, 2); c.fillStyle = bankRimSh; c.fillRect(px, py + i, 1, 2); }
@@ -5881,27 +6038,29 @@
           if (nL.water) drawLandBankLip('l');
           if (nR.water) drawLandBankLip('r');
 
-          // Arredonda promontórios salientes de 90° onde terra avança entre 2 lados de água
-          const roundLandPromontory = (cxOff, cyOff) => {
-            const R = 14;
-            const waterCol = cell.biome === 'swamp' ? '#265E57' : '#4E9FB2';
-            const foamCol = 'rgba(240, 252, 255, 0.80)';
-            const edgeCol = cell.biome === 'swamp' ? '#364A32' : '#7C5430';
+          // Arredonda promontórios salientes (raio R=18 contínuo, sem cantos de 90° nem linha branca dura)
+          const roundLandPromontory = (cxOff, cyOff, wRef) => {
+            const R = 18;
+            const isSwampRef = wRef && wRef.biome === 'swamp';
+            const waterCol = isSwampRef ? '#367A68' : '#4E9FB2';
+            const foamCol = isSwampRef ? 'rgba(176, 224, 206, 0.42)' : 'rgba(226, 248, 255, 0.50)';
             for (let dy = 0; dy < R; dy++) {
               for (let dx = 0; dx < R; dx++) {
-                const dist = Math.hypot(R - dx, R - dy);
+                const wob = Math.sin((tx * 5 + ty * 7 + dx * 0.25 + dy * 0.25)) * 0.65;
+                const dist = Math.hypot(R - dx, R - dy) + wob;
                 const rx = cxOff === 0 ? px + dx : px + 31 - dx;
                 const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (dist > R) { c.fillStyle = waterCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 1.3) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 3.2) { c.fillStyle = edgeCol; c.fillRect(rx, ry, 1, 1); }
+                if (dist > R + 0.4) { c.fillStyle = waterCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 1.1) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 2.3) { c.fillStyle = bankRimSh; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 5.2) { c.fillStyle = wetSoil; c.fillRect(rx, ry, 1, 1); }
               }
             }
           };
-          if (nU.water && nL.water) roundLandPromontory(0, 0);
-          if (nU.water && nR.water) roundLandPromontory(1, 0);
-          if (nD.water && nL.water) roundLandPromontory(0, 1);
-          if (nD.water && nR.water) roundLandPromontory(1, 1);
+          if (nU.water && nL.water) roundLandPromontory(0, 0, nU);
+          if (nU.water && nR.water) roundLandPromontory(1, 0, nU);
+          if (nD.water && nL.water) roundLandPromontory(0, 1, nD);
+          if (nD.water && nR.water) roundLandPromontory(1, 1, nD);
 
           // Pedrinhas e lajes cinza-bege espalhadas pelos caminhos de terra batida e margens (estilo imagem de referência!)
           if (cell.ground === 2 || cell.ground === 29) {
@@ -5954,24 +6113,50 @@
             if (nb.ground === cell.ground || nb.water || nb.ground === 14) return;
             const col = blendColorOf(nb.ground);
             if (!col) return;
-            if (nb.ground !== 5 && nb.ground !== 32 && nb.ground > cell.ground) return;
+            if (nb.ground !== 5 && nb.ground !== 32 && nb.ground !== 35 && nb.ground > cell.ground) return;
             c.fillStyle = col;
-            for (let i = 0; i < 32; i += 4) {
-              const w = 3 + (Math.abs((tx * 19 + ty * 23 + i * 3)) % 5);
-              if (side === 'u') c.fillRect(px + i, py, 4, w);
-              if (side === 'd') c.fillRect(px + i, py + 32 - w, 4, w);
-              if (side === 'l') c.fillRect(px, py + i, w, 4);
-              if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 4);
+            for (let i = 0; i < 32; i += 2) {
+              const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+              const w = Math.max(3, 6 + Math.round(Math.sin(gCoord * 0.17) * 2.5 + Math.cos(gCoord * 0.31) * 1.2));
+              if (side === 'u') c.fillRect(px + i, py, 2, w);
+              if (side === 'd') c.fillRect(px + i, py + 32 - w, 2, w);
+              if (side === 'l') c.fillRect(px, py + i, w, 2);
+              if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 2);
             }
-            // Se grama encontra terra/areia, acrescenta folhinhas de capim invadindo organicamente a borda
-            if (nb.ground === 0 || nb.ground === 24) {
-              c.fillStyle = nb.ground === 0 ? '#4B6F2B' : '#264720';
-              for (let i = 2; i < 30; i += 6) {
-                const h = 2 + (Math.abs(tx * 7 + i) % 3);
-                if (side === 'u') c.fillRect(px + i, py + 3, 2, h);
-                if (side === 'd') c.fillRect(px + i, py + 28 - h, 2, h);
-                if (side === 'l') c.fillRect(px + 3, py + i, h, 2);
-                if (side === 'r') c.fillRect(px + 28 - h, py + i, h, 2);
+            // Tufos de grama e pedrinhas avançando organicamente sobre a borda entre grama e terra/areia
+            if (nb.ground === 0 || nb.ground === 24 || nb.ground === 19) {
+              const tuftDark = nb.ground === 0 ? '#4B6F2B' : nb.ground === 24 ? '#264720' : '#264434';
+              const tuftHi = nb.ground === 0 ? '#9DC054' : nb.ground === 24 ? '#588C40' : '#588262';
+              for (let i = 3; i < 29; i += 6) {
+                const h = 3 + (Math.abs(tx * 7 + ty * 11 + i) % 3);
+                c.fillStyle = tuftDark;
+                if (side === 'u') { c.fillRect(px + i, py + 4, 2, h); c.fillStyle = tuftHi; c.fillRect(px + i, py + 3, 1, 2); }
+                if (side === 'd') { c.fillRect(px + i, py + 28 - h, 2, h); c.fillStyle = tuftHi; c.fillRect(px + i, py + 27 - h, 1, 2); }
+                if (side === 'l') { c.fillRect(px + 4, py + i, h, 2); c.fillStyle = tuftHi; c.fillRect(px + 3, py + i, 2, 1); }
+                if (side === 'r') { c.fillRect(px + 28 - h, py + i, h, 2); c.fillStyle = tuftHi; c.fillRect(px + 27 - h, py + i, 2, 1); }
+              }
+            }
+            if ((cell.ground === 2 || cell.ground === 29 || nb.ground === 2 || nb.ground === 29) && ((Math.abs(tx * 13 + ty * 7) % 2) === 0)) {
+              const pOff = 8 + (Math.abs(tx * 5 + ty * 17) % 14);
+              const pebX = side === 'l' ? px + 4 : side === 'r' ? px + 24 : px + pOff;
+              const pebY = side === 'u' ? py + 4 : side === 'd' ? py + 25 : py + pOff;
+              c.fillStyle = '#6C685C'; c.fillRect(pebX, pebY, 4, 2);
+              c.fillStyle = '#CFCAB6'; c.fillRect(pebX + 1, pebY, 2, 1);
+            }
+          };
+          const drawSoftCorner = (nbA, nbB, cxOff, cyOff) => {
+            if (!nbA || !nbB || nbA.ground !== nbB.ground || nbA.ground === cell.ground || nbA.water || nbA.ground === 14) return;
+            const col = blendColorOf(nbA.ground);
+            if (!col) return;
+            if (nbA.ground !== 5 && nbA.ground !== 32 && nbA.ground !== 35 && nbA.ground > cell.ground) return;
+            const R = 14;
+            c.fillStyle = col;
+            for (let dy = 0; dy < R; dy += 2) {
+              for (let dx = 0; dx < R; dx += 2) {
+                if (Math.hypot(R - dx, R - dy) < R - 1) continue;
+                const rx = cxOff === 0 ? px + dx : px + 30 - dx;
+                const ry = cyOff === 0 ? py + dy : py + 30 - dy;
+                c.fillRect(rx, ry, 2, 2);
               }
             }
           };
@@ -5979,6 +6164,10 @@
           drawSoftBorder(nD, 'd');
           drawSoftBorder(nL, 'l');
           drawSoftBorder(nR, 'r');
+          drawSoftCorner(nU, nL, 0, 0);
+          drawSoftCorner(nU, nR, 1, 0);
+          drawSoftCorner(nD, nL, 0, 1);
+          drawSoftCorner(nD, nR, 1, 1);
         }
 
         // 2. Decoração orgânica do solo (samambaias rasteiras, flores silvestres, pedrinhas, raízes, folhas caídas)
@@ -6066,6 +6255,29 @@
     return r < 0.30 ? 'near' : r < 0.72 ? 'mid' : 'far';
   }
 
+  // Validação rigorosa de terreno/água por categoria ecológica: impede terrestres de nascerem ou andarem sobre água!
+  function canDinoStandAt(speciesKey, x, y, footRadius = 0.42) {
+    if (FLYING.has(speciesKey)) return true;
+    const isAqua = AQUATIC.has(speciesKey);
+    const isSemi = SEMI_AQUATIC.has(speciesKey);
+    const checkPoint = (px, py) => {
+      const t = getWorldTileData(Math.floor(px), Math.floor(py));
+      if (!t) return false;
+      if (isAqua) return Boolean(t.water);
+      if (isSemi) return !t.lava && !(t.solid && !t.shallow);
+      // Estritamente terrestre: nunca pode pisar em água (nem rasa), lava ou obstáculo sólido
+      return !t.solid && !t.water && !t.shallow && !t.lava;
+    };
+    if (!checkPoint(x, y)) return false;
+    const r = isAqua ? 0.24 : Math.min(0.46, Math.max(0.28, footRadius * 0.72));
+    return (
+      checkPoint(x - r, y) &&
+      checkPoint(x + r, y) &&
+      checkPoint(x, y - r) &&
+      checkPoint(x, y + r)
+    );
+  }
+
   // Gera dinossauros vivos com densidade equilibrada (~45% menor), espaçamento amplo e raridade genuína
   function spawnChunkDinos(chunk, requireOffscreen = false) {
     const dinos = [];
@@ -6149,7 +6361,8 @@
         const ly = (prop.ty - oy) + ody;
         if (lx < 1 || lx >= CHUNK_SIZE - 1 || ly < 1 || ly >= CHUNK_SIZE - 1) continue;
         const c = chunk.cells[ly][lx];
-        if (c.solid || c.water || c.biome === 'camp') continue;
+        if (c.solid || c.water || c.shallow || c.biome === 'camp') continue;
+        if (!canDinoStandAt(gSp.speciesKey, ox + lx + 0.5, oy + ly + 0.5, getDinoFootRadius(guardId))) continue;
         if (!guardPlaced) {
           dinos.push(makeDinoObj(guardId, null, ox + lx, oy + ly, {
             homeX: prop.tx + 0.5,
@@ -6212,13 +6425,7 @@
       const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
 
       if (!isFlyer) {
-        if (isAqua) {
-          if (!cell.water) continue; // Aquáticos SEMPRE dentro da água
-        } else if (isSemi) {
-          if (cell.solid && !cell.shallow) continue;
-        } else {
-          if (cell.solid || cell.water) continue;
-        }
+        if (!canDinoStandAt(sp.speciesKey, tx + 0.5, ty + 0.5, getDinoFootRadius(speciesId))) continue;
       }
       // Distância mínima ampliada (6.2 tiles) entre núcleos para acabar com superlotação
       if (dinos.some((d) => Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 6.2)) continue;
@@ -6245,7 +6452,8 @@
           const hty = oy + hly;
           if (Math.hypot(htx, hty) < 10.5) continue;
           const hc = chunk.cells[hly][hlx];
-          if (hc.solid || hc.water || hc.biome === 'camp') continue;
+          if (hc.solid || hc.water || hc.shallow || hc.biome === 'camp') continue;
+          if (!canDinoStandAt(SPECIES_MAP[companionId].speciesKey, htx + 0.5, hty + 0.5, getDinoFootRadius(companionId))) continue;
           if (dinos.some((d) => Math.hypot(d.x - (htx + 0.5), d.y - (hty + 0.5)) < 1.8)) continue;
           dinos.push(makeDinoObj(companionId, null, htx, hty, {
             herdId,
@@ -6783,20 +6991,13 @@
         const nx = d.x + d.vx * dt;
         const ny = d.y + d.vy * dt;
         const distCamp = Math.hypot(nx, ny);
-        const ntx = Math.floor(nx);
-        const nty = Math.floor(ny);
-        const tile = getWorldTileData(ntx, nty);
         const blockedByCamp = distCamp < 8.2;
-        const blockedByTerrain = !isFlyer && (
-          isAqua ? !tile.water : isSemi ? (tile.solid && !tile.shallow) : (tile.solid || tile.water)
-        );
+        const blockedByTerrain = !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
 
         if (blockedByCamp || blockedByTerrain) {
           if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey') {
-            const tileX = getWorldTileData(Math.floor(d.x + d.vx * dt), Math.floor(d.y));
-            const tileY = getWorldTileData(Math.floor(d.x), Math.floor(d.y + d.vy * dt));
-            const canX = isFlyer || (isSemi ? !(tileX.solid && !tileX.shallow) : !(tileX.solid || tileX.water));
-            const canY = isFlyer || (isSemi ? !(tileY.solid && !tileY.shallow) : !(tileY.solid || tileY.water));
+            const canX = canDinoStandAt(sp.speciesKey, d.x + d.vx * dt, d.y, d.footRadius);
+            const canY = canDinoStandAt(sp.speciesKey, d.x, d.y + d.vy * dt, d.footRadius);
             if (canX && Math.hypot(d.x + d.vx * dt, d.y) >= 8.2) {
               d.x += d.vx * dt;
             } else if (canY && Math.hypot(d.x, d.y + d.vy * dt) >= 8.2) {
@@ -6827,6 +7028,19 @@
         }
       }
 
+      // Garantia extra: se um dinossauro estritamente terrestre acabou tocando água, retorna ao tile seco vizinho mais próximo
+      if (!isFlyer && !isAqua && !isSemi && !canDinoStandAt(sp.speciesKey, d.x, d.y, d.footRadius * 0.6)) {
+        const bx = Math.floor(d.x);
+        const by = Math.floor(d.y);
+        for (const [rx, ry] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          if (canDinoStandAt(sp.speciesKey, bx + rx + 0.5, by + ry + 0.5, d.footRadius)) {
+            d.x = bx + rx + 0.5;
+            d.y = by + ry + 0.5;
+            break;
+          }
+        }
+      }
+
       // Verifica colisão da base/pés com o jogador para iniciar batalha ao encostar (modo furtivo evita encontro acidental se não estiver sendo perseguido)
       if (encounterCooldown <= 0 && !isAnyDialogOpen()) {
         const hitDist = Math.hypot(d.x - pCenterX, d.y - pCenterY);
@@ -6839,16 +7053,11 @@
       }
     }
 
-    // D. Separação/repulsão reforçada entre dinossauros (impede sobreposição especialmente em criaturas grandes)
+    // D. Separação/repulsão reforçada entre dinossauros (impede sobreposição especialmente em criaturas grandes e nunca empurra terrestres para a água)
     const canOccupy = (dino, tx, ty) => {
       if (Math.hypot(tx, ty) < 8.2) return false;
       const sk = SPECIES_MAP[dino.speciesId].speciesKey;
-      if (FLYING.has(sk)) return true;
-      const t = getWorldTileData(Math.floor(tx), Math.floor(ty));
-      if (!t) return false;
-      if (AQUATIC.has(sk)) return Boolean(t.water);
-      if (SEMI_AQUATIC.has(sk)) return !(t.solid && !t.shallow);
-      return !(t.solid || t.water);
+      return canDinoStandAt(sk, tx, ty, dino.footRadius);
     };
 
     for (let pass = 0; pass < 2; pass++) {
@@ -8120,8 +8329,8 @@
       return;
     }
 
-    // 3f. Picareta contextual: garimpar rochas soltas à frente
-    if (cell && cell.prop && cell.prop.kind === 'boulder') {
+    // 3f. Picareta contextual: garimpar rochas soltas ou formações rochosas de âmbar à frente
+    if (cell && cell.prop && (cell.prop.kind === 'boulder' || cell.prop.kind === 'amber_rock')) {
       prospectBoulderAt(fx, fy);
       return;
     }
@@ -9985,11 +10194,11 @@
           }
         }
         for (const p of ch.props) {
-          if (p.kind !== 'amber_node' && p.kind !== 'dig_spot') continue;
+          if (p.kind !== 'amber_node' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock') continue;
           const pxS = p.tx * TILE_SIZE + 16 - camX;
           const pyS = p.ty * TILE_SIZE + 16 - camY;
           const aPulse = 0.86 + 0.14 * Math.sin(animTick * 4.5 + p.tx + p.ty);
-          drawSoftGlow(pxS, pyS, (p.kind === 'amber_node' ? 40 : 28) * aPulse, 255, 206, 78, p.kind === 'amber_node' ? 0.52 : 0.36);
+          drawSoftGlow(pxS, pyS, (p.kind === 'amber_node' ? 40 : p.kind === 'amber_rock' ? 38 : 28) * aPulse, 255, 206, 78, p.kind === 'amber_node' ? 0.52 : p.kind === 'amber_rock' ? 0.44 : 0.36);
         }
         for (const d of ch.dinos) {
           const spN = SPECIES_MAP[d.speciesId];
@@ -10062,7 +10271,7 @@
       const forageKind = (underCell && underCell.forageKey) ? underCell.forageKind : (cell && cell.forageKey) ? cell.forageKind : null;
       const hasNest = Boolean(cell && cell.prop && cell.prop.kind === 'nest');
       const hasChop = Boolean(cell && cell.prop && CHOPPABLE_PROPS.has(cell.prop.kind));
-      const hasBoulder = Boolean(cell && cell.prop && cell.prop.kind === 'boulder');
+      const hasBoulder = Boolean(cell && cell.prop && (cell.prop.kind === 'boulder' || cell.prop.kind === 'amber_rock'));
       const hasTracks = Boolean((underCell && underCell.trackSpecies) || (cell && cell.trackSpecies));
       const stealthScan = explorerState.isStealth()
         ? getActiveWildDinos().find((d) => Math.hypot(d.x - (state.player.x + 0.5), d.y - (state.player.y + 0.5)) < d.footRadius + 3.1)
