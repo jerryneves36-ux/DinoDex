@@ -14,7 +14,8 @@
 (() => {
   'use strict';
 
-  const SAVE_KEY = 'dinodex_save_v1';
+  const SAVE_KEY = 'dinodex_save_v2';
+  const LEGACY_SAVE_KEY = 'dinodex_save_v1';
   const TILE_SIZE = 32;
   const CANVAS_W = 640;
   const CANVAS_H = 480;
@@ -4265,6 +4266,205 @@
       return cv;
     }
 
+    // Cabana Rústica de Expedição 16-bit (116×108 px — troncos, telhado com musgo e lona verde-oliva, varanda e lanterna!)
+    if (kind === 'camp_cabin') {
+      const p = createPainter(116, 108, { cx: 58, gy: 102, seed: 701, grain: false });
+      p.defFam('log', '#7C4E2B', { hi: '#B48052', sh: '#3F2411' });
+      p.defFam('plank', '#9B6A3E', { hi: '#D4A470', sh: '#57361B' });
+      p.defFam('roof', '#5E3A20', { hi: '#8E5C36', sh: '#2F1B0E' });
+      p.defFam('tarp', '#3B6432', { hi: '#6C9A56', sh: '#1D3818' });
+      p.defFam('moss', '#4B8234', { hi: '#AEE068', sh: '#1E4016' });
+      p.defFam('stone', '#7D7B72', { hi: '#B8B5A6', sh: '#41403A' });
+      p.defFam('gold', '#F5A623', { hi: '#FFF3A8', sh: '#9C580A' });
+      p.defFam('rope', '#D8C090', { hi: '#F4E4BC', sh: '#8C7448' });
+      // Chaminé de pedra rústica à direita
+      p.rect(82, 10, 12, 26, 'stone');
+      p.rect(80, 8, 16, 4, 'stone');
+      // Varanda estreita de tábuas na frente (base)
+      p.rect(14, 88, 88, 12, 'plank');
+      for (let x = 16; x < 100; x += 8) p.rect(x, 88, 1, 12, '#4A2C15');
+      // Paredes de troncos horizontais com cantos encaixados
+      p.rect(18, 52, 80, 38, 'log');
+      for (let y = 55; y <= 85; y += 6) {
+        p.rect(15, y, 86, 1, '#361E0D');
+        p.rect(17, y - 2, 82, 1, '#BE8B5A');
+      }
+      // Porta de madeira central + moldura + maçaneta dourada + janela acolhedora à esquerda e direita
+      p.rect(48, 60, 20, 30, '#2B180C');
+      p.rect(50, 62, 16, 28, 'plank');
+      p.rect(54, 62, 1, 28, '#543318');
+      p.rect(61, 62, 1, 28, '#543318');
+      p.rect(63, 75, 2, 3, 'gold');
+      // Janelas com luz quente e venezianas
+      [[25, 62], [75, 62]].forEach(([wx, wy]) => {
+        p.rect(wx - 1, wy - 1, 16, 14, '#2B180C');
+        p.rect(wx, wy, 14, 12, '#FFE08A');
+        p.rect(wx + 1, wy + 1, 12, 4, '#FFF8D4');
+        p.rect(wx + 6, wy, 2, 12, '#5E381C');
+        p.rect(wx, wy + 5, 14, 2, '#5E381C');
+      });
+      // Pilares da varanda + lanterna pendurada à direita da porta
+      p.rect(16, 54, 5, 44, 'log');
+      p.rect(95, 54, 5, 44, 'log');
+      p.rect(42, 54, 4, 38, 'log');
+      p.rect(70, 54, 4, 38, 'log');
+      p.rect(68, 60, 3, 2, '#2B180C');
+      p.rect(67, 62, 5, 7, 'gold');
+      p.rect(68, 63, 3, 4, '#FFFBE0');
+      // Telhado inclinado rústico em duas águas (com sobreposição larga)
+      p.poly([[6, 56], [20, 22], [96, 22], [110, 56]], 'roof');
+      p.poly([[16, 24], [58, 12], [100, 24]], 'roof');
+      for (let y = 26; y <= 50; y += 6) {
+        p.rect(12 + Math.max(0, (50 - y) * 0.35), y, 92 - Math.max(0, (50 - y) * 0.7), 1, '#261409');
+      }
+      // Reforço de lona verde-oliva esticada sobre a ala esquerda do telhado + cordas
+      p.poly([[10, 54], [22, 23], [52, 23], [46, 54]], 'tarp');
+      p.rect(24, 24, 24, 2, '#86B86C');
+      p.capsule(12, 54, 0.8, 16, 62, 0.7, 'rope');
+      // Manchas de musgo vivo sobre o telhado
+      p.ellipse(66, 30, 8, 3.5, 'moss');
+      p.ellipse(84, 42, 9, 4.0, 'moss');
+      p.ellipse(52, 47, 6, 3.0, 'moss');
+      // Cumeeira superior e placa de madeira acima da varanda
+      p.rect(19, 20, 78, 4, 'log');
+      p.outline(ci('#1D1108'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.36)';
+      cc.beginPath(); cc.ellipse(58, 101, 52, 8.5, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Barraca de Lona Auxiliar 16-bit (64×52 px — montada ao lado da cabana)
+    if (kind === 'camp_tent') {
+      const p = createPainter(64, 52, { cx: 32, gy: 47, seed: 709, grain: false });
+      p.defFam('canvas', '#46743A', { hi: '#7CAE66', sh: '#21401B' });
+      p.defFam('flap', '#C8B484', { hi: '#EFE2BC', sh: '#8A764C' });
+      p.defFam('wood', '#7A4E2A', { hi: '#B07C4E', sh: '#3D2310' });
+      p.defFam('inside', '#1E261C', { hi: '#303C2C', sh: '#101610' });
+      p.defFam('sleepbag', '#C24632', { hi: '#E8725A', sh: '#7A2418' });
+      p.defFam('rope', '#DFC896', { hi: '#F7E9C4', sh: '#8E784C' });
+      // Corpo triangular da barraca de lona verde-oliva com aba bege
+      p.poly([[8, 42], [26, 12], [54, 14], [58, 42]], 'canvas');
+      p.poly([[8, 42], [26, 12], [38, 42]], 'flap');
+      // Abertura escura da barraca + saco de dormir interno
+      p.poly([[17, 42], [26, 22], [33, 42]], 'inside');
+      p.ellipse(25, 39, 5, 2.2, 'sleepbag');
+      // Mastros e estacas com cordas tensionadas
+      p.rect(25, 9, 2, 6, 'wood');
+      p.capsule(9, 41, 0.8, 4, 45, 0.7, 'rope');
+      p.capsule(56, 41, 0.8, 60, 45, 0.7, 'rope');
+      p.rect(3, 44, 2, 3, 'wood');
+      p.rect(59, 44, 2, 3, 'wood');
+      p.outline(ci('#182414'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.34)';
+      cc.beginPath(); cc.ellipse(33, 45, 27, 6.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Mesa de Campo com Mapa e Lupa (36×32 px)
+    if (kind === 'camp_table') {
+      const p = createPainter(36, 32, { cx: 18, gy: 28, seed: 713, grain: false });
+      p.defFam('wood', '#8B5C34', { hi: '#C28D5A', sh: '#4A2C14' });
+      p.defFam('map', '#F2E5C4', { hi: '#FFFBF0', sh: '#BBA980' });
+      p.defFam('gold', '#F5A623', { hi: '#FFF3A8', sh: '#9C580A' });
+      p.defFam('glass', '#B8EEFF', { hi: '#FFFFFF', sh: '#68B4CE' });
+      p.rect(6, 16, 4, 12, 'wood');
+      p.rect(26, 16, 4, 12, 'wood');
+      p.rect(4, 10, 28, 9, 'wood');
+      p.rect(8, 11, 18, 7, 'map');
+      p.rect(11, 13, 5, 2, '#4A9652');
+      p.rect(17, 14, 6, 2, '#4A92B0');
+      // Lupa dourada pousada sobre o mapa
+      p.ellipse(25, 13, 3, 3, 'gold');
+      p.ellipse(25, 13, 1.5, 1.5, 'glass');
+      p.capsule(27, 15, 0.9, 30, 18, 0.8, 'wood');
+      p.outline(ci('#1F1208'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(18, 28, 14, 4, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Caixotes de Suprimentos (34×32 px)
+    if (kind === 'camp_crates') {
+      const p = createPainter(34, 32, { cx: 17, gy: 29, seed: 719, grain: false });
+      p.defFam('crate', '#9C6B3B', { hi: '#D4A26B', sh: '#543418' });
+      p.defFam('iron', '#58646C', { hi: '#94A4AE', sh: '#283036' });
+      p.rect(4, 14, 15, 14, 'crate');
+      p.rect(4, 19, 15, 2, 'iron');
+      p.rect(16, 16, 14, 12, 'crate');
+      p.rect(16, 21, 14, 2, 'iron');
+      p.rect(9, 5, 12, 11, 'crate');
+      p.rect(9, 9, 12, 2, 'iron');
+      p.outline(ci('#1D120A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(17, 29, 14, 3.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Estante de Amostras & Fósseis (36×38 px)
+    if (kind === 'camp_rack') {
+      const p = createPainter(36, 38, { cx: 18, gy: 34, seed: 727, grain: false });
+      p.defFam('wood', '#7C4E2B', { hi: '#B48052', sh: '#3F2411' });
+      p.defFam('bone', '#F4ECD6', { hi: '#FFFFFF', sh: '#B4A682' });
+      p.defFam('amber', '#F5A623', { hi: '#FFF5B0', sh: '#A8540C' });
+      p.rect(5, 6, 4, 28, 'wood');
+      p.rect(27, 6, 4, 28, 'wood');
+      p.rect(5, 8, 26, 4, 'wood');
+      p.rect(5, 18, 26, 3, 'wood');
+      p.rect(5, 28, 26, 3, 'wood');
+      // Amostras: osso fóssil, frasco verde e cristal de âmbar
+      p.capsule(10, 15, 1.8, 17, 15, 1.8, 'bone');
+      p.ellipse(23, 14, 3, 3.5, 'amber');
+      p.rect(10, 22, 5, 6, '#58B68A');
+      p.ellipse(22, 25, 4, 2.5, 'bone');
+      p.outline(ci('#1D120A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(18, 34, 14, 3.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Tronco para Sentar perto da Fogueira (34×22 px)
+    if (kind === 'camp_bench') {
+      const p = createPainter(34, 22, { cx: 17, gy: 18, seed: 733, grain: false });
+      p.defFam('bark', '#784E2C', { hi: '#B48252', sh: '#3D2411' });
+      p.defFam('cut', '#DEC08A', { hi: '#F6E2B8', sh: '#A67C46' });
+      p.capsule(7, 12, 4.6, 27, 12, 4.6, 'bark');
+      p.ellipse(27, 12, 3.0, 4.4, 'cut');
+      p.outline(ci('#1D120A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.28)';
+      cc.beginPath(); cc.ellipse(17, 17, 14, 3.6, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
     // Formação Rochosa Natural de Arenito e Âmbar (52×58 px — substitui o pilar geométrico no Cânion/Deserto!)
     if (kind === 'amber_rock') {
       const p = createPainter(52, 58, { cx: 26, gy: 52, seed: 331 + v * 23, grain: true });
@@ -4412,43 +4612,34 @@
       rect(20, 16, 6, 6, '#8FD0E8'); rect(20, 16, 6, 1, '#E6F8FF');
       rect(13, 19, 6, 11, '#2B3338'); rect(14, 20, 4, 10, '#161C20');
     } else if (id === 22) {
-      // Aglomerado de Cristais de Âmbar Facetados Translúcidos sobre pedrinhas (estilo REF6ED4004.jpg)
-      rect(3, 26, 26, 5, 'rgba(14, 18, 12, 0.36)');
-      c.fillStyle = f ? 'rgba(255, 210, 82, 0.32)' : 'rgba(246, 178, 52, 0.18)';
-      c.beginPath(); c.arc(16, 16, 15, 0, Math.PI * 2); c.fill();
-      // Pedrinhas musgosas na base
-      rect(4, 24, 7, 4, '#6A695E'); rect(5, 24, 5, 1, '#B8B49E');
-      rect(21, 24, 7, 4, '#5E5D54'); rect(22, 24, 4, 1, '#A6A290');
-      rect(11, 26, 10, 3, '#4E5A3E');
+      // Formação natural pequena e assimétrica de cristais de âmbar incrustados em pedra (sem parecer vela/coroa)
+      rect(6, 26, 20, 4, 'rgba(14, 18, 12, 0.34)');
+      c.fillStyle = f ? 'rgba(255, 210, 82, 0.24)' : 'rgba(246, 178, 52, 0.14)';
+      c.beginPath(); c.arc(16, 20, 11, 0, Math.PI * 2); c.fill();
+      rect(7, 23, 18, 5, '#6B5C4A'); rect(8, 22, 15, 2, '#9A886E');
+      rect(10, 26, 12, 2, '#3E3328');
       const shard = (pts, colDark, colMid, colHi) => {
         c.fillStyle = '#361A06';
         c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill();
         c.fillStyle = colDark;
         c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y + 1) : c.moveTo(x, y + 1))); c.closePath(); c.fill();
-        // Faceta central iluminada translúcida
         c.fillStyle = colMid;
         c.beginPath();
         c.moveTo(pts[0][0], pts[0][1] + 2);
         c.lineTo(pts[1][0] - 1, pts[1][1] + 1);
-        c.lineTo(pts[2][0] - 2, pts[2][1] - 1);
+        c.lineTo(pts[2][0] - 1, pts[2][1] - 1);
         c.lineTo(pts[0][0] - 1, pts[2][1] - 1);
         c.closePath();
         c.fill();
         c.fillStyle = colHi;
-        c.fillRect(pts[0][0] - 1, pts[0][1] + 3, 2, 6);
+        c.fillRect(pts[0][0] - 1, pts[0][1] + 2, 1, 4);
       };
-      // 4 cristais em leque brilhante
-      shard([[7, 11], [12, 16], [11, 27], [4, 26], [3, 16]], '#C95E0E', '#F7A422', '#FFE888');
-      shard([[25, 11], [29, 17], [28, 27], [20, 27], [20, 17]], '#BD540C', '#F2961C', '#FFE07A');
-      shard([[12, 6], [16, 13], [15, 27], [9, 27], [8, 13]], '#D96D12', '#FFB82C', '#FFF6B8');
-      shard([[18, 2], [24, 11], [22, 27], [13, 27], [12, 11]], '#E07814', '#FFC838', '#FFFBE0');
-      // Reflexos cintilantes ✦
-      rect(17, 4, 2, 5, '#FFFFFF');
+      shard([[10, 14], [14, 18], [13, 25], [8, 24], [8, 18]], '#BD540C', '#F2961C', '#FFE07A');
+      shard([[17, 10], [21, 16], [19, 25], [13, 25], [13, 16]], '#D96D12', '#FFB82C', '#FFF6B8');
+      shard([[23, 16], [26, 20], [24, 25], [19, 25], [19, 20]], '#C95E0E', '#F7A422', '#FFE888');
+      rect(17, 11, 1, 3, '#FFFFFF');
       if (f) {
-        rect(6, 7, 3, 1, '#FFF8C4'); rect(7, 6, 1, 3, '#FFF8C4');
-        rect(25, 6, 3, 1, '#FFFFFF'); rect(26, 5, 1, 3, '#FFFFFF');
-      } else {
-        rect(17, 1, 3, 1, '#FFFFFF'); rect(18, 0, 1, 3, '#FFFFFF');
+        rect(16, 8, 3, 1, '#FFF8C4'); rect(17, 7, 1, 3, '#FFF8C4');
       }
     } else if (id === 23) {
       // Pilar / Ruína Antiga Esculpida
@@ -4700,21 +4891,39 @@
     volcano: { id: 'volcano', name: 'Terras Vulcânicas',       theme: 'volcano', battleTheme: 'volcano' }
   };
 
-  // Estruturas fixas e interativas do Acampamento Base centrado em (0, 0)
+  // Estruturas fixas e interativas do Acampamento Base centrado em (0, 0) com Cabana de Expedição e Barraca auxiliar
   const CAMP_STRUCTURES = [
-    { x: -3, y: -3, tile: 7,  action: 'heal',     label: 'A: Curar',    name: 'Centro de Cura' },
-    { x: 0,  y: -3, tile: 18, action: 'lab',      label: 'A: Fósseis',  name: 'Bancada de Reviver Fósseis' },
-    { x: 3,  y: -3, tile: 9,  action: 'shop',     label: 'A: Loja',     name: 'Loja de Suprimentos' },
-    { x: 0,  y: 0,  tile: 17, action: 'campfire', label: 'A: Fogueira', name: 'Fogueira Central' },
-    { x: -4, y: 1,  tile: 8,  action: 'storage',  label: 'A: Cercado',  name: 'Terminal do Cercado' },
-    { x: 4,  y: 1,  tile: 10, action: 'sign',     label: 'A: Placa',    name: 'Placa do Acampamento' }
+    // Cabana de Expedição (base sólida 3×2: x=-1..1, y=-4..-3; sprite monumental ancorado em (0,-3) com Y-sorting no telhado!)
+    { x: -1, y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana de Expedição' },
+    { x: 0,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana de Expedição' },
+    { x: 1,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana de Expedição' },
+    { x: -1, y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana', name: 'Cabana de Expedição' },
+    { x: 0,  y: -3, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana', name: 'Cabana de Expedição' },
+    { x: 1,  y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana', name: 'Cabana de Expedição' },
+    // Barraca de Lona Auxiliar ao lado da Cabana (base sólida 2×1: x=2..3, y=-3)
+    { x: 2,  y: -3, propKind: 'camp_tent',    action: 'cabin', label: 'E: ⛺ Barraca', name: 'Barraca Auxiliar' },
+    { x: 3,  y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: ⛺ Barraca', name: 'Barraca Auxiliar' },
+    // Serviços de campo ao redor
+    { x: -4, y: -3, tile: 7,  action: 'heal',     label: 'E: Curar',      name: 'Centro de Cura' },
+    { x: -2, y: -3, tile: 18, action: 'lab',      label: 'E: Fósseis',    name: 'Bancada de Reviver Fósseis' },
+    { x: 4,  y: -3, tile: 9,  action: 'shop',     label: 'E: Loja',       name: 'Loja de Suprimentos' },
+    // Fogueira Central Permanente + Troncos para sentar + Detalhes ambientais
+    { x: 0,  y: 0,  tile: 17, action: 'campfire', label: 'E: 🔥 Fogueira', name: 'Fogueira Central' },
+    { x: -1, y: 0,  propKind: 'camp_bench',  action: 'campfire', label: 'E: 🔥 Descansar', name: 'Tronco da Fogueira' },
+    { x: 1,  y: 0,  propKind: 'camp_bench',  action: 'campfire', label: 'E: 🔥 Descansar', name: 'Tronco da Fogueira' },
+    { x: -2, y: -1, propKind: 'camp_rack',   action: 'lab',      label: 'E: Amostras',     name: 'Estante de Amostras' },
+    { x: -3, y: -1, propKind: 'camp_crates', action: null,       label: '',                name: 'Caixotes de Suprimentos' },
+    { x: 3,  y: 0,  propKind: 'camp_crates', action: null,       label: '',                name: 'Caixotes de Suprimentos' },
+    { x: 2,  y: 1,  propKind: 'camp_table',  action: 'map',      label: 'E: 🗺 Mapa',      name: 'Mesa de Campo' },
+    { x: -4, y: 1,  tile: 8,  action: 'storage',  label: 'E: Cercado',    name: 'Terminal do Cercado' },
+    { x: 4,  y: 1,  tile: 10, action: 'sign',     label: 'E: Placa',      name: 'Placa do Acampamento' }
   ];
 
   // Equipe de apoio do Acampamento Base (Dra. Helena, Centro de Cura e Loja de Expedição)
   const CAMP_NPCS = [
-    { id: 'camp_nurse',    name: 'Centro de Cura',      x: -3, y: -2, dir: 'down', style: 'nurse',    action: 'heal', label: 'A: Curar' },
-    { id: 'camp_fossil',   name: 'Dra. Helena',         x: 0,  y: -2, dir: 'down', style: 'helena',   action: 'lab',  label: 'A: Dra. Helena' },
-    { id: 'camp_merchant', name: 'Loja de Expedição',   x: 3,  y: -2, dir: 'down', style: 'merchant', action: 'shop', label: 'A: Loja' }
+    { id: 'camp_nurse',    name: 'Centro de Cura',      x: -4, y: -2, dir: 'down', style: 'nurse',    action: 'heal', label: 'E: Curar' },
+    { id: 'camp_fossil',   name: 'Dra. Helena',         x: -2, y: -2, dir: 'down', style: 'helena',   action: 'lab',  label: 'E: Dra. Helena' },
+    { id: 'camp_merchant', name: 'Loja de Expedição',   x: 4,  y: -2, dir: 'down', style: 'merchant', action: 'shop', label: 'E: Loja' }
   ];
 
   const CAMP_STRUCT_MAP = new Map(CAMP_STRUCTURES.map((s) => [`${s.x},${s.y}`, s]));
@@ -4843,6 +5052,9 @@
       const isBorder = Math.abs(tx) === 6 || Math.abs(ty) === 5;
       const gateOpen = Math.abs(tx) <= 1 || Math.abs(ty - 2) <= 1;
       if (struct) {
+        if (struct.propKind) {
+          return { ground: 2, biome: 'camp', solid: true, prop: { kind: struct.propKind, tx, ty, v: 0, theme: 'valley', action: struct.action }, water: false, shallow: false };
+        }
         return { ground: 2, biome: 'camp', solid: true, prop: { kind: 'struct', tile: struct.tile, tx, ty, action: struct.action }, water: false, shallow: false };
       }
       if (isBorder && !gateOpen) {
@@ -4920,12 +5132,9 @@
           return { ground: bridgeVertical ? 31 : 6, biome, solid: false, prop: null, water: false, shallow: false };
         }
 
-        // Na Tundra Nevada, lagos e margens congelam formando gelo caminhável translúcido (gelo 34) com poças abertas no centro
+        // Na Tundra Nevada, lagos e rios congelam CONTINUAMENTE formando um único corpo de gelo translúcido (zero buracos redondos!)
         if (biome === 'snow') {
-          if (isLakeWater || isRiverShallow || hashInt2(tx, ty, seed + 857) < 0.78) {
-            return { ground: 34, biome, solid: false, prop: null, water: false, shallow: false, ice: true };
-          }
-          return { ground: 4, biome, solid: true, prop: null, water: true, shallow: false };
+          return { ground: 34, biome, solid: false, prop: null, water: false, shallow: false, ice: true };
         }
 
         // Margens de água rasa são SEMPRE atravessáveis; rios também têm vaus rasos frequentes e cardumes pescáveis
@@ -4996,30 +5205,31 @@
       }
     }
 
-    // 4. Paredões de pedra rachada natural em Cânion (arenito, tile 5), Tundra (rocha glacial, tile 35) e Vulcão (basalto, tile 32)
+    // 4. Morros e montanhas de pedra natural (Cânion: 5, Tundra: 35, Vulcão: 32) — PROIBIDO gerar cristais de âmbar no topo!
     if ((biome === 'canyon' || biome === 'volcano' || biome === 'snow') && dist >= 14) {
       const lavaNear = biome === 'volcano' && fbm2D(tx * 0.165, ty * 0.165, seed + 887, 2) > 0.74;
       const cliffN = fbm2D(tx * 0.072, ty * 0.072, seed + 619, 2);
       if (!lavaNear && cliffN > (biome === 'snow' ? 0.775 : 0.755)) {
         const cliffGround = biome === 'volcano' ? 32 : biome === 'snow' ? 35 : 5;
-        if ((biome === 'canyon' || biome === 'snow') && cliffN < 0.805 && hashInt2(tx, ty, seed + 953) < 0.22) {
-          const key = `${tx},${ty}`;
-          const mined = state.minedAmber && state.minedAmber.includes(key);
-          if (!mined) {
-            return { ground: cliffGround, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key, inRock: true }, amberKey: key, water: false, shallow: false };
-          }
-        }
         return { ground: cliffGround, biome, solid: true, prop: null, water: false, shallow: false };
       }
     }
 
-    // 5. Veios/cristais de âmbar mineráveis no chão (recompensa extra em Cânions, Tundra Nevada e Terras Vulcânicas!)
-    const amberChance = biome === 'canyon' ? 0.022 : (biome === 'volcano' || biome === 'snow') ? 0.016 : 0.0035;
-    if (dist >= 12 && hashInt2(tx, ty, seed + 919) < amberChance) {
-      const key = `${tx},${ty}`;
-      const mined = state.minedAmber && state.minedAmber.includes(key);
-      if (!mined) {
-        return { ground, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key }, amberKey: key, water: false, shallow: false };
+    // 5. Cristais de âmbar RAROS e ESPARSOS apenas no solo plano transitável do Cânion (máx. 1 por área 11×11, nunca em grade nem sobre elevações!)
+    if (biome === 'canyon' && dist >= 14) {
+      const aCell = 11;
+      const acx = Math.floor(tx / aCell);
+      const acy = Math.floor(ty / aCell);
+      if (hashInt2(acx, acy, seed + 919) < 0.52) {
+        const ax = acx * aCell + 2 + Math.floor(hashInt2(acx, acy, seed + 929) * (aCell - 4));
+        const ay = acy * aCell + 2 + Math.floor(hashInt2(acx, acy, seed + 941) * (aCell - 4));
+        if (tx === ax && ty === ay) {
+          const key = `${tx},${ty}`;
+          const mined = state.minedAmber && state.minedAmber.includes(key);
+          if (!mined) {
+            return { ground, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key }, amberKey: key, water: false, shallow: false };
+          }
+        }
       }
     }
 
@@ -5552,20 +5762,37 @@
       mc.fillRect(dx - 1, dy - 1, 2, 2);
     }
 
-    // 4. Acampamento Base (0, 0) ou seta direcional na borda se estiver fora do quadro
+    // 4. Cabana / Acampamento Base (0, 0) com ícone de cabana sempre marcado (ou seta + casinha na borda quando longe)
     const campX = toScreenX(0);
-    const campY = toScreenY(0);
+    const campY = toScreenY(-2);
     if (campX >= 8 && campX <= w - 8 && campY >= 8 && campY <= h - 8) {
-      mc.fillStyle = '#0E2416';
-      mc.fillRect(campX - 5, campY - 5, 10, 10);
+      // Ícone pixel art da Cabana de Expedição
+      mc.fillStyle = '#141B14';
+      mc.beginPath();
+      mc.moveTo(campX, campY - 7);
+      mc.lineTo(campX + 7, campY);
+      mc.lineTo(campX + 5, campY);
+      mc.lineTo(campX + 5, campY + 6);
+      mc.lineTo(campX - 5, campY + 6);
+      mc.lineTo(campX - 5, campY);
+      mc.lineTo(campX - 7, campY);
+      mc.closePath();
+      mc.fill();
       mc.fillStyle = '#4FE38A';
-      mc.fillRect(campX - 3, campY - 3, 6, 6);
-      mc.fillStyle = '#FFF7D6';
-      mc.fillRect(campX - 1, campY - 1, 2, 2);
+      mc.beginPath();
+      mc.moveTo(campX, campY - 5);
+      mc.lineTo(campX + 5, campY);
+      mc.lineTo(campX - 5, campY);
+      mc.closePath();
+      mc.fill();
+      mc.fillStyle = '#E6B268';
+      mc.fillRect(campX - 4, campY, 8, 5);
+      mc.fillStyle = '#FFF5B8';
+      mc.fillRect(campX - 1, campY + 2, 2, 3);
     } else {
-      // Seta apontando para o Acampamento Base (0, 0)
+      // Seta + indicador dourado-verde apontando sempre para a Cabana (0, 0) mesmo nos biomas de Neve ou Vulcão
       const ang = Math.atan2(-pyTile, -pxTile);
-      const pad = 11;
+      const pad = 12;
       const rx = w / 2 - pad;
       const ry = h / 2 - pad;
       const cos = Math.cos(ang);
@@ -5577,9 +5804,11 @@
       mc.translate(ax, ay);
       mc.rotate(ang);
       mc.fillStyle = '#0E2416';
-      mc.beginPath(); mc.moveTo(8, 0); mc.lineTo(-5, -6); mc.lineTo(-5, 6); mc.closePath(); mc.fill();
+      mc.beginPath(); mc.moveTo(9, 0); mc.lineTo(-5, -6); mc.lineTo(-5, 6); mc.closePath(); mc.fill();
       mc.fillStyle = '#4FE38A';
-      mc.beginPath(); mc.moveTo(6, 0); mc.lineTo(-4, -4); mc.lineTo(-4, 4); mc.closePath(); mc.fill();
+      mc.beginPath(); mc.moveTo(7, 0); mc.lineTo(-4, -4.5); mc.lineTo(-4, 4.5); mc.closePath(); mc.fill();
+      mc.fillStyle = '#FFE48A';
+      mc.fillRect(-3, -1.5, 4, 3);
       mc.restore();
     }
 
@@ -5700,7 +5929,8 @@
     'tree_willow', 'tree_giant', 'tree_fern_giant', 'tree_fern', 'tree_dead'
   ]);
   const SOLID_OBJECT_PROPS = new Set([
-    'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'nest', 'struct', 'river_rock'
+    'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'nest', 'struct', 'river_rock',
+    'camp_cabin', 'camp_tent', 'camp_blocker', 'camp_table', 'camp_crates', 'camp_rack', 'camp_bench'
   ]);
   const WALKABLE_LOW_FLORA = new Set([
     'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'reeds', 'stump', 'footprints', 'dig_spot', 'fish_spot'
@@ -5708,9 +5938,11 @@
 
   function isCellSolidByRule(cell) {
     if (!cell) return true;
+    // Bloqueio total da água na margem (tanto rasa quanto profunda) — somente pontes rústicas (6/31) e gelo (34) permitem travessia!
     const terrainSolid = (
-      cell.ground === 4 || cell.ground === 20 || cell.ground === 14 ||
-      cell.ground === 5 || cell.ground === 32 || cell.ground === 35 ||
+      Boolean(cell.water) || Boolean(cell.shallow) ||
+      cell.ground === 4 || cell.ground === 20 || cell.ground === 30 || cell.ground === 36 ||
+      cell.ground === 14 || cell.ground === 5 || cell.ground === 32 || cell.ground === 35 ||
       Boolean(cell.lava)
     );
     if (cell.prop && cell.prop.kind) {
@@ -5807,7 +6039,7 @@
         const nDL = neighborGround(lx - 1, ly + 1);
         const nDR = neighborGround(lx + 1, ly + 1);
 
-        const isWaterOrBridge = (nb) => Boolean(nb && (nb.water || nb.ground === 6 || nb.ground === 31));
+        const isWaterOrBridge = (nb) => Boolean(nb && (nb.water || nb.ground === 34 || nb.ground === 6 || nb.ground === 31));
         const landTintOf = (nb) => {
           if (!nb) return '#759244';
           if (nb.ground === 33) return '#DAEBF5';
@@ -5847,173 +6079,170 @@
             if (!isWaterOrBridge(nU)) { drawBridgePost(1, 1); drawBridgePost(25, 1); }
             if (!isWaterOrBridge(nD)) { drawBridgePost(1, 22); drawBridgePost(25, 22); }
           }
-        } else if (cell.water) {
-          // Autotiling contínuo de 8 direções (47-tile blob/marching squares): curvas suaves, areia úmida, espuma sutil e transição água limpa ↔ pântano
-          const isSwamp = cell.biome === 'swamp';
-          const bankHi = isSwamp ? '#5A6D49' : '#B58E5A';
-          const bankMid = isSwamp ? '#3E5035' : '#8C643C';
-          const bankSh = isSwamp ? '#253220' : '#5B3D22';
-          const bankDeep = isSwamp ? '#162015' : '#3C2715';
-          const foamCol = isSwamp ? 'rgba(176, 224, 206, 0.38)' : 'rgba(226, 248, 255, 0.48)';
+        } else if (cell.water || cell.ground === 34) {
+          // Borda plana e orgânica estilo poça de lava para TODAS as águas e lagos congelados (zero barrancos retos ou buracos!)
+          const isIce = cell.ground === 34 || cell.biome === 'snow';
+          const isSwamp = !isIce && cell.biome === 'swamp';
+          const shoreLineCol = isIce ? '#5B9BC0' : isSwamp ? '#1B2E24' : '#315D6E';
+          const foamSoftCol = isIce ? 'rgba(238, 250, 255, 0.72)' : isSwamp ? 'rgba(170, 224, 202, 0.44)' : 'rgba(228, 248, 255, 0.58)';
+          const wetTintFor = (nb) => {
+            if (isIce) return '#AED7EE';
+            if (isSwamp) return '#273A2B';
+            if (nb && (nb.ground === 0 || nb.ground === 24)) return '#4A632C';
+            if (nb && nb.ground === 33) return '#AED7EE';
+            return '#886842';
+          };
 
           // 1b. Transição suave (dithering + degradê) entre Água Limpa (azul) e Água do Pântano (esverdeada)
-          const isSwampW = (nb) => Boolean(nb && nb.water && nb.biome === 'swamp');
-          const blendWaterBiomeSide = (side, toSwamp) => {
-            const colA = toSwamp ? 'rgba(42, 114, 96, 0.52)' : 'rgba(72, 166, 190, 0.48)';
-            const colB = toSwamp ? 'rgba(54, 134, 108, 0.28)' : 'rgba(92, 188, 208, 0.25)';
-            for (let i = 0; i < 32; i += 2) {
-              const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-              const wave = Math.round(Math.sin(gCoord * 0.14) * 3);
-              const spanA = Math.max(4, 9 + wave);
-              const spanB = spanA + 6;
-              for (let d = 0; d < spanB; d += 2) {
-                const dither = d < spanA ? true : (((tx + ty + (i >> 1) + (d >> 1)) & 1) === 0);
-                if (!dither) continue;
-                c.fillStyle = d < spanA ? colA : colB;
-                if (side === 'u') c.fillRect(px + i, py + d, 2, 2);
-                if (side === 'd') c.fillRect(px + i, py + 30 - d, 2, 2);
-                if (side === 'l') c.fillRect(px + d, py + i, 2, 2);
-                if (side === 'r') c.fillRect(px + 30 - d, py + i, 2, 2);
-              }
-            }
-          };
-          const blendWaterBiomeCorner = (cxOff, cyOff, toSwamp) => {
-            const col = toSwamp ? 'rgba(46, 120, 100, 0.42)' : 'rgba(78, 172, 196, 0.38)';
-            const R = 14;
-            c.fillStyle = col;
-            for (let dy = 0; dy < R; dy += 2) {
-              for (let dx = 0; dx < R; dx += 2) {
-                const dist = Math.hypot(dx, dy);
-                if (dist > R || (dist > R * 0.62 && (((dx + dy) >> 1) & 1) === 1)) continue;
-                const rx = cxOff === 0 ? px + dx : px + 30 - dx;
-                const ry = cyOff === 0 ? py + dy : py + 30 - dy;
-                c.fillRect(rx, ry, 2, 2);
-              }
-            }
-          };
-          if (nU.water && isSwampW(nU) !== isSwamp) blendWaterBiomeSide('u', isSwampW(nU));
-          if (nD.water && isSwampW(nD) !== isSwamp) blendWaterBiomeSide('d', isSwampW(nD));
-          if (nL.water && isSwampW(nL) !== isSwamp) blendWaterBiomeSide('l', isSwampW(nL));
-          if (nR.water && isSwampW(nR) !== isSwamp) blendWaterBiomeSide('r', isSwampW(nR));
-          if (nUL.water && isSwampW(nUL) !== isSwamp && (!nU.water || isSwampW(nU) === isSwamp) && (!nL.water || isSwampW(nL) === isSwamp)) blendWaterBiomeCorner(0, 0, isSwampW(nUL));
-          if (nUR.water && isSwampW(nUR) !== isSwamp && (!nU.water || isSwampW(nU) === isSwamp) && (!nR.water || isSwampW(nR) === isSwamp)) blendWaterBiomeCorner(1, 0, isSwampW(nUR));
-          if (nDL.water && isSwampW(nDL) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nL.water || isSwampW(nL) === isSwamp)) blendWaterBiomeCorner(0, 1, isSwampW(nDL));
-          if (nDR.water && isSwampW(nDR) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nR.water || isSwampW(nR) === isSwamp)) blendWaterBiomeCorner(1, 1, isSwampW(nDR));
-
-          // Faixa turquesa suave onde água profunda encontra água rasa
-          if (!cell.shallow) {
-            const turq = isSwamp ? 'rgba(64, 144, 120, 0.42)' : 'rgba(92, 198, 212, 0.40)';
-            const drawShallowGrad = (side) => {
-              c.fillStyle = turq;
+          if (!isIce) {
+            const isSwampW = (nb) => Boolean(nb && nb.water && nb.biome === 'swamp');
+            const blendWaterBiomeSide = (side, toSwamp) => {
+              const colA = toSwamp ? 'rgba(42, 114, 96, 0.52)' : 'rgba(72, 166, 190, 0.48)';
+              const colB = toSwamp ? 'rgba(54, 134, 108, 0.28)' : 'rgba(92, 188, 208, 0.25)';
               for (let i = 0; i < 32; i += 2) {
                 const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-                const w = 5 + Math.round(Math.sin(gCoord * 0.16) * 2.2);
-                if (side === 'u') c.fillRect(px + i, py, 2, w);
-                if (side === 'd') c.fillRect(px + i, py + 32 - w, 2, w);
-                if (side === 'l') c.fillRect(px, py + i, w, 2);
-                if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 2);
+                const wave = Math.round(Math.sin(gCoord * 0.14) * 3);
+                const spanA = Math.max(4, 9 + wave);
+                const spanB = spanA + 6;
+                for (let d = 0; d < spanB; d += 2) {
+                  const dither = d < spanA ? true : (((tx + ty + (i >> 1) + (d >> 1)) & 1) === 0);
+                  if (!dither) continue;
+                  c.fillStyle = d < spanA ? colA : colB;
+                  if (side === 'u') c.fillRect(px + i, py + d, 2, 2);
+                  if (side === 'd') c.fillRect(px + i, py + 30 - d, 2, 2);
+                  if (side === 'l') c.fillRect(px + d, py + i, 2, 2);
+                  if (side === 'r') c.fillRect(px + 30 - d, py + i, 2, 2);
+                }
               }
             };
-            if (nU.water && nU.shallow) drawShallowGrad('u');
-            if (nD.water && nD.shallow) drawShallowGrad('d');
-            if (nL.water && nL.shallow) drawShallowGrad('l');
-            if (nR.water && nR.shallow) drawShallowGrad('r');
+            const blendWaterBiomeCorner = (cxOff, cyOff, toSwamp) => {
+              const col = toSwamp ? 'rgba(46, 120, 100, 0.42)' : 'rgba(78, 172, 196, 0.38)';
+              const R = 14;
+              c.fillStyle = col;
+              for (let dy = 0; dy < R; dy += 2) {
+                for (let dx = 0; dx < R; dx += 2) {
+                  const dist = Math.hypot(dx, dy);
+                  if (dist > R || (dist > R * 0.62 && (((dx + dy) >> 1) & 1) === 1)) continue;
+                  const rx = cxOff === 0 ? px + dx : px + 30 - dx;
+                  const ry = cyOff === 0 ? py + dy : py + 30 - dy;
+                  c.fillRect(rx, ry, 2, 2);
+                }
+              }
+            };
+            if (nU.water && isSwampW(nU) !== isSwamp) blendWaterBiomeSide('u', isSwampW(nU));
+            if (nD.water && isSwampW(nD) !== isSwamp) blendWaterBiomeSide('d', isSwampW(nD));
+            if (nL.water && isSwampW(nL) !== isSwamp) blendWaterBiomeSide('l', isSwampW(nL));
+            if (nR.water && isSwampW(nR) !== isSwamp) blendWaterBiomeSide('r', isSwampW(nR));
+            if (nUL.water && isSwampW(nUL) !== isSwamp && (!nU.water || isSwampW(nU) === isSwamp) && (!nL.water || isSwampW(nL) === isSwamp)) blendWaterBiomeCorner(0, 0, isSwampW(nUL));
+            if (nUR.water && isSwampW(nUR) !== isSwamp && (!nU.water || isSwampW(nU) === isSwamp) && (!nR.water || isSwampW(nR) === isSwamp)) blendWaterBiomeCorner(1, 0, isSwampW(nUR));
+            if (nDL.water && isSwampW(nDL) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nL.water || isSwampW(nL) === isSwamp)) blendWaterBiomeCorner(0, 1, isSwampW(nDL));
+            if (nDR.water && isSwampW(nDR) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nR.water || isSwampW(nR) === isSwamp)) blendWaterBiomeCorner(1, 1, isSwampW(nDR));
+
+            // Faixa turquesa suave onde água profunda encontra água rasa
+            if (!cell.shallow) {
+              const turq = isSwamp ? 'rgba(64, 144, 120, 0.42)' : 'rgba(92, 198, 212, 0.40)';
+              const drawShallowGrad = (side) => {
+                c.fillStyle = turq;
+                for (let i = 0; i < 32; i += 2) {
+                  const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+                  const w = 5 + Math.round(Math.sin(gCoord * 0.16) * 2.2);
+                  if (side === 'u') c.fillRect(px + i, py, 2, w);
+                  if (side === 'd') c.fillRect(px + i, py + 32 - w, 2, w);
+                  if (side === 'l') c.fillRect(px, py + i, w, 2);
+                  if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 2);
+                }
+              };
+              if (nU.water && nU.shallow) drawShallowGrad('u');
+              if (nD.water && nD.shallow) drawShallowGrad('d');
+              if (nL.water && nL.shallow) drawShallowGrad('l');
+              if (nR.water && nR.shallow) drawShallowGrad('r');
+            }
           }
 
-          // 1c. Barranco terroso contínuo (onda em coordenadas globais → zero degraus nas emendas entre tiles!)
-          const drawReliefBank = (side, nb) => {
-            const grassCol = landTintOf(nb);
+          // 1c. Margem plana e orgânica estilo lava: faixa de solo externo → solo úmido mais escuro → linha d'água ondulada → brilho/espuma sutil
+          const openU = !isWaterOrBridge(nU);
+          const openD = !isWaterOrBridge(nD);
+          const openL = !isWaterOrBridge(nL);
+          const openR = !isWaterOrBridge(nR);
+
+          const drawOrganicShore = (side, nb) => {
+            const outerCol = isIce ? '#DAEBF5' : landTintOf(nb);
+            const wetCol = wetTintFor(nb);
             for (let i = 0; i < 32; i += 2) {
               const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-              const wave = Math.round(Math.sin(gCoord * 0.11) * 1.8 + Math.cos(gCoord * 0.23) * 0.8);
-              const fissure = ((Math.abs(gCoord) >> 1) % 9) === 0;
+              const d = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.15) * 2));
               if (side === 'u') {
-                const d = Math.max(6, 9 + wave);
-                c.fillStyle = grassCol; c.fillRect(px + i, py, 2, 2);
-                c.fillStyle = bankHi;   c.fillRect(px + i, py + 2, 2, 2);
-                c.fillStyle = fissure ? bankDeep : bankMid; c.fillRect(px + i, py + 4, 2, Math.max(2, d - 6));
-                c.fillStyle = bankSh;   c.fillRect(px + i, py + d - 2, 2, 2);
-                c.fillStyle = bankDeep; c.fillRect(px + i, py + d, 2, 1);
-                c.fillStyle = foamCol;  c.fillRect(px + i, py + d + 1, 2, 1);
+                c.fillStyle = outerCol;     c.fillRect(px + i, py, 2, Math.max(1, d - 3));
+                c.fillStyle = wetCol;       c.fillRect(px + i, py + d - 3, 2, 3);
+                c.fillStyle = shoreLineCol; c.fillRect(px + i, py + d, 2, 1);
+                c.fillStyle = foamSoftCol;  c.fillRect(px + i, py + d + 1, 2, 1);
               } else if (side === 'd') {
-                const d = Math.max(4, 6 + wave);
-                c.fillStyle = grassCol; c.fillRect(px + i, py + 30, 2, 2);
-                c.fillStyle = bankHi;   c.fillRect(px + i, py + 32 - d + 1, 2, Math.max(2, d - 3));
-                c.fillStyle = bankSh;   c.fillRect(px + i, py + 32 - d, 2, 1);
-                c.fillStyle = foamCol;  c.fillRect(px + i, py + 31 - d, 2, 1);
+                c.fillStyle = outerCol;     c.fillRect(px + i, py + 32 - Math.max(1, d - 3), 2, Math.max(1, d - 3));
+                c.fillStyle = wetCol;       c.fillRect(px + i, py + 32 - d, 2, 3);
+                c.fillStyle = shoreLineCol; c.fillRect(px + i, py + 31 - d, 2, 1);
+                c.fillStyle = foamSoftCol;  c.fillRect(px + i, py + 30 - d, 2, 1);
               } else if (side === 'l') {
-                const d = Math.max(5, 7 + wave);
-                c.fillStyle = grassCol; c.fillRect(px, py + i, 2, 2);
-                c.fillStyle = bankHi;   c.fillRect(px + 2, py + i, 2, 2);
-                c.fillStyle = fissure ? bankSh : bankMid; c.fillRect(px + 4, py + i, Math.max(1, d - 5), 2);
-                c.fillStyle = bankDeep; c.fillRect(px + d - 1, py + i, 1, 2);
-                c.fillStyle = foamCol;  c.fillRect(px + d, py + i, 1, 2);
+                c.fillStyle = outerCol;     c.fillRect(px, py + i, Math.max(1, d - 3), 2);
+                c.fillStyle = wetCol;       c.fillRect(px + d - 3, py + i, 3, 2);
+                c.fillStyle = shoreLineCol; c.fillRect(px + d, py + i, 1, 2);
+                c.fillStyle = foamSoftCol;  c.fillRect(px + d + 1, py + i, 1, 2);
               } else if (side === 'r') {
-                const d = Math.max(5, 7 + wave);
-                c.fillStyle = grassCol; c.fillRect(px + 30, py + i, 2, 2);
-                c.fillStyle = bankHi;   c.fillRect(px + 28, py + i, 2, 2);
-                c.fillStyle = fissure ? bankDeep : bankSh; c.fillRect(px + 32 - d + 1, py + i, Math.max(1, d - 5), 2);
-                c.fillStyle = bankDeep; c.fillRect(px + 32 - d, py + i, 1, 2);
-                c.fillStyle = foamCol;  c.fillRect(px + 31 - d, py + i, 1, 2);
+                c.fillStyle = outerCol;     c.fillRect(px + 32 - Math.max(1, d - 3), py + i, Math.max(1, d - 3), 2);
+                c.fillStyle = wetCol;       c.fillRect(px + 32 - d, py + i, 3, 2);
+                c.fillStyle = shoreLineCol; c.fillRect(px + 31 - d, py + i, 1, 2);
+                c.fillStyle = foamSoftCol;  c.fillRect(px + 30 - d, py + i, 1, 2);
               }
             }
-            if ((Math.abs(tx * 7 + ty * 13) % 3) === 0) {
-              const off = 9 + (Math.abs(tx * 11 + ty * 5) % 12);
-              const rx = side === 'l' ? px + 5 : side === 'r' ? px + 23 : px + off;
-              const ry = side === 'u' ? py + 7 : side === 'd' ? py + 23 : py + off;
-              c.fillStyle = '#4B4B44'; c.fillRect(rx, ry, 5, 3);
-              c.fillStyle = '#A8A89A'; c.fillRect(rx + 1, ry, 3, 2);
-              c.fillStyle = '#E4E2D0'; c.fillRect(rx + 1, ry, 2, 1);
-            }
           };
-          if (!isWaterOrBridge(nU)) drawReliefBank('u', nU);
-          if (!isWaterOrBridge(nD)) drawReliefBank('d', nD);
-          if (!isWaterOrBridge(nL)) drawReliefBank('l', nL);
-          if (!isWaterOrBridge(nR)) drawReliefBank('r', nR);
+          if (openU) drawOrganicShore('u', nU);
+          if (openD) drawOrganicShore('d', nD);
+          if (openL) drawOrganicShore('l', nL);
+          if (openR) drawOrganicShore('r', nR);
 
-          // Autotiling de cantos internos arredondados (raio amplo R=20 para curvas contínuas, zero ângulo de 90°)
-          const roundInnerCorner = (cxOff, cyOff, grassCol) => {
-            const R = 20;
+          // Cantos externos arredondados (R=16, igual à lava!) — zero quinas de 90°!
+          const roundShoreOuter = (cxOff, cyOff, nbRef) => {
+            const R = 16;
+            const outerCol = isIce ? '#DAEBF5' : landTintOf(nbRef);
+            const wetCol = wetTintFor(nbRef);
             for (let dy = 0; dy < R; dy++) {
               for (let dx = 0; dx < R; dx++) {
-                const wob = Math.sin((tx * 5 + ty * 3 + dx * 0.28 + dy * 0.28)) * 0.7;
+                const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.25 + dy * 0.25) * 0.7;
                 const dist = Math.hypot(R - dx, R - dy) + wob;
                 const rx = cxOff === 0 ? px + dx : px + 31 - dx;
                 const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (dist > R + 2.4) { c.fillStyle = grassCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R + 0.6) { c.fillStyle = bankHi; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 1.5) { c.fillStyle = bankMid; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 2.6) { c.fillStyle = bankDeep; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 3.6) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
+                if (dist > R + 0.3) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 3.9) { c.fillStyle = shoreLineCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 5.0) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
               }
             }
           };
-          if (!isWaterOrBridge(nU) && !isWaterOrBridge(nL)) roundInnerCorner(0, 0, landTintOf(nU));
-          if (!isWaterOrBridge(nU) && !isWaterOrBridge(nR)) roundInnerCorner(1, 0, landTintOf(nU));
-          if (!isWaterOrBridge(nD) && !isWaterOrBridge(nL)) roundInnerCorner(0, 1, landTintOf(nD));
-          if (!isWaterOrBridge(nD) && !isWaterOrBridge(nR)) roundInnerCorner(1, 1, landTintOf(nD));
+          if (openU && openL) roundShoreOuter(0, 0, nU);
+          if (openU && openR) roundShoreOuter(1, 0, nU);
+          if (openD && openL) roundShoreOuter(0, 1, nD);
+          if (openD && openR) roundShoreOuter(1, 1, nD);
 
-          // Autotiling de cantos externos diagonais (2 faces são água mas a diagonal é terra → arco suave r=12)
-          const roundDiagTip = (cxOff, cyOff, nbDiag) => {
-            const r = 12;
-            const grassCol = landTintOf(nbDiag);
+          // Cantos internos côncavos (2 faces são água/gelo e a diagonal é terra → curva suave r=11)
+          const roundShoreInner = (cxOff, cyOff, nbDiag) => {
+            const r = 11;
+            const outerCol = isIce ? '#DAEBF5' : landTintOf(nbDiag);
+            const wetCol = wetTintFor(nbDiag);
             for (let dy = 0; dy < r; dy++) {
               for (let dx = 0; dx < r; dx++) {
                 const d = Math.hypot(dx, dy);
                 const rx = cxOff === 0 ? px + dx : px + 31 - dx;
                 const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (d < r - 6.0) { c.fillStyle = grassCol; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 4.0) { c.fillStyle = bankHi; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 2.1) { c.fillStyle = bankMid; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 1.0) { c.fillStyle = bankDeep; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
+                if (d < r - 5.4) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 1.3) { c.fillStyle = shoreLineCol; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
               }
             }
           };
-          if (isWaterOrBridge(nU) && isWaterOrBridge(nL) && !isWaterOrBridge(nUL)) roundDiagTip(0, 0, nUL);
-          if (isWaterOrBridge(nU) && isWaterOrBridge(nR) && !isWaterOrBridge(nUR)) roundDiagTip(1, 0, nUR);
-          if (isWaterOrBridge(nD) && isWaterOrBridge(nL) && !isWaterOrBridge(nDL)) roundDiagTip(0, 1, nDL);
-          if (isWaterOrBridge(nD) && isWaterOrBridge(nR) && !isWaterOrBridge(nDR)) roundDiagTip(1, 1, nDR);
+          if (!openU && !openL && !isWaterOrBridge(nUL)) roundShoreInner(0, 0, nUL);
+          if (!openU && !openR && !isWaterOrBridge(nUR)) roundShoreInner(1, 0, nUR);
+          if (!openD && !openL && !isWaterOrBridge(nDL)) roundShoreInner(0, 1, nDL);
+          if (!openD && !openR && !isWaterOrBridge(nDR)) roundShoreInner(1, 1, nDR);
         } else if (cell.ground === 14) {
           // Poças de lava arredondadas (zero retângulos!): margem de rocha basáltica escurecida/derretida + anel incandescente
           const isLava = (nb) => Boolean(nb && nb.ground === 14);
@@ -6095,19 +6324,9 @@
           const openL = !isRock(nL);
           const openR = !isRock(nR);
 
-          // Interior / topo da colina: camadas escalonadas suaves para dar volume de montanha em vez de bloco plano
-          if (!openU && !openD && !openL && !openR) {
-            if (((Math.abs(tx * 7 + ty * 13)) % 2) === 0) {
-              c.fillStyle = wallSh;
-              c.fillRect(px + 6, py + 15, 20, 4);
-              c.fillStyle = topMid;
-              c.fillRect(px + 7, py + 10, 18, 6);
-              c.fillStyle = crestHi;
-              c.fillRect(px + 9, py + 9, 14, 2);
-            }
-          }
+          // Sem "tijolos" repetitivos no topo: apenas a textura natural orgânica de pedra rachada!
 
-          // Topo norte: recuo ondulado expondo solo natural + crista iluminada em camadas
+          // Topo norte: recuo ondulado expondo solo natural + crista iluminada em camadas contínuas
           if (openU) {
             for (let i = 0; i < 32; i += 2) {
               const gCoord = tx * 32 + i;
@@ -6141,28 +6360,19 @@
             }
           }
 
-          // Face frontal sul: PAREDÃO DE PENHASCO VERTICAL/INCLINADO (16px de relevo 2.5D com camadas, fissuras e base rochosa!)
+          // Face frontal sul: PAREDÃO DE PENHASCO CONTÍNUO (16px de relevo 2.5D sem cortes nem degraus interrompidos!)
           if (openD) {
             for (let i = 0; i < 32; i += 2) {
               const gCoord = tx * 32 + i;
-              const ridgeY = 12 + Math.round(Math.sin(gCoord * 0.13) * 2);
-              const baseY = 29 + Math.round(Math.cos(gCoord * 0.17) * 1.2);
-              const isColCrack = ((Math.abs(gCoord) >> 1) % 5) === 0;
-              const isLedge = ((Math.abs(gCoord) >> 1) % 3) === 0;
-              // Crista iluminada no topo do penhasco
+              const ridgeY = 13 + Math.round(Math.sin(gCoord * 0.12) * 1.5);
+              const baseY = 29 + Math.round(Math.cos(gCoord * 0.15) * 1.0);
+              const isColCrack = ((Math.abs(gCoord) >> 1) % 6) === 0;
               c.fillStyle = crestHi; c.fillRect(px + i, py + ridgeY, 2, 2);
               c.fillStyle = topMid;  c.fillRect(px + i, py + ridgeY + 2, 2, 2);
-              // Face inclinada sombreada com estrias geológicas verticais
               c.fillStyle = isColCrack ? crackCol : wallMid;
               c.fillRect(px + i, py + ridgeY + 4, 2, Math.max(3, (baseY - ridgeY) - 8));
               c.fillStyle = isColCrack ? crackCol : wallSh;
               c.fillRect(px + i, py + baseY - 4, 2, 4);
-              // Degrau de camada horizontal no meio do paredão
-              if (isLedge) {
-                c.fillStyle = crestHi;
-                c.fillRect(px + i, py + ridgeY + 7, 2, 1);
-              }
-              // Contorno firme na base e pedacinho de solo abaixo
               c.fillStyle = crackCol; c.fillRect(px + i, py + baseY, 2, 1);
               if (baseY + 1 < 32) {
                 c.fillStyle = soilBg;
@@ -6171,19 +6381,32 @@
             }
           }
 
-          // Cantos externos arredondados (R=16) eliminando qualquer quina reta de 90° nas colinas/montanhas!
+          // Cantos externos arredondados (R=15) e cantos internos côncavos para emenda 100% contínua ao redor da elevação!
           const roundMountainCorner = (cxOff, cyOff, isFront) => {
-            const R = 16;
+            const R = 15;
             for (let dy = 0; dy < R; dy++) {
               for (let dx = 0; dx < R; dx++) {
-                const wob = Math.sin(tx * 5 + ty * 7 + dx * 0.24 + dy * 0.24) * 0.7;
+                const wob = Math.sin(tx * 5 + ty * 7 + dx * 0.24 + dy * 0.24) * 0.6;
                 const dist = Math.hypot(R - dx, R - dy) + wob;
                 const rx = cxOff === 0 ? px + dx : px + 31 - dx;
                 const ry = cyOff === 0 ? py + dy : py + 31 - dy;
                 if (dist > R + 0.5) { c.fillStyle = soilBg; c.fillRect(rx, ry, 1, 1); }
                 else if (dist > R - 0.8) { c.fillStyle = crackCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 3.0) { c.fillStyle = isFront ? wallSh : (cxOff === 0 ? crestHi : wallSh); c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 5.2) { c.fillStyle = isFront ? wallMid : topMid; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 3.2) { c.fillStyle = isFront ? wallSh : (cxOff === 0 ? crestHi : wallSh); c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 5.4) { c.fillStyle = isFront ? wallMid : topMid; c.fillRect(rx, ry, 1, 1); }
+              }
+            }
+          };
+          const roundMountainInnerCorner = (cxOff, cyOff) => {
+            const r = 10;
+            for (let dy = 0; dy < r; dy++) {
+              for (let dx = 0; dx < r; dx++) {
+                const d = Math.hypot(dx, dy);
+                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                if (d < r - 5.2) { c.fillStyle = soilBg; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 4.0) { c.fillStyle = crackCol; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 1.6) { c.fillStyle = cyOff === 1 ? wallSh : crestHi; c.fillRect(rx, ry, 1, 1); }
               }
             }
           };
@@ -6191,55 +6414,28 @@
           if (openU && openR) roundMountainCorner(1, 0, false);
           if (openD && openL) roundMountainCorner(0, 1, true);
           if (openD && openR) roundMountainCorner(1, 1, true);
-        } else if (!cell.water && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 14) {
-          // Faixa orgânica de areia/solo úmido mais escuro junto à linha d'água (coordenadas globais contínuas)
-          const wetSoil = cell.biome === 'swamp' ? '#2A3E2D' : cell.ground === 33 ? '#9CBCD0' : '#8A6940';
-          const wetSoilSoft = cell.biome === 'swamp' ? 'rgba(42, 62, 45, 0.48)' : cell.ground === 33 ? 'rgba(156, 188, 208, 0.45)' : 'rgba(138, 105, 64, 0.52)';
-          const bankRimSh = cell.biome === 'swamp' ? '#1E2D20' : '#5E4224';
-          const drawLandBankLip = (side) => {
+          if (!openU && !openL && !isRock(nUL)) roundMountainInnerCorner(0, 0);
+          if (!openU && !openR && !isRock(nUR)) roundMountainInnerCorner(1, 0);
+          if (!openD && !openL && !isRock(nDL)) roundMountainInnerCorner(0, 1);
+          if (!openD && !openR && !isRock(nDR)) roundMountainInnerCorner(1, 1);
+        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 14) {
+          // Faixa suave de solo úmido mais escuro junto à linha d'água (sem barrancos nem recortes de promontório)
+          const wetSoilSoft = cell.biome === 'swamp' ? 'rgba(36, 56, 40, 0.44)' : cell.ground === 33 ? 'rgba(164, 206, 232, 0.44)' : 'rgba(116, 86, 50, 0.36)';
+          const drawWetApron = (side) => {
+            c.fillStyle = wetSoilSoft;
             for (let i = 0; i < 32; i += 2) {
               const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-              const d = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.13) * 2));
-              c.fillStyle = wetSoilSoft;
-              if (side === 'u') c.fillRect(px + i, py, 2, d + 3);
-              if (side === 'd') c.fillRect(px + i, py + 32 - (d + 3), 2, d + 3);
-              if (side === 'l') c.fillRect(px, py + i, d + 3, 2);
-              if (side === 'r') c.fillRect(px + 32 - (d + 3), py + i, d + 3, 2);
-              c.fillStyle = wetSoil;
-              if (side === 'u') { c.fillRect(px + i, py, 2, d); c.fillStyle = bankRimSh; c.fillRect(px + i, py, 2, 1); }
-              if (side === 'd') { c.fillRect(px + i, py + 32 - d, 2, d); c.fillStyle = bankRimSh; c.fillRect(px + i, py + 31, 2, 1); }
-              if (side === 'l') { c.fillRect(px, py + i, d, 2); c.fillStyle = bankRimSh; c.fillRect(px, py + i, 1, 2); }
-              if (side === 'r') { c.fillRect(px + 32 - d, py + i, d, 2); c.fillStyle = bankRimSh; c.fillRect(px + 31, py + i, 1, 2); }
+              const d = Math.max(3, 5 + Math.round(Math.sin(gCoord * 0.14) * 2));
+              if (side === 'u') c.fillRect(px + i, py, 2, d);
+              if (side === 'd') c.fillRect(px + i, py + 32 - d, 2, d);
+              if (side === 'l') c.fillRect(px, py + i, d, 2);
+              if (side === 'r') c.fillRect(px + 32 - d, py + i, d, 2);
             }
           };
-          if (nU.water) drawLandBankLip('u');
-          if (nD.water) drawLandBankLip('d');
-          if (nL.water) drawLandBankLip('l');
-          if (nR.water) drawLandBankLip('r');
-
-          // Arredonda promontórios salientes (raio R=18 contínuo, sem cantos de 90° nem linha branca dura)
-          const roundLandPromontory = (cxOff, cyOff, wRef) => {
-            const R = 18;
-            const isSwampRef = wRef && wRef.biome === 'swamp';
-            const waterCol = isSwampRef ? '#367A68' : '#4E9FB2';
-            const foamCol = isSwampRef ? 'rgba(176, 224, 206, 0.42)' : 'rgba(226, 248, 255, 0.50)';
-            for (let dy = 0; dy < R; dy++) {
-              for (let dx = 0; dx < R; dx++) {
-                const wob = Math.sin((tx * 5 + ty * 7 + dx * 0.25 + dy * 0.25)) * 0.65;
-                const dist = Math.hypot(R - dx, R - dy) + wob;
-                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (dist > R + 0.4) { c.fillStyle = waterCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 1.1) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 2.3) { c.fillStyle = bankRimSh; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 5.2) { c.fillStyle = wetSoil; c.fillRect(rx, ry, 1, 1); }
-              }
-            }
-          };
-          if (nU.water && nL.water) roundLandPromontory(0, 0, nU);
-          if (nU.water && nR.water) roundLandPromontory(1, 0, nU);
-          if (nD.water && nL.water) roundLandPromontory(0, 1, nD);
-          if (nD.water && nR.water) roundLandPromontory(1, 1, nD);
+          if (nU.water || nU.ground === 34) drawWetApron('u');
+          if (nD.water || nD.ground === 34) drawWetApron('d');
+          if (nL.water || nL.ground === 34) drawWetApron('l');
+          if (nR.water || nR.ground === 34) drawWetApron('r');
 
           // Pedrinhas e lajes cinza-bege espalhadas pelos caminhos de terra batida e margens (estilo imagem de referência!)
           if (cell.ground === 2 || cell.ground === 29) {
@@ -6352,8 +6548,8 @@
           drawSoftCorner(nD, nR, 1, 1);
         }
 
-        // 2. Decoração orgânica do solo (samambaias rasteiras, flores silvestres, pedrinhas, raízes, folhas caídas)
-        if (!cell.solid && !cell.water && cell.ground !== 2 && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26) {
+        // 2. Decoração orgânica do solo (ZERO flores de primavera em neve ou gelo!)
+        if (!cell.solid && !cell.water && cell.ground !== 2 && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 33 && cell.ground !== 34 && cell.biome !== 'snow') {
           const r = hashInt2(tx, ty, 4441);
           if (r < 0.34) {
             const theme = BIOME_DEFS[cell.biome].theme;
@@ -7406,9 +7602,10 @@
       player: { x: 0, y: 2, dir: 'down' },
       credits: 150,
       fragments: 0,
+      fossils: 0,
       wood: 0,
       dayCycles: 0,
-      upgrades: { lantern: 0, boots: 0 },
+      upgrades: { lantern: 0, boots: 0, tools: 0 },
       choppedTrees: {},
       activeCampfire: null,
       minedAmber: [],
@@ -7513,11 +7710,13 @@
       player: playerPos,
       credits: typeof parsed.credits === 'number' ? parsed.credits : base.credits,
       fragments: typeof parsed.fragments === 'number' ? parsed.fragments : 0,
+      fossils: typeof parsed.fossils === 'number' ? Math.max(0, parsed.fossils) : 0,
       wood: typeof parsed.wood === 'number' ? Math.max(0, parsed.wood) : 0,
       dayCycles: typeof parsed.dayCycles === 'number' ? Math.max(0, parsed.dayCycles) : 0,
       upgrades: {
         lantern: Math.max(0, Math.min(2, Number(parsed.upgrades?.lantern) || 0)),
-        boots: Math.max(0, Math.min(2, Number(parsed.upgrades?.boots) || 0))
+        boots: Math.max(0, Math.min(2, Number(parsed.upgrades?.boots) || 0)),
+        tools: Math.max(0, Math.min(2, Number(parsed.upgrades?.tools) || 0))
       },
       choppedTrees: (parsed.choppedTrees && typeof parsed.choppedTrees === 'object' && !Array.isArray(parsed.choppedTrees)) ? parsed.choppedTrees : {},
       activeCampfire: (parsed.activeCampfire && typeof parsed.activeCampfire.x === 'number' && typeof parsed.activeCampfire.y === 'number')
@@ -8058,6 +8257,185 @@
     body.appendChild(secUp);
   }
 
+  // ---- Menu da Cabana de Expedição (Base em 0, 0): Descanso gratuito, Companheiro da DinoDex e Oficina de Upgrades ----
+  function selectCompanionFromDex(speciesId) {
+    // 1. Se já está na equipe, coloca na frente (líder)
+    const pIdx = state.party.findIndex((d) => d.speciesId === speciesId);
+    if (pIdx >= 0) {
+      const [picked] = state.party.splice(pIdx, 1);
+      state.party.unshift(picked);
+      companion.notifyLeaderChanged();
+      companion.reset('world', state.player.x, state.player.y);
+      Sound.ui();
+      saveGame(true);
+      showToast(`🦖 ${formatDinoDisplayName(picked)} agora acompanha você!`);
+      renderCabinModal();
+      return;
+    }
+    // 2. Se está no Cercado, traz como líder (movendo o 6º para o Cercado se cheia)
+    const sIdx = state.storage.findIndex((d) => d.speciesId === speciesId);
+    if (sIdx >= 0) {
+      const [picked] = state.storage.splice(sIdx, 1);
+      if (state.party.length >= 6) {
+        state.storage.push(state.party.pop());
+      }
+      state.party.unshift(picked);
+      companion.notifyLeaderChanged();
+      companion.reset('world', state.player.x, state.player.y);
+      Sound.ui();
+      saveGame(true);
+      showToast(`🦖 ${formatDinoDisplayName(picked)} veio do Cercado para acompanhar você!`);
+      renderCabinModal();
+      return;
+    }
+    // 3. Espécie catalogada na DinoDex: chama como novo companheiro ativo!
+    const vars = (state.dexVariants && state.dexVariants[speciesId]) || [];
+    const inst = createDinoInstance(speciesId, vars[0] || null);
+    if (state.party.length >= 6) {
+      state.storage.push(state.party.pop());
+    }
+    state.party.unshift(inst);
+    companion.notifyLeaderChanged();
+    companion.reset('world', state.player.x, state.player.y);
+    Sound.ui();
+    saveGame(true);
+    showToast(`🦖 ${formatDinoDisplayName(inst)} agora acompanha o Explorador!`);
+    renderCabinModal();
+  }
+
+  function buyCabinUpgrade(kind) {
+    if (!state.upgrades) state.upgrades = { lantern: 0, boots: 0, tools: 0 };
+    const curLv = state.upgrades[kind] || 0;
+    if (curLv >= 2) return;
+    const cost = kind === 'lantern'
+      ? (curLv === 0 ? { wood: 3, fragments: 1, fossils: 0 } : { wood: 5, fragments: 2, fossils: 1 })
+      : kind === 'tools'
+        ? (curLv === 0 ? { wood: 4, fragments: 0, fossils: 1 } : { wood: 6, fragments: 1, fossils: 2 })
+        : (curLv === 0 ? { wood: 3, fragments: 0, fossils: 1 } : { wood: 5, fragments: 1, fossils: 2 });
+
+    if ((state.wood || 0) < cost.wood || (state.fragments || 0) < cost.fragments || (state.fossils || 0) < cost.fossils) {
+      Sound.back();
+      showToast('Recursos insuficientes! Colete Madeira (Machado), Âmbar e Fósseis (Picareta).');
+      return;
+    }
+    state.wood -= cost.wood;
+    state.fragments -= cost.fragments;
+    state.fossils -= cost.fossils;
+    state.upgrades[kind] = curLv + 1;
+    Sound.evolve();
+    explorerState.triggerMood('happy', 2.8);
+    updateTopHud();
+    const labels = {
+      lantern: `🔦 Lanterna aprimorada p/ Nv.${curLv + 1}! Alcance noturno ampliado.`,
+      tools: `🪓⛏ Machado & Picareta Nv.${curLv + 1}! Corte mais rápido e mais recursos!`,
+      boots: `🥾 Botas Nv.${curLv + 1}! Velocidade de expedição aumentada.`
+    };
+    showToast(labels[kind]);
+    saveGame(true);
+    renderCabinModal();
+  }
+
+  function openCabinModal() {
+    renderCabinModal();
+    const dlg = document.getElementById('modal-cabin');
+    if (dlg && !dlg.open) {
+      Sound.ui();
+      dlg.showModal();
+    }
+  }
+
+  function renderCabinModal() {
+    const sub = document.getElementById('cabin-subtitle');
+    const body = document.getElementById('cabin-body');
+    if (!body) return;
+    const wood = state.wood || 0;
+    const frags = state.fragments || 0;
+    const fossils = state.fossils || 0;
+    const up = state.upgrades || { lantern: 0, boots: 0, tools: 0 };
+    if (sub) sub.textContent = `Madeira: ${wood} 🪵 · Âmbar: ${frags} ✦ · Fósseis: ${fossils} 🦴`;
+
+    body.innerHTML = '';
+
+    // 1. Descansar na Cabana (Grátis — cura total + Amanhecer / Anoitecer)
+    const secRest = document.createElement('section');
+    secRest.className = 'campfire-section';
+    secRest.innerHTML = '<h3>1. Descansar na Cabana (Sem gastar madeira)</h3><div class="campfire-grid"></div>';
+    const gRest = secRest.querySelector('.campfire-grid');
+
+    const btnRestDay = document.createElement('button');
+    btnRestDay.type = 'button';
+    btnRestDay.className = 'retro-btn retro-btn-amber';
+    btnRestDay.textContent = '☀ Descansar até o Amanhecer';
+    btnRestDay.addEventListener('click', () => {
+      healFullParty();
+      setDayPhaseTarget('day');
+      renderCabinModal();
+    });
+    gRest.appendChild(btnRestDay);
+
+    const btnRestNight = document.createElement('button');
+    btnRestNight.type = 'button';
+    btnRestNight.className = 'retro-btn retro-btn-primary';
+    btnRestNight.textContent = '🌙 Descansar até o Anoitecer';
+    btnRestNight.addEventListener('click', () => {
+      healFullParty();
+      setDayPhaseTarget('night');
+      renderCabinModal();
+    });
+    gRest.appendChild(btnRestNight);
+    body.appendChild(secRest);
+
+    // 2. Trocar Companheiro (qualquer dinossauro já catalogado na DinoDex!)
+    const secComp = document.createElement('section');
+    secComp.className = 'campfire-section';
+    const lead = getActiveLeadCompanion();
+    const leadName = lead ? formatDinoDisplayName(lead) : 'Nenhum';
+    const catalogIds = Array.from(new Set([...(state.dexCaught || []), ...state.party.map((d) => d.speciesId), ...state.storage.map((d) => d.speciesId)]))
+      .filter((id) => Boolean(SPECIES_MAP[id]))
+      .sort((a, b) => a - b);
+    secComp.innerHTML = `<h3>2. Trocar Companheiro (${catalogIds.length} catalogados · Atual: ${leadName})</h3><div class="campfire-grid"></div>`;
+    const gComp = secComp.querySelector('.campfire-grid');
+
+    catalogIds.slice(0, 12).forEach((sid) => {
+      const sp = SPECIES_MAP[sid];
+      const isCurrent = lead && lead.speciesId === sid;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `retro-btn ${isCurrent ? 'retro-btn-primary' : 'retro-btn-neutral'}`;
+      btn.textContent = `${isCurrent ? '★ ' : ''}${sp.speciesName} [${sp.stageLabel}]`;
+      btn.disabled = Boolean(isCurrent);
+      btn.addEventListener('click', () => selectCompanionFromDex(sid));
+      gComp.appendChild(btn);
+    });
+    body.appendChild(secComp);
+
+    // 3. Oficina de Campo (Upgrades: Lanterna, Machado/Picareta, Velocidade)
+    const secUp = document.createElement('section');
+    secUp.className = 'campfire-section';
+    secUp.innerHTML = '<h3>3. Oficina de Campo (Madeira, Âmbar & Fósseis)</h3><div class="campfire-grid"></div>';
+    const gUp = secUp.querySelector('.campfire-grid');
+
+    const upDefs = [
+      { key: 'lantern', label: '🔦 Lanterna', lv: up.lantern || 0, c0: '3🪵 + 1✦', c1: '5🪵 + 2✦ + 1🦴' },
+      { key: 'tools',   label: '🪓⛏ Ferramentas', lv: up.tools || 0, c0: '4🪵 + 1🦴', c1: '6🪵 + 1✦ + 2🦴' },
+      { key: 'boots',   label: '🥾 Velocidade', lv: up.boots || 0, c0: '3🪵 + 1🦴', c1: '5🪵 + 1✦ + 2🦴' }
+    ];
+    upDefs.forEach((u) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'retro-btn retro-btn-neutral';
+      if (u.lv >= 2) {
+        b.textContent = `${u.label} Nv. MÁX`;
+        b.disabled = true;
+      } else {
+        b.textContent = `${u.label} Nv.${u.lv + 1} (${u.lv === 0 ? u.c0 : u.c1})`;
+        b.addEventListener('click', () => buyCabinUpgrade(u.key));
+      }
+      gUp.appendChild(b);
+    });
+    body.appendChild(secUp);
+  }
+
   function returnToCamp() {
     if (!state.started) return;
     if (mode !== 'EXPLORE' && mode !== 'DIALOGUE') {
@@ -8173,23 +8551,26 @@
         col: i % 3 === 0 ? '#9A6C42' : i % 3 === 1 ? '#6E4624' : '#D4B07A'
       });
     }
+    const toolsLv = (state.upgrades && state.upgrades.tools) || 0;
     const roll = hashInt2(tx, ty, getWorldSeed() + 1091);
     let msg = '';
-    if (roll < 0.36) {
+    if (roll < 0.34 + toolsLv * 0.04) {
       state.fragments += 1;
-      msg = `⛏ Escavação! Desenterrou ✦ +1 Fragmento de Âmbar (${state.fragments} no total)`;
+      state.fossils = (state.fossils || 0) + (toolsLv >= 1 ? 1 : 0);
+      msg = `⛏ Escavação! Desenterrou ✦ +1 Fragmento de Âmbar${toolsLv >= 1 ? ' + 1 Fóssil' : ''} (${state.fragments} ✦)`;
     } else if (roll < 0.62) {
+      state.fossils = (state.fossils || 0) + 1 + (toolsLv >= 2 ? 1 : 0);
+      msg = `⛏ Escavação! Desenterrou 🦴 +${1 + (toolsLv >= 2 ? 1 : 0)} Fóssil pré-histórico (${state.fossils} 🦴)!`;
+    } else if (roll < 0.80) {
       state.bag.berries = (state.bag.berries || 0) + 2;
       msg = `⛏ Escavação! Desenterrou +2 Frutas/Raízes Silvestres (${state.bag.berries} na mochila)!`;
-    } else if (roll < 0.78) {
+    } else if (roll < 0.90) {
       state.bag.amber = (state.bag.amber || 0) + 2;
       msg = '⛏ Escavação! Desenterrou +2 Âmbares de Captura intactos!';
-    } else if (roll < 0.89) {
-      state.bag.potion = (state.bag.potion || 0) + 1;
-      msg = '⛏ Escavação! Encontrou +1 Poção de Expedição enterrada!';
     } else {
       state.credits += 45;
-      msg = '⛏ Escavação! Fóssil raro catalogado (+45 CR)!';
+      state.fossils = (state.fossils || 0) + 1;
+      msg = '⛏ Escavação! Amostra fóssil rara (+1 🦴 e +45 CR)!';
     }
     Sound.fossil();
     updateTopHud();
@@ -8245,7 +8626,8 @@
     if (!cell || !cell.prop || !CHOPPABLE_PROPS.has(cell.prop.kind)) return false;
     const key = `${tx},${ty}`;
     const isLight = cell.prop.kind === 'fallen_log' || cell.prop.kind === 'tree_fern' || cell.prop.kind === 'tree_dead';
-    const maxHits = isLight ? 2 : 3;
+    const toolsLv = (state.upgrades && state.upgrades.tools) || 0;
+    const maxHits = Math.max(1, (isLight ? 2 : 3) - toolsLv);
     const rec = chopProgressMap.get(key) || { hits: 0, maxHits, shakeT: 0 };
     rec.hits += 1;
     rec.maxHits = maxHits;
@@ -8279,7 +8661,7 @@
 
     // Derrubou a árvore ou tronco caído!
     chopProgressMap.delete(key);
-    const woodGain = isLight ? 2 : 3;
+    const woodGain = (isLight ? 2 : 3) + toolsLv;
     state.wood = (state.wood || 0) + woodGain;
     const droppedBerry = Math.random() < 0.38;
     if (droppedBerry) state.bag.berries = (state.bag.berries || 0) + 1;
@@ -8427,6 +8809,14 @@
     }
     if (action === 'storage') {
       openPartyModal('storage');
+      return;
+    }
+    if (action === 'cabin') {
+      openCabinModal();
+      return;
+    }
+    if (action === 'map') {
+      openMapModal();
       return;
     }
     if (action === 'campfire') {
@@ -9840,6 +10230,7 @@
         const sy = p.ty * TILE_SIZE;
         if (sx < camX - 110 || sx > camX + viewW + 110 || sy < camY - 140 || sy > camY + viewH + 140) continue;
 
+        if (p.kind === 'camp_blocker') continue;
         if (p.kind === 'footprints') {
           const spr = getNaturePropSprite('footprints', p.v, p.theme);
           ctx.drawImage(spr, sx, sy);
@@ -9922,6 +10313,14 @@
                 ctx.fillStyle = '#E6A832';
                 ctx.fillRect(bx, by, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
               }
+            } else if (p.kind === 'camp_cabin') {
+              const spr = getNaturePropSprite('camp_cabin', 0, 'valley');
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + 6;
+              ctx.drawImage(spr, sx + ox, sy + oy);
+            } else if (p.kind === 'camp_tent') {
+              const spr = getNaturePropSprite('camp_tent', 0, 'valley');
+              ctx.drawImage(spr, sx, sy + TILE_SIZE - spr.height + 6);
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const chopRec = p.kind === 'fallen_log' ? chopProgressMap.get(`${p.tx},${p.ty}`) : null;
@@ -10418,11 +10817,16 @@
         ctx.fillRect(Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
       };
 
-      // Fogueira acolhedora do Acampamento Base (0, 0) e Fogueira Portátil acesa no mundo
+      // Fogueira acolhedora do Acampamento Base (0, 0), Lanterna da Cabana de Expedição e Fogueira Portátil acesa no mundo
       const fireX = 16 - camX;
       const fireY = 14 - camY;
       const firePulse = 0.88 + 0.12 * Math.sin(animTick * 7.5);
       drawSoftGlow(fireX, fireY, 72 * firePulse, 255, 168, 66, 0.56);
+      // Lanterna pendurada na varanda da Cabana de Expedição (0, -3) + luz das janelas à noite
+      const cabinLanternX = 28 - camX;
+      const cabinLanternY = (-3 * TILE_SIZE - 4) - camY;
+      drawSoftGlow(cabinLanternX, cabinLanternY, 62 * firePulse, 255, 214, 118, 0.54);
+      drawSoftGlow(-8 - camX, (-3 * TILE_SIZE - 2) - camY, 30 * firePulse, 255, 206, 108, 0.32);
       if (state.activeCampfire) {
         const pFireX = state.activeCampfire.x * TILE_SIZE + 16 - camX;
         const pFireY = state.activeCampfire.y * TILE_SIZE + 14 - camY;
@@ -12212,7 +12616,7 @@
 
     document.getElementById('btn-save-now').addEventListener('click', () => {
       saveGame(false);
-      document.getElementById('save-feedback').textContent = 'Progresso salvo em dinodex_save_v1!';
+      document.getElementById('save-feedback').textContent = 'Progresso salvo em dinodex_save_v2!';
     });
     document.getElementById('btn-export-save').addEventListener('click', exportSaveJson);
     document.getElementById('input-import-save').addEventListener('change', (e) => {
@@ -12277,6 +12681,9 @@
   }
 
   function init() {
+    // Limpa resquícios do save antigo dinodex_save_v1 para iniciar mundo limpo em dinodex_save_v2
+    try { localStorage.removeItem(LEGACY_SAVE_KEY); } catch {}
+    clearWorldChunks();
     resizeViewportCanvas();
     bindUiEvents();
     updateTopHud();
