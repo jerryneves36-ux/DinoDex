@@ -1649,12 +1649,10 @@
       p.capsule(x, sailBaseY + 1, 0.9, x, topPts[i][1] + 0.6, 0.45, 'limb');
     });
 
-    // Cauda longa de remo aquático (alta nas extremidades)
-    p.capsule(44, 38.5, 5.2, 53.5, 38.5 + wag * 0.5, 3.8, 'body');
-    p.poly([
-      [51, 35.5 + wag * 0.4], [62.5, 32.5 + wag], [63, 41.5 + wag], [51, 42 + wag * 0.4]
-    ], 'acc');
-    p.capsule(53.5, 38.5 + wag * 0.5, 3.4, 62.5, 37.5 + wag, 1.5, 'body');
+    // Cauda longa e afinada naturalmente no mesmo tom do corpo
+    p.capsule(44, 38.5, 5.2, 53.5, 38.5 + wag * 0.5, 3.3, 'body');
+    p.capsule(53.5, 38.5 + wag * 0.5, 3.3, 62.5, 37.5 + wag, 1.1, 'body');
+    p.capsule(58.5, 38.0 + wag * 0.8, 1.4, 63.2, 37.2 + wag, 0.55, 'limb');
 
     // Perna distante
     const fAx = 38 + farStep;
@@ -1779,7 +1777,11 @@
       p.capsule(T[i][0], T[i][1] + w0, T[i][2], T[i + 1][0], T[i + 1][1] + w1, T[i + 1][2], 'body');
     }
     const tip = [T[T.length - 1][0], T[T.length - 1][1] + tailWag];
-    if (cfg.tailFin && sc >= 1) p.poly([[tip[0] - 7, tip[1]], [tip[0] + 1.6, tip[1] - 8 * u], [tip[0] + 2.6, tip[1] + 6 * u]], 'acc');
+    // Ponta de cauda afinada e pixelada naturalmente no mesmo tom do corpo (sem bloco quadrado na extremidade)
+    if (cfg.tailFin) {
+      p.capsule(tip[0] - 4.2, tip[1] + 0.1, 1.6, tip[0] + 1.8, tip[1] - 0.3, 0.65, 'body');
+      p.dot(tip[0] + 2.2, tip[1] - 0.4, 'limb');
+    }
     if (cfg.plume && sc >= 1) {
       p.capsule(tip[0] - 5, tip[1] + 0.4, 1.4, tip[0] + 1.6, tip[1] - 6, 0.5, 'acc');
       p.capsule(tip[0] - 5, tip[1] + 1, 1.4, tip[0] + 2.6, tip[1] - 1.6, 0.5, 'acc');
@@ -4928,11 +4930,25 @@
           }
         }
 
-        // 1. Transições naturais nas bordas da água (barranco curvo suave, espuma branca e degradê turquesa)
+        // 1. Transições naturais e cantos arredondados nas margens da água (sem quinas retas de 90°)
         const nU = neighborGround(lx, ly - 1);
         const nD = neighborGround(lx, ly + 1);
         const nL = neighborGround(lx - 1, ly);
         const nR = neighborGround(lx + 1, ly);
+        const nUL = neighborGround(lx - 1, ly - 1);
+        const nUR = neighborGround(lx + 1, ly - 1);
+        const nDL = neighborGround(lx - 1, ly + 1);
+        const nDR = neighborGround(lx + 1, ly + 1);
+
+        const landTintOf = (nb) => {
+          if (!nb) return '#C2A675';
+          if (nb.ground === 29) return '#C2A675';
+          if (nb.ground === 2) return '#AD8754';
+          if (nb.ground === 19) return '#3A5E47';
+          if (nb.ground === 24) return '#3B6330';
+          if (nb.ground === 11) return '#B28454';
+          return '#6A8B3C';
+        };
 
         if (cell.water) {
           if (!cell.shallow) {
@@ -4954,23 +4970,101 @@
             if (!nL.water || nL.shallow) drawWaterEdge('l');
             if (!nR.water || nR.shallow) drawWaterEdge('r');
           } else {
-            // Água rasa encostada em terra: barranco terroso irregular + espuma branca ondulada (estilo REF6ED4004.jpg)
+            // Água rasa encostada em terra: margem ondulada + espuma leve + pedrinhas + cantos arredondados
             const bankCol = cell.biome === 'swamp' ? '#4C6245' : '#96764C';
-            const foamCol = 'rgba(242, 252, 255, 0.72)';
-            const drawShoreFoam = (side) => {
-              for (let i = 0; i < 32; i += 4) {
-                const d = 3 + (Math.abs(tx * 13 + ty * 17 + i) % 4);
-                c.fillStyle = bankCol;
-                if (side === 'u') { c.fillRect(px + i, py, 4, d); c.fillStyle = foamCol; c.fillRect(px + i, py + d, 4, 1); }
-                if (side === 'd') { c.fillRect(px + i, py + 32 - d, 4, d); c.fillStyle = foamCol; c.fillRect(px + i, py + 31 - d, 4, 1); }
-                if (side === 'l') { c.fillRect(px, py + i, d, 4); c.fillStyle = foamCol; c.fillRect(px + d, py + i, 1, 4); }
-                if (side === 'r') { c.fillRect(px + 32 - d, py + i, d, 4); c.fillStyle = foamCol; c.fillRect(px + 31 - d, py + i, 1, 4); }
+            const foamCol = 'rgba(244, 253, 255, 0.78)';
+            const drawShoreFoam = (side, nb) => {
+              const sandCol = landTintOf(nb);
+              for (let i = 0; i < 32; i += 2) {
+                const wave = Math.round(Math.sin((tx * 3.1 + ty * 2.3 + i * 0.25)) * 1.6);
+                const d = Math.max(2, 4 + wave);
+                c.fillStyle = sandCol;
+                if (side === 'u') {
+                  c.fillRect(px + i, py, 2, d - 1);
+                  c.fillStyle = bankCol; c.fillRect(px + i, py + d - 1, 2, 1);
+                  c.fillStyle = foamCol; c.fillRect(px + i, py + d, 2, 1);
+                } else if (side === 'd') {
+                  c.fillRect(px + i, py + 32 - (d - 1), 2, d - 1);
+                  c.fillStyle = bankCol; c.fillRect(px + i, py + 32 - d, 2, 1);
+                  c.fillStyle = foamCol; c.fillRect(px + i, py + 31 - d, 2, 1);
+                } else if (side === 'l') {
+                  c.fillRect(px, py + i, d - 1, 2);
+                  c.fillStyle = bankCol; c.fillRect(px + d - 1, py + i, 1, 2);
+                  c.fillStyle = foamCol; c.fillRect(px + d, py + i, 1, 2);
+                } else if (side === 'r') {
+                  c.fillRect(px + 32 - (d - 1), py + i, d - 1, 2);
+                  c.fillStyle = bankCol; c.fillRect(px + 32 - d, py + i, 1, 2);
+                  c.fillStyle = foamCol; c.fillRect(px + 31 - d, py + i, 1, 2);
+                }
+              }
+              // Pedrinha natural ocasional rente à linha d'água
+              if ((Math.abs(tx * 7 + ty * 13) % 3) === 0) {
+                const off = 8 + (Math.abs(tx * 11 + ty * 5) % 14);
+                const rx = side === 'l' ? px + 3 : side === 'r' ? px + 26 : px + off;
+                const ry = side === 'u' ? py + 3 : side === 'd' ? py + 26 : py + off;
+                c.fillStyle = '#5E5B52'; c.fillRect(rx, ry, 4, 3);
+                c.fillStyle = '#C9C4B2'; c.fillRect(rx + 1, ry, 2, 1);
               }
             };
-            if (!nU.water) drawShoreFoam('u');
-            if (!nD.water) drawShoreFoam('d');
-            if (!nL.water) drawShoreFoam('l');
-            if (!nR.water) drawShoreFoam('r');
+            if (!nU.water) drawShoreFoam('u', nU);
+            if (!nD.water) drawShoreFoam('d', nD);
+            if (!nL.water) drawShoreFoam('l', nL);
+            if (!nR.water) drawShoreFoam('r', nR);
+
+            // Arredonda quinas internas de 90° onde 2 bordas adjacentes do tile de água são terra (canto em arco suave!)
+            const roundInnerCorner = (cxOff, cyOff, sandCol) => {
+              const R = 14;
+              for (let dy = 0; dy < R; dy++) {
+                for (let dx = 0; dx < R; dx++) {
+                  const dist = Math.hypot(R - dx, R - dy);
+                  if (dist > R) {
+                    const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                    const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                    c.fillStyle = sandCol;
+                    c.fillRect(rx, ry, 1, 1);
+                  } else if (dist > R - 1.35) {
+                    const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                    const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                    c.fillStyle = bankCol;
+                    c.fillRect(rx, ry, 1, 1);
+                  } else if (dist > R - 2.55) {
+                    const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                    const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                    c.fillStyle = foamCol;
+                    c.fillRect(rx, ry, 1, 1);
+                  }
+                }
+              }
+              // Pedrinha aconchegada na curva da margem
+              const pbx = cxOff === 0 ? px + 3 : px + 25;
+              const pby = cyOff === 0 ? py + 3 : py + 26;
+              c.fillStyle = '#5C584F'; c.fillRect(pbx, pby, 4, 3);
+              c.fillStyle = '#D4CEBC'; c.fillRect(pbx + 1, pby, 2, 1);
+            };
+            if (!nU.water && !nL.water) roundInnerCorner(0, 0, landTintOf(nU));
+            if (!nU.water && !nR.water) roundInnerCorner(1, 0, landTintOf(nU));
+            if (!nD.water && !nL.water) roundInnerCorner(0, 1, landTintOf(nD));
+            if (!nD.water && !nR.water) roundInnerCorner(1, 1, landTintOf(nD));
+
+            // Suaviza cantinhos diagonais onde duas faces são água mas a diagonal é terra
+            const roundDiagTip = (cxOff, cyOff, nbDiag) => {
+              const r = 6;
+              const sandCol = landTintOf(nbDiag);
+              for (let dy = 0; dy < r; dy++) {
+                for (let dx = 0; dx < r; dx++) {
+                  const d = Math.hypot(dx, dy);
+                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                  if (d < r - 2.2) { c.fillStyle = sandCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 1.1) { c.fillStyle = bankCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
+                }
+              }
+            };
+            if (nU.water && nL.water && !nUL.water) roundDiagTip(0, 0, nUL);
+            if (nU.water && nR.water && !nUR.water) roundDiagTip(1, 0, nUR);
+            if (nD.water && nL.water && !nDL.water) roundDiagTip(0, 1, nDL);
+            if (nD.water && nR.water && !nDR.water) roundDiagTip(1, 1, nDR);
           }
         } else if (cell.ground === 5 || cell.ground === 32) {
           // Transição orgânica de escarpas/rochas rachadas com o solo ao redor
@@ -5011,6 +5105,32 @@
           if (nD.water) drawWetEdge('d');
           if (nL.water) drawWetEdge('l');
           if (nR.water) drawWetEdge('r');
+
+          // Arredonda quinas salientes de 90° onde um tile de terra avança entre 2 lados de água rasa
+          const roundLandPromontory = (cxOff, cyOff) => {
+            const R = 12;
+            const waterCol = cell.biome === 'swamp' ? '#2A635C' : '#58B4BE';
+            const foamCol = 'rgba(242, 252, 255, 0.76)';
+            const edgeCol = cell.biome === 'swamp' ? '#3B5439' : '#8A6B42';
+            for (let dy = 0; dy < R; dy++) {
+              for (let dx = 0; dx < R; dx++) {
+                const dist = Math.hypot(R - dx, R - dy);
+                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                if (dist > R) {
+                  c.fillStyle = waterCol; c.fillRect(rx, ry, 1, 1);
+                } else if (dist > R - 1.3) {
+                  c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1);
+                } else if (dist > R - 2.4) {
+                  c.fillStyle = edgeCol; c.fillRect(rx, ry, 1, 1);
+                }
+              }
+            }
+          };
+          if (nU.water && nL.water) roundLandPromontory(0, 0);
+          if (nU.water && nR.water) roundLandPromontory(1, 0);
+          if (nD.water && nL.water) roundLandPromontory(0, 1);
+          if (nD.water && nR.water) roundLandPromontory(1, 1);
 
           // Sombra projetada suave ao sul de paredões rochosos
           if (nU.ground === 5 || nU.ground === 32) {
@@ -5591,6 +5711,48 @@
         if (hitDist < d.footRadius + 0.34) {
           startWildDinoEncounter(d);
           return;
+        }
+      }
+    }
+
+    // D. Força suave de separação/repulsão entre dinossauros para evitar sobreposição de sprites (bandos e encontros)
+    const canOccupy = (dino, tx, ty) => {
+      if (Math.hypot(tx, ty) < 8.2) return false;
+      const sk = SPECIES_MAP[dino.speciesId].speciesKey;
+      if (FLYING.has(sk)) return true;
+      const t = getWorldTileData(Math.floor(tx), Math.floor(ty));
+      if (!t) return false;
+      if (AQUATIC.has(sk)) return Boolean(t.water);
+      if (SEMI_AQUATIC.has(sk)) return !(t.solid && !t.shallow);
+      return !(t.solid || t.water);
+    };
+
+    for (let i = 0; i < allActive.length; i++) {
+      const a = allActive[i];
+      const flyA = FLYING.has(SPECIES_MAP[a.speciesId].speciesKey);
+      for (let j = i + 1; j < allActive.length; j++) {
+        const b = allActive[j];
+        const flyB = FLYING.has(SPECIES_MAP[b.speciesId].speciesKey);
+        if (flyA !== flyB) continue; // Voadores não colidem com dinossauros no solo
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minSep = (a.footRadius + b.footRadius) * 1.45 + 0.48;
+        if (dist >= minSep) continue;
+
+        const ang = dist > 0.001 ? Math.atan2(dy, dx) : (a.phase + j * 1.7);
+        const overlap = minSep - dist;
+        const push = Math.min(0.18, overlap * Math.min(1, dt * 5.2) + 0.015);
+        const ox = Math.cos(ang) * push * 0.5;
+        const oy = Math.sin(ang) * push * 0.5;
+
+        if (canOccupy(a, a.x - ox, a.y - oy)) {
+          a.x -= ox;
+          a.y -= oy;
+        }
+        if (canOccupy(b, b.x + ox, b.y + oy)) {
+          b.x += ox;
+          b.y += oy;
         }
       }
     }
