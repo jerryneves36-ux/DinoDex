@@ -34,7 +34,11 @@ Todo o visual é pré-renderizado em offscreen canvas em memória (zero imagens 
 - **Árvores Grandes e Imponentes (`68×96` a `96×128` px, `2×3` tiles visuais):**
   - Árvores frondosas (`76×108`), pinheiros jurássicos (`72×112`), palmeiras (`68×96`), samambaias gigantes (`54×56`) e árvores colossais da Floresta Densa (`96×128`) com troncos texturizados, raízes, copas largas em camadas sob luz solar dourada e sombras projetadas densas.
   - **Y-Sorting 2.5D:** jogador e dinossauros passam naturalmente por trás das copas, enquanto *Braquiossauros* adultos elevam o pescoço acima delas.
-- **Rios, Lagos, Pântanos e Cânions:** cursos d'água sinuosos com margens úmidas, areia, vaus rasos, **pontes de troncos naturais** e paredões de rocha com **veios de âmbar coletáveis** nos Cânions de Âmbar.
+- **Rios, Lagos, Pântanos e Cânions:**
+  - **Água Rasa Atravessável:** margens claras com pedrinhas e frequentes vaus rasos em todo rio têm colisão liberada (`solid: false`), permitindo caminhar na água com **ondinhas brancas animadas nos pés** e velocidade levemente reduzida (`4.35` tiles/s). Apenas o miolo profundo escuro bloqueia a travessia terrestre.
+  - **Pontes de Troncos Estreitas (`2–3` tiles):** faixas transversais estreitas orientadas perpendicularmente ao curso do rio (horizontal ou vertical), ligando uma margem à outra sem preencher trechos longos do rio.
+  - **Pedra Natural Rachada nos Cânions e Escarpas:** textura orgânica celular de pedra irregular com fissuras, grãos minerais e transição suave com o solo ao redor (arenito nos Cânions de Âmbar e basalto nas Terras Vulcânicas), além de **veios de âmbar coletáveis**.
+  - **Ciclo Dia/Noite Suave:** transição atmosférica contínua (dia claro → entardecer âmbar → noite azulada legível → amanhecer dourado).
 - **5 Ecossistemas Naturais (20 Espécies × 46 Estágios):**
   1. **Pradarias e Bosques** — *Triceratops*, *Estegossauro*, *Parassaurolofo*, *Compsognato* e *Velociraptor*.
   2. **Rios, Lagos e Pântanos** — *Espinossauro*, *Baryonyx*, *Braquiossauro*, *Plesiossauro* e *Ictiossauro*.
@@ -42,13 +46,20 @@ Todo o visual é pré-renderizado em offscreen canvas em memória (zero imagens 
   4. **Cânions de Âmbar** — *Anquilossauro*, *Paquicefalossauro*, *Pteranodon* e *Quetzalcoatlus*.
   5. **Terras Vulcânicas** — *T-Rex*, *Carnotauro* e *Giganotossauro* (chance elevada de **Alfas** e variantes **Melânicas `✦`**).
 
-## 4. Dinossauros Vivos Animados (4 Quadros), Anatomia Distinta e Escala Real
-- **Ciclos de Animação em 4 Quadros (Offscreen Canvas Cacheado):**
-  - **Terópodes Bípedes** (*T-Rex*, *Velociraptor*, *Carnotauro*, *Espinossauro*, *Alossauro*, *Giganotossauro*, etc.): alternância de passos nas pernas musculosas, balanço da cauda de equilíbrio e detalhes anatômicos únicos (cabeça massiva do T-Rex, garra curva do Velociraptor, chifres curtos do Carnotauro, focinho longo e vela dorsal alta do Espinossauro).
-  - **Quadrúpedes Únicos** (*Triceratops*, *Estegossauro*, *Anquilossauro*, *Parassaurolofo*): marcha diagonal de 4 patas, escudo ósseo/3 chifres, placas dorsais/espinhos caudais, carapaça blindada com clava e crista tubular longa voltada para trás.
-  - **Saurópodes Colossais** (*Braquiossauro*): passos pesados e pescoço muito longo acima das copas.
-  - **Pterossauros** (*Pteranodon* e *Quetzalcoatlus*): 4 quadros reais de batimento de asas voando no ar com sombra projetada separada abaixo no chão.
-  - **Aquáticos** (*Plesiossauro* e *Ictiossauro*): remada de nadadeiras e marolas animadas.
+## 4. Dinossauros Vivos Animados (4 Quadros), Silhuetas Exclusivas e Escala Real
+- **Rotinas Procedurais Individuais (Sem Molde Genérico, 4 Quadros em Offscreen Canvas):**
+  - **T-Rex:** crânio massivo e largo, mandíbula pesada com dentes salientes, tronco robusto e listras escuras no dorso.
+  - **Velociraptor e Compsognato:** postura baixa e horizontal, focinho fino, cauda longa e reta para trás, garra curva erguida nos pés e manchas pintadas.
+  - **Carnotauro:** focinho curto e alto, **dois chifres de touro bem visíveis** acima dos olhos e braços diminutos.
+  - **Espinossauro:** focinho alongado estilo crocodilo e **vela dorsal semicircular alta e larga** com raios ósseos e faixas coloridas.
+  - **Dilofossauro:** corpo esguio e **duas cristas curvas paralelas** no topo da cabeça.
+  - **Triceratops:** escudo ósseo grande na nuca com borda ondulada e **3 chifres frontais** bem destacados.
+  - **Estegossauro:** dorso arqueado, **duas fileiras alternadas de placas dorsais** contrastantes e 4 espigões caudais.
+  - **Anquilossauro:** silhueta baixa, larga e couraçada com espinhos laterais e **clava óssea redonda** na ponta da cauda.
+  - **Parassaurolofo:** **crista tubular longa** curvada para trás da cabeça e cauda achatada lateralmente.
+  - **Braquiossauro:** pescoço muito longo erguido verticalmente, ombros altos e cauda longa descendente.
+  - **Pteranodon e Quetzalcoatlus:** asas membranosas largas com 4 quadros reais de batimento de asas, bico longo, crista craniana destacada e sombra projetada separada abaixo no chão.
+  - **Aquáticos (*Plesiossauro* e *Ictiossauro*):** remada de nadadeiras e marolas animadas.
 - **Escala Realista (Humano = `1.0x` / `48px`):** Filhotes (`0.70x–0.85x`), Jovens (`1.10x–1.35x`), Adultos/Alfas (`1.65x–2.00x`) e Gigantes (`2.20x–2.50x`).
 - **Variantes Cromáticas `✦`:** Albinas e Melânicas exibem partículas de brilho `✦` no overworld e na batalha.
 - **DinoDex Ecológica:** exibe `"Habitat: ???"` até a espécie ser avistada ou capturada, revelando então seu ecossistema natural, porte e linha de crescimento biológico.

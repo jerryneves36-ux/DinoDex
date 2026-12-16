@@ -8,8 +8,8 @@ Jogo **sandbox de exploração livre em mundo aberto infinito** em pixel art 16-
 - **Sem Níveis Numéricos ou XP (Crescimento Biológico Natural):** os dinossauros evoluem puramente por estágio de vida (**Filhote → Jovem → Adulto / Alfa**). O desafio depende naturalmente do porte da espécie e do bioma: filhotes pacíficos vivem perto do Acampamento Base, enquanto adultos robustos e predadores Alfas em territórios distantes exigem preparação.
 - **Mundo Infinito por Chunks (`16×16` tiles) com `worldSeed` Determinística:** explore em todas as direções sem história linear ou bloqueios. Apenas os `3×3` chunks ao redor da câmera ficam ativos em memória (60 FPS em offscreen canvas) e a `seed` salva garante que o terreno permaneça idêntico ao retornar.
 - **Acampamento Base Fixo `(0, 0)`:** clareira segura na origem com **Dra. Helena**, **Centro de Cura**, **Bancada de Reviver Fósseis** (3 Fragmentos de Âmbar `✦` = 1 filhote raro), **Loja de Expedição**, fogueira e **Cercado**, além do botão rápido **`⌂ Acampamento (0,0)`** (tecla `H`).
-- **Natureza 16-bit Rica e Árvores Grandes (`68×96` a `96×128` px):** árvores frondosas, pinheiros, palmeiras, árvores colossais da Floresta Densa e samambaias gigantes com Y-sorting (jogador e dinossauros passam por trás das copas), rios sinuosos com margens úmidas, vaus rasos, **pontes de troncos naturais** e paredões rochosos com **veios de âmbar coletáveis**.
-- **Dinossauros Vivos Animados (4 Quadros) em 5 Ecossistemas:** 20 espécies e 46 estágios com anatomia própria, escala realista (`0.7x–2.5x`), ciclos de passos/voo/nado animados, flip horizontal e variantes **Albinas** e **Melânicas `✦`** com brilho no mapa:
+- **Natureza 16-bit Rica, Água Rasa Atravessável e Pedra Natural:** árvores grandes (`68×96` a `96×128` px) com Y-sorting, rios sinuosos com **margens e vaus de água rasa atravessáveis** (com ondinhas brancas nos pés e velocidade reduzida), **pontes estreitas de troncos (2–3 tiles)**, escarpas de **pedra natural rachada** com veios de âmbar coletáveis e ciclo suave dia/noite.
+- **Dinossauros Vivos Animados (4 Quadros) com Silhuetas Exclusivas em 5 Ecossistemas:** 20 espécies e 46 estágios com desenho procedural individualizado por espécie (sem molde genérico), escala realista (`0.7x–2.5x`), ciclos de passos/voo/nado animados, flip horizontal e variantes **Albinas** e **Melânicas `✦`** com brilho no mapa:
   - **Pradarias e Bosques:** *Triceratops*, *Estegossauro*, *Parassaurolofo*, *Compsognato* e *Velociraptor*.
   - **Rios, Lagos e Pântanos:** *Espinossauro*, *Baryonyx*, *Braquiossauro*, *Plesiossauro* e *Ictiossauro*.
   - **Floresta Densa:** *Dilofossauro*, *Iguanodonte* e *Alossauro*.
@@ -34,4 +34,4 @@ Salvo automaticamente no `localStorage` sob a chave `dinodex_save_v1` (`version:
 ## Como Executar Localmente e Publicar no GitHub Pages
 1. **Localmente:** execute `python -m http.server 8080` na raiz e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). Todos os caminhos de `manifest.webmanifest` e `sw.js` são relativos (`./`).
-   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v9`).
+   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v10`).
