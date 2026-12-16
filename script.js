@@ -1700,62 +1700,86 @@
     }
   }
 
-  // CARNOTAURO: Corpo esguio de velocista, focinho curto/alto de touro, DOIS CHIFRES acima dos olhos e braços vestigiais
+  // CARNOTAURO: Corpo atlético inclinado horizontalmente, cauda longa afilada, escamas/listras terracota, 2 chifres curtos acima dos olhos e dentes naturais
   function drawCarnotaurus(c) {
     const { p, pal, back, sc, u, hs, big, alfa, st } = c;
-    const nearStep = st * 4.5;
-    const farStep = -st * 4.5;
+    const nearStep = st * 4.6;
+    const farStep = -st * 4.6;
     const nearLift = st > 0 ? 2.4 : 0;
     const farLift = st < 0 ? 2.4 : 0;
-    const hBob = -Math.abs(st) * 0.7;
-    const wag = st * 1.5;
+    const hBob = -Math.abs(st) * 0.65;
+    const wag = st * 1.4;
 
-    // Cauda esguia e horizontal de corredor
-    p.capsule(42.5, 36.8 + hBob * 0.4, 4.8, 53.0, 37.2 + wag * 0.5, 3.2, 'body');
-    p.capsule(53.0, 37.2 + wag * 0.5, 3.2, 62.6, 38.4 + wag, 1.1, 'body');
-    // Perna distante longa
-    const fAx = 38.0 + farStep;
-    const fAy = 54.6 - farLift;
-    p.capsule(39.8 + farStep * 0.25, 45.5, 3.9, fAx, fAy, 2.5, 'limb');
-    p.capsule(fAx, fAy + 0.7, 2.5, fAx - 5.6, fAy + 1.5, 1.8, 'limb');
-    // Tronco atlético e mais esguio
-    p.capsule(26.5, 36.2 + hBob * 0.4, 6.6, 42.0, 36.8 + hBob * 0.4, 7.2, 'body');
-    p.ellipse(34.8, 38.4 + hBob * 0.4, 11.2, 5.6, 'body', { belly: true });
-    for (let i = 0; i < 6; i++) p.ellipse(27.5 + i * 3.6, 30.2 + hBob * 0.4, 1.1, 0.9, 'acc');
-    // Perna próxima musculosa
-    const nAx = 33.4 + nearStep;
-    const nAy = 54.6 - nearLift;
-    p.ellipse(37.2 + nearStep * 0.25, 45.0 + hBob * 0.35, 6.6, 8.0, 'body');
-    p.capsule(36.2 + nearStep * 0.25, 49.0, 3.9, nAx, nAy, 2.6, 'limb');
-    p.capsule(nAx, nAy + 0.7, 2.6, nAx - 5.8, nAy + 1.5, 1.9, 'limb');
-    p.rect(nAx - 7.0, nAy + 0.5, 1.6, 1.1, 'bone');
-    // Braços diminutos vestigiais
-    p.capsule(26.5, 40.2 + hBob * 0.4, 1.1, 25.0, 42.0 + hBob * 0.4, 0.8, 'limb');
-    // Pescoço reto e alto
-    p.capsule(26.5, 32.5 + hBob, 5.2, 20.6, 25.8 + hBob, 4.8, 'body');
-    // Crânio compacto + focinho curto e alto de touro
-    const hx = 16.4;
-    const hy = 24.8 + hBob;
-    p.ellipse(hx, hy, 5.8 * hs, 5.6 * hs, 'body');
-    p.capsule(hx - 1.8, hy + 0.4, 4.4 * hs, hx - 5.4, hy + 1.2, 3.6 * hs, 'body');
-    p.capsule(hx - 1.8, hy + 3.8, 2.3 * hs, hx - 4.8, hy + 4.4, 1.8 * hs, 'limb');
-    // DOIS CHIFRES DE TOURO EXATAMENTE ACIMA DOS OLHOS (brotos no filhote → curvos e fortes no Alfa!)
-    const hLen = 4.2 + 6.4 * u;
+    // Cauda muito longa, atlética e afilada estendida para trás (igual à referência!)
+    p.capsule(40.5, 35.8 + hBob * 0.4, 4.8, 51.0, 34.8 + wag * 0.4, 3.0, 'body');
+    p.capsule(51.0, 34.8 + wag * 0.4, 3.0, 58.5, 34.2 + wag * 0.8, 1.7, 'body');
+    p.capsule(58.5, 34.2 + wag * 0.8, 1.7, 63.4, 35.0 + wag, 0.75, 'body');
+    // Listras verticais finas na cauda
+    for (let i = 0; i < 4; i++) {
+      const tx = 44 + i * 4.2;
+      p.capsule(tx, 32.8 + wag * (i * 0.2), 0.7, tx + 0.8, 36.2 + wag * (i * 0.2), 0.45, 'limb');
+    }
+
+    // Perna distante musculosa com articulação de corredor
+    const fAx = 36.5 + farStep;
+    const fAy = 54.4 - farLift;
+    p.capsule(38.2 + farStep * 0.25, 45.2, 3.8, fAx, fAy, 2.4, 'limb');
+    p.capsule(fAx, fAy + 0.6, 2.4, fAx - 5.4, fAy + 1.5, 1.6, 'limb');
+
+    // Tronco atlético e inclinado para frente em postura de caça
+    p.capsule(24.5, 34.8 + hBob * 0.4, 6.2, 40.5, 36.2 + hBob * 0.4, 7.2, 'body');
+    p.ellipse(33.2, 38.2 + hBob * 0.4, 11.4, 5.2, 'body', { belly: true });
+
+    // Textura de listras verticais escuras e fileira de osteodermas/escamas no dorso (igual à referência!)
+    for (let i = 0; i < 6; i++) {
+      const sx = 24.5 + i * 3.1;
+      p.capsule(sx, 29.8 + hBob * 0.4, 0.95, sx + 1.0, 36.4 + hBob * 0.4, 0.6, 'limb');
+      p.dot(sx + 0.5, 29.0 + hBob * 0.4, 'acc');
+    }
+
+    // Perna próxima forte e bem definida com 3 dedos/garras
+    const nAx = 31.8 + nearStep;
+    const nAy = 54.4 - nearLift;
+    p.ellipse(35.8 + nearStep * 0.25, 44.6 + hBob * 0.35, 6.4, 7.8, 'body');
+    p.capsule(34.8 + nearStep * 0.25, 48.6, 3.8, nAx, nAy, 2.5, 'limb');
+    p.capsule(nAx, nAy + 0.6, 2.5, nAx - 5.8, nAy + 1.6, 1.7, 'limb');
+    p.rect(nAx - 7.0, nAy + 0.6, 1.6, 1.1, 'bone');
+    p.rect(nAx - 5.8, nAy + 2.2, 1.5, 0.9, 'bone');
+
+    // Braços diminutos característicos do Carnotauro
+    p.capsule(24.2, 39.6 + hBob * 0.4, 1.1, 22.8, 41.8 + hBob * 0.4, 0.75, 'limb');
+
+    // Pescoço musculoso projetado para frente
+    p.capsule(24.5, 32.0 + hBob, 5.0, 18.6, 26.8 + hBob, 4.5, 'body');
+
+    // Crânio compacto de touro + focinho curto e forte com leve abertura natural da mandíbula
+    const hx = 14.6;
+    const hy = 25.8 + hBob;
+    p.ellipse(hx, hy, 5.4 * hs, 4.8 * hs, 'body');
+    p.capsule(hx - 1.6, hy + 0.2, 3.9 * hs, hx - 5.8, hy + 1.0, 3.1 * hs, 'body');
+    p.capsule(hx - 1.6, hy + 3.6, 2.1 * hs, hx - 5.0, hy + 4.4, 1.5 * hs, 'limb');
+
+    // DOIS CHIFRES CURTOS E MARCADOS ACIMA DOS OLHOS (proporcionais ao estágio!)
+    const hLen = 3.6 + 4.4 * u;
+    // Chifre distante
     p.poly([
-      [hx + 0.2, hy - 4.2 * hs],
-      [hx + 2.6 + sc * 0.6, hy - 4.4 * hs - hLen * 0.88],
-      [hx + 3.6, hy - 3.6 * hs]
+      [hx + 0.4, hy - 3.6 * hs],
+      [hx + 2.2 + sc * 0.4, hy - 3.8 * hs - hLen * 0.85],
+      [hx + 3.2, hy - 3.0 * hs]
     ], 'bone');
+    // Chifre próximo (curto, robusto e contrastante acima do olho)
     p.poly([
-      [hx - 2.6, hy - 4.2 * hs],
-      [hx - 4.6 - sc * 0.7, hy - 4.2 * hs - hLen],
-      [hx + 0.4, hy - 3.8 * hs]
+      [hx - 2.4, hy - 3.6 * hs],
+      [hx - 4.0 - sc * 0.5, hy - 3.6 * hs - hLen],
+      [hx + 0.2, hy - 3.4 * hs]
     ], 'bone');
-    if (alfa) p.capsule(hx - 1.0, hy - 4.2 * hs, 1.2, hx - 4.2 - sc * 0.6, hy - 4.0 * hs - hLen * 0.9, 0.5, 'acc');
+    if (alfa) p.capsule(hx - 1.2, hy - 3.6 * hs, 1.0, hx - 3.6 - sc * 0.4, hy - 3.5 * hs - hLen * 0.88, 0.45, 'acc');
+
     if (!back) {
       p.eye(hx - 1.6, hy - 1.4, big, pal.eye);
-      p.rect(hx - 6.6, hy + 3.2, 5.6, 0.7, OUTLINE);
-      for (let i = 0; i < 3; i++) p.rect(hx - 6.0 + i * 1.6, hy + 3.4, 0.8, 1.3, '#FAF5E4');
+      p.rect(hx - 6.8, hy + 2.8, 5.8, 0.7, OUTLINE);
+      // Dentes naturais e proporcionais
+      for (let i = 0; i < 4; i++) p.rect(hx - 6.2 + i * 1.4, hy + 3.0, 0.75, i % 2 ? 1.0 : 1.35, '#FAF5E4');
     }
   }
 
@@ -3008,32 +3032,63 @@
     27: { seed: 27, base: '#2A6B4A', dark: '#1A4731', mid: '#459E6D', mid2: '#39875C', light: '#8DF0B4', fleck: '#FFE878' }
   };
 
+  // Água cristalina de rio com pedras submersas com anéis de ondulação, vitórias-régias e correnteza suave
   function paintWater(c, v, frame) {
-    const rng = mulberry32(700 + v * 31);
-    // Gradiente de azul-profundo para azul-turquesa com reflexo suave do céu (estilo REF6ED4004.jpg)
+    const rng = mulberry32(720 + v * 43);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#235E7E', '#3A8AA3', (y / 32) * 0.72);
+      c.fillStyle = mixHex('#317D96', '#4697AE', (y / 32) * 0.72);
       c.fillRect(0, y, 32, 2);
     }
-    // Profundidade suave e reflexo claro do céu na superfície
-    c.fillStyle = 'rgba(18, 52, 76, 0.30)';
-    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 9 + ((rng() * 8) | 0), 3 + ((rng() * 4) | 0));
-    c.fillStyle = 'rgba(190, 236, 242, 0.16)';
-    wrapRect(c, 2 + v * 4, 4 + (frame ? 3 : 0), 14, 3);
-    // Correnteza suave animada com filetes claros
-    const sh = frame ? 7 : 0;
-    for (let i = 0; i < 5; i++) {
+    // Faixas orgânicas de profundidade
+    c.fillStyle = 'rgba(20, 62, 82, 0.24)';
+    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 8 + ((rng() * 8) | 0), 3 + ((rng() * 4) | 0));
+    c.fillStyle = 'rgba(156, 224, 236, 0.16)';
+    wrapRect(c, 3 + v * 5, 5 + (frame ? 2 : 0), 13, 3);
+    // Correnteza suave animada
+    const sh = frame ? 6 : 0;
+    for (let i = 0; i < 4; i++) {
       const x = (((rng() * 32) | 0) + sh) % 32;
-      const y = 3 + i * 6 + ((rng() * 3) | 0);
-      c.fillStyle = '#6CC2D4';
-      wrapRect(c, x, y, 9 + ((rng() * 5) | 0), 1);
-      c.fillStyle = '#D6F5FA';
-      wrapRect(c, x + 2, y, 4, 1);
+      const y = 3 + i * 7 + ((rng() * 2) | 0);
+      c.fillStyle = '#6DBDD0';
+      wrapRect(c, x, y, 7 + ((rng() * 5) | 0), 1);
+      c.fillStyle = '#D4F5FA';
+      wrapRect(c, x + 2, y, 3, 1);
     }
-    // Reflexo solar dourado-branco delicado
-    c.fillStyle = '#FFF9DE';
-    const sx = (10 + v * 7 + (frame ? 9 : 0)) % 28;
-    const sy = (7 + v * 9) % 26;
+    // Pedra submersa ocasional com anéis brancos de ondulação (estilo imagem de referência)
+    if (v === 1) {
+      const rx = 14;
+      const ry = 17;
+      c.fillStyle = 'rgba(18, 54, 70, 0.44)';
+      c.fillRect(rx - 5, ry - 1, 10, 5);
+      c.fillStyle = '#6C7A7E';
+      c.fillRect(rx - 4, ry - 2, 8, 4);
+      c.fillStyle = '#A6B6B8';
+      c.fillRect(rx - 3, ry - 2, 5, 2);
+      c.fillStyle = '#E0ECEC';
+      c.fillRect(rx - 2, ry - 2, 2, 1);
+      // Anel de ondulação ao redor da pedra
+      c.strokeStyle = frame ? 'rgba(224, 250, 255, 0.72)' : 'rgba(224, 250, 255, 0.50)';
+      c.lineWidth = 1;
+      c.beginPath(); c.ellipse(rx, ry + 1, frame ? 8.5 : 7, frame ? 3.5 : 2.8, 0, 0, Math.PI * 2); c.stroke();
+    } else if (v === 2) {
+      // Vitória-régia pixelada com entalhe e reflexo
+      const lx = 17;
+      const ly = 14;
+      c.fillStyle = 'rgba(14, 48, 62, 0.36)';
+      c.fillRect(lx - 4, ly, 9, 5);
+      c.fillStyle = '#2F6E32';
+      c.fillRect(lx - 4, ly - 2, 9, 5);
+      c.fillStyle = '#5CA446';
+      c.fillRect(lx - 3, ly - 2, 7, 4);
+      c.fillStyle = '#A8D466';
+      c.fillRect(lx - 2, ly - 1, 3, 2);
+      c.fillStyle = '#3B89A0';
+      c.fillRect(lx + 3, ly, 2, 1); // entalhe da folha
+    }
+    // Brilho delicado da água
+    c.fillStyle = '#FFFCE6';
+    const sx = (9 + v * 8 + (frame ? 7 : 0)) % 28;
+    const sy = (6 + v * 9) % 26;
     c.fillRect(sx, sy, 3, 1);
     c.fillRect(sx + 1, sy - 1, 1, 3);
   }
@@ -3068,50 +3123,50 @@
     c.fillRect((12 + sh + v * 5) % 30, 6 + v * 7, 3, 1);
   }
 
-  // Vau raso atravessável com transparência turquesa, seixos naturais, vitórias-régias e reflexo do céu
+  // Vau raso atravessável com transparência turquesa, pedras submersas com ondulações e vitórias-régias
   function paintShallowWater(c, v, frame) {
     const rng = mulberry32(820 + v * 37);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#49A5B2', '#70C8CE', (y / 32) * 0.65);
+      c.fillStyle = mixHex('#4599AE', '#64B8C6', (y / 32) * 0.68);
       c.fillRect(0, y, 32, 2);
     }
-    // Fundo arenoso visível através da água rasa transparente
-    c.fillStyle = 'rgba(218, 198, 146, 0.30)';
+    // Fundo arenoso suave visível através da água rasa
+    c.fillStyle = 'rgba(206, 186, 138, 0.24)';
     for (let i = 0; i < 5; i++) {
       wrapRect(c, (rng() * 26) | 0, (rng() * 26) | 0, 6 + ((rng() * 7) | 0), 3 + ((rng() * 4) | 0));
     }
     // Reflexo suave do céu na água
-    c.fillStyle = 'rgba(232, 250, 255, 0.24)';
+    c.fillStyle = 'rgba(226, 248, 255, 0.22)';
     wrapRect(c, (4 + v * 7 + (frame ? 4 : 0)) % 28, 6 + v * 5, 11, 2);
-    // Pedra de travessia natural e arredondada (sutil, sem poluir o rio)
     if (v === 0) {
-      c.fillStyle = 'rgba(24, 60, 74, 0.42)';
+      // Pedra submersa arredondada com anel de espuma/ondulação
+      c.fillStyle = 'rgba(20, 56, 70, 0.42)';
       c.fillRect(10, 17, 10, 5);
-      c.fillStyle = '#7C7A72';
+      c.fillStyle = '#737974';
       c.fillRect(11, 15, 8, 5);
-      c.fillStyle = '#ABA89C';
+      c.fillStyle = '#A8AEA4';
       c.fillRect(12, 15, 6, 2);
-      c.fillStyle = '#E8E3CE';
+      c.fillStyle = '#E6E4D2';
       c.fillRect(13, 15, 3, 1);
-      // Espuma branca contornando a pedra
-      c.fillStyle = 'rgba(240, 252, 255, 0.78)';
-      c.fillRect(9, 19, 12, 1);
+      c.strokeStyle = frame ? 'rgba(236, 252, 255, 0.78)' : 'rgba(236, 252, 255, 0.54)';
+      c.lineWidth = 1;
+      c.beginPath(); c.ellipse(15, 19, frame ? 9 : 7.5, frame ? 3.6 : 2.8, 0, 0, Math.PI * 2); c.stroke();
     } else if (v === 1) {
-      // Vitória-régia boiando na margem rasa
-      c.fillStyle = 'rgba(18, 56, 62, 0.35)';
-      c.fillRect(14, 15, 9, 5);
-      c.fillStyle = '#4B873E';
-      c.fillRect(14, 13, 8, 5);
-      c.fillStyle = '#9BC25A';
-      c.fillRect(15, 14, 4, 2);
-      c.fillStyle = '#49A5B2';
-      c.fillRect(20, 15, 2, 1); // entalhe da folha
+      // Vitória-régia com entalhe e anel de água
+      c.fillStyle = 'rgba(18, 56, 62, 0.34)';
+      c.fillRect(13, 15, 10, 5);
+      c.fillStyle = '#3C7C38';
+      c.fillRect(13, 13, 9, 5);
+      c.fillStyle = '#8CC254';
+      c.fillRect(14, 14, 5, 2);
+      c.fillStyle = '#4D9FB2';
+      c.fillRect(20, 15, 2, 1);
     }
-    // Ondas finas de correnteza
+    // Ondinhas finas de correnteza
     const sh = frame ? 6 : 0;
-    c.fillStyle = 'rgba(235, 252, 255, 0.78)';
+    c.fillStyle = 'rgba(234, 252, 255, 0.72)';
     for (let i = 0; i < 3; i++) {
-      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 5 + i * 9, 7, 1);
+      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 5 + i * 9, 6, 1);
     }
   }
 
@@ -3131,58 +3186,73 @@
     for (let i = 0; i < 3; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 5 + ((rng() * 5) | 0), 2);
   }
 
-  // Ponte rústica estreita de troncos roliços amarrados com corda/cipó (estilo REF6ED4004.jpg)
+  // Ponte pênsil rústica de troncos paralelos de madeira com sombra na água e cordas (estilo referência 16-bit)
   function paintBridge(c, v, frame, vertical = false) {
-    paintShallowWater(c, v, frame);
+    paintWater(c, v, frame);
     if (vertical) {
-      c.fillStyle = 'rgba(10, 26, 36, 0.40)';
-      c.fillRect(6, 0, 23, 32);
-      // Troncos roliços verticais lado a lado
-      for (let x = 5; x < 27; x += 5) {
-        c.fillStyle = '#361F0E';
-        c.fillRect(x, 0, 5, 32);
-        c.fillStyle = '#734B29';
-        c.fillRect(x + 1, 0, 3, 32);
-        c.fillStyle = '#A87849';
-        c.fillRect(x + 1, 0, 2, 32);
-        c.fillStyle = '#CFA370';
-        c.fillRect(x + 1, 0, 1, 32);
-        c.fillStyle = '#4A2D15';
-        c.fillRect(x + 2, 7 + (x % 3) * 4, 1, 6);
+      // Ponte vertical: troncos horizontais paralelos lado a lado + cordas laterais
+      c.fillStyle = 'rgba(10, 28, 38, 0.44)';
+      c.fillRect(4, 2, 26, 30);
+      for (let y = 1; y < 31; y += 5) {
+        const j = ((y * 7 + v * 3) % 3) - 1;
+        c.fillStyle = '#2B180B';
+        c.fillRect(3 + j, y, 26, 4);
+        c.fillStyle = '#7A4F2B';
+        c.fillRect(4 + j, y + 1, 24, 2);
+        c.fillStyle = '#AF7E4D';
+        c.fillRect(4 + j, y + 1, 24, 1);
+        c.fillStyle = '#CFA26E';
+        c.fillRect(6 + j, y + 1, 8, 1);
+        // Nós e veios da madeira
+        c.fillStyle = '#4C2E16';
+        c.fillRect(14 + ((y + v) % 5), y + 2, 3, 1);
       }
-      // Amarras rústicas de corda/cipó horizontais
-      c.fillStyle = '#2B1B0D';
-      c.fillRect(4, 6, 24, 3);
-      c.fillRect(4, 23, 24, 3);
-      c.fillStyle = '#9C7B4C';
-      c.fillRect(5, 7, 22, 1);
-      c.fillRect(5, 24, 22, 1);
+      // Cordas laterais longitudinais de sustentação
+      c.fillStyle = '#382210';
+      c.fillRect(3, 0, 2, 32);
+      c.fillRect(27, 0, 2, 32);
+      c.fillStyle = '#D4B07A';
+      c.fillRect(3, 0, 1, 32);
+      c.fillRect(28, 0, 1, 32);
       return;
     }
-    // Sombra suave na água abaixo da ponte
-    c.fillStyle = 'rgba(10, 26, 36, 0.42)';
-    c.fillRect(0, 8, 32, 22);
-    // 4 troncos roliços longitudinais amarrados (igual a REF6ED4004.jpg!)
-    for (let y = 5; y < 26; y += 5) {
-      c.fillStyle = '#361F0E';
-      c.fillRect(0, y, 32, 5);
-      c.fillStyle = '#734B29';
-      c.fillRect(0, y + 1, 32, 3);
-      c.fillStyle = '#A87849';
-      c.fillRect(0, y + 1, 32, 2);
-      c.fillStyle = '#CFA370';
-      c.fillRect(0, y + 1, 32, 1);
-      c.fillStyle = '#4A2D15';
-      c.fillRect(6 + (y % 5) * 3, y + 2, 7, 1);
-      c.fillRect(19, y + 3, 6, 1);
+    // Ponte horizontal (igual à imagem de referência): troncos paralelos verticais lado a lado + sombra + cordas de corrimão
+    c.fillStyle = 'rgba(10, 28, 38, 0.44)';
+    c.fillRect(0, 12, 32, 18);
+    for (let x = 1; x < 31; x += 5) {
+      const j = ((x * 5 + v * 3) % 3) - 1;
+      const topY = 7 + j;
+      const h = 19;
+      c.fillStyle = '#2B180B';
+      c.fillRect(x, topY, 4, h);
+      c.fillStyle = '#7C512B';
+      c.fillRect(x + 1, topY + 1, 2, h - 2);
+      c.fillStyle = '#B2804E';
+      c.fillRect(x + 1, topY + 1, 1, h - 3);
+      c.fillStyle = '#D8AE7A';
+      c.fillRect(x + 1, topY + 2, 1, 5);
+      // Pontinha inferior cortada do tronco
+      c.fillStyle = '#4C2E16';
+      c.fillRect(x + 1, topY + h - 3, 2, 2);
     }
-    // Amarras rústicas de corda/cipó cruzando os troncos
-    c.fillStyle = '#2B1B0D';
-    c.fillRect(6, 4, 3, 23);
-    c.fillRect(23, 4, 3, 23);
-    c.fillStyle = '#A68352';
-    c.fillRect(7, 5, 1, 21);
-    c.fillRect(24, 5, 1, 21);
+    // Duas cordas horizontais que prendem os troncos (em cima e embaixo)
+    c.fillStyle = '#382210';
+    c.fillRect(0, 10, 32, 2);
+    c.fillRect(0, 21, 32, 2);
+    c.fillStyle = '#C9A46E';
+    c.fillRect(0, 10, 32, 1);
+    c.fillRect(0, 21, 32, 1);
+    // Corrimão superior de corda tensionada + hastes verticais finas
+    c.fillStyle = '#3A2412';
+    c.fillRect(0, 2, 32, 2);
+    c.fillStyle = '#D6B47E';
+    c.fillRect(0, 2, 32, 1);
+    for (const rx of [6, 16, 26]) {
+      c.fillStyle = '#4A2F18';
+      c.fillRect(rx, 3, 1, 8);
+      c.fillStyle = '#C6A06A';
+      c.fillRect(rx + 1, 4, 1, 6);
+    }
   }
 
   // Ponte estreita de basalto sobre lava
@@ -3395,34 +3465,46 @@
       p.dot(vx, cyMid + 16 * sc + vLen * 0.5, '#76AC44');
     });
 
-    // Camada 1: sombra profunda inferior da copa larga
-    p.ellipse(cx - 19 * sc, cyMid + 14 * sc, 17 * sc, 12.5 * sc, 'leafD');
-    p.ellipse(cx + 19 * sc, cyMid + 14 * sc, 17 * sc, 12.5 * sc, 'leafD');
-    p.ellipse(cx, cyMid + 17 * sc, 23 * sc, 13.5 * sc, 'leafD');
+    // Helper de tufo folhoso artesanal recortado (quebra o aspecto geométrico de elipse lisa!)
+    const paintLeafCluster = (lx, ly, rx, ry, fam, seedK) => {
+      p.ellipse(lx, ly, rx, ry, fam);
+      const bumps = 6;
+      for (let b = 0; b < bumps; b++) {
+        const ang = (b / bumps) * Math.PI * 2 + seedK * 0.7;
+        const bx = lx + Math.cos(ang) * (rx * 0.72);
+        const by = ly + Math.sin(ang) * (ry * 0.68);
+        p.ellipse(bx, by, rx * 0.42, ry * 0.40, fam);
+      }
+    };
+
+    // Camada 1: sombra profunda inferior da copa larga (tufos recortados)
+    paintLeafCluster(cx - 19 * sc, cyMid + 14 * sc, 15 * sc, 11 * sc, 'leafD', 1);
+    paintLeafCluster(cx + 19 * sc, cyMid + 14 * sc, 15 * sc, 11 * sc, 'leafD', 2);
+    paintLeafCluster(cx, cyMid + 16 * sc, 21 * sc, 12 * sc, 'leafD', 3);
 
     // Camada 2: massa central volumosa em aglomerados irregulares
-    p.ellipse(cx - 22 * sc, cyMid + 3 * sc, 16 * sc, 13.5 * sc, 'leafM');
-    p.ellipse(cx + 22 * sc, cyMid + 4 * sc, 16 * sc, 13.5 * sc, 'leafM');
-    p.ellipse(cx - 8 * sc, cyMid + 5 * sc, 18 * sc, 14.5 * sc, 'leafM');
-    p.ellipse(cx + 9 * sc, cyMid + 6 * sc, 17 * sc, 13.5 * sc, 'leafM');
+    paintLeafCluster(cx - 21 * sc, cyMid + 3 * sc, 14 * sc, 12 * sc, 'leafM', 4);
+    paintLeafCluster(cx + 21 * sc, cyMid + 4 * sc, 14 * sc, 12 * sc, 'leafM', 5);
+    paintLeafCluster(cx - 8 * sc, cyMid + 5 * sc, 16 * sc, 13 * sc, 'leafM', 6);
+    paintLeafCluster(cx + 9 * sc, cyMid + 6 * sc, 15 * sc, 12 * sc, 'leafM', 7);
 
-    // Camada 3: copas superiores banhadas por luz solar dourada quente
-    p.ellipse(cx - 15 * sc, cyMid - 9 * sc, 15 * sc, 12 * sc, 'leafL');
-    p.ellipse(cx + 12 * sc, cyMid - 8 * sc, 14 * sc, 11 * sc, 'leafM');
-    p.ellipse(cx - 2 * sc, cyMid - 16 * sc, 17 * sc, 12.5 * sc, 'leafL');
-    p.ellipse(cx - 7 * sc, cyMid - 21 * sc, 11 * sc, 8 * sc, 'leafL');
+    // Camada 3: copas superiores banhadas por luz solar dourada quente (4 tons)
+    paintLeafCluster(cx - 14 * sc, cyMid - 9 * sc, 13 * sc, 10.5 * sc, 'leafL', 8);
+    paintLeafCluster(cx + 12 * sc, cyMid - 8 * sc, 12.5 * sc, 10 * sc, 'leafM', 9);
+    paintLeafCluster(cx - 2 * sc, cyMid - 16 * sc, 15 * sc, 11 * sc, 'leafL', 10);
+    paintLeafCluster(cx - 6 * sc, cyMid - 21 * sc, 10 * sc, 7.5 * sc, 'leafL', 11);
     if (giant) {
-      p.ellipse(cx + 7 * sc, cyMid - 20 * sc, 10 * sc, 7.5 * sc, 'leafL');
+      paintLeafCluster(cx + 7 * sc, cyMid - 20 * sc, 9.5 * sc, 7 * sc, 'leafL', 12);
     }
 
-    // Pontos de destaque solar dourado no topo e fendas escuras nas folhas inferiores
+    // Folhinhas pixeladas individuais (brilho solar dourado no topo e fendas escuras nas dobras inferiores)
     const sunCol = theme === 'swamp' ? '#D6F4B4' : '#FFF49E';
     const shCol = theme === 'swamp' ? '#0A201A' : '#0E2912';
-    for (let i = 0; i < (giant ? 32 : 24); i++) {
-      const sx = cx - 22 * sc + ((i * 11 + v * 5) % Math.round(40 * sc));
-      const sy = cyMid - 24 * sc + ((i * 7) % Math.round(18 * sc));
-      p.dot(sx, sy, sunCol);
-      p.dot(cx - 24 * sc + ((i * 13 + v * 3) % Math.round(48 * sc)), cyMid + 8 * sc + ((i * 5) % Math.round(15 * sc)), shCol);
+    for (let i = 0; i < (giant ? 42 : 30); i++) {
+      const sx = cx - 22 * sc + ((i * 11 + v * 5) % Math.round(42 * sc));
+      const sy = cyMid - 25 * sc + ((i * 7) % Math.round(18 * sc));
+      p.rect(sx, sy, 2, 1, sunCol);
+      p.rect(cx - 24 * sc + ((i * 13 + v * 3) % Math.round(48 * sc)), cyMid + 8 * sc + ((i * 5) % Math.round(15 * sc)), 2, 1, shCol);
     }
 
     p.outline(ci('#0F2412'));
@@ -3494,38 +3576,75 @@
       return cv;
     }
 
-    // Pinheiro / Araucária Jurássica Alta (72×112 px, 2×3 tiles visuais)
+    // Pinheiro Jurássico Artesanal (78×116 px — galhos pendentes serrilhados em 4 tons + luz dourada no topo + raízes)
     if (kind === 'tree_pine') {
-      const p = createPainter(72, 112, { cx: 36, gy: 106, seed: 84 + v * 13, grain: true });
-      p.defFam('bark', '#54351E', { hi: '#8C5C36', sh: '#28160A' });
-      const dark = theme === 'swamp' ? '#10342D' : '#0D331E';
-      const mid  = theme === 'swamp' ? '#1D5447' : '#1C5B36';
-      const lit  = theme === 'swamp' ? '#3E8A76' : '#489E54';
-      p.defFam('pineD', dark, { hi: mid, sh: '#071D11' });
-      p.defFam('pineM', mid,  { hi: lit, sh: dark });
-      p.defFam('pineL', lit,  { hi: '#E6F58C', sh: mid });
-      p.capsule(36, 104, 7.2, 36, 72, 5.2, 'bark');
-      p.capsule(32, 103, 3.8, 24, 106, 2.2, 'bark');
-      p.capsule(40, 103, 3.8, 48, 106, 2.2, 'bark');
-      for (let y = 75; y <= 102; y += 2) {
-        p.dot(34, y, '#28160A');
-        p.dot(37, y + 1, '#8C5C36');
+      const p = createPainter(78, 116, { cx: 39, gy: 110, seed: 84 + v * 13, grain: false });
+      p.defFam('bark', '#5E3A20', { hi: '#9C683E', sh: '#28160A' });
+      const tone1 = theme === 'swamp' ? '#0F3029' : '#123322';
+      const tone2 = theme === 'swamp' ? '#1E5245' : '#215435';
+      const tone3 = theme === 'swamp' ? '#367A66' : '#3C7F44';
+      const tone4 = theme === 'swamp' ? '#62AE8E' : '#76B652';
+      p.defFam('pineD', tone1, { hi: tone2, sh: '#071A11' });
+      p.defFam('pineM', tone2, { hi: tone3, sh: tone1 });
+      p.defFam('pineL', tone3, { hi: tone4, sh: tone2 });
+      p.defFam('pineTop', tone4, { hi: '#EBF592', sh: tone3 });
+
+      // Tronco robusto com casca rachada e 4 raízes espraiadas no solo
+      p.capsule(39, 108, 7.0, 39, 74, 5.0, 'bark');
+      p.capsule(35, 106, 3.8, 24, 110, 1.8, 'bark');
+      p.capsule(43, 106, 3.8, 54, 110, 1.8, 'bark');
+      p.capsule(37, 107, 3.0, 32, 111, 1.5, 'bark');
+      p.capsule(41, 107, 3.0, 46, 111, 1.5, 'bark');
+      for (let y = 76; y <= 106; y += 2) {
+        p.dot(36, y, '#28160A');
+        p.dot(39, y + 1, '#A67246');
+        p.dot(42, y, '#2B180B');
       }
-      // 5 camadas amplas de folhagem de conífera com luz solar dourada no topo
-      p.poly([[36, 56], [68, 86], [4, 86]], 'pineD');
-      p.poly([[36, 42], [63, 70], [9, 70]], 'pineM');
-      p.poly([[36, 28], [58, 54], [14, 54]], 'pineM');
-      p.poly([[36, 16], [51, 38], [21, 38]], 'pineL');
-      p.poly([[36, 5],  [45, 24], [27, 24]], 'pineL');
-      for (let i = 0; i < 16; i++) {
-        p.dot(26 + ((i * 5) % 18), 9 + ((i * 6) % 28), '#F4F696');
-      }
-      p.outline(ci('#0B1F13'));
+
+      // Helper de camada de pinheiro com franjas de galhos pendentes serrilhados (zero triângulo liso!)
+      const paintPineTier = (topY, botY, halfW, lobes, famDark, famLit) => {
+        // Base sombreada interna da camada
+        p.poly([[39, topY], [39 + halfW * 0.92, botY - 2], [39, botY + 3], [39 - halfW * 0.92, botY - 2]], famDark);
+        // Ramos pendentes individuais em leque (esquerda, centro, direita)
+        for (let i = 0; i < lobes; i++) {
+          const t = lobes === 1 ? 0 : (i / (lobes - 1)) * 2 - 1; // -1..+1
+          const tipX = 39 + t * halfW;
+          const tipY = botY + (1 - Math.abs(t)) * 5 + ((i % 2) * 2);
+          const rootX = 39 + t * halfW * 0.35;
+          const rootY = topY + 3 + Math.abs(t) * 4;
+          p.poly([
+            [rootX - 3.2, rootY],
+            [rootX + 3.2, rootY],
+            [tipX + (t >= 0 ? 3.0 : 1.5), tipY],
+            [tipX, tipY + 3.2],
+            [tipX - (t <= 0 ? 3.0 : 1.5), tipY]
+          ], i === 0 || i === lobes - 1 ? famDark : famLit);
+        }
+        // Destaque iluminado nas cristas dos galhos voltadas para o sol (topo-esquerda)
+        for (let i = 0; i < Math.max(2, lobes - 1); i++) {
+          const t = (i / Math.max(1, lobes - 1)) * 1.4 - 0.85;
+          const hx = 39 + t * halfW * 0.72;
+          const hy = topY + 5 + Math.abs(t) * 7;
+          p.rect(hx, hy, 2, 1, '#CAE476');
+        }
+      };
+
+      paintPineTier(58, 86, 33, 7, 'pineD', 'pineM');
+      paintPineTier(44, 72, 28, 7, 'pineD', 'pineM');
+      paintPineTier(30, 56, 23, 5, 'pineM', 'pineL');
+      paintPineTier(17, 40, 17, 5, 'pineM', 'pineL');
+      paintPineTier(5,  26, 11, 3, 'pineL', 'pineTop');
+      // Ponteira solar no topo
+      p.poly([[39, 2], [43, 12], [35, 12]], 'pineTop');
+      p.dot(38, 6, '#F8FA9E');
+      p.dot(37, 10, '#EBF592');
+
+      p.outline(ci('#0B1E12'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 16, 12, 0.34)';
-      cc.beginPath(); cc.ellipse(39, 106, 28, 8.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(10, 20, 12, 0.36)';
+      cc.beginPath(); cc.ellipse(42, 110, 31, 8.8, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -3603,25 +3722,42 @@
       return cv;
     }
 
+    // Tronco Caído Oco 16-bit Artesanal (58×36 px — cavidade escura na ponta, casca rachada em 4 tons, musgo e sombra)
     if (kind === 'fallen_log') {
-      const cv = makeOffscreen(34, 32);
-      const c = cv.getContext('2d');
-      c.fillStyle = 'rgba(8, 14, 10, 0.34)';
-      c.fillRect(3, 22, 28, 6);
-      c.fillStyle = '#2B180B';
-      c.fillRect(3, 13, 28, 11);
-      c.fillStyle = '#6B4223';
-      c.fillRect(4, 14, 26, 9);
-      c.fillStyle = '#9C683D';
-      c.fillRect(4, 14, 26, 3);
-      c.fillStyle = '#D6A66E';
-      c.fillRect(26, 15, 3, 7);
-      // Musgo iluminado pelo sol
-      c.fillStyle = '#2F7D3B';
-      c.fillRect(7, 13, 9, 4);
-      c.fillRect(19, 14, 5, 3);
-      c.fillStyle = '#B8E874';
-      c.fillRect(8, 12, 6, 2);
+      const p = createPainter(58, 36, { cx: 29, gy: 32, seed: 192 + v * 17, grain: false });
+      p.defFam('bark', '#784E2C', { hi: '#B48252', sh: '#3D2411' });
+      p.defFam('wood', '#CFA26C', { hi: '#EDD09E', sh: '#8A5F34' });
+      p.defFam('hollow', '#1D120A', { hi: '#3A2414', sh: '#0E0804' });
+      p.defFam('moss', '#468436', { hi: '#C2E46E', sh: '#1D4418' });
+      const flip = v % 2 === 1;
+      const x1 = flip ? 12 : 46;
+      const y1 = flip ? 15 : 14;
+      const x2 = flip ? 46 : 12;
+      const y2 = flip ? 23 : 24;
+      // Corpo inclinado do tronco caído + toco de galho quebrado
+      p.capsule(x1, y1, 7.4, x2, y2, 8.2, 'bark');
+      p.capsule((x1 + x2) / 2 + 4, (y1 + y2) / 2 - 4, 2.8, (x1 + x2) / 2 + 9, (y1 + y2) / 2 - 10, 1.5, 'bark');
+      // Fissuras e nós da casca
+      for (let i = 0; i < 6; i++) {
+        const u = 0.16 + i * 0.13;
+        const bx = x1 + (x2 - x1) * u;
+        const by = y1 + (y2 - y1) * u;
+        p.rect(bx - 2, by - 2 + (i % 2) * 3, 5, 1, '#3B2210');
+        p.rect(bx - 1, by - 4, 3, 1, '#C2905E');
+      }
+      // Extremidade oca com anel de madeira clara e cavidade elíptica profunda!
+      p.ellipse(x2, y2, 4.6, 7.4, 'wood');
+      p.ellipse(x2, y2, 3.0, 5.2, 'hollow');
+      // Musgo verde-dourado brotando em cima do tronco
+      p.ellipse((x1 + x2) / 2 - 5, (y1 + y2) / 2 - 5, 5.2, 2.5, 'moss');
+      p.ellipse((x1 + x2) / 2 + 7, (y1 + y2) / 2 - 2, 4.0, 2.0, 'moss');
+      p.outline(ci('#1D120A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(10, 18, 12, 0.36)';
+      cc.beginPath(); cc.ellipse(30, 29, 25, 6.2, flip ? 0.15 : -0.15, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
@@ -4519,16 +4655,16 @@
         if (isRiverWater && !isLakeWater && hasBridgeInCell) {
           const bx = bcx * bCell + 7 + Math.floor(hashInt2(bcx, bcy, seed + 811) * 12);
           const by = bcy * bCell + 7 + Math.floor(hashInt2(bcx, bcy, seed + 823) * 12);
-          const widthSpan = hashInt2(bcx, bcy, seed + 829) < 0.5 ? 2 : 3; // exatamente 2 ou 3 tiles
+          // Ponte pênsil estreita (exatamente 1 tile de faixa para parecer passarela artesanal de troncos e cordas)
           const gx = Math.abs(fbm2D((tx + 1) * 0.024, ty * 0.024, seed + 701, 3) - fbm2D((tx - 1) * 0.024, ty * 0.024, seed + 701, 3));
           const gy = Math.abs(fbm2D(tx * 0.024, (ty + 1) * 0.024, seed + 701, 3) - fbm2D(tx * 0.024, (ty - 1) * 0.024, seed + 701, 3));
           if (gx >= gy) {
-            if (ty >= by && ty < by + widthSpan) {
+            if (ty === by) {
               isNarrowBridge = true;
               bridgeVertical = false;
             }
           } else {
-            if (tx >= bx && tx < bx + widthSpan) {
+            if (tx === bx) {
               isNarrowBridge = true;
               bridgeVertical = true;
             }
@@ -4659,15 +4795,16 @@
     const canPlaceBigTree = ((tx & 1) === 0 && (ty & 1) === 0);
 
     if (biome === 'meadow') {
-      if (canPlaceBigTree && cluster > 0.55 && rMain < 0.44) {
-        const kind = rSub < 0.44 ? 'tree_leaf' : rSub < 0.78 ? 'tree_oak' : 'tree_pine';
+      if (canPlaceBigTree && cluster > 0.54 && rMain < 0.45) {
+        const kind = rSub < 0.36 ? 'tree_leaf' : rSub < 0.62 ? 'tree_oak' : rSub < 0.85 ? 'tree_pine' : 'tree_palm';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (!canPlaceBigTree && rMain < 0.085) {
-        return { ground, biome, solid: false, prop: { kind: 'flower_bush', tx, ty, v, theme }, water: false, shallow: false };
+      if (!canPlaceBigTree && rMain < 0.088) {
+        const bKind = rSub < 0.72 ? 'flower_bush' : 'tree_fern';
+        return { ground, biome, solid: false, prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.968) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain > 0.946) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.962) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.940) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       if (cluster < 0.48 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
@@ -5347,7 +5484,7 @@
           }
         }
 
-        // 1. Transições naturais e cantos arredondados nas margens da água (sem quinas retas de 90°)
+        // 1. Autotiling orgânico de 8 direções: barrancos terrosos em relevo 2.5D, espuma na água, estacas da ponte e trilhas com pedrinhas
         const nU = neighborGround(lx, ly - 1);
         const nD = neighborGround(lx, ly + 1);
         const nL = neighborGround(lx - 1, ly);
@@ -5357,132 +5494,165 @@
         const nDL = neighborGround(lx - 1, ly + 1);
         const nDR = neighborGround(lx + 1, ly + 1);
 
+        const isWaterOrBridge = (nb) => Boolean(nb && (nb.water || nb.ground === 6 || nb.ground === 31));
         const landTintOf = (nb) => {
-          if (!nb) return '#C2A675';
-          if (nb.ground === 29) return '#C2A675';
-          if (nb.ground === 2) return '#AD8754';
+          if (!nb) return '#759244';
+          if (nb.ground === 29) return '#B89462';
+          if (nb.ground === 2) return '#A88252';
           if (nb.ground === 19) return '#3A5E47';
           if (nb.ground === 24) return '#3B6330';
           if (nb.ground === 11) return '#B28454';
           return '#6A8B3C';
         };
 
-        if (cell.water) {
+        // 1a. Estacas de madeira e âncoras de corda nas extremidades das pontes pênseis (4 estacas por ponte!)
+        if (cell.ground === 6 || cell.ground === 31) {
+          const drawBridgePost = (bx, by) => {
+            c.fillStyle = 'rgba(12, 22, 16, 0.42)';
+            c.fillRect(bx - 1, by + 7, 7, 3);
+            c.fillStyle = '#2A170A';
+            c.fillRect(bx, by, 5, 9);
+            c.fillStyle = '#7A4E2A';
+            c.fillRect(bx + 1, by + 1, 3, 7);
+            c.fillStyle = '#BA8954';
+            c.fillRect(bx + 1, by + 1, 1, 6);
+            c.fillStyle = '#E0B982';
+            c.fillRect(bx + 1, by + 1, 2, 1); // topo cortado da estaca
+            // Nó de corda enrolado na estaca
+            c.fillStyle = '#3B2512';
+            c.fillRect(bx, by + 3, 5, 2);
+            c.fillStyle = '#DEC08A';
+            c.fillRect(bx + 1, by + 3, 3, 1);
+          };
+          if (cell.ground === 6) {
+            if (!isWaterOrBridge(nL)) { drawBridgePost(1, 0); drawBridgePost(1, 18); }
+            if (!isWaterOrBridge(nR)) { drawBridgePost(26, 0); drawBridgePost(26, 18); }
+          } else {
+            if (!isWaterOrBridge(nU)) { drawBridgePost(1, 1); drawBridgePost(25, 1); }
+            if (!isWaterOrBridge(nD)) { drawBridgePost(1, 22); drawBridgePost(25, 22); }
+          }
+        } else if (cell.water) {
+          // Autotiling de 8 direções da água: barranco terroso em relevo 2.5D onde encontra terra + espuma + zero quinas 90°
+          const isSwamp = cell.biome === 'swamp';
+          const bankHi = isSwamp ? '#5D704A' : '#CAA06A';
+          const bankMid = isSwamp ? '#43543A' : '#9E7246';
+          const bankSh = isSwamp ? '#273322' : '#654225';
+          const bankDeep = isSwamp ? '#162015' : '#3C2512';
+          const foamCol = isSwamp ? 'rgba(186, 234, 218, 0.72)' : 'rgba(240, 252, 255, 0.84)';
+
+          // Faixa turquesa suave onde água profunda encontra água rasa
           if (!cell.shallow) {
-            // Faixa turquesa suave onde água profunda encontra água rasa ou terra
-            const turq = cell.biome === 'swamp' ? 'rgba(66, 148, 128, 0.52)' : 'rgba(92, 204, 214, 0.52)';
-            const foam = cell.biome === 'swamp' ? 'rgba(170, 232, 208, 0.38)' : 'rgba(238, 252, 255, 0.56)';
-            const drawWaterEdge = (side) => {
+            const turq = isSwamp ? 'rgba(64, 144, 126, 0.45)' : 'rgba(92, 198, 212, 0.44)';
+            const drawShallowGrad = (side) => {
               c.fillStyle = turq;
               for (let i = 0; i < 32; i += 4) {
-                const w = 5 + (Math.abs(tx * 11 + ty * 7 + i) % 4);
-                if (side === 'u') { c.fillRect(px + i, py, 4, w); c.fillStyle = foam; c.fillRect(px + i, py + 1, 3, 1); c.fillStyle = turq; }
-                if (side === 'd') { c.fillRect(px + i, py + 32 - w, 4, w); c.fillStyle = foam; c.fillRect(px + i, py + 30, 3, 1); c.fillStyle = turq; }
-                if (side === 'l') { c.fillRect(px, py + i, w, 4); c.fillStyle = foam; c.fillRect(px + 1, py + i, 1, 3); c.fillStyle = turq; }
-                if (side === 'r') { c.fillRect(px + 32 - w, py + i, w, 4); c.fillStyle = foam; c.fillRect(px + 30, py + i, 1, 3); c.fillStyle = turq; }
+                const w = 4 + (Math.abs(tx * 11 + ty * 7 + i) % 4);
+                if (side === 'u') c.fillRect(px + i, py, 4, w);
+                if (side === 'd') c.fillRect(px + i, py + 32 - w, 4, w);
+                if (side === 'l') c.fillRect(px, py + i, w, 4);
+                if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 4);
               }
             };
-            if (!nU.water || nU.shallow) drawWaterEdge('u');
-            if (!nD.water || nD.shallow) drawWaterEdge('d');
-            if (!nL.water || nL.shallow) drawWaterEdge('l');
-            if (!nR.water || nR.shallow) drawWaterEdge('r');
-          } else {
-            // Água rasa encostada em terra: margem ondulada + espuma leve + pedrinhas + cantos arredondados
-            const bankCol = cell.biome === 'swamp' ? '#4C6245' : '#96764C';
-            const foamCol = 'rgba(244, 253, 255, 0.78)';
-            const drawShoreFoam = (side, nb) => {
-              const sandCol = landTintOf(nb);
-              for (let i = 0; i < 32; i += 2) {
-                const wave = Math.round(Math.sin((tx * 3.1 + ty * 2.3 + i * 0.25)) * 1.6);
-                const d = Math.max(2, 4 + wave);
-                c.fillStyle = sandCol;
-                if (side === 'u') {
-                  c.fillRect(px + i, py, 2, d - 1);
-                  c.fillStyle = bankCol; c.fillRect(px + i, py + d - 1, 2, 1);
-                  c.fillStyle = foamCol; c.fillRect(px + i, py + d, 2, 1);
-                } else if (side === 'd') {
-                  c.fillRect(px + i, py + 32 - (d - 1), 2, d - 1);
-                  c.fillStyle = bankCol; c.fillRect(px + i, py + 32 - d, 2, 1);
-                  c.fillStyle = foamCol; c.fillRect(px + i, py + 31 - d, 2, 1);
-                } else if (side === 'l') {
-                  c.fillRect(px, py + i, d - 1, 2);
-                  c.fillStyle = bankCol; c.fillRect(px + d - 1, py + i, 1, 2);
-                  c.fillStyle = foamCol; c.fillRect(px + d, py + i, 1, 2);
-                } else if (side === 'r') {
-                  c.fillRect(px + 32 - (d - 1), py + i, d - 1, 2);
-                  c.fillStyle = bankCol; c.fillRect(px + 32 - d, py + i, 1, 2);
-                  c.fillStyle = foamCol; c.fillRect(px + 31 - d, py + i, 1, 2);
-                }
-              }
-              // Pedrinha natural ocasional rente à linha d'água
-              if ((Math.abs(tx * 7 + ty * 13) % 3) === 0) {
-                const off = 8 + (Math.abs(tx * 11 + ty * 5) % 14);
-                const rx = side === 'l' ? px + 3 : side === 'r' ? px + 26 : px + off;
-                const ry = side === 'u' ? py + 3 : side === 'd' ? py + 26 : py + off;
-                c.fillStyle = '#5E5B52'; c.fillRect(rx, ry, 4, 3);
-                c.fillStyle = '#C9C4B2'; c.fillRect(rx + 1, ry, 2, 1);
-              }
-            };
-            if (!nU.water) drawShoreFoam('u', nU);
-            if (!nD.water) drawShoreFoam('d', nD);
-            if (!nL.water) drawShoreFoam('l', nL);
-            if (!nR.water) drawShoreFoam('r', nR);
-
-            // Arredonda quinas internas de 90° onde 2 bordas adjacentes do tile de água são terra (canto em arco suave!)
-            const roundInnerCorner = (cxOff, cyOff, sandCol) => {
-              const R = 14;
-              for (let dy = 0; dy < R; dy++) {
-                for (let dx = 0; dx < R; dx++) {
-                  const dist = Math.hypot(R - dx, R - dy);
-                  if (dist > R) {
-                    const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                    const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                    c.fillStyle = sandCol;
-                    c.fillRect(rx, ry, 1, 1);
-                  } else if (dist > R - 1.35) {
-                    const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                    const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                    c.fillStyle = bankCol;
-                    c.fillRect(rx, ry, 1, 1);
-                  } else if (dist > R - 2.55) {
-                    const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                    const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                    c.fillStyle = foamCol;
-                    c.fillRect(rx, ry, 1, 1);
-                  }
-                }
-              }
-              // Pedrinha aconchegada na curva da margem
-              const pbx = cxOff === 0 ? px + 3 : px + 25;
-              const pby = cyOff === 0 ? py + 3 : py + 26;
-              c.fillStyle = '#5C584F'; c.fillRect(pbx, pby, 4, 3);
-              c.fillStyle = '#D4CEBC'; c.fillRect(pbx + 1, pby, 2, 1);
-            };
-            if (!nU.water && !nL.water) roundInnerCorner(0, 0, landTintOf(nU));
-            if (!nU.water && !nR.water) roundInnerCorner(1, 0, landTintOf(nU));
-            if (!nD.water && !nL.water) roundInnerCorner(0, 1, landTintOf(nD));
-            if (!nD.water && !nR.water) roundInnerCorner(1, 1, landTintOf(nD));
-
-            // Suaviza cantinhos diagonais onde duas faces são água mas a diagonal é terra
-            const roundDiagTip = (cxOff, cyOff, nbDiag) => {
-              const r = 6;
-              const sandCol = landTintOf(nbDiag);
-              for (let dy = 0; dy < r; dy++) {
-                for (let dx = 0; dx < r; dx++) {
-                  const d = Math.hypot(dx, dy);
-                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                  if (d < r - 2.2) { c.fillStyle = sandCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r - 1.1) { c.fillStyle = bankCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
-                }
-              }
-            };
-            if (nU.water && nL.water && !nUL.water) roundDiagTip(0, 0, nUL);
-            if (nU.water && nR.water && !nUR.water) roundDiagTip(1, 0, nUR);
-            if (nD.water && nL.water && !nDL.water) roundDiagTip(0, 1, nDL);
-            if (nD.water && nR.water && !nDR.water) roundDiagTip(1, 1, nDR);
+            if (nU.water && nU.shallow) drawShallowGrad('u');
+            if (nD.water && nD.shallow) drawShallowGrad('d');
+            if (nL.water && nL.shallow) drawShallowGrad('l');
+            if (nR.water && nR.shallow) drawShallowGrad('r');
           }
+
+          // Barranco terroso em relevo 2.5D nas faces que tocam terra firme (igual à imagem de referência!)
+          const drawReliefBank = (side, nb) => {
+            const grassCol = landTintOf(nb);
+            for (let i = 0; i < 32; i += 2) {
+              const wave = Math.round(Math.sin(tx * 2.7 + ty * 2.1 + i * 0.24) * 1.8);
+              const fissure = ((tx * 13 + ty * 7 + i) % 10) === 0;
+              if (side === 'u') {
+                // Barranco voltado para o sul: mais alto e bem sombreado em relevo 2.5D!
+                const d = Math.max(6, 9 + wave);
+                c.fillStyle = grassCol; c.fillRect(px + i, py, 2, 2);
+                c.fillStyle = bankHi;   c.fillRect(px + i, py + 2, 2, 2);
+                c.fillStyle = fissure ? bankDeep : bankMid; c.fillRect(px + i, py + 4, 2, Math.max(2, d - 6));
+                c.fillStyle = bankSh;   c.fillRect(px + i, py + d - 2, 2, 2);
+                c.fillStyle = bankDeep; c.fillRect(px + i, py + d, 2, 1);
+                c.fillStyle = foamCol;  c.fillRect(px + i, py + d + 1, 2, 1);
+              } else if (side === 'd') {
+                const d = Math.max(4, 6 + wave);
+                c.fillStyle = grassCol; c.fillRect(px + i, py + 30, 2, 2);
+                c.fillStyle = bankHi;   c.fillRect(px + i, py + 32 - d + 1, 2, Math.max(2, d - 3));
+                c.fillStyle = bankSh;   c.fillRect(px + i, py + 32 - d, 2, 1);
+                c.fillStyle = foamCol;  c.fillRect(px + i, py + 31 - d, 2, 1);
+              } else if (side === 'l') {
+                const d = Math.max(5, 7 + wave);
+                c.fillStyle = grassCol; c.fillRect(px, py + i, 2, 2);
+                c.fillStyle = bankHi;   c.fillRect(px + 2, py + i, 2, 2);
+                c.fillStyle = fissure ? bankSh : bankMid; c.fillRect(px + 4, py + i, Math.max(1, d - 5), 2);
+                c.fillStyle = bankDeep; c.fillRect(px + d - 1, py + i, 1, 2);
+                c.fillStyle = foamCol;  c.fillRect(px + d, py + i, 1, 2);
+              } else if (side === 'r') {
+                const d = Math.max(5, 7 + wave);
+                c.fillStyle = grassCol; c.fillRect(px + 30, py + i, 2, 2);
+                c.fillStyle = bankHi;   c.fillRect(px + 28, py + i, 2, 2);
+                c.fillStyle = fissure ? bankDeep : bankSh; c.fillRect(px + 32 - d + 1, py + i, Math.max(1, d - 5), 2);
+                c.fillStyle = bankDeep; c.fillRect(px + 32 - d, py + i, 1, 2);
+                c.fillStyle = foamCol;  c.fillRect(px + 31 - d, py + i, 1, 2);
+              }
+            }
+            // Pedrinha ocasional encostada na base do barranco
+            if ((Math.abs(tx * 7 + ty * 13) % 3) === 0) {
+              const off = 8 + (Math.abs(tx * 11 + ty * 5) % 14);
+              const rx = side === 'l' ? px + 5 : side === 'r' ? px + 23 : px + off;
+              const ry = side === 'u' ? py + 7 : side === 'd' ? py + 23 : py + off;
+              c.fillStyle = '#4B4B44'; c.fillRect(rx, ry, 5, 3);
+              c.fillStyle = '#A8A89A'; c.fillRect(rx + 1, ry, 3, 2);
+              c.fillStyle = '#E4E2D0'; c.fillRect(rx + 1, ry, 2, 1);
+            }
+          };
+          if (!isWaterOrBridge(nU)) drawReliefBank('u', nU);
+          if (!isWaterOrBridge(nD)) drawReliefBank('d', nD);
+          if (!isWaterOrBridge(nL)) drawReliefBank('l', nL);
+          if (!isWaterOrBridge(nR)) drawReliefBank('r', nR);
+
+          // Autotiling de cantos internos (2 lados adjacentes são terra → curva orgânica com barranco em relevo)
+          const roundInnerCorner = (cxOff, cyOff, grassCol) => {
+            const R = 16;
+            for (let dy = 0; dy < R; dy++) {
+              for (let dx = 0; dx < R; dx++) {
+                const dist = Math.hypot(R - dx, R - dy);
+                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                if (dist > R + 2.2) { c.fillStyle = grassCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R + 0.6) { c.fillStyle = bankHi; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 1.4) { c.fillStyle = bankMid; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 2.6) { c.fillStyle = bankDeep; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 3.7) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
+              }
+            }
+          };
+          if (!isWaterOrBridge(nU) && !isWaterOrBridge(nL)) roundInnerCorner(0, 0, landTintOf(nU));
+          if (!isWaterOrBridge(nU) && !isWaterOrBridge(nR)) roundInnerCorner(1, 0, landTintOf(nU));
+          if (!isWaterOrBridge(nD) && !isWaterOrBridge(nL)) roundInnerCorner(0, 1, landTintOf(nD));
+          if (!isWaterOrBridge(nD) && !isWaterOrBridge(nR)) roundInnerCorner(1, 1, landTintOf(nD));
+
+          // Autotiling de cantos diagonais (2 faces são água mas a diagonal é terra)
+          const roundDiagTip = (cxOff, cyOff, nbDiag) => {
+            const r = 9;
+            const grassCol = landTintOf(nbDiag);
+            for (let dy = 0; dy < r; dy++) {
+              for (let dx = 0; dx < r; dx++) {
+                const d = Math.hypot(dx, dy);
+                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                if (d < r - 5.2) { c.fillStyle = grassCol; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 3.4) { c.fillStyle = bankHi; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 1.8) { c.fillStyle = bankMid; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r - 0.9) { c.fillStyle = bankDeep; c.fillRect(rx, ry, 1, 1); }
+                else if (d < r) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
+              }
+            }
+          };
+          if (isWaterOrBridge(nU) && isWaterOrBridge(nL) && !isWaterOrBridge(nUL)) roundDiagTip(0, 0, nUL);
+          if (isWaterOrBridge(nU) && isWaterOrBridge(nR) && !isWaterOrBridge(nUR)) roundDiagTip(1, 0, nUR);
+          if (isWaterOrBridge(nD) && isWaterOrBridge(nL) && !isWaterOrBridge(nDL)) roundDiagTip(0, 1, nDL);
+          if (isWaterOrBridge(nD) && isWaterOrBridge(nR) && !isWaterOrBridge(nDR)) roundDiagTip(1, 1, nDR);
         } else if (cell.ground === 5 || cell.ground === 32) {
           // Transição orgânica de escarpas/rochas rachadas com o solo ao redor
           const isVolc = cell.ground === 32;
@@ -5506,41 +5676,38 @@
             for (let i = 0; i < 32; i += 4) c.fillRect(px + 29, py + i, 3, 4);
           }
         } else if (!cell.water && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 14) {
-          // Borda de barranco/terra úmida onde o solo encontra água
-          const wet = 'rgba(54, 40, 24, 0.34)';
-          const drawWetEdge = (side) => {
-            c.fillStyle = wet;
-            for (let i = 0; i < 32; i += 4) {
-              const d = 3 + ((Math.abs(tx * 13 + ty * 7 + i) % 4));
-              if (side === 'u') c.fillRect(px + i, py, 4, d);
-              if (side === 'd') c.fillRect(px + i, py + 32 - d, 4, d);
-              if (side === 'l') c.fillRect(px, py + i, d, 4);
-              if (side === 'r') c.fillRect(px + 32 - d, py + i, d, 4);
+          // Borda superior de barranco de terra batida onde o solo encontra a água + contorno recortado
+          const bankRimHi = cell.biome === 'swamp' ? '#586A48' : '#CFA770';
+          const bankRimSh = cell.biome === 'swamp' ? '#2A3B28' : '#7C5430';
+          const drawLandBankLip = (side) => {
+            for (let i = 0; i < 32; i += 2) {
+              const d = 3 + ((Math.abs(tx * 13 + ty * 7 + i) % 3));
+              c.fillStyle = bankRimHi;
+              if (side === 'u') { c.fillRect(px + i, py, 2, d); c.fillStyle = bankRimSh; c.fillRect(px + i, py, 2, 1); }
+              if (side === 'd') { c.fillRect(px + i, py + 32 - d, 2, d); c.fillStyle = bankRimSh; c.fillRect(px + i, py + 31, 2, 1); }
+              if (side === 'l') { c.fillRect(px, py + i, d, 2); c.fillStyle = bankRimSh; c.fillRect(px, py + i, 1, 2); }
+              if (side === 'r') { c.fillRect(px + 32 - d, py + i, d, 2); c.fillStyle = bankRimSh; c.fillRect(px + 31, py + i, 1, 2); }
             }
           };
-          if (nU.water) drawWetEdge('u');
-          if (nD.water) drawWetEdge('d');
-          if (nL.water) drawWetEdge('l');
-          if (nR.water) drawWetEdge('r');
+          if (nU.water) drawLandBankLip('u');
+          if (nD.water) drawLandBankLip('d');
+          if (nL.water) drawLandBankLip('l');
+          if (nR.water) drawLandBankLip('r');
 
-          // Arredonda quinas salientes de 90° onde um tile de terra avança entre 2 lados de água rasa
+          // Arredonda promontórios salientes de 90° onde terra avança entre 2 lados de água
           const roundLandPromontory = (cxOff, cyOff) => {
-            const R = 12;
-            const waterCol = cell.biome === 'swamp' ? '#2A635C' : '#58B4BE';
-            const foamCol = 'rgba(242, 252, 255, 0.76)';
-            const edgeCol = cell.biome === 'swamp' ? '#3B5439' : '#8A6B42';
+            const R = 14;
+            const waterCol = cell.biome === 'swamp' ? '#265E57' : '#4E9FB2';
+            const foamCol = 'rgba(240, 252, 255, 0.80)';
+            const edgeCol = cell.biome === 'swamp' ? '#364A32' : '#7C5430';
             for (let dy = 0; dy < R; dy++) {
               for (let dx = 0; dx < R; dx++) {
                 const dist = Math.hypot(R - dx, R - dy);
                 const rx = cxOff === 0 ? px + dx : px + 31 - dx;
                 const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (dist > R) {
-                  c.fillStyle = waterCol; c.fillRect(rx, ry, 1, 1);
-                } else if (dist > R - 1.3) {
-                  c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1);
-                } else if (dist > R - 2.4) {
-                  c.fillStyle = edgeCol; c.fillRect(rx, ry, 1, 1);
-                }
+                if (dist > R) { c.fillStyle = waterCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 1.3) { c.fillStyle = foamCol; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 3.2) { c.fillStyle = edgeCol; c.fillRect(rx, ry, 1, 1); }
               }
             }
           };
@@ -5548,6 +5715,28 @@
           if (nU.water && nR.water) roundLandPromontory(1, 0);
           if (nD.water && nL.water) roundLandPromontory(0, 1);
           if (nD.water && nR.water) roundLandPromontory(1, 1);
+
+          // Pedrinhas e lajes cinza-bege espalhadas pelos caminhos de terra batida e margens (estilo imagem de referência!)
+          if (cell.ground === 2 || cell.ground === 29) {
+            const stoneHash = hashInt2(tx, ty, 7717);
+            if (stoneHash < 0.62) {
+              const sCount = stoneHash < 0.25 ? 3 : 2;
+              for (let si = 0; si < sCount; si++) {
+                const sx = px + 4 + ((Math.abs(tx * 17 + ty * 29 + si * 11)) % 22);
+                const sy = py + 4 + ((Math.abs(tx * 23 + ty * 13 + si * 15)) % 22);
+                const sw = 4 + ((tx + si) & 2);
+                const sh = 3 + ((ty + si) & 1);
+                c.fillStyle = 'rgba(46, 36, 24, 0.36)';
+                c.fillRect(sx, sy + sh - 1, sw + 1, 2);
+                c.fillStyle = '#7A796E';
+                c.fillRect(sx, sy, sw, sh);
+                c.fillStyle = '#B8B5A4';
+                c.fillRect(sx + 1, sy, sw - 2, Math.max(1, sh - 1));
+                c.fillStyle = '#DFDCD0';
+                c.fillRect(sx + 1, sy, Math.max(1, sw - 3), 1);
+              }
+            }
+          }
 
           // Sombra projetada suave ao sul de paredões rochosos
           if (nU.ground === 5 || nU.ground === 32) {
@@ -5845,6 +6034,27 @@
             herdY: ty + 0.5
           }));
           added += 1;
+        }
+      } else if (!herdId && !isAqua && !isFlyer && sp.stage !== 'filhote' && dinos.length < 7 && rng() < 0.38) {
+        // Famílias naturais de predadores e outras espécies (ex.: Carnotauro Adulto + Filhote ao lado, como na referência!)
+        const babyId = getBabyStageId(speciesId);
+        if (babyId !== speciesId) {
+          for (const [bdx, bdy] of [[2, 1], [-2, 1], [1, 2], [-1, 2], [2, -1], [-2, -1]]) {
+            const blx = lx + bdx;
+            const bly = ly + bdy;
+            if (blx < 1 || blx >= CHUNK_SIZE - 1 || bly < 1 || bly >= CHUNK_SIZE - 1) continue;
+            const btx = ox + blx;
+            const bty = oy + bly;
+            if (Math.hypot(btx, bty) < 9.2) continue;
+            const bc = chunk.cells[bly][blx];
+            if (bc.solid || bc.water || bc.biome === 'camp') continue;
+            if (dinos.some((d) => Math.hypot(d.x - (btx + 0.5), d.y - (bty + 0.5)) < 1.6)) continue;
+            dinos.push(makeDinoObj(babyId, null, btx, bty, {
+              homeX: tx + 0.5,
+              homeY: ty + 0.5
+            }));
+            break;
+          }
         }
       }
     }
