@@ -18,7 +18,10 @@
   const TILE_SIZE = 32;
   const CANVAS_W = 640;
   const CANVAS_H = 480;
-  const CHROMATIC_RATE = 1 / 32; // ~3,1% de chance de variante Albina ou Melânica
+  const CHROMATIC_RATE = 0.0075;      // 0,75% (0,5%–1%) para Albinos e Melânicos genuinamente raros
+  const ALPHA_EXTREME_RATE = 0.016;   // 1,6% (1%–2%) para Alfas ✦ em biomas distantes/extremos (Neve e Vulcão)
+  const LEGENDARY_COMBO_RATE = 0.003; // < 0,5% para combinação única Alfa + Cromático
+  const MAX_ACTIVE_WILD_DINOS = 20;   // Limite global ativo nos 3x3 chunks (~45–50% menos superlotação)
   const FOSSIL_COST = 3;
 
   /* ========================================================================
@@ -2894,6 +2897,12 @@
       patches: ['#D1B684', '#AE9363', '#DCC496'],
       blades: ['#8F774E', '#EEDBAE', '#7B6542', '#B79C6D'],
       bladeN: 24, patchN: 12, pebble: true, flowers: false
+    },
+    snow: {
+      seed: 525, base: '#DAEBF5',
+      patches: ['#ECF6FC', '#C3DCEC', '#F5FBFF', '#B5D1E4'],
+      blades: ['#A5C4DA', '#FFFFFF', '#8AAEC8', '#E2F2FA'],
+      bladeN: 28, patchN: 14, pebble: false, flowers: false
     }
   };
 
@@ -3255,11 +3264,52 @@
     }
   }
 
-  // Ponte estreita de basalto sobre lava
-  // Pedra rachada e rocha irregular orgânica (zero listras de tábuas/persianas!)
-  function paintCliff(c, v, volcanic = false) {
-    const rng = mulberry32((volcanic ? 1700 : 1300) + v * 71);
-    const pal = volcanic
+  // Lago/rio congelado da Tundra Nevada (gelo cristalino com reflexos e rachaduras)
+  function paintIce(c, v, frame) {
+    const rng = mulberry32(1520 + v * 53);
+    for (let y = 0; y < 32; y += 2) {
+      c.fillStyle = mixHex('#7EC4DC', '#A6DFEE', (y / 32) * 0.72);
+      c.fillRect(0, y, 32, 2);
+    }
+    // Faixas translúcidas sob o gelo
+    c.fillStyle = 'rgba(54, 118, 146, 0.25)';
+    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 28) | 0, (rng() * 28) | 0, 8 + ((rng() * 7) | 0), 3);
+    // Reflexo diagonal cristalino brilhando suavemente
+    const sh = frame ? 2 : 0;
+    c.fillStyle = 'rgba(244, 252, 255, 0.56)';
+    for (let i = 0; i < 10; i++) {
+      wrapRect(c, 5 + i + sh, 4 + i, 3, 1);
+      wrapRect(c, 18 + i - sh, 12 + i, 2, 1);
+    }
+    // Rachadura delicada no gelo
+    c.fillStyle = 'rgba(220, 248, 255, 0.78)';
+    if (v !== 2) {
+      c.fillRect(10, 14, 5, 1);
+      c.fillRect(14, 15, 4, 1);
+      c.fillRect(17, 16, 2, 3);
+    }
+    c.fillStyle = '#FFFFFF';
+    const sx = (8 + v * 9 + (frame ? 5 : 0)) % 28;
+    const sy = (7 + v * 7) % 26;
+    c.fillRect(sx, sy, 3, 1);
+    c.fillRect(sx + 1, sy - 1, 1, 3);
+  }
+
+  // Pedra rachada e rocha irregular orgânica (arenito, basalto vulcânico ou rocha glacial nevada)
+  function paintCliff(c, v, mode = false) {
+    const isSnow = mode === 'snow';
+    const volcanic = mode === true || mode === 'volcano';
+    const rng = mulberry32((isSnow ? 2100 : volcanic ? 1700 : 1300) + v * 71);
+    const pal = isSnow
+      ? {
+          base: '#5D768A',
+          tones: ['#6C889E', '#4F667A', '#7A96AC', '#566E82'],
+          hi: '#E8F4FC',
+          sh: '#334658',
+          crack: '#243444',
+          speck: '#FFFFFF'
+        }
+      : volcanic
       ? {
           base: '#38343C',
           tones: ['#433E48', '#2E2A32', '#4D4754', '#332F38'],
@@ -3357,7 +3407,7 @@
     c.fillRect(14, 15 + (frame ? 1 : 0), 4, 4);
   }
 
-  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 27, 30, 31]);
+  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 27, 30, 31, 34]);
   const tileCache = new Map();
 
   function getGroundTile(id, frame = 0, v = 0) {
@@ -3391,6 +3441,9 @@
       case 30: paintShallowWater(c, v, f); break;
       case 31: paintBridge(c, v, f, true); break;
       case 32: paintCliff(c, v, true); break;
+      case 33: paintSoil(c, SOIL_THEMES.snow, v); break;
+      case 34: paintIce(c, v, f); break;
+      case 35: paintCliff(c, v, 'snow'); break;
       default: paintSoil(c, SOIL_THEMES.grass, v);
     }
     tileCache.set(key, cv);
@@ -3534,7 +3587,9 @@
       const cv = makeOffscreen(40, 28);
       const c = cv.getContext('2d');
       const rng = mulberry32(3100 + v * 131 + (theme === 'swamp' ? 9 : theme === 'forest' ? 23 : theme === 'canyon' ? 41 : theme === 'volcano' ? 67 : 0));
-      const pal = theme === 'swamp'
+      const pal = theme === 'snow'
+        ? { sh: '#4A6678', base: '#7B9AB0', mid: '#B6D2E4', tip: '#FFFFFF' }
+        : theme === 'swamp'
         ? { sh: '#133027', base: '#255947', mid: '#3D8268', tip: '#9BE0A8' }
         : theme === 'forest'
           ? { sh: '#0E2E17', base: '#1E572A', mid: '#3B8A44', tip: '#B4E67A' }
@@ -3576,18 +3631,20 @@
       return cv;
     }
 
-    // Pinheiro Jurássico Artesanal (78×116 px — galhos pendentes serrilhados em 4 tons + luz dourada no topo + raízes)
+    // Pinheiro Jurássico Artesanal (78×116 px — galhos pendentes serrilhados em 4 tons + luz dourada ou neve acumulada!)
     if (kind === 'tree_pine') {
       const p = createPainter(78, 116, { cx: 39, gy: 110, seed: 84 + v * 13, grain: false });
-      p.defFam('bark', '#5E3A20', { hi: '#9C683E', sh: '#28160A' });
-      const tone1 = theme === 'swamp' ? '#0F3029' : '#123322';
-      const tone2 = theme === 'swamp' ? '#1E5245' : '#215435';
-      const tone3 = theme === 'swamp' ? '#367A66' : '#3C7F44';
-      const tone4 = theme === 'swamp' ? '#62AE8E' : '#76B652';
+      const isSnow = theme === 'snow';
+      p.defFam('bark', isSnow ? '#4A3832' : '#5E3A20', { hi: isSnow ? '#80685E' : '#9C683E', sh: '#24150E' });
+      const tone1 = isSnow ? '#163442' : theme === 'swamp' ? '#0F3029' : '#123322';
+      const tone2 = isSnow ? '#285262' : theme === 'swamp' ? '#1E5245' : '#215435';
+      const tone3 = isSnow ? '#4A7C8C' : theme === 'swamp' ? '#367A66' : '#3C7F44';
+      const tone4 = isSnow ? '#D8EEF8' : theme === 'swamp' ? '#62AE8E' : '#76B652';
       p.defFam('pineD', tone1, { hi: tone2, sh: '#071A11' });
       p.defFam('pineM', tone2, { hi: tone3, sh: tone1 });
       p.defFam('pineL', tone3, { hi: tone4, sh: tone2 });
-      p.defFam('pineTop', tone4, { hi: '#EBF592', sh: tone3 });
+      p.defFam('pineTop', tone4, { hi: isSnow ? '#FFFFFF' : '#EBF592', sh: isSnow ? '#9BC2D6' : tone3 });
+      if (isSnow) p.defFam('snowCap', '#EEF7FC', { hi: '#FFFFFF', sh: '#B4D2E4' });
 
       // Tronco robusto com casca rachada e 4 raízes espraiadas no solo
       p.capsule(39, 108, 7.0, 39, 74, 5.0, 'bark');
@@ -3620,12 +3677,16 @@
             [tipX - (t <= 0 ? 3.0 : 1.5), tipY]
           ], i === 0 || i === lobes - 1 ? famDark : famLit);
         }
-        // Destaque iluminado nas cristas dos galhos voltadas para o sol (topo-esquerda)
+        // Destaque iluminado nas cristas dos galhos (ou capa espessa de neve na Tundra!)
         for (let i = 0; i < Math.max(2, lobes - 1); i++) {
           const t = (i / Math.max(1, lobes - 1)) * 1.4 - 0.85;
           const hx = 39 + t * halfW * 0.72;
           const hy = topY + 5 + Math.abs(t) * 7;
-          p.rect(hx, hy, 2, 1, '#CAE476');
+          if (isSnow) {
+            p.ellipse(hx, hy + 1, 4.6, 2.2, 'snowCap');
+          } else {
+            p.rect(hx, hy, 2, 1, '#CAE476');
+          }
         }
       };
 
@@ -3634,10 +3695,10 @@
       paintPineTier(30, 56, 23, 5, 'pineM', 'pineL');
       paintPineTier(17, 40, 17, 5, 'pineM', 'pineL');
       paintPineTier(5,  26, 11, 3, 'pineL', 'pineTop');
-      // Ponteira solar no topo
-      p.poly([[39, 2], [43, 12], [35, 12]], 'pineTop');
-      p.dot(38, 6, '#F8FA9E');
-      p.dot(37, 10, '#EBF592');
+      // Ponteira solar ou nevasca no topo
+      p.poly([[39, 2], [43, 12], [35, 12]], isSnow ? 'snowCap' : 'pineTop');
+      p.dot(38, 6, isSnow ? '#FFFFFF' : '#F8FA9E');
+      p.dot(37, 10, isSnow ? '#E6F5FC' : '#EBF592');
 
       p.outline(ci('#0B1E12'));
       const cv = p.toCanvas();
@@ -3762,14 +3823,14 @@
       return cv;
     }
 
-    // Rochas volumosas facetadas com luz solar quente, rachaduras naturais e musgo na base (44×38 px)
+    // Rochas volumosas facetadas com luz solar quente, rachaduras naturais e musgo ou capa de neve (44×38 px)
     if (kind === 'boulder' || kind === 'river_rock') {
       const p = createPainter(44, 38, { cx: 22, gy: 33, seed: 214 + v * 19, grain: true });
-      const base = theme === 'volcano' ? '#4B444E' : theme === 'canyon' ? '#A87344' : '#858478';
-      const hi   = theme === 'volcano' ? '#827786' : theme === 'canyon' ? '#E8BA80' : '#D9D5C2';
-      const sh   = theme === 'volcano' ? '#242027' : theme === 'canyon' ? '#5E3B1E' : '#45463F';
+      const base = theme === 'snow' ? '#6D869A' : theme === 'volcano' ? '#4B444E' : theme === 'canyon' ? '#A87344' : '#858478';
+      const hi   = theme === 'snow' ? '#DFF0FA' : theme === 'volcano' ? '#827786' : theme === 'canyon' ? '#E8BA80' : '#D9D5C2';
+      const sh   = theme === 'snow' ? '#364A5C' : theme === 'volcano' ? '#242027' : theme === 'canyon' ? '#5E3B1E' : '#45463F';
       p.defFam('rock', base, { hi, sh });
-      p.defFam('moss', '#4B8236', { hi: '#C2DF6C', sh: '#1E421A' });
+      p.defFam('moss', theme === 'snow' ? '#EEF7FC' : '#4B8236', { hi: theme === 'snow' ? '#FFFFFF' : '#C2DF6C', sh: theme === 'snow' ? '#B2D0E2' : '#1E421A' });
       // Bloco principal + bloco secundário encostado com facetas marcadas
       p.poly([[5, 30], [8, 17], [19, 9], [31, 13], [37, 22], [38, 31]], 'rock');
       p.poly([[8, 17], [19, 9], [25, 19], [14, 24]], 'rock');
@@ -3777,10 +3838,13 @@
       p.poly([[27, 24], [34, 20], [40, 26], [38, 31], [28, 31]], 'rock');
       // Rachadura natural na rocha
       p.capsule(18, 14, 0.55, 22, 23, 0.5, 'rock');
-      for (let x = 14; x <= 25; x += 2) p.dot(x, 10 + ((x % 3) === 0 ? 1 : 0), theme === 'volcano' ? '#A698A8' : '#F6ECC4');
+      for (let x = 14; x <= 25; x += 2) p.dot(x, 10 + ((x % 3) === 0 ? 1 : 0), theme === 'snow' ? '#FFFFFF' : theme === 'volcano' ? '#A698A8' : '#F6ECC4');
       for (let y = 15; y <= 23; y += 2) p.dot(20 + ((y % 3) - 1), y, sh);
-      // Musgo orgânico na base (exceto vulcão e cânion seco)
-      if (kind === 'boulder' && theme !== 'volcano' && theme !== 'canyon') {
+      // Capa de neve no topo (Tundra) ou musgo orgânico na base (demais biomas férteis)
+      if (kind === 'boulder' && theme === 'snow') {
+        p.ellipse(19, 13, 8.6, 4.2, 'moss');
+        p.ellipse(33, 22, 4.8, 2.4, 'moss');
+      } else if (kind === 'boulder' && theme !== 'volcano' && theme !== 'canyon') {
         p.ellipse(12, 29, 6.2, 3.0, 'moss');
         p.ellipse(26, 30, 5.4, 2.6, 'moss');
         p.ellipse(16, 15, 3.8, 1.8, 'moss');
@@ -4493,12 +4557,13 @@
   const SOLID_TILES = new Set([3, 4, 5, 7, 8, 9, 10, 14, 17, 18, 20, 22, 23]);
 
   const BIOME_DEFS = {
-    camp:    { id: 'camp',    name: 'Acampamento Base',       theme: 'camp',    battleTheme: 'valley'  },
-    meadow:  { id: 'meadow',  name: 'Pradarias e Bosques',    theme: 'valley',  battleTheme: 'valley'  },
-    forest:  { id: 'forest',  name: 'Floresta Densa',         theme: 'forest',  battleTheme: 'forest'  },
-    swamp:   { id: 'swamp',   name: 'Rios, Lagos e Pântanos', theme: 'swamp',   battleTheme: 'swamp'   },
-    canyon:  { id: 'canyon',  name: 'Cânions de Âmbar',       theme: 'canyon',  battleTheme: 'canyon'  },
-    volcano: { id: 'volcano', name: 'Terras Vulcânicas',      theme: 'volcano', battleTheme: 'volcano' }
+    camp:    { id: 'camp',    name: 'Acampamento Base',        theme: 'camp',    battleTheme: 'valley'  },
+    meadow:  { id: 'meadow',  name: 'Campos Abertos',          theme: 'valley',  battleTheme: 'valley'  },
+    forest:  { id: 'forest',  name: 'Floresta Densa',          theme: 'forest',  battleTheme: 'forest'  },
+    swamp:   { id: 'swamp',   name: 'Rios, Lagos e Pântanos',  theme: 'swamp',   battleTheme: 'swamp'   },
+    canyon:  { id: 'canyon',  name: 'Cânions de Âmbar',        theme: 'canyon',  battleTheme: 'canyon'  },
+    snow:    { id: 'snow',    name: 'Tundra Nevada',           theme: 'snow',    battleTheme: 'snow'    },
+    volcano: { id: 'volcano', name: 'Terras Vulcânicas',       theme: 'volcano', battleTheme: 'volcano' }
   };
 
   // Estruturas fixas e interativas do Acampamento Base centrado em (0, 0)
@@ -4568,16 +4633,21 @@
     if (isInCampBounds(tx, ty)) return 'camp';
     const seed = getWorldSeed();
     const dist = Math.hypot(tx, ty);
-    const moisture = fbm2D(tx * 0.018, ty * 0.018, seed + 101, 3);
-    const heat = fbm2D(tx * 0.016, ty * 0.016, seed + 307, 3);
+    const moisture = fbm2D(tx * 0.016, ty * 0.016, seed + 101, 3);
+    const heat = fbm2D(tx * 0.014, ty * 0.014, seed + 307, 3);
 
-    if (dist < 17) {
-      return moisture > 0.67 ? 'forest' : 'meadow';
+    // Campos Abertos / Pradarias amplas ao redor do Acampamento (0, 0)
+    if (dist < 30) {
+      return moisture > 0.72 ? 'forest' : 'meadow';
     }
-    if (dist >= 50 && heat > 0.54) return 'volcano';
-    if (dist >= 26 && heat > 0.56) return 'canyon';
-    if (dist >= 20 && moisture > 0.61) return 'swamp';
-    if (moisture > 0.48) return 'forest';
+    // Biomas extremos raros e distantes (expedições de alto risco/recompensa)
+    if (dist >= 72 && heat > 0.67) return 'volcano';
+    if (dist >= 72 && heat < 0.34) return 'snow';
+
+    // Biomas intermediários cercados por Campos Abertos amplos
+    if (dist >= 34 && heat > 0.60) return 'canyon';
+    if (dist >= 28 && moisture > 0.65) return 'swamp';
+    if (moisture > 0.59) return 'forest';
     return 'meadow';
   }
 
@@ -4675,6 +4745,14 @@
           return { ground: bridgeVertical ? 31 : 6, biome, solid: false, prop: null, water: false, shallow: false };
         }
 
+        // Na Tundra Nevada, lagos e margens congelam formando gelo caminhável translúcido (gelo 34) com poças abertas no centro
+        if (biome === 'snow') {
+          if (isLakeWater || isRiverShallow || hashInt2(tx, ty, seed + 857) < 0.78) {
+            return { ground: 34, biome, solid: false, prop: null, water: false, shallow: false, ice: true };
+          }
+          return { ground: 4, biome, solid: true, prop: null, water: true, shallow: false };
+        }
+
         // Margens de água rasa são SEMPRE atravessáveis; rios também têm vaus rasos frequentes e cardumes pescáveis
         const fordNoise = fbm2D(tx * 0.085, ty * 0.085, seed + 809, 2);
         const periodicFord = isRiverDeep && (Math.abs(tx % 22) <= 2 || Math.abs(ty % 22) <= 2);
@@ -4699,26 +4777,27 @@
       }
 
       if (isRiverBank || isLakeBank) {
-        const bankGround = biome === 'swamp' ? 19 : 29; // Areia/cascalho ou lama úmida na margem
+        const bankGround = biome === 'snow' ? 33 : biome === 'swamp' ? 19 : 29; // Neve, lama úmida ou areia na margem
         let prop = null;
         let solid = false;
         const canBankTree = ((tx & 1) === 0 && (ty & 1) === 0);
-        if (canBankTree && rMain < 0.075) {
-          // Palmeiras inclinadas e salgueiros pendentes nas margens de rios!
-          const bKind = biome === 'canyon' ? 'tree_palm' : (rSub < 0.55 ? 'tree_willow' : 'tree_palm');
-          prop = { kind: bKind, tx, ty, v: (rSub * 3) | 0, theme: biome === 'swamp' ? 'swamp' : theme };
+        if (canBankTree && rMain < 0.065) {
+          const bKind = biome === 'snow' ? 'tree_pine' : biome === 'canyon' ? 'tree_palm' : (rSub < 0.55 ? 'tree_willow' : 'tree_palm');
+          prop = { kind: bKind, tx, ty, v: (rSub * 3) | 0, theme: biome === 'snow' ? 'snow' : biome === 'swamp' ? 'swamp' : theme };
           solid = true;
-        } else if (rMain < 0.16) {
+        } else if (biome !== 'snow' && rMain < 0.15) {
           prop = { kind: 'reeds', tx, ty, v: (rSub * 3) | 0, theme };
-        } else if (rMain < 0.24) {
-          // Rastros de pegadas frescas na areia ou lama úmida perto dos rios
-          const trackSpecies = biome === 'canyon'
+        } else if (rMain < 0.22) {
+          // Rastros de pegadas frescas na margem ou neve
+          const trackSpecies = biome === 'snow'
+            ? (rSub < 0.5 ? 'Alossauro' : 'Estegossauro')
+            : biome === 'canyon'
             ? (rSub < 0.5 ? 'Anquilossauro' : 'Pteranodon')
             : (rSub < 0.34 ? 'Espinossauro' : rSub < 0.67 ? 'Baryonyx' : 'Braquiossauro');
           prop = { kind: 'footprints', tx, ty, v: trackSpecies === 'Braquiossauro' ? 2 : ((rSub * 2) | 0), theme, trackSpecies };
-        } else if (rMain < 0.31) {
+        } else if (rMain < 0.28) {
           prop = { kind: 'grass_tuft', tx, ty, v: (rSub * 3) | 0, theme };
-        } else if (rMain < 0.345) {
+        } else if (rMain < 0.315) {
           prop = { kind: 'boulder', tx, ty, v: (rSub * 3) | 0, theme };
           solid = true;
         }
@@ -4726,20 +4805,29 @@
       }
     }
 
-    // 3. Terreno base por bioma
+    // 3. Terreno base por bioma (incluindo caminhos naturais de terra batida pelos Campos Abertos e Tundra Nevada!)
     let ground = 0;
     if (biome === 'forest') ground = 24;
     else if (biome === 'swamp') ground = 19;
     else if (biome === 'canyon') ground = 11;
+    else if (biome === 'snow') ground = 33;
     else if (biome === 'volcano') ground = 13;
 
-    // 4. Paredões de pedra rachada natural em Cânion (arenito, tile 5) e Terras Vulcânicas (basalto, tile 32 — nunca junto à lava!)
-    if ((biome === 'canyon' || biome === 'volcano') && dist >= 14) {
+    // Caminhos naturais sinuosos de terra batida atravessando os Campos Abertos (meadow)
+    if (biome === 'meadow' && dist >= 8.5) {
+      const trailField = fbm2D(tx * 0.032, ty * 0.032, seed + 1237, 2);
+      if (Math.abs(trailField - 0.5) < 0.024) {
+        return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false };
+      }
+    }
+
+    // 4. Paredões de pedra rachada natural em Cânion (arenito, tile 5), Tundra (rocha glacial, tile 35) e Vulcão (basalto, tile 32)
+    if ((biome === 'canyon' || biome === 'volcano' || biome === 'snow') && dist >= 14) {
       const lavaNear = biome === 'volcano' && fbm2D(tx * 0.165, ty * 0.165, seed + 887, 2) > 0.74;
       const cliffN = fbm2D(tx * 0.072, ty * 0.072, seed + 619, 2);
-      if (!lavaNear && cliffN > 0.755) {
-        const cliffGround = biome === 'volcano' ? 32 : 5;
-        if (biome === 'canyon' && cliffN < 0.795 && hashInt2(tx, ty, seed + 953) < 0.22) {
+      if (!lavaNear && cliffN > (biome === 'snow' ? 0.775 : 0.755)) {
+        const cliffGround = biome === 'volcano' ? 32 : biome === 'snow' ? 35 : 5;
+        if ((biome === 'canyon' || biome === 'snow') && cliffN < 0.805 && hashInt2(tx, ty, seed + 953) < 0.22) {
           const key = `${tx},${ty}`;
           const mined = state.minedAmber && state.minedAmber.includes(key);
           if (!mined) {
@@ -4750,8 +4838,8 @@
       }
     }
 
-    // 5. Veios/cristais de âmbar mineráveis no chão (mais comuns no Cânion e Terras Vulcânicas)
-    const amberChance = biome === 'canyon' ? 0.022 : biome === 'volcano' ? 0.012 : 0.0035;
+    // 5. Veios/cristais de âmbar mineráveis no chão (recompensa extra em Cânions, Tundra Nevada e Terras Vulcânicas!)
+    const amberChance = biome === 'canyon' ? 0.022 : (biome === 'volcano' || biome === 'snow') ? 0.016 : 0.0035;
     if (dist >= 12 && hashInt2(tx, ty, seed + 919) < amberChance) {
       const key = `${tx},${ty}`;
       const mined = state.minedAmber && state.minedAmber.includes(key);
@@ -4795,17 +4883,28 @@
     const canPlaceBigTree = ((tx & 1) === 0 && (ty & 1) === 0);
 
     if (biome === 'meadow') {
-      if (canPlaceBigTree && cluster > 0.54 && rMain < 0.45) {
-        const kind = rSub < 0.36 ? 'tree_leaf' : rSub < 0.62 ? 'tree_oak' : rSub < 0.85 ? 'tree_pine' : 'tree_palm';
+      // Campos Abertos amplos: clareiras largas com flores silvestres e árvores esparsas (evita floresta fechada!)
+      if (canPlaceBigTree && cluster > 0.64 && rMain < 0.30) {
+        const kind = rSub < 0.36 ? 'tree_leaf' : rSub < 0.62 ? 'tree_oak' : rSub < 0.86 ? 'tree_pine' : 'tree_palm';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (!canPlaceBigTree && rMain < 0.088) {
-        const bKind = rSub < 0.72 ? 'flower_bush' : 'tree_fern';
+      if (!canPlaceBigTree && rMain < 0.068) {
+        const bKind = rSub < 0.76 ? 'flower_bush' : 'tree_fern';
         return { ground, biome, solid: false, prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.962) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain > 0.940) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
-      if (cluster < 0.48 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.974) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.956) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (cluster < 0.56 && rMain < 0.20) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+    }
+
+    if (biome === 'snow') {
+      // Tundra Pré-Histórica Nevada: pinheiros com neve, rochas geladas e lagos congelados pontuais
+      if (canPlaceBigTree && cluster > 0.56 && rMain < 0.34) {
+        return { ground, biome, solid: true, prop: { kind: 'tree_pine', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+      }
+      if (rMain > 0.946) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+      if (rMain < 0.14) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
@@ -5143,10 +5242,12 @@
   /* ---- Minimapa, Mapa Expandido (M) e Marcadores de Exploração ---- */
   const MINIMAP_COLORS = {
     camp: '#B68E56',
-    meadow: '#4B9A46',
+    meadow: '#58A84E',
     forest: '#245E32',
     swamp: '#2E7A74',
     canyon: '#B88552',
+    snow: '#D8EEFA',
+    ice: '#8AD0E6',
     volcano: '#4D3840',
     water: '#3388B2',
     shallow: '#5DC2CC',
@@ -5193,11 +5294,13 @@
         const cell = sampleWorldTile(ox + sx * 2, oy + sy * 2);
         const col = cell.lava
           ? MINIMAP_COLORS.lava
-          : cell.shallow
-            ? MINIMAP_COLORS.shallow
-            : cell.water
-              ? MINIMAP_COLORS.water
-              : (MINIMAP_COLORS[cell.biome] || MINIMAP_COLORS.meadow);
+          : cell.ice
+            ? MINIMAP_COLORS.ice
+            : cell.shallow
+              ? MINIMAP_COLORS.shallow
+              : cell.water
+                ? MINIMAP_COLORS.water
+                : (MINIMAP_COLORS[cell.biome] || MINIMAP_COLORS.meadow);
         c.fillStyle = col;
         c.fillRect(sx, sy, 1, 1);
       }
@@ -5363,28 +5466,39 @@
     drawMapOnCanvas(document.getElementById('fullmap-canvas'), 7.5, true);
   }
 
-  // Tabelas exclusivas de fauna por ecossistema/bioma e distância de (0, 0) (Filhote → Jovem → Adulto/Alfa)
+  // Tabelas exclusivas de fauna por ecossistema/bioma (incluindo Tundra Nevada) com separação real entre Filhotes, Jovens, Adultos e Alfas ✦
   const WILD_POOLS = {
     near: {
-      meadow:  [1, 4, 10, 24, 32],             // Triceratops, Velociraptor, Estegossauro, Compsognato, Parassaurolofo (Filhotes)
-      swamp:   [18, 34, 16, 7, 28],            // Espinossauro, Baryonyx, Braquiossauro, Plesiossauro, Ictiossauro (Filhotes)
-      forest:  [36, 38, 40],                   // Dilofossauro, Iguanodonte, Alossauro (Filhotes)
-      canyon:  [12, 26, 14, 30],               // Anquilossauro, Paquicefalossauro, Pteranodon, Quetzalcoatlus (Filhotes)
-      volcano: [21, 43, 45]                    // T-Rex, Carnotauro, Giganotossauro
+      meadow:  [1, 4, 10, 24, 32],             // Filhotes dos Campos Abertos
+      swamp:   [18, 34, 16, 7, 28],            // Filhotes de Rios, Lagos e Pântanos
+      forest:  [36, 38, 40],                   // Filhotes da Floresta Densa
+      canyon:  [12, 26, 14, 30],               // Filhotes dos Cânions de Âmbar
+      snow:    [10, 26, 40, 14, 30, 7, 28],    // Filhotes adaptados ao frio (Tundra Nevada)
+      volcano: [21, 43]                        // Filhotes das Terras Vulcânicas
     },
     mid: {
-      meadow:  [2, 5, 11, 25, 33],             // Jovens/Médios das Pradarias e Bosques
-      swamp:   [19, 35, 16, 8, 29],            // Jovens/Médios de Rios, Lagos e Pântanos
-      forest:  [37, 39, 41],                   // Dilofossauro Adulto, Iguanodonte Adulto, Alossauro Jovem
-      canyon:  [13, 27, 15, 30],               // Anquilossauro, Paquicefalossauro, Pteranodon Adulto, Quetzalcoatlus
-      volcano: [22, 44, 45, 23]                // T-Rex Jovem/Alfa, Carnotauro Alfa, Giganotossauro Jovem
+      meadow:  [2, 5, 10, 25, 32],             // Jovens e intermediários dos Campos Abertos
+      swamp:   [19, 34, 16, 8, 28],            // Jovens de Rios, Lagos e Pântanos
+      forest:  [36, 38, 41],                   // Jovens da Floresta Densa
+      canyon:  [12, 26, 14, 30],               // Intermediários dos Cânions
+      snow:    [11, 27, 41, 15, 8, 29],        // Fauna intermediária da Tundra Nevada
+      volcano: [22, 45, 43]                    // Jovens das Terras Vulcânicas
     },
     far: {
-      meadow:  [3, 6, 11, 25, 33],             // Adultos/Alfas das Pradarias e Bosques
-      swamp:   [20, 35, 17, 9, 29],            // Espinossauro Alfa, Baryonyx Adulto, Braquiossauro Gigante, Plesiossauro Alfa
-      forest:  [37, 39, 42],                   // Dilofossauro, Iguanodonte, Alossauro Alfa
-      canyon:  [13, 27, 15, 31],               // Anquilossauro, Paquicefalossauro, Pteranodon, Quetzalcoatlus Alfa
-      volcano: [23, 44, 46]                    // T-Rex Alfa, Carnotauro Alfa, Giganotossauro Alfa
+      meadow:  [6, 11, 25, 33],                // Adultos ocasionais (sem Alfas)
+      swamp:   [35, 17, 9, 29],                // Adultos de Rios, Lagos e Pântanos
+      forest:  [37, 39],                       // Adultos da Floresta Densa
+      canyon:  [13, 27, 15],                   // Adultos dos Cânions
+      snow:    [11, 27, 15, 9, 29, 22],        // Adultos robustos da Tundra Nevada
+      volcano: [22, 45]                        // Jovens/Adultos das Terras Vulcânicas
+    },
+    alfa: {
+      meadow:  [3],                            // Triceratops Alfa
+      swamp:   [20],                           // Espinossauro Alfa
+      forest:  [42],                           // Alossauro Alfa
+      canyon:  [31],                           // Quetzalcoatlus Alfa
+      snow:    [42, 31, 23],                   // Alfas glaciais de alto risco (Alossauro, Quetzalcoatlus, T-Rex)
+      volcano: [23, 44, 46]                    // Alfas vulcânicos (T-Rex, Carnotauro, Giganotossauro)
     }
   };
 
@@ -5497,11 +5611,14 @@
         const isWaterOrBridge = (nb) => Boolean(nb && (nb.water || nb.ground === 6 || nb.ground === 31));
         const landTintOf = (nb) => {
           if (!nb) return '#759244';
+          if (nb.ground === 33) return '#DAEBF5';
+          if (nb.ground === 34) return '#92CFE2';
           if (nb.ground === 29) return '#B89462';
           if (nb.ground === 2) return '#A88252';
           if (nb.ground === 19) return '#3A5E47';
           if (nb.ground === 24) return '#3B6330';
           if (nb.ground === 11) return '#B28454';
+          if (nb.ground === 13) return '#38343B';
           return '#6A8B3C';
         };
 
@@ -5747,7 +5864,7 @@
             }
           }
 
-          // Suaviza transições entre grama/bosque e terra/areia/rocha com bordas orgânicas recortadas (zero grade!)
+          // Suaviza transições orgânicas entre TODOS os biomas (grama, bosque, pântano, areia, cânion, neve, gelo e basalto — zero grade!)
           const blendColorOf = (g) => {
             if (g === 0) return '#6A8B3C';
             if (g === 24) return '#3B6330';
@@ -5755,8 +5872,12 @@
             if (g === 29) return '#C2A675';
             if (g === 2) return '#AD8754';
             if (g === 11) return '#B28454';
+            if (g === 13) return '#38343B';
+            if (g === 33) return '#DAEBF5';
+            if (g === 34) return '#92CFE2';
             if (g === 5) return '#8C6646';
             if (g === 32) return '#38343C';
+            if (g === 35) return '#5D768A';
             return null;
           };
           const drawSoftBorder = (nb, side) => {
@@ -5840,37 +5961,76 @@
     return baby ? baby.id : speciesId;
   }
 
-  function pickStageTier(dist, biome, rng) {
-    const r = rng();
-    if (dist < 26) {
-      return r < 0.80 ? 'near' : 'mid';
-    }
-    if (dist < 56) {
-      if (biome === 'volcano') return r < 0.22 ? 'near' : r < 0.52 ? 'mid' : 'far';
-      return r < 0.25 ? 'near' : r < 0.70 ? 'mid' : 'far';
-    }
-    if (biome === 'volcano') return r < 0.12 ? 'near' : r < 0.28 ? 'mid' : 'far';
-    return r < 0.15 ? 'near' : r < 0.40 ? 'mid' : 'far';
+  function isTileOffscreen(tx, ty, marginTiles = 2) {
+    const px = tx * TILE_SIZE + 16;
+    const py = ty * TILE_SIZE + 16;
+    const m = marginTiles * TILE_SIZE;
+    return px < camera.x - m || px > camera.x + viewW + m || py < camera.y - m || py > camera.y + viewH + m;
   }
 
-  // Gera dinossauros vivos no chunk: cobre naturalmente TODOS os 46 estágios (Filhotes perto da base/ninhos → Jovens → Adultos/Alfas) e aquáticos sempre na água
-  function spawnChunkDinos(chunk) {
+  function hasActiveSpecialRare() {
+    for (const ch of chunkCache.values()) {
+      for (const d of ch.dinos) {
+        if (d.variant || SPECIES_MAP[d.speciesId].stage === 'alfa') return true;
+      }
+    }
+    return false;
+  }
+
+  function pickStageTier(dist, biome, rng, allowAlpha = false) {
+    const r = rng();
+    // Perto do Acampamento (0,0): Filhotes e Jovens são os encontros padrão; 0% Alfas!
+    if (dist < 30) {
+      return r < 0.70 ? 'near' : 'mid';
+    }
+    // Distância média: Filhotes e Jovens dominam, Adultos são ocasionais, 0% Alfas!
+    if (dist < 68) {
+      return r < 0.42 ? 'near' : r < 0.82 ? 'mid' : 'far';
+    }
+    // Regiões distantes / biomas extremos (Neve e Vulcão): Alfas genuinamente raros (1% a 2%), nunca vários juntos!
+    const isExtreme = biome === 'volcano' || biome === 'snow';
+    if (allowAlpha) {
+      const alphaRate = isExtreme ? ALPHA_EXTREME_RATE : 0.004;
+      if (r < alphaRate) return 'alfa';
+    }
+    return r < 0.30 ? 'near' : r < 0.72 ? 'mid' : 'far';
+  }
+
+  // Gera dinossauros vivos com densidade equilibrada (~45% menor), espaçamento amplo e raridade genuína
+  function spawnChunkDinos(chunk, requireOffscreen = false) {
     const dinos = [];
+    const existingCount = getActiveWildDinos().length;
+    if (existingCount >= MAX_ACTIVE_WILD_DINOS) return dinos;
+
     const seed = getWorldSeed();
     const ox = chunk.cx * CHUNK_SIZE;
     const oy = chunk.cy * CHUNK_SIZE;
     const centerDist = Math.hypot(ox + CHUNK_SIZE / 2, oy + CHUNK_SIZE / 2);
     const rng = mulberry32(((chunk.cx * 73856093) ^ (chunk.cy * 19349663) ^ seed) >>> 0);
     const isNight = getTimeOfDayInfo().phase === 'night';
-    const targetGroups = centerDist < 12 ? 2 : (2 + ((rng() * 3) | 0)); // 2 a 4 núcleos de fauna por chunk
+    const maxChunkDinos = Math.min(3, Math.max(1, MAX_ACTIVE_WILD_DINOS - existingCount));
+    const targetGroups = centerDist < 18 ? 1 : (rng() < 0.55 ? 1 : 2); // 1 a 2 núcleos espaçados por chunk (redução de ~50%)
+    let chunkHasSpecial = hasActiveSpecialRare(); // Garante nunca gerar vários especiais juntos!
+
+    const rollRareVariant = (isAlfaStage) => {
+      if (chunkHasSpecial) return null;
+      const rate = isAlfaStage ? LEGENDARY_COMBO_RATE : CHROMATIC_RATE; // 0,75% comum / <0,5% lendário
+      if (rng() < rate) {
+        chunkHasSpecial = true;
+        return rng() < 0.5 ? 'albino' : 'melanico';
+      }
+      return null;
+    };
 
     const makeDinoObj = (speciesId, variant, tx, ty, extra = {}) => {
       const sp = SPECIES_MAP[speciesId];
       const isBaby = sp.stage === 'filhote';
+      if (sp.stage === 'alfa' || variant) chunkHasSpecial = true;
       return {
         id: `${chunk.cx}_${chunk.cy}_${dinos.length}_${speciesId}`,
         speciesId,
         variant,
+        spottedNotified: false,
         x: tx + 0.5,
         y: ty + 0.5,
         homeX: extra.homeX ?? (tx + 0.5),
@@ -5895,24 +6055,26 @@
       };
     };
 
-    // 1. Ninhos com ovos: gera 1–2 Filhotes pacíficos da espécie ao redor + guardião (Jovem perto da base, Adulto/Alfa mais longe)
+    // 1. Ninhos com ovos: gera 1 Filhote pacífico + 1 guardião Jovem/Adulto (nunca Alfa perto da base!)
     for (const prop of chunk.props) {
+      if (dinos.length >= maxChunkDinos) break;
       if (prop.kind !== 'nest' || !prop.guardSpeciesId) continue;
+      if (requireOffscreen && !isTileOffscreen(prop.tx, prop.ty, 1)) continue;
       const gSp = SPECIES_MAP[prop.guardSpeciesId];
-      if (!gSp || AQUATIC.has(gSp.speciesKey)) continue; // Aquáticos nunca nascem em ninhos terrestres
+      if (!gSp || AQUATIC.has(gSp.speciesKey)) continue;
       const nestDist = Math.hypot(prop.tx, prop.ty);
       const babyId = getBabyStageId(prop.guardSpeciesId);
       const line = SPECIES_BY_KEY[gSp.speciesKey] || [gSp];
-      const guardId = nestDist < 24
+      const nonAlfaAdult = line.find((s) => s.stage === 'adulto') || line.find((s) => s.stage === 'jovem') || line[0];
+      const guardId = nestDist < 34
         ? ((line.find((s) => s.stage === 'jovem') || line[0]).id)
-        : prop.guardSpeciesId;
+        : nonAlfaAdult.id;
 
-      const candOffsets = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+      const candOffsets = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1]];
       let guardPlaced = false;
-      let babiesPlaced = 0;
-      const maxBabies = rng() < 0.55 ? 2 : 1;
+      let babyPlaced = false;
       for (const [odx, ody] of candOffsets) {
-        if (dinos.length >= 8) break;
+        if (dinos.length >= maxChunkDinos) break;
         const lx = (prop.tx - ox) + odx;
         const ly = (prop.ty - oy) + ody;
         if (lx < 1 || lx >= CHUNK_SIZE - 1 || ly < 1 || ly >= CHUNK_SIZE - 1) continue;
@@ -5925,50 +6087,49 @@
             isNestGuard: true
           }));
           guardPlaced = true;
-        } else if (babiesPlaced < maxBabies) {
-          const bVar = rng() < CHROMATIC_RATE ? (rng() < 0.5 ? 'albino' : 'melanico') : null;
-          dinos.push(makeDinoObj(babyId, bVar, ox + lx, oy + ly, {
+        } else if (!babyPlaced) {
+          dinos.push(makeDinoObj(babyId, rollRareVariant(false), ox + lx, oy + ly, {
             homeX: prop.tx + 0.5,
             homeY: prop.ty + 0.5,
             herdId: `nest_${prop.tx}_${prop.ty}`,
             herdX: prop.tx + 0.5,
             herdY: prop.ty + 0.5
           }));
-          babiesPlaced += 1;
+          babyPlaced = true;
         }
-        if (guardPlaced && babiesPlaced >= maxBabies) break;
+        if (guardPlaced && babyPlaced) break;
       }
     }
 
-    // 2. Núcleos ecológicos (distribuição probabilística de Filhote → Jovem → Adulto → Alfa por distância e bioma)
+    // 2. Núcleos ecológicos espaçados (distância mínima 6.2 tiles entre grupos!)
     let groupsSpawned = 0;
     let attempts = 0;
-    while (groupsSpawned < targetGroups && dinos.length < 7 && attempts < 40) {
+    while (groupsSpawned < targetGroups && dinos.length < maxChunkDinos && attempts < 28) {
       attempts += 1;
       const lx = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
       const ly = 1 + ((rng() * (CHUNK_SIZE - 2)) | 0);
       const tx = ox + lx;
       const ty = oy + ly;
       const dist = Math.hypot(tx, ty);
-      if (dist < 9.2) continue; // Nunca nasce dentro do Acampamento Base
+      if (dist < 10.5) continue; // Faixa tranquila ao redor do Acampamento Base
+      if (requireOffscreen && !isTileOffscreen(tx, ty, 1)) continue;
 
       const cell = chunk.cells[ly][lx];
       if (cell.biome === 'camp') continue;
 
-      const tier = pickStageTier(dist, cell.biome, rng);
+      const tier = pickStageTier(dist, cell.biome, rng, !chunkHasSpecial);
 
-      // Tiles de água, vau raso ou margem de areia fora do vulcão abrigam a fauna de Rios, Lagos e Pântanos
-      const isRiparian = cell.biome !== 'volcano' && (cell.water || cell.ground === 29);
+      // Tiles de água ou margem arenosa fora do vulcão/neve abrigam fauna ribeirinha
+      const isRiparian = cell.biome !== 'volcano' && cell.biome !== 'snow' && (cell.water || cell.ground === 29);
       const ecoKey = isRiparian ? 'swamp' : cell.biome;
-      const pool = WILD_POOLS[tier][ecoKey] || WILD_POOLS[tier].meadow;
+      const pool = (WILD_POOLS[tier] && WILD_POOLS[tier][ecoKey]) || WILD_POOLS.near[ecoKey] || WILD_POOLS.near.meadow;
 
-      // À noite, maior presença de predadores noturnos; durante chuva, maior atividade de semiaquáticos
       const isRaining = weatherState.rainIntensity > 0.25;
       let speciesId;
-      if (isRaining && (isRiparian || cell.biome === 'swamp') && rng() < 0.45) {
-        const rainPool = tier === 'near' ? [18, 34] : tier === 'mid' ? [19, 35] : [20, 35];
+      if (tier !== 'alfa' && isRaining && (isRiparian || cell.biome === 'swamp') && rng() < 0.40) {
+        const rainPool = tier === 'near' ? [18, 34] : tier === 'mid' ? [19, 34] : [35, 19];
         speciesId = rainPool[(rng() * rainPool.length) | 0];
-      } else if (isNight && !isRiparian && (cell.biome === 'meadow' || cell.biome === 'forest') && rng() < 0.36) {
+      } else if (tier !== 'alfa' && isNight && !isRiparian && (cell.biome === 'meadow' || cell.biome === 'forest') && rng() < 0.30) {
         const nocPool = NOCTURNAL_PREDATORS[tier] || NOCTURNAL_PREDATORS.mid;
         speciesId = nocPool[(rng() * nocPool.length) | 0];
       } else {
@@ -5982,24 +6143,18 @@
 
       if (!isFlyer) {
         if (isAqua) {
-          if (!cell.water) continue; // Aquáticos (Plesiossauro / Ictiossauro) SEMPRE dentro da água
+          if (!cell.water) continue; // Aquáticos SEMPRE dentro da água
         } else if (isSemi) {
           if (cell.solid && !cell.shallow) continue;
         } else {
           if (cell.solid || cell.water) continue;
         }
       }
-      if (dinos.some((d) => Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 3.2)) continue;
+      // Distância mínima ampliada (6.2 tiles) entre núcleos para acabar com superlotação
+      if (dinos.some((d) => Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 6.2)) continue;
 
-      // Chance de variante cromática (Albinas, Melânicas e Raras ✦)
-      let variant = null;
-      if (cell.biome === 'volcano') {
-        if (rng() < 0.14) variant = rng() < 0.80 ? 'melanico' : 'albino';
-      } else {
-        const chromRate = dist >= 56 ? CHROMATIC_RATE * 1.65 : CHROMATIC_RATE;
-        if (rng() < chromRate) variant = rng() < 0.5 ? 'albino' : 'melanico';
-      }
-
+      const isAlfaStage = sp.stage === 'alfa';
+      const variant = rollRareVariant(isAlfaStage);
       const herdId = HERBIVORE_HERD.has(sp.speciesKey) ? `herd_${chunk.cx}_${chunk.cy}_${groupsSpawned}` : null;
       dinos.push(makeDinoObj(speciesId, variant, tx, ty, {
         herdId,
@@ -6008,83 +6163,80 @@
       }));
       groupsSpawned += 1;
 
-      // Herbívoros em bandos familiares (2–3 indivíduos; mistura adultos/jovens com 1 filhote da mesma espécie)
-      if (herdId && dinos.length < 7) {
-        const extraMembers = rng() < 0.55 ? 2 : 1;
-        let added = 0;
-        const herdOffsets = [[2, 0], [-2, 1], [1, -2], [-1, -2], [2, 2], [-2, -1], [0, 2], [2, -1]];
+      // Bando compacto (até +1 companheiro ou 1 filhote da família, respeitando o teto reduzido do chunk)
+      if (dinos.length < maxChunkDinos && !isAqua && !isFlyer && (herdId || (sp.stage !== 'filhote' && rng() < 0.34))) {
         const babyId = getBabyStageId(speciesId);
-        for (const [hdx, hdy] of herdOffsets) {
-          if (added >= extraMembers || dinos.length >= 7) break;
+        const companionId = (sp.stage !== 'filhote' && rng() < 0.72) ? babyId : speciesId;
+        for (const [hdx, hdy] of [[2, 1], [-2, 1], [1, -2], [-1, 2], [2, -1]]) {
           const hlx = lx + hdx;
           const hly = ly + hdy;
           if (hlx < 1 || hlx >= CHUNK_SIZE - 1 || hly < 1 || hly >= CHUNK_SIZE - 1) continue;
           const htx = ox + hlx;
           const hty = oy + hly;
-          if (Math.hypot(htx, hty) < 9.2) continue;
+          if (Math.hypot(htx, hty) < 10.5) continue;
           const hc = chunk.cells[hly][hlx];
           if (hc.solid || hc.water || hc.biome === 'camp') continue;
           if (dinos.some((d) => Math.hypot(d.x - (htx + 0.5), d.y - (hty + 0.5)) < 1.8)) continue;
-          const memberSpeciesId = (added === extraMembers - 1 && sp.stage !== 'filhote' && rng() < 0.65) ? babyId : speciesId;
-          let mVar = null;
-          if (rng() < CHROMATIC_RATE * 0.75) mVar = rng() < 0.5 ? 'albino' : 'melanico';
-          dinos.push(makeDinoObj(memberSpeciesId, mVar, htx, hty, {
+          dinos.push(makeDinoObj(companionId, null, htx, hty, {
             herdId,
             herdX: tx + 0.5,
-            herdY: ty + 0.5
+            herdY: ty + 0.5,
+            homeX: tx + 0.5,
+            homeY: ty + 0.5
           }));
-          added += 1;
-        }
-      } else if (!herdId && !isAqua && !isFlyer && sp.stage !== 'filhote' && dinos.length < 7 && rng() < 0.38) {
-        // Famílias naturais de predadores e outras espécies (ex.: Carnotauro Adulto + Filhote ao lado, como na referência!)
-        const babyId = getBabyStageId(speciesId);
-        if (babyId !== speciesId) {
-          for (const [bdx, bdy] of [[2, 1], [-2, 1], [1, 2], [-1, 2], [2, -1], [-2, -1]]) {
-            const blx = lx + bdx;
-            const bly = ly + bdy;
-            if (blx < 1 || blx >= CHUNK_SIZE - 1 || bly < 1 || bly >= CHUNK_SIZE - 1) continue;
-            const btx = ox + blx;
-            const bty = oy + bly;
-            if (Math.hypot(btx, bty) < 9.2) continue;
-            const bc = chunk.cells[bly][blx];
-            if (bc.solid || bc.water || bc.biome === 'camp') continue;
-            if (dinos.some((d) => Math.hypot(d.x - (btx + 0.5), d.y - (bty + 0.5)) < 1.6)) continue;
-            dinos.push(makeDinoObj(babyId, null, btx, bty, {
-              homeX: tx + 0.5,
-              homeY: ty + 0.5
-            }));
-            break;
-          }
+          break;
         }
       }
     }
 
-    // 3. Passagem dedicada para Espécies Aquáticas (Plesiossauro e Ictiossauro) sempre nadando dentro de rios/lagos
-    if (dinos.length < 8) {
+    // 3. Passagem aquática leve (no máximo 1 Plesiossauro/Ictiossauro em chunks com rio/lago se houver vaga)
+    if (dinos.length < maxChunkDinos && rng() < 0.62) {
       const waterTiles = [];
       for (let ly = 1; ly < CHUNK_SIZE - 1; ly += 2) {
         for (let lx = 1; lx < CHUNK_SIZE - 1; lx += 2) {
           const wc = chunk.cells[ly][lx];
-          if (wc.water && wc.biome !== 'volcano' && wc.biome !== 'camp' && Math.hypot(ox + lx, oy + ly) >= 9.5) {
-            waterTiles.push([ox + lx, oy + ly]);
+          const wtx = ox + lx;
+          const wty = oy + ly;
+          if (wc.water && wc.biome !== 'volcano' && wc.biome !== 'camp' && Math.hypot(wtx, wty) >= 10.5 && (!requireOffscreen || isTileOffscreen(wtx, wty, 1))) {
+            waterTiles.push([wtx, wty]);
           }
         }
       }
-      if (waterTiles.length >= 2) {
-        const aquaSlots = waterTiles.length >= 10 && rng() < 0.55 ? 2 : 1;
-        for (let a = 0; a < aquaSlots && dinos.length < 8; a++) {
-          const pick = waterTiles[(rng() * waterTiles.length) | 0];
-          const [atx, aty] = pick;
-          if (dinos.some((d) => Math.hypot(d.x - (atx + 0.5), d.y - (aty + 0.5)) < 3.0)) continue;
-          const aTier = pickStageTier(Math.hypot(atx, aty), 'swamp', rng);
-          const aquaPool = aTier === 'near' ? [7, 28] : aTier === 'mid' ? [8, 29] : [9, 29];
+      if (waterTiles.length >= 3) {
+        const [atx, aty] = waterTiles[(rng() * waterTiles.length) | 0];
+        if (!dinos.some((d) => Math.hypot(d.x - (atx + 0.5), d.y - (aty + 0.5)) < 5.0)) {
+          const aTier = pickStageTier(Math.hypot(atx, aty), 'swamp', rng, false);
+          const aquaPool = aTier === 'near' ? [7, 28] : aTier === 'mid' ? [8, 28] : [9, 29];
           const aSpId = aquaPool[(rng() * aquaPool.length) | 0];
-          const aVar = rng() < CHROMATIC_RATE ? (rng() < 0.5 ? 'albino' : 'melanico') : null;
-          dinos.push(makeDinoObj(aSpId, aVar, atx, aty));
+          dinos.push(makeDinoObj(aSpId, rollRareVariant(false), atx, aty));
         }
       }
     }
     return dinos;
+  }
+
+  let respawnCooldown = 20; // Cooldown longo entre respawns dinâmicos nas bordas fora da tela
+
+  function tryOffscreenEdgeRespawn(dt, camCx, camCy) {
+    if (!state.started || mode !== 'EXPLORE') return;
+    respawnCooldown -= dt;
+    if (respawnCooldown > 0) return;
+    respawnCooldown = 22 + Math.random() * 14; // Cooldown de 22–36s entre respawns
+    if (getActiveWildDinos().length >= MAX_ACTIVE_WILD_DINOS) return;
+
+    // Escolhe apenas chunks da borda externa (fora da tela do jogador)
+    const edgeChunks = [];
+    for (const ch of chunkCache.values()) {
+      if ((Math.abs(ch.cx - camCx) === 1 || Math.abs(ch.cy - camCy) === 1) && ch.dinos.length < 2) {
+        edgeChunks.push(ch);
+      }
+    }
+    if (edgeChunks.length === 0) return;
+    const chosen = edgeChunks[(Math.random() * edgeChunks.length) | 0];
+    const fresh = spawnChunkDinos(chosen, true);
+    if (fresh.length > 0) {
+      chosen.dinos.push(fresh[0]);
+    }
   }
 
   function buildChunk(cx, cy) {
@@ -6210,6 +6362,32 @@
       if (d.alertTimer > 0) d.alertTimer = Math.max(0, d.alertTimer - dt);
       if (d.fleeTimer > 0) d.fleeTimer = Math.max(0, d.fleeTimer - dt);
       if (d.drinkTimer > 0) d.drinkTimer = Math.max(0, d.drinkTimer - dt);
+
+      // Aviso sutil na HUD + faísca discreta ✦ ao avistar um espécime raro (Alfa ou Variante Cromática) próximo ao jogador
+      if (!d.spottedNotified && (d.variant || sp.stage === 'alfa') && distToPlayer < 9.5 && !isTileOffscreen(Math.floor(d.x), Math.floor(d.y), 0)) {
+        d.spottedNotified = true;
+        registerPoiMarker('rare', Math.floor(d.x), Math.floor(d.y), sp.speciesName);
+        const rx = d.x * TILE_SIZE;
+        const ry = d.y * TILE_SIZE - Math.round(14 * d.scale);
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          stepFx.push({
+            kind: 'sparkle',
+            x: rx + Math.cos(ang) * 8,
+            y: ry + Math.sin(ang) * 6,
+            vx: Math.cos(ang) * 18,
+            vy: Math.sin(ang) * 14 - 12,
+            t: 0,
+            dur: 0.65 + Math.random() * 0.25,
+            col: d.variant === 'albino' ? '#FFFFFF' : '#FFE47A'
+          });
+        }
+        Sound.chromatic();
+        explorerState.triggerMood('happy', 3.0);
+        const varLabel = d.variant && VARIANT_META[d.variant] ? ` ${VARIANT_META[d.variant].label}` : '';
+        const stageTxt = sp.stage === 'alfa' ? ' [Alfa Adulto]' : '';
+        showToast(`✦ Avistamento raro próximo: ${sp.speciesName}${stageTxt}${varLabel} ✦`);
+      }
 
       // A. Comportamento de Bandos de Herbívoros (recuam e se dispersam se o jogador correr na direção deles)
       if (d.isHerbivoreHerd && !d.isNestGuard) {
@@ -6817,28 +6995,32 @@
 
   function spawnNocturnalPredatorPulse() {
     if (!state.started) return;
+    if (getActiveWildDinos().length >= MAX_ACTIVE_WILD_DINOS) return;
+    const specialExists = hasActiveSpecialRare();
+    let spawned = 0;
     for (const ch of chunkCache.values()) {
-      if (ch.dinos.length >= 7) continue;
+      if (spawned >= 2 || ch.dinos.length >= 3 || getActiveWildDinos().length >= MAX_ACTIVE_WILD_DINOS) break;
       const ox = ch.cx * CHUNK_SIZE;
       const oy = ch.cy * CHUNK_SIZE;
       for (let tries = 0; tries < 10; tries++) {
-        const lx = 2 + ((Math.random() * (CHUNK_SIZE - 4)) | 0);
-        const ly = 2 + ((Math.random() * (CHUNK_SIZE - 4)) | 0);
+        const lx = 1 + ((Math.random() * (CHUNK_SIZE - 2)) | 0);
+        const ly = 1 + ((Math.random() * (CHUNK_SIZE - 2)) | 0);
         const tx = ox + lx;
         const ty = oy + ly;
         const distCamp = Math.hypot(tx, ty);
-        const distPlayer = Math.hypot(tx - state.player.x, ty - state.player.y);
-        if (distCamp < 10 || distPlayer < 6.5) continue;
+        if (distCamp < 12 || !isTileOffscreen(tx, ty, 2)) continue; // Gera apenas fora da tela!
         const cell = ch.cells[ly][lx];
         if (cell.solid || cell.water || (cell.biome !== 'meadow' && cell.biome !== 'forest')) continue;
-        const tier = distCamp < 28 ? 'near' : distCamp < 62 ? 'mid' : 'far';
+        if (ch.dinos.some((d) => Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 6.2)) continue;
+        const tier = distCamp < 30 ? 'near' : 'mid';
         const nocPool = NOCTURNAL_PREDATORS[tier] || NOCTURNAL_PREDATORS.mid;
         const speciesId = nocPool[(Math.random() * nocPool.length) | 0];
         const sp = SPECIES_MAP[speciesId];
         ch.dinos.push({
           id: `${ch.cx}_${ch.cy}_noc_${Date.now()}_${tries}`,
           speciesId,
-          variant: Math.random() < CHROMATIC_RATE ? (Math.random() < 0.5 ? 'albino' : 'melanico') : null,
+          variant: (!specialExists && Math.random() < CHROMATIC_RATE) ? (Math.random() < 0.5 ? 'albino' : 'melanico') : null,
+          spottedNotified: false,
           x: tx + 0.5,
           y: ty + 0.5,
           homeX: tx + 0.5,
@@ -6847,7 +7029,7 @@
           herdX: tx + 0.5,
           herdY: ty + 0.5,
           isNestGuard: false,
-          isPredator: PREDATOR_TERRITORIAL.has(sp.speciesKey),
+          isPredator: sp.stage !== 'filhote' && PREDATOR_TERRITORIAL.has(sp.speciesKey),
           isHerbivoreHerd: false,
           vx: 0,
           vy: 0,
@@ -6860,6 +7042,7 @@
           scale: getDinoVisualScale(speciesId),
           footRadius: getDinoFootRadius(speciesId)
         });
+        spawned += 1;
         break;
       }
     }
@@ -7915,6 +8098,7 @@
     canyon: 11,
     plateau: 11,
     forest: 24,
+    snow: 33,
     volcano: 13,
     sanctuary: 28
   };
@@ -8034,6 +8218,7 @@
     swamp:     'rgba(120, 210, 195, 0.09)',
     canyon:    'rgba(255, 190, 105, 0.08)',
     forest:    'rgba(40, 120, 65, 0.08)',
+    snow:      'rgba(180, 224, 255, 0.11)',
     volcano:   'rgba(255, 70, 20, 0.10)',
     sanctuary: 'rgba(255, 230, 130, 0.07)'
   };
@@ -8045,7 +8230,7 @@
     particleTheme = theme;
     particles.length = 0;
     const rng = mulberry32(77);
-    const n = theme === 'volcano' ? 36 : theme === 'swamp' ? 22 : theme === 'sanctuary' ? 28 : 24;
+    const n = theme === 'volcano' ? 36 : theme === 'snow' ? 42 : theme === 'swamp' ? 22 : theme === 'sanctuary' ? 28 : 24;
     for (let i = 0; i < n; i++) {
       particles.push({ x: rng() * viewW, y: rng() * viewH, s: rng(), p: rng() * 6.28, k: (rng() * 3) | 0 });
     }
@@ -8055,7 +8240,17 @@
     ensureParticles(theme);
     const t = animTick;
     for (const q of particles) {
-      if (theme === 'volcano') {
+      if (theme === 'snow') {
+        // Flocos de neve suaves soprados pelo vento glacial da Tundra Nevada
+        q.y += (18 + q.s * 24) * dt;
+        q.x += Math.sin(t * 1.4 + q.p) * 16 * dt - 8 * dt;
+        if (q.y > viewH + 4) { q.y = -4; q.x = Math.random() * viewW; }
+        if (q.x < -4) q.x = viewW + 4;
+        ctx.globalAlpha = 0.52 + 0.40 * q.s;
+        ctx.fillStyle = q.k === 0 ? '#FFFFFF' : '#DFF3FF';
+        const sz = q.k === 0 ? 3 : 2;
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), sz, sz);
+      } else if (theme === 'volcano') {
         q.y -= (16 + q.s * 26) * dt;
         q.x += Math.sin(t * 1.6 + q.p) * 12 * dt;
         if (q.y < -4) { q.y = viewH + 4; q.x = Math.random() * viewW; }
@@ -8336,8 +8531,9 @@
     const camCenterTy = Math.floor((camY + viewH / 2) / TILE_SIZE);
     const { cx: camCx, cy: camCy } = worldToChunk(camCenterTx, camCenterTy);
 
-    // Garante exatamente os 3x3 chunks ativos ao redor da câmera
+    // Garante exatamente os 3x3 chunks ativos ao redor da câmera + respawn suave nas bordas fora da tela
     const activeChunks = ensureActiveChunks(camCx, camCy);
+    tryOffscreenEdgeRespawn(dt, camCx, camCy);
     const timeInfo = getTimeOfDayInfo();
     updateHudTimeIndicator(timeInfo);
 
@@ -9014,6 +9210,7 @@
       swamp: '#6BB59E',
       canyon: '#E2BE84',
       forest: '#68B86C',
+      snow: '#EFF8FF',
       volcano: '#6A6068',
       sanctuary: '#A8F0BE'
     };
@@ -9022,6 +9219,7 @@
       swamp: '#243D36',
       canyon: '#7A5432',
       forest: '#3A2B1C',
+      snow: '#5B7890',
       volcano: '#2A2227',
       sanctuary: '#3B664A'
     };
@@ -9048,6 +9246,7 @@
       swamp:     ['#284D52', '#37676B', '#4A8180', '#639C96', '#84B8AE', '#A9D2C5'],
       canyon:    ['#A8623A', '#C47A48', '#DA9658', '#EBB572', '#F5D092', '#FCE5B8'],
       forest:    ['#153726', '#1E4C34', '#296543', '#3A8054', '#539E68', '#78BE82'],
+      snow:      ['#366488', '#5282A8', '#78A6C8', '#A2CAE2', '#CAE4F2', '#E8F4FA'],
       volcano:   ['#241012', '#38171A', '#5A2518', '#7E3320', '#A94A26', '#D06A2E'],
       sanctuary: ['#2D7D8A', '#449BA0', '#67B8B0', '#96D4BE', '#C9E9C8', '#F2F5CE']
     }[theme] || ['#4E9FCB', '#8FCBDE', '#D2EDDB'];
@@ -9137,6 +9336,19 @@
       for (let x = -8; x < viewW + 16; x += 24) {
         pixelCircle(c, x, horizon - 4, 16, '#1B4D28');
         pixelCircle(c, x + 4, horizon - 8, 11, '#2F7A3E');
+      }
+    } else if (theme === 'snow') {
+      // Montanhas glaciais nevadas e pinheiros cobertos de neve na Tundra Pré-Histórica
+      pixelCircle(c, 480 * sx, 68, 42, 'rgba(220, 245, 255, 0.28)');
+      pixelCircle(c, 480 * sx, 68, 20, '#F6FCFF');
+      drawSkyline(c, makeRidge([[90, 140, 128], [280, 170, 146], [490, 150, 134], [620, 100, 96]], 9, 31), horizon, '#8DB4CC', '#6E95B0', 64, '#FFFFFF', '#D8EEF8');
+      drawSkyline(c, makeRidge([[40, 120, 74], [240, 140, 88], [460, 130, 80]], 10, 47), horizon, '#4E748C', '#38586E', 42, '#EAF6FC', '#BBD8E8');
+      for (let x = 6; x < viewW; x += 28) {
+        const h = 24 + ((hash2(x, 3, 19) * 16) | 0);
+        c.fillStyle = '#1B3E4B';
+        c.beginPath(); c.moveTo(x, horizon - h); c.lineTo(x + 12, horizon); c.lineTo(x - 12, horizon); c.closePath(); c.fill();
+        c.fillStyle = '#EAF6FC';
+        c.beginPath(); c.moveTo(x, horizon - h); c.lineTo(x + 6, horizon - h + 9); c.lineTo(x - 6, horizon - h + 9); c.closePath(); c.fill();
       }
     } else if (theme === 'sanctuary') {
       pixelCircle(c, 320 * sx, 64, 52, 'rgba(255, 246, 180, 0.28)');
@@ -9304,6 +9516,14 @@
         ctx.fillRect(Math.round(mx), horizon - 8 + i * 9, 260, 6);
       }
       ctx.globalAlpha = 1;
+    } else if (theme === 'snow') {
+      // Flocos de neve leves caindo no horizonte da batalha glacial
+      ctx.fillStyle = '#FFFFFF';
+      for (let i = 0; i < 16; i++) {
+        const fx = ((i * 53 + Math.sin(t * 1.2 + i) * 18 - t * 14) % viewW + viewW) % viewW;
+        const fy = ((i * 37 + t * (22 + (i % 4) * 6)) % horizon);
+        ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+      }
     } else if (theme === 'sanctuary') {
       const gx = Math.round(320 * sx);
       pixelCircle(ctx, gx, 64, Math.round(40 + Math.sin(t * 1.8) * 4), `rgba(255, 246, 180, ${0.10 + 0.05 * Math.sin(t * 1.8)})`);
@@ -9584,7 +9804,7 @@
     getVignette();
 
     const jobs = [];
-    ['valley', 'swamp', 'canyon', 'forest', 'volcano'].forEach((t) => jobs.push(() => getBattleBg(t)));
+    ['valley', 'swamp', 'canyon', 'forest', 'snow', 'volcano'].forEach((t) => jobs.push(() => getBattleBg(t)));
     ['player', 'helena', 'nurse', 'merchant'].forEach((s) => {
       ['down', 'up', 'left', 'right'].forEach((d) => [0, 1, 2].forEach((f) => jobs.push(() => getCharacterSprite(s, d, f))));
     });

@@ -55,12 +55,17 @@ Todo o visual é pré-renderizado em offscreen canvas em memória (zero imagens 
   - **Alimentação Natural para Crescimento:** pontos coletáveis de **Frutas/Samambaias** (`berry_bush`, pradarias/florestas) e **Peixes/Caça** (`fish_spot`, margens de rios) permitem alimentar a equipe e acelerar o crescimento biológico (**Filhote → Jovem → Adulto / Alfa**).
   - **Ciclo Dinâmico Dia / Entardecer / Noite (~6 minutos):** Dia quente e dourado com sombras definidas → Entardecer alaranjado com sombras alongadas → Noite azulada leve e legível com **vaga-lumes nas florestas**, **lava e cristais de âmbar brilhando no escuro**, **halo luminoso sutil em variantes `✦`** e maior presença de predadores noturnos (*Velociraptor*, *Dilofossauro*).
   - **Pegadas, Ninhos com Ovos, Escavações e Game Feel:** rastros de pegadas na areia/lama úmida, ninhos vigiados por adultos, pontos de escavação brilhantes (`dugSpots`), partículas de poeira nos pés em terra/areia e folhas farfalhando ao atravessar mato alto.
-- **5 Ecossistemas Naturais (20 Espécies × 46 Estágios):**
-  1. **Pradarias e Bosques** — *Triceratops*, *Estegossauro*, *Parassaurolofo*, *Compsognato* e *Velociraptor*.
+- **6 Ecossistemas Naturais com Transições Suaves (20 Espécies × 46 Estágios):**
+  1. **Campos Abertos / Pradarias** (amplos ao redor do Acampamento e entre florestas, com clareiras largas, flores silvestres, caminhos de terra batida e árvores esparsas) — *Triceratops*, *Estegossauro*, *Parassaurolofo*, *Compsognato* e *Velociraptor*.
   2. **Rios, Lagos e Pântanos** — *Espinossauro*, *Baryonyx*, *Braquiossauro*, *Plesiossauro* e *Ictiossauro*.
   3. **Floresta Densa** — *Dilofossauro*, *Iguanodonte* e *Alossauro*.
   4. **Cânions de Âmbar** — *Anquilossauro*, *Paquicefalossauro*, *Pteranodon* e *Quetzalcoatlus*.
-  5. **Terras Vulcânicas** — *T-Rex*, *Carnotauro* e *Giganotossauro* (chance elevada de **Alfas** e variantes **Melânicas `✦`**).
+  5. **Tundra Nevada (Bioma Raro e Distante `>= 72m`):** solo nevado, pinheiros cobertos de neve, rochas geladas, lagos congelados translúcidos, flocos de neve suaves e fauna adaptada ao frio (*Estegossauro*, *Paquicefalossauro*, *Alossauro*, *Pteranodon*, *Quetzalcoatlus*, *Plesiossauro*, *Ictiossauro* e raros *Alfas* de alto risco).
+  6. **Terras Vulcânicas (Bioma Raro e Distante `>= 72m`):** *T-Rex*, *Carnotauro* e *Giganotossauro* (expedição de alto risco/recompensa com maior concentração de cristais de âmbar e chance rara de **Alfas `✦`**).
+- **Densidade Equilibrada, Respawn Fora da Tela e Raridade Real:**
+  - Teto reduzido de dinossauros ativos simultaneamente (`MAX_ACTIVE_WILD_DINOS = 20` nos `3×3` chunks, distância mínima `6.2` tiles entre grupos), com cooldown de respawn (`22–36s`) gerando novas criaturas **exclusivamente fora da tela** nas bordas dos chunks externos.
+  - **Filhotes** e **Jovens** são os encontros mais comuns e **Adultos** são ocasionais.
+  - **Raridade genuína (máx. 1 espécime especial ativo no raio de chunks):** **1%–2%** (`1.6%`) para **Alfas (`✦`)** apenas em biomas extremos distantes (**Neve** e **Vulcão**, `0%` perto de `(0, 0)`), **0,5%–1%** (`0.75%`) para **Albinos** e **Melânicos** e `< 0,5%` (`0.3%`) para combinações lendárias; ao avistar um espécime raro próximo ao jogador, dispara faíscas discretas (`✦`) e um aviso sutil na HUD.
 
 ## 4. Dinossauros Vivos Animados (4 Quadros), Anatomia 16-bit Dedicada e 46 Estágios
 - **Anatomia 16-bit Orgânica Individualizada (Zero Molde Genérico, 4 Quadros em Offscreen Canvas, Unificada em Overworld, Batalha e DinoDex):**
