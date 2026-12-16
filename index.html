@@ -25,6 +25,10 @@
             <span class="amber-gem-icon" aria-hidden="true"></span>
             <span id="hud-fragments">0 ✦</span>
           </span>
+          <span class="hud-chip hud-wood" title="Madeira coletada com o Machado para acender Fogueira Portátil (F)">
+            <span aria-hidden="true">🪵</span>
+            <span id="hud-wood">0</span>
+          </span>
           <span id="hud-dex-progress" class="hud-chip hud-dex" title="Progresso da DinoDex (estágios catalogados)">DinoDex: 0/46</span>
           <span id="hud-time" class="hud-chip pill-time phase-day" title="Ciclo dinâmico de Dia, Entardecer e Noite">☀ Dia</span>
           <span id="hud-weather" class="hud-chip pill-weather weather-clear" title="Clima dinâmico por bioma">⛅ Limpo</span>
@@ -33,6 +37,8 @@
       </div>
 
       <nav class="bar-actions" aria-label="Menu do jogo">
+        <button id="btn-stealth" class="hud-btn hud-btn-stealth" type="button" aria-pressed="false" title="Alternar Modo Furtivo (C ou Ctrl)">Furtivo</button>
+        <button id="btn-campfire" class="hud-btn hud-btn-fire" type="button" title="Acender Fogueira Portátil (F) — custa 2 Madeiras">Fogueira</button>
         <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (T)">Equipe</button>
         <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (P)">DinoDex</button>
         <button id="btn-return-camp" class="hud-btn hud-btn-camp" type="button" title="Voltar ao Acampamento Base (0, 0) [H]">Acampamento (0,0)</button>
@@ -60,6 +66,12 @@
             <span class="minimap-tag">M · MAPA</span>
           </button>
 
+          <!-- Dica discreta de controles de campo e ação contextual -->
+          <div id="hud-field-hints" class="hud-field-hints hidden" aria-live="polite">
+            <span id="hud-context-action" class="field-hint-ctx hidden"></span>
+            <span class="field-hint-keys">WASD Mover · Shift Correr · C/Ctrl Furtivo · E Ferramenta · F Fogueira · M Mapa</span>
+          </div>
+
           <!-- Aviso rápido (auto-save, nova área, fóssil, captura) -->
           <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
@@ -73,7 +85,7 @@
                 <button id="btn-continue" class="retro-btn retro-btn-primary hidden" type="button">Continuar Expedição</button>
                 <button id="btn-new-game" class="retro-btn retro-btn-amber" type="button">Nova Expedição</button>
               </div>
-              <p class="title-keys">Teclado: Setas/WASD mover · Shift correr · E/Espaço/Enter interagir · M Mapa · H Acampamento · T Equipe · P DinoDex</p>
+              <p class="title-keys">Teclado: Setas/WASD mover · Shift correr · C/Ctrl furtivo · E/Espaço picareta/machado/ação · F Fogueira · M Mapa · H Acampamento · T Equipe · P DinoDex</p>
             </div>
           </section>
 
@@ -201,6 +213,8 @@
 
       <div class="pad-meta" aria-label="Atalhos rápidos">
         <button id="pad-btn-run" class="pill-pad-btn pill-pad-run" type="button" aria-pressed="false">CORRER</button>
+        <button id="pad-btn-stealth" class="pill-pad-btn pill-pad-stealth" type="button" aria-pressed="false">FURTIVO</button>
+        <button id="pad-btn-campfire" class="pill-pad-btn pill-pad-fire" type="button">FOGUEIRA</button>
         <button id="pad-btn-party" class="pill-pad-btn" type="button">EQUIPE</button>
         <button id="pad-btn-dex" class="pill-pad-btn" type="button">DEX</button>
         <button id="pad-btn-map" class="pill-pad-btn" type="button">MAPA</button>
@@ -239,6 +253,7 @@
           <span class="leg-item"><i class="leg-sw" style="background:#265F33"></i>Floresta Densa</span>
           <span class="leg-item"><i class="leg-sw" style="background:#2E7A74"></i>Rios/Pântanos</span>
           <span class="leg-item"><i class="leg-sw" style="background:#B88552"></i>Cânions</span>
+          <span class="leg-item"><i class="leg-sw" style="background:#D8EEFA"></i>Tundra Nevada</span>
           <span class="leg-item"><i class="leg-sw" style="background:#543B42"></i>Vulcânico</span>
         </div>
         <div class="map-legend-group">
@@ -310,6 +325,18 @@
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Suprimentos">✕</button>
     </div>
     <div id="shop-list" class="dialog-body shop-list"></div>
+  </dialog>
+
+  <!-- Modal Fogueira Portátil (F) -->
+  <dialog id="modal-campfire" class="retro-dialog campfire-dialog" aria-labelledby="campfire-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="campfire-title">🔥 Fogueira Portátil</h2>
+        <p id="campfire-subtitle" class="dialog-subtitle">Descanso de expedição · Madeira: 0 · Frutas: 0</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Fogueira">✕</button>
+    </div>
+    <div id="campfire-body" class="dialog-body campfire-body"></div>
   </dialog>
 
   <!-- Modal Save & Backup -->

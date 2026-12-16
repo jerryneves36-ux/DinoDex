@@ -1081,7 +1081,7 @@
     36: 0.62, 37: 1.36,          // Dilofossauro (Filhote → Adulto)
     38: 0.68, 39: 1.62,          // Iguanodonte (Filhote → Adulto)
     40: 0.68, 41: 1.14, 42: 2.04,// Alossauro (Filhote → Jovem → Alfa Adulto)
-    43: 0.68, 44: 2.00,          // Carnotauro (Filhote → Alfa Adulto)
+    43: 0.56, 44: 1.52,          // Carnotauro (predador médio/corredor ~28-30% menor que T-Rex e Giga)
     45: 1.18, 46: 2.24           // Giganotossauro (Jovem → Alfa Adulto)
   };
 
@@ -1729,9 +1729,9 @@
     p.capsule(38.2 + farStep * 0.25, 45.2, 3.8, fAx, fAy, 2.4, 'limb');
     p.capsule(fAx, fAy + 0.6, 2.4, fAx - 5.4, fAy + 1.5, 1.6, 'limb');
 
-    // Tronco atlético e inclinado para frente em postura de caça
-    p.capsule(24.5, 34.8 + hBob * 0.4, 6.2, 40.5, 36.2 + hBob * 0.4, 7.2, 'body');
-    p.ellipse(33.2, 38.2 + hBob * 0.4, 11.4, 5.2, 'body', { belly: true });
+    // Tronco mais esguio e atlético inclinado para frente (predador corredor)
+    p.capsule(24.8, 35.2 + hBob * 0.4, 5.2, 40.5, 36.2 + hBob * 0.4, 6.0, 'body');
+    p.ellipse(33.2, 38.0 + hBob * 0.4, 10.6, 4.4, 'body', { belly: true });
 
     // Textura de listras verticais escuras e fileira de osteodermas/escamas no dorso (igual à referência!)
     for (let i = 0; i < 6; i++) {
@@ -2481,7 +2481,8 @@
     const side = baseDir === 'left';
     const up = baseDir === 'up';
     const sprint = Boolean(opts.sprint);
-    const action = opts.action || null; // 'dig' | 'discover' | 'lantern' | null
+    const stealth = Boolean(opts.stealth);
+    const action = opts.action || null; // 'dig' | 'axe' | 'discover' | 'lantern' | null
 
     const p = createPainter(48, 48, { cx: 24, gy: 45, seed: 17 });
     p.defFam('skin',   '#F2BE96', { hi: '#FFE0C2', sh: '#C28A64' });
@@ -2499,9 +2500,9 @@
     p.defFam('steel',  '#9FB0BC', { hi: '#E6F2FA', sh: '#4E5D66' });
 
     const swing = frame === 0 ? 0 : frame === 1 ? 1 : -1;
-    const stride = sprint ? 4.4 : 3.0;
-    const leanX = (sprint && side) ? -1.8 : (action === 'dig' && side ? -2.2 : 0);
-    const bodyDip = action === 'dig' ? 2.5 : (sprint && swing !== 0 ? 1.2 : 0);
+    const stride = stealth ? 1.8 : (sprint ? 4.4 : 3.0);
+    const leanX = (sprint && side) ? -1.8 : ((action === 'dig' || action === 'axe' || stealth) && side ? -2.2 : 0);
+    const bodyDip = (action === 'dig' || action === 'axe') ? 2.4 : stealth ? 4.0 : (sprint && swing !== 0 ? 1.2 : 0);
 
     // 1. Mochila de expedição por trás (no perfil ou espreitando atrás na frente)
     if (side) {
@@ -2587,6 +2588,33 @@
         p.capsule(34.6, 28.4 + bodyDip + digSwing * 0.6, 1.1, 41.0, 21.8 + bodyDip + digSwing, 1.0, 'pack');
         p.capsule(38.0, 18.4 + bodyDip + digSwing, 1.4, 43.2, 24.6 + bodyDip + digSwing, 1.2, 'steel');
       }
+    } else if (action === 'axe') {
+      // Machado de Expedição (golpe diagonal rápido para cortar árvores e troncos)
+      const axeSwing = frame % 2 === 0 ? -5.0 : 4.2;
+      if (side) {
+        p.capsule(22.5 + leanX, 24.4 + bodyDip, 2.5, 15.4 + leanX, 28.6 + bodyDip + axeSwing * 0.55, 2.1, 'jacket');
+        p.ellipse(15.0 + leanX, 29.2 + bodyDip + axeSwing * 0.55, 2.0, 2.0, 'skin');
+        p.capsule(15.0 + leanX, 29.2 + bodyDip + axeSwing * 0.55, 1.15, 7.6 + leanX, 21.4 + bodyDip + axeSwing, 1.1, 'pack');
+        p.poly([
+          [4.2 + leanX, 18.0 + bodyDip + axeSwing],
+          [10.2 + leanX, 20.6 + bodyDip + axeSwing],
+          [8.4 + leanX, 26.2 + bodyDip + axeSwing],
+          [3.6 + leanX, 23.8 + bodyDip + axeSwing]
+        ], 'steel');
+        p.dot(4.6 + leanX, 20.8 + bodyDip + axeSwing, '#FFFFFF');
+      } else {
+        p.capsule(16.6, 24.0 + bodyDip, 2.5, 15.6, 30.8 + bodyDip, 2.1, 'jacket');
+        p.ellipse(15.6, 32.0 + bodyDip, 1.9, 1.9, 'skin');
+        p.capsule(31.2, 24.0 + bodyDip, 2.5, 34.4, 27.6 + bodyDip + axeSwing * 0.6, 2.1, 'jacket');
+        p.ellipse(34.6, 28.4 + bodyDip + axeSwing * 0.6, 1.9, 1.9, 'skin');
+        p.capsule(34.6, 28.4 + bodyDip + axeSwing * 0.6, 1.15, 41.2, 20.8 + bodyDip + axeSwing, 1.1, 'pack');
+        p.poly([
+          [38.6, 17.6 + bodyDip + axeSwing],
+          [44.4, 20.2 + bodyDip + axeSwing],
+          [43.4, 25.4 + bodyDip + axeSwing],
+          [38.2, 22.8 + bodyDip + axeSwing]
+        ], 'steel');
+      }
     } else if (side) {
       const armSwing = swing * (sprint ? 3.8 : 2.5);
       if (action === 'lantern') {
@@ -2668,10 +2696,10 @@
     return cv;
   }
 
-  function getExplorerActionSprite(action, dir, frame = 0, sprint = false) {
-    const key = `explorer_${action || 'walk'}_${dir}_${frame}_${sprint ? 1 : 0}`;
+  function getExplorerActionSprite(action, dir, frame = 0, sprint = false, stealth = false) {
+    const key = `explorer_${action || 'walk'}_${dir}_${frame}_${sprint ? 1 : 0}_${stealth ? 1 : 0}`;
     if (spriteCache.has(key)) return spriteCache.get(key);
-    const cv = drawExplorerCanvas(dir, frame, { action, sprint });
+    const cv = drawExplorerCanvas(dir, frame, { action, sprint, stealth });
     spriteCache.set(key, cv);
     return cv;
   }
@@ -4210,6 +4238,31 @@
       return cv;
     }
 
+    // Toco de madeira deixado após derrubar uma árvore com o Machado (32×26 px — caminhável, regenera após ciclos)
+    if (kind === 'stump') {
+      const p = createPainter(32, 26, { cx: 16, gy: 23, seed: 307 + v * 11, grain: false });
+      p.defFam('bark', theme === 'snow' ? '#5A4A42' : '#6E4627', { hi: '#A47247', sh: '#351F0E' });
+      p.defFam('cut', '#DEC08A', { hi: '#F6E2B8', sh: '#A67C46' });
+      p.capsule(11, 14, 4.5, 10, 21, 5.2, 'bark');
+      p.capsule(21, 14, 4.5, 22, 21, 5.2, 'bark');
+      p.rect(10, 12, 12, 10, 'bark');
+      p.ellipse(16, 12, 7.6, 3.6, 'cut');
+      p.ellipse(16, 12, 4.4, 2.0, 'bark');
+      p.ellipse(16, 12, 2.8, 1.2, 'cut');
+      // Lasquinhas claras caídas no chão ao lado
+      p.rect(5, 21, 3, 2, 'cut');
+      p.rect(24, 20, 3, 2, 'cut');
+      p.outline(ci('#1A120A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(10, 18, 12, 0.28)';
+      cc.beginPath(); cc.ellipse(16, 22, 11, 3.4, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
     // Juncos e taboas de margem com pontas iluminadas
     const cv = makeOffscreen(34, 38);
     const c = cv.getContext('2d');
@@ -4511,6 +4564,23 @@
         tone(340, 0.05, 'triangle', 0.07, 0);
         tone(440, 0.06, 'triangle', 0.07, 0.07);
         tone(587, 0.09, 'sine', 0.08, 0.14);
+      },
+      chop: () => {
+        tone(160, 0.06, 'square', 0.09, 0);
+        tone(110, 0.08, 'triangle', 0.08, 0.04);
+      },
+      treeFall: () => {
+        tone(190, 0.09, 'sawtooth', 0.08, 0);
+        tone(125, 0.12, 'triangle', 0.09, 0.08);
+        tone(82, 0.16, 'sine', 0.10, 0.17);
+      },
+      campfire: () => {
+        [294, 370, 440, 587].forEach((f, i) => tone(f, 0.10, 'triangle', 0.07, i * 0.07));
+      },
+      scan: () => {
+        tone(740, 0.06, 'sine', 0.06, 0);
+        tone(988, 0.08, 'sine', 0.07, 0.06);
+        tone(1318, 0.10, 'triangle', 0.06, 0.12);
       },
       ui: () => tone(540, 0.05, 'square', 0.05),
       back: () => tone(320, 0.06, 'square', 0.05),
@@ -6239,12 +6309,23 @@
     }
   }
 
+  // Árvores e troncos derrubáveis com o Machado (2–3 golpes → toco caminhável + Madeira + chance de Frutas + regeneração após ciclos)
+  const CHOPPABLE_PROPS = new Set(['tree_broad', 'tree_oak', 'tree_pine', 'tree_palm', 'tree_fern', 'tree_willow', 'tree_dead', 'fallen_log']);
+  const TREE_REGROW_CYCLES = 2.5;
+  const chopProgressMap = new Map(); // key "tx,ty" -> { hits, maxHits, shakeT }
+
+  function getCurrentDayCycleFloat() {
+    return (state.dayCycles || 0) + ((animTick + dayTimeOffset) / DAY_CYCLE_DURATION);
+  }
+
   function buildChunk(cx, cy) {
     const ox = cx * CHUNK_SIZE;
     const oy = cy * CHUNK_SIZE;
     const cells = [];
     const solid = [];
     const props = [];
+    const curCycle = getCurrentDayCycleFloat();
+    const choppedMap = (state.choppedTrees && typeof state.choppedTrees === 'object') ? state.choppedTrees : {};
 
     for (let ly = 0; ly < CHUNK_SIZE; ly++) {
       const rowC = [];
@@ -6253,6 +6334,19 @@
         const tx = ox + lx;
         const ty = oy + ly;
         const cell = sampleWorldTile(tx, ty);
+        const cKey = `${tx},${ty}`;
+        if (cell.prop && CHOPPABLE_PROPS.has(cell.prop.kind) && Object.prototype.hasOwnProperty.call(choppedMap, cKey)) {
+          const stamped = choppedMap[cKey];
+          if (curCycle - stamped >= TREE_REGROW_CYCLES) {
+            // Regenera naturalmente após alguns ciclos de dia/noite quando o jogador retorna ao chunk!
+            delete choppedMap[cKey];
+          } else {
+            cell.solid = false;
+            cell.prop = cell.prop.kind === 'fallen_log'
+              ? null
+              : { kind: 'stump', tx, ty, v: cell.prop.v || 0, theme: cell.prop.theme };
+          }
+        }
         rowC.push(cell);
         rowS.push(cell.solid);
         if (cell.prop) props.push(cell.prop);
@@ -6328,24 +6422,79 @@
 
   // IA ecológica: bandos de herbívoros, predadores territoriais (!), predação natural entre espécies, saurópodes bebendo água e atividade na chuva
   const SMALL_PREY_KEYS = new Set(['compsognato', 'parassaurolofo', 'triceratops', 'iguanodonte', 'paquicefalossauro']);
+  const NOCTURNAL_EYE_KEYS = new Set(['velociraptor', 'dilofossauro']);
+  const GRAZE_PROPS = new Set(['grass_tuft', 'flower_bush', 'berry_bush', 'tree_broad', 'tree_oak', 'tree_fern', 'tree_willow']);
+  const dynamicTracks = []; // Pegadas temporárias proporcionais deixadas por dinossauros em movimento
+
+  function isPlayerInCover() {
+    const c = getWorldTileData(state.player.x, state.player.y);
+    if (!c || !c.prop) return false;
+    return c.prop.kind === 'grass_tuft' || c.prop.kind === 'flower_bush' || c.prop.kind === 'berry_bush' || c.prop.kind === 'reeds';
+  }
+
+  function getStealthDetectMult() {
+    if (!explorerState.isStealth()) return explorerState.isSprinting() ? 1.25 : 1.0;
+    return isPlayerInCover() ? 0.34 : 0.52;
+  }
+
+  function pushDynamicTrack(dino) {
+    const tx = Math.floor(dino.x);
+    const ty = Math.floor(dino.y);
+    const c = getWorldTileData(tx, ty);
+    if (!c || c.water || c.lava) return;
+    // Deixa rastros visíveis na areia, lama, terra batida, neve e margem
+    const trackable = c.ground === 2 || c.ground === 29 || c.ground === 11 || c.ground === 23 || c.ground === 33 || c.ground === 21 || c.ground === 1;
+    if (!trackable) return;
+    const sp = SPECIES_MAP[dino.speciesId];
+    dynamicTracks.push({
+      x: dino.x * TILE_SIZE,
+      y: dino.y * TILE_SIZE + 10,
+      scale: Math.max(0.55, Math.min(2.1, dino.scale)),
+      angle: Math.atan2(dino.vy || 0, dino.vx || (dino.faceRight ? 1 : -1)),
+      pred: dino.isPredator || sp.type === 'fogo',
+      speciesName: sp.speciesName,
+      stageLabel: sp.stageLabel,
+      t: 0,
+      dur: 16 + Math.random() * 8
+    });
+    if (dynamicTracks.length > 90) dynamicTracks.shift();
+  }
 
   function updateWildDinos(dt, playerX, playerY) {
     if (encounterCooldown > 0) encounterCooldown = Math.max(0, encounterCooldown - dt);
+    // Atualiza tempo de vida das pegadas temporárias
+    for (let i = dynamicTracks.length - 1; i >= 0; i--) {
+      dynamicTracks[i].t += dt;
+      if (dynamicTracks[i].t >= dynamicTracks[i].dur) dynamicTracks.splice(i, 1);
+    }
     if (mode !== 'EXPLORE' || !state.started) return;
 
     const pCenterX = playerX + 0.5;
     const pCenterY = playerY + 0.5;
     const playerOutsideCamp = Math.hypot(pCenterX, pCenterY) > 7.8;
-    const playerRunning = moveState.moving || moveState.heldDirs.length > 0;
+    const isStealth = explorerState.isStealth();
+    const detectMult = getStealthDetectMult();
+    const playerRunning = !isStealth && (moveState.moving || moveState.heldDirs.length > 0);
+    const playerSprinting = !isStealth && explorerState.isSprinting() && moveState.moving;
     const allActive = getActiveWildDinos();
     const isRaining = weatherState.rainIntensity > 0.25;
+    const isNight = getTimeOfDayInfo().phase === 'night';
 
-    // Coleta bandos que entraram em alerta de fuga para dispersarem juntos
+    // Coleta bandos que entraram em alerta de fuga e espécies com Filhotes ameaçados pelo jogador
     const panickedHerds = new Set();
+    const threatenedBabies = [];
     for (const d of allActive) {
-      if (!d.isHerbivoreHerd || !d.herdId) continue;
+      const sp = SPECIES_MAP[d.speciesId];
       const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
-      if (distP < 4.2 && playerRunning) {
+      // Proteção de Filhotes: aproximar sem furtividade ou correr perto de um Filhote alerta adultos da espécie
+      if (sp.stage === 'filhote' && playerOutsideCamp) {
+        const threatRange = playerSprinting ? 5.2 : isStealth ? 1.45 : 3.8;
+        if (distP < threatRange) {
+          threatenedBabies.push({ speciesKey: sp.speciesKey, x: d.x, y: d.y });
+        }
+      }
+      if (!d.isHerbivoreHerd || !d.herdId) continue;
+      if (distP < (4.2 * detectMult) && playerRunning) {
         panickedHerds.add(d.herdId);
       }
     }
@@ -6356,12 +6505,15 @@
       const isAqua  = AQUATIC.has(sp.speciesKey);
       const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
       const isSauropod = sp.speciesKey === 'braquiossauro';
+      const isNocturnalPred = NOCTURNAL_EYE_KEYS.has(sp.speciesKey);
       const distToPlayer = Math.hypot(d.x - pCenterX, d.y - pCenterY);
       const distHome = Math.hypot(d.x - d.homeX, d.y - d.homeY);
 
       if (d.alertTimer > 0) d.alertTimer = Math.max(0, d.alertTimer - dt);
       if (d.fleeTimer > 0) d.fleeTimer = Math.max(0, d.fleeTimer - dt);
       if (d.drinkTimer > 0) d.drinkTimer = Math.max(0, d.drinkTimer - dt);
+      if (d.protectTimer > 0) d.protectTimer = Math.max(0, d.protectTimer - dt);
+      if (d.isPredator) d.hunger = Math.min(1.5, (d.hunger ?? (0.35 + (d.phase % 0.4))) + dt * 0.032);
 
       // Aviso sutil na HUD + faísca discreta ✦ ao avistar um espécime raro (Alfa ou Variante Cromática) próximo ao jogador
       if (!d.spottedNotified && (d.variant || sp.stage === 'alfa') && distToPlayer < 9.5 && !isTileOffscreen(Math.floor(d.x), Math.floor(d.y), 0)) {
@@ -6389,9 +6541,37 @@
         showToast(`✦ Avistamento raro próximo: ${sp.speciesName}${stageTxt}${varLabel} ✦`);
       }
 
-      // A. Comportamento de Bandos de Herbívoros (recuam e se dispersam se o jogador correr na direção deles)
-      if (d.isHerbivoreHerd && !d.isNestGuard) {
-        const triggerFlee = (d.herdId && panickedHerds.has(d.herdId)) || (distToPlayer < 3.6 && playerRunning);
+      // 0. Proteção de Filhotes: adultos/jovens da mesma espécie entram em alerta (!) e avançam para defender o filhote
+      if (sp.stage !== 'filhote' && !isAqua && !isFlyer && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
+        const myThreatBaby = threatenedBabies.find((tb) => tb.speciesKey === sp.speciesKey && Math.hypot(tb.x - d.x, tb.y - d.y) < 10.5);
+        if (myThreatBaby) {
+          if (d.aiState !== 'protect') {
+            d.aiState = 'protect';
+            d.alertTimer = 1.15;
+            showToast(`⚠ ${sp.speciesName} está protegendo o filhote! Use Furtivo (C) para não assustá-los.`);
+          }
+          d.protectTimer = 4.2;
+        }
+      }
+
+      if (d.aiState === 'protect') {
+        if (d.protectTimer > 0 && distToPlayer < 8.6 && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
+          const protAng = Math.atan2(pCenterY - d.y, pCenterX - d.x);
+          const protSpeed = d.scale > 1.75 ? 1.85 : 2.15;
+          d.vx = Math.cos(protAng) * protSpeed;
+          d.vy = Math.sin(protAng) * protSpeed;
+          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+        } else {
+          d.aiState = 'idle';
+          d.aiTimer = 1.4;
+          d.vx = 0;
+          d.vy = 0;
+        }
+      }
+
+      // A. Comportamento de Bandos de Herbívoros (recuam e se dispersam se o jogador correr na direção deles sem furtividade)
+      if (d.isHerbivoreHerd && !d.isNestGuard && d.aiState !== 'protect') {
+        const triggerFlee = (d.herdId && panickedHerds.has(d.herdId)) || (distToPlayer < (3.6 * detectMult) && playerRunning);
         if (triggerFlee && encounterCooldown <= 0.5) {
           d.fleeTimer = Math.max(d.fleeTimer, 2.0);
           d.fleeFromX = pCenterX;
@@ -6417,10 +6597,12 @@
         }
       }
 
-      // B. Comportamento de Predadores Territoriais (patrulha → alerta ! → perseguição ao jogador OU caça ocasional de herbívoros menores)
-      if (d.isPredator && !isAqua && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
-        const inSight = distToPlayer < 5.6 && distHome < 8.8;
-        const keepChase = d.aiState === 'chase' && distToPlayer < 7.8 && distHome < 10.2;
+      // B. Comportamento de Predadores Territoriais (respeitando o Modo Furtivo na detecção!)
+      if (d.isPredator && !isAqua && d.aiState !== 'protect' && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0) {
+        const sightRange = (isNight && !isNocturnalPred ? 4.0 : 5.6) * detectMult;
+        const chaseRange = (isStealth ? 4.8 : 7.8);
+        const inSight = distToPlayer < sightRange && distHome < 8.8;
+        const keepChase = d.aiState === 'chase' && distToPlayer < chaseRange && distHome < 10.2;
         if (inSight && d.aiState !== 'chase') {
           d.aiState = 'chase';
           d.preyTargetId = null;
@@ -6447,50 +6629,82 @@
         d.vy = 0;
       }
 
-      // B2. Interação entre espécies: predadores (T-Rex, Velociraptor, etc.) perseguem ocasionalmente herbívoros menores
-      if (d.isPredator && !isAqua && d.aiState !== 'chase') {
+      // B2. Cadeia Alimentar: predadores com fome caçam herbívoros menores no mapa
+      if (d.isPredator && !isAqua && d.aiState !== 'chase' && d.aiState !== 'protect') {
         if (d.aiState === 'hunt_prey') {
           const prey = allActive.find((o) => o.id === d.preyTargetId);
           const preyDist = prey ? Math.hypot(prey.x - d.x, prey.y - d.y) : 99;
-          if (!prey || preyDist > 8.5 || distHome > 9.5 || d.aiTimer <= 0) {
+          if (!prey || preyDist > 8.8 || distHome > 10.0 || d.aiTimer <= 0) {
             d.aiState = 'idle';
             d.preyTargetId = null;
             d.aiTimer = 1.8 + Math.random() * 2.2;
             d.vx = 0;
             d.vy = 0;
+            d.hunger = Math.max(0.1, (d.hunger || 0.5) - 0.35);
           } else {
             d.aiTimer -= dt;
             const ang = Math.atan2(prey.y - d.y, prey.x - d.x);
-            const spHunt = d.scale > 1.7 ? 1.65 : 2.05;
+            const spHunt = d.scale > 1.7 ? 1.65 : 2.08;
             d.vx = Math.cos(ang) * spHunt;
             d.vy = Math.sin(ang) * spHunt;
             if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-            if (preyDist < 4.5 && !prey.isNestGuard) {
+            if (preyDist < 4.6 && !prey.isNestGuard) {
               prey.aiState = 'flee';
-              prey.fleeTimer = Math.max(prey.fleeTimer || 0, 1.8);
+              prey.fleeTimer = Math.max(prey.fleeTimer || 0, 2.0);
               prey.fleeFromX = d.x;
               prey.fleeFromY = d.y;
             }
           }
-        } else if (d.aiState === 'idle' && Math.random() < dt * 0.18) {
+        } else if ((d.aiState === 'idle' || d.aiState === 'walk') && (d.hunger || 0) > 0.58 && (!isNight || isNocturnalPred) && Math.random() < dt * 0.32) {
           const prey = allActive.find((o) =>
             o.id !== d.id &&
             !o.isPredator &&
             !o.isNestGuard &&
-            o.scale < d.scale * 1.15 &&
+            o.scale < d.scale * 1.18 &&
             SMALL_PREY_KEYS.has(SPECIES_MAP[o.speciesId].speciesKey) &&
-            Math.hypot(o.x - d.x, o.y - d.y) < 6.5
+            Math.hypot(o.x - d.x, o.y - d.y) < 7.2
           );
           if (prey) {
             d.aiState = 'hunt_prey';
             d.preyTargetId = prey.id;
-            d.aiTimer = 3.2;
+            d.aiTimer = 3.8;
           }
         }
       }
 
+      // B2b. Rotinas Noturnas: herbívoros dormem em grupo à noite; predadores diurnos descansam perto de rochas/toca
+      if (isNight && !isAqua && !isFlyer && d.aiState !== 'chase' && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'hunt_prey') {
+        if (!d.isPredator && d.aiState !== 'sleep' && Math.random() < dt * 0.45) {
+          d.aiState = 'sleep';
+          d.aiTimer = 8 + Math.random() * 8;
+          d.vx = 0;
+          d.vy = 0;
+        } else if (d.isPredator && !isNocturnalPred && d.aiState !== 'rest' && Math.random() < dt * 0.35) {
+          // Procura rocha/escarpa próxima ou descansa no próprio território
+          const tx = Math.floor(d.x);
+          const ty = Math.floor(d.y);
+          let nearRock = false;
+          for (const [rx, ry] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
+            const rc = getWorldTileData(tx + rx, ty + ry);
+            if (rc && (rc.ground === 19 || rc.ground === 26 || rc.ground === 35 || (rc.prop && rc.prop.kind === 'boulder'))) {
+              nearRock = true;
+              break;
+            }
+          }
+          if (nearRock || distHome < 3.5) {
+            d.aiState = 'rest';
+            d.aiTimer = 7 + Math.random() * 7;
+            d.vx = 0;
+            d.vy = 0;
+          }
+        }
+      } else if (!isNight && (d.aiState === 'sleep' || d.aiState === 'rest')) {
+        d.aiState = 'idle';
+        d.aiTimer = 1.2 + Math.random() * 1.5;
+      }
+
       // B3. Interação com rios: Saurópodes (Braquiossauro) param perto da água para beber
-      if (isSauropod && d.aiState !== 'flee') {
+      if (isSauropod && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'sleep') {
         if (d.aiState === 'drink') {
           d.vx = 0;
           d.vy = 0;
@@ -6519,11 +6733,28 @@
         }
       }
 
-      // C. Patrulha / pastagem padrão (quando não está perseguindo, fugindo, caçando ou bebendo água)
-      if (d.aiState !== 'chase' && d.aiState !== 'flee' && d.aiState !== 'hunt_prey' && d.aiState !== 'drink') {
+      // B4. Pastagem natural de herbívoros próximos a arbustos, flores ou árvores
+      if (!d.isPredator && !isAqua && !isFlyer && !isNight && d.aiState === 'idle' && Math.random() < dt * 0.28) {
+        const tx = Math.floor(d.x);
+        const ty = Math.floor(d.y);
+        for (const [gx, gy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const gc = getWorldTileData(tx + gx, ty + gy);
+          if (gc && gc.prop && GRAZE_PROPS.has(gc.prop.kind)) {
+            d.aiState = 'graze';
+            d.aiTimer = 2.6 + Math.random() * 2.4;
+            d.vx = 0;
+            d.vy = 0;
+            if (gx !== 0) d.faceRight = gx > 0;
+            break;
+          }
+        }
+      }
+
+      // C. Patrulha / pastagem padrão (quando não está perseguindo, fugindo, protegendo, caçando, dormindo ou bebendo)
+      if (d.aiState !== 'chase' && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'hunt_prey' && d.aiState !== 'drink') {
         d.aiTimer -= dt;
         if (d.aiTimer <= 0) {
-          if (d.aiState === 'idle') {
+          if (d.aiState === 'idle' || d.aiState === 'graze' || d.aiState === 'sleep' || d.aiState === 'rest') {
             d.aiState = 'walk';
             const rainBoost = (isRaining && isSemi) ? 1.25 : 1.0;
             d.aiTimer = (1.1 + Math.random() * 2.1) * rainBoost;
@@ -6548,7 +6779,7 @@
         }
       }
 
-      if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'hunt_prey') {
+      if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey') {
         const nx = d.x + d.vx * dt;
         const ny = d.y + d.vy * dt;
         const distCamp = Math.hypot(nx, ny);
@@ -6561,7 +6792,7 @@
         );
 
         if (blockedByCamp || blockedByTerrain) {
-          if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'hunt_prey') {
+          if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey') {
             const tileX = getWorldTileData(Math.floor(d.x + d.vx * dt), Math.floor(d.y));
             const tileY = getWorldTileData(Math.floor(d.x), Math.floor(d.y + d.vy * dt));
             const canX = isFlyer || (isSemi ? !(tileX.solid && !tileX.shallow) : !(tileX.solid || tileX.water));
@@ -6584,20 +6815,31 @@
         } else {
           d.x = nx;
           d.y = ny;
+          // Pegadas temporárias proporcionais ao porte na areia/lama/terra
+          if (!isFlyer && !isAqua) {
+            d.trackStepDist = (d.trackStepDist || 0) + Math.hypot(d.vx * dt, d.vy * dt);
+            const strideNeed = Math.max(0.75, d.scale * 0.72);
+            if (d.trackStepDist >= strideNeed) {
+              d.trackStepDist = 0;
+              pushDynamicTrack(d);
+            }
+          }
         }
       }
 
-      // Verifica colisão da base/pés com o jogador para iniciar batalha ao encostar
+      // Verifica colisão da base/pés com o jogador para iniciar batalha ao encostar (modo furtivo evita encontro acidental se não estiver sendo perseguido)
       if (encounterCooldown <= 0 && !isAnyDialogOpen()) {
         const hitDist = Math.hypot(d.x - pCenterX, d.y - pCenterY);
-        if (hitDist < d.footRadius + 0.34) {
+        const allowStealthPass = isStealth && d.aiState !== 'chase' && d.aiState !== 'protect';
+        const triggerRadius = allowStealthPass ? Math.max(0.28, d.footRadius * 0.55) : (d.footRadius + 0.34);
+        if (hitDist < triggerRadius) {
           startWildDinoEncounter(d);
           return;
         }
       }
     }
 
-    // D. Força suave de separação/repulsão entre dinossauros para evitar sobreposição de sprites (bandos e encontros)
+    // D. Separação/repulsão reforçada entre dinossauros (impede sobreposição especialmente em criaturas grandes)
     const canOccupy = (dino, tx, ty) => {
       if (Math.hypot(tx, ty) < 8.2) return false;
       const sk = SPECIES_MAP[dino.speciesId].speciesKey;
@@ -6609,32 +6851,44 @@
       return !(t.solid || t.water);
     };
 
-    for (let i = 0; i < allActive.length; i++) {
-      const a = allActive[i];
-      const flyA = FLYING.has(SPECIES_MAP[a.speciesId].speciesKey);
-      for (let j = i + 1; j < allActive.length; j++) {
-        const b = allActive[j];
-        const flyB = FLYING.has(SPECIES_MAP[b.speciesId].speciesKey);
-        if (flyA !== flyB) continue; // Voadores não colidem com dinossauros no solo
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        const minSep = (a.footRadius + b.footRadius) * 1.45 + 0.48;
-        if (dist >= minSep) continue;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < allActive.length; i++) {
+        const a = allActive[i];
+        const flyA = FLYING.has(SPECIES_MAP[a.speciesId].speciesKey);
+        for (let j = i + 1; j < allActive.length; j++) {
+          const b = allActive[j];
+          const flyB = FLYING.has(SPECIES_MAP[b.speciesId].speciesKey);
+          if (flyA !== flyB) continue; // Voadores não colidem com dinossauros no solo
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const maxSc = Math.max(a.scale, b.scale);
+          const largePad = maxSc >= 1.5 ? (0.42 + (maxSc - 1.4) * 0.48) : 0.22;
+          const minSep = (a.footRadius + b.footRadius) * 1.72 + largePad;
+          if (dist >= minSep) continue;
 
-        const ang = dist > 0.001 ? Math.atan2(dy, dx) : (a.phase + j * 1.7);
-        const overlap = minSep - dist;
-        const push = Math.min(0.18, overlap * Math.min(1, dt * 5.2) + 0.015);
-        const ox = Math.cos(ang) * push * 0.5;
-        const oy = Math.sin(ang) * push * 0.5;
+          const ang = dist > 0.001 ? Math.atan2(dy, dx) : (a.phase + j * 1.7);
+          const overlap = minSep - dist;
+          const push = Math.min(0.34, overlap * Math.min(1, dt * 9.0) + 0.028);
+          const ox = Math.cos(ang) * push * 0.5;
+          const oy = Math.sin(ang) * push * 0.5;
 
-        if (canOccupy(a, a.x - ox, a.y - oy)) {
-          a.x -= ox;
-          a.y -= oy;
-        }
-        if (canOccupy(b, b.x + ox, b.y + oy)) {
-          b.x += ox;
-          b.y += oy;
+          const movedA = canOccupy(a, a.x - ox, a.y - oy);
+          const movedB = canOccupy(b, b.x + ox, b.y + oy);
+          if (movedA) {
+            a.x -= ox;
+            a.y -= oy;
+          } else if (movedB && canOccupy(b, b.x + ox * 1.8, b.y + oy * 1.8)) {
+            b.x += ox * 0.8;
+            b.y += oy * 0.8;
+          }
+          if (movedB) {
+            b.x += ox;
+            b.y += oy;
+          } else if (movedA && canOccupy(a, a.x - ox * 1.8, a.y - oy * 1.8)) {
+            a.x -= ox * 0.8;
+            a.y -= oy * 0.8;
+          }
         }
       }
     }
@@ -6744,6 +6998,11 @@
       player: { x: 0, y: 2, dir: 'down' },
       credits: 150,
       fragments: 0,
+      wood: 0,
+      dayCycles: 0,
+      upgrades: { lantern: 0, boots: 0 },
+      choppedTrees: {},
+      activeCampfire: null,
       minedAmber: [],
       dugSpots: [],
       foragedSpots: [],
@@ -6846,6 +7105,16 @@
       player: playerPos,
       credits: typeof parsed.credits === 'number' ? parsed.credits : base.credits,
       fragments: typeof parsed.fragments === 'number' ? parsed.fragments : 0,
+      wood: typeof parsed.wood === 'number' ? Math.max(0, parsed.wood) : 0,
+      dayCycles: typeof parsed.dayCycles === 'number' ? Math.max(0, parsed.dayCycles) : 0,
+      upgrades: {
+        lantern: Math.max(0, Math.min(2, Number(parsed.upgrades?.lantern) || 0)),
+        boots: Math.max(0, Math.min(2, Number(parsed.upgrades?.boots) || 0))
+      },
+      choppedTrees: (parsed.choppedTrees && typeof parsed.choppedTrees === 'object' && !Array.isArray(parsed.choppedTrees)) ? parsed.choppedTrees : {},
+      activeCampfire: (parsed.activeCampfire && typeof parsed.activeCampfire.x === 'number' && typeof parsed.activeCampfire.y === 'number')
+        ? { x: Math.round(parsed.activeCampfire.x), y: Math.round(parsed.activeCampfire.y) }
+        : null,
       minedAmber: Array.isArray(parsed.minedAmber) ? parsed.minedAmber : [],
       dugSpots: Array.isArray(parsed.dugSpots) ? parsed.dugSpots : [],
       foragedSpots: Array.isArray(parsed.foragedSpots) ? parsed.foragedSpots : [],
@@ -6910,17 +7179,28 @@
     mood: 'neutral'
   };
 
-  // Estado do Explorador: corrida (Shift / botão CORRER), ações de campo (escavar/descoberta) e expressões
+  // Estado do Explorador: corrida (Shift / CORRER), furtividade (C / Ctrl / FURTIVO), ações de campo (picareta/machado/descoberta) e expressões
   const explorerState = {
     shiftHeld: false,
     touchRunToggle: false,
-    action: null,       // 'dig' | 'discover' | null
+    stealthToggle: false,
+    action: null,       // 'dig' | 'axe' | 'discover' | null
     actionTimer: 0,
     mood: 'neutral',    // 'neutral' | 'happy' | 'alert'
     moodTimer: 0,
     lastHudKey: '',
+    isStealth() {
+      return this.stealthToggle;
+    },
     isSprinting() {
-      return this.shiftHeld || this.touchRunToggle;
+      return !this.stealthToggle && (this.shiftHeld || this.touchRunToggle);
+    },
+    setStealth(next) {
+      this.stealthToggle = Boolean(next);
+      const btn = document.getElementById('btn-stealth');
+      if (btn) btn.setAttribute('aria-pressed', String(this.stealthToggle));
+      const pBtn = document.getElementById('pad-btn-stealth');
+      if (pBtn) pBtn.setAttribute('aria-pressed', String(this.stealthToggle));
     },
     triggerAction(kind, dur = 0.7) {
       this.action = kind;
@@ -6959,13 +7239,16 @@
       ? 'alert'
       : (explorerState.moodTimer > 0 ? explorerState.mood : 'neutral');
     const isRunningNow = explorerState.isSprinting() && moveState.moving && mode === 'EXPLORE';
+    const isStealthNow = explorerState.isStealth() && mode === 'EXPLORE';
     const moodLabel = resolvedMood === 'alert'
       ? 'ALERTA!'
       : resolvedMood === 'happy'
         ? '✦ NOVO!'
-        : isRunningNow
-          ? 'CORRENDO'
-          : 'EXPLORADOR';
+        : isStealthNow
+          ? 'FURTIVO'
+          : isRunningNow
+            ? 'CORRENDO'
+            : 'EXPLORADOR';
     const hudKey = `${resolvedMood}_${moodLabel}`;
     if (hudKey === explorerState.lastHudKey) return;
     explorerState.lastHudKey = hudKey;
@@ -7069,15 +7352,302 @@
     const biomeEl = document.getElementById('hud-biome');
     const coordsEl = document.getElementById('hud-coords');
     const fragEl = document.getElementById('hud-fragments');
+    const woodEl = document.getElementById('hud-wood');
     const dexEl = document.getElementById('hud-dex-progress');
+    const hintsEl = document.getElementById('hud-field-hints');
 
     const fmtCoord = (n) => (n >= 0 ? `+${n}` : `${n}`);
     if (creditsEl) creditsEl.textContent = `${state.credits} CR`;
     if (biomeEl) biomeEl.textContent = biomeDef.name;
     if (coordsEl) coordsEl.textContent = `X: ${fmtCoord(state.player.x)}, Y: ${fmtCoord(state.player.y)}`;
     if (fragEl) fragEl.textContent = `${state.fragments} ✦`;
+    if (woodEl) woodEl.textContent = `${state.wood || 0}`;
     if (dexEl) dexEl.textContent = `DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length}`;
+    if (hintsEl) hintsEl.classList.toggle('hidden', !state.started || mode !== 'EXPLORE');
     updateHudTimeIndicator();
+  }
+
+  // Habilidades passivas de campo do Dinossauro Companheiro (desbloqueadas ao evoluir para Jovem / Adulto / Alfa)
+  function getCompanionPassive(dino) {
+    if (!dino) return null;
+    const sp = SPECIES_MAP[dino.speciesId];
+    if (!sp) return null;
+    if (sp.stage === 'filhote') {
+      return {
+        kind: 'locked',
+        active: false,
+        name: 'Passiva: Em Crescimento',
+        desc: 'Cresça até Jovem/Adulto explorando, vencendo encontros ou comendo frutas para desbloquear Faro ou Aura Noturna.'
+      };
+    }
+    if (sp.type === 'fogo' || sp.type === 'agua' || dino.variant) {
+      return {
+        kind: 'illuminate',
+        active: true,
+        name: '✨ Aura Luminosa Noturna',
+        desc: 'Ilumina a área ao redor do companheiro à noite, ampliando a visibilidade.'
+      };
+    }
+    return {
+      kind: 'sniff',
+      active: true,
+      name: '🔎 Faro de Escavações',
+      desc: 'Fareja pontos de escavação e veios de âmbar próximos com pulso indicador no terreno.'
+    };
+  }
+
+  // Crescimento biológico do companheiro por exploração (passos/descobertas) além de batalhas e frutas
+  function grantCompanionExploreGrowth(amount = 1, sourceLabel = 'exploração') {
+    const lead = getActiveLeadCompanion();
+    if (!lead) return;
+    const sp = SPECIES_MAP[lead.speciesId];
+    if (!sp || !sp.evolveTo || !sp.growthThreshold) return;
+    lead.growth = (lead.growth || 0) + amount;
+    if (lead.growth >= sp.growthThreshold) {
+      const nextId = sp.evolveTo;
+      const wasBaby = sp.stage === 'filhote';
+      lead.speciesId = nextId;
+      lead.growth = 0;
+      lead.moves = buildMovesFor(nextId);
+      recalcDino(lead, true);
+      markCaught(nextId, lead.variant);
+      companion.notifyLeaderChanged();
+      explorerState.triggerMood('happy', 3.4);
+      Sound.evolve();
+      updateTopHud();
+      const pass = getCompanionPassive(lead);
+      const passTxt = (wasBaby && pass && pass.active) ? ` Desbloqueou ${pass.name}!` : '';
+      showToast(`✦ Companheiro cresceu por ${sourceLabel}! Agora é ${formatDinoDisplayName(lead)}!${passTxt}`);
+      saveGame(true);
+    }
+  }
+
+  // Fogueira Portátil (F): consome 2 Madeiras (ou reabre se já estiver perto), cura, avança ciclo dia/noite e aprimora equipamentos
+  function setDayPhaseTarget(targetPhase) {
+    const cur = getTimeOfDayInfo();
+    // Amanhecer/Dia = 0.14, Anoitecer/Noite = 0.72
+    const targetNorm = targetPhase === 'night' ? 0.72 : 0.14;
+    let deltaNorm = targetNorm - cur.t;
+    if (deltaNorm <= 0.05) {
+      deltaNorm += 1;
+      state.dayCycles = (state.dayCycles || 0) + 1;
+    }
+    dayTimeOffset += deltaNorm * DAY_CYCLE_DURATION;
+    if (targetPhase === 'day') state.dayCycles = (state.dayCycles || 0) + 0.5;
+    updateHudTimeIndicator();
+    Sound.campfire();
+    showToast(targetPhase === 'night'
+      ? '🌙 O tempo avançou até o Anoitecer! Predadores noturnos e vaga-lumes despertam.'
+      : '☀ O sol nasceu! Um novo dia começa na expedição.');
+    saveGame(true);
+    renderCampfireModal();
+  }
+
+  function placeOrOpenCampfire() {
+    if (!state.started || mode !== 'EXPLORE') return;
+    if (isAnyDialogOpen()) {
+      const dlg = document.getElementById('modal-campfire');
+      if (dlg && dlg.open) dlg.close();
+      return;
+    }
+
+    const nearExisting = state.activeCampfire &&
+      Math.hypot(state.activeCampfire.x - state.player.x, state.activeCampfire.y - state.player.y) <= 2.4;
+    const inCamp = isInCampBounds(state.player.x, state.player.y);
+
+    if (nearExisting || inCamp) {
+      Sound.campfire();
+      openCampfireModal(false);
+      return;
+    }
+
+    const woodCost = 2;
+    if ((state.wood || 0) < woodCost) {
+      Sound.back();
+      showToast(`🔥 Precisa de ${woodCost} Madeiras para a Fogueira (você tem ${state.wood || 0} 🪵). Use E com o Machado em árvores!`);
+      return;
+    }
+
+    const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    const [dx, dy] = offsets[state.player.dir] || [0, 1];
+    const fx = state.player.x + dx;
+    const fy = state.player.y + dy;
+    const frontCell = getWorldTileData(fx, fy);
+    const placeX = (frontCell && !frontCell.solid && !frontCell.water && !frontCell.lava) ? fx : state.player.x;
+    const placeY = (frontCell && !frontCell.solid && !frontCell.water && !frontCell.lava) ? fy : state.player.y;
+
+    state.wood -= woodCost;
+    state.activeCampfire = { x: placeX, y: placeY };
+    for (let i = 0; i < 10; i++) {
+      stepFx.push({
+        kind: 'sparkle',
+        x: placeX * TILE_SIZE + 16 + (Math.random() - 0.5) * 14,
+        y: placeY * TILE_SIZE + 18,
+        vx: (Math.random() - 0.5) * 28,
+        vy: -26 - Math.random() * 28,
+        t: 0,
+        dur: 0.55 + Math.random() * 0.25,
+        col: i % 2 === 0 ? '#FFB84A' : '#FFF2A6'
+      });
+    }
+    Sound.campfire();
+    updateTopHud();
+    showToast(`🔥 Fogueira Portátil acesa! (-${woodCost} Madeiras)`);
+    saveGame(true);
+    openCampfireModal(true);
+  }
+
+  function openCampfireModal(justLit = false) {
+    renderCampfireModal(justLit);
+    const dlg = document.getElementById('modal-campfire');
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+
+  function buyFieldUpgrade(kind) {
+    if (!state.upgrades) state.upgrades = { lantern: 0, boots: 0 };
+    const curLv = state.upgrades[kind] || 0;
+    if (curLv >= 2) return;
+    const cost = kind === 'lantern'
+      ? (curLv === 0 ? { berries: 3, wood: 2, fragments: 0 } : { berries: 5, wood: 0, fragments: 1 })
+      : (curLv === 0 ? { berries: 3, wood: 2, fragments: 0 } : { berries: 5, wood: 4, fragments: 0 });
+
+    if ((state.bag.berries || 0) < cost.berries || (state.wood || 0) < cost.wood || (state.fragments || 0) < cost.fragments) {
+      Sound.back();
+      showToast('Recursos insuficientes para este aprimoramento!');
+      return;
+    }
+    state.bag.berries -= cost.berries;
+    state.wood -= cost.wood;
+    state.fragments -= cost.fragments;
+    state.upgrades[kind] = curLv + 1;
+    Sound.evolve();
+    explorerState.triggerMood('happy', 2.6);
+    updateTopHud();
+    showToast(kind === 'lantern'
+      ? `🔦 Lanterna aprimorada para Nível ${curLv + 1}! Alcance noturno ampliado.`
+      : `🥾 Botas aprimoradas para Nível ${curLv + 1}! Velocidade de expedição aumentada.`);
+    saveGame(true);
+    renderCampfireModal();
+  }
+
+  function renderCampfireModal() {
+    const sub = document.getElementById('campfire-subtitle');
+    const body = document.getElementById('campfire-body');
+    if (!body) return;
+    const wood = state.wood || 0;
+    const berries = state.bag.berries || 0;
+    const fish = state.bag.fish || 0;
+    const lead = getActiveLeadCompanion();
+    const passive = getCompanionPassive(lead);
+    const up = state.upgrades || { lantern: 0, boots: 0 };
+    if (sub) sub.textContent = `Madeira: ${wood} 🪵 · Frutas: ${berries} 🌿 · Peixes: ${fish} 🐟 · Âmbar: ${state.fragments} ✦`;
+
+    body.innerHTML = '';
+
+    // 1. Descanso e Ciclo Dia/Noite
+    const secRest = document.createElement('section');
+    secRest.className = 'campfire-section';
+    secRest.innerHTML = '<h3>Descanso & Ciclo do Dia</h3><div class="campfire-grid"></div>';
+    const gRest = secRest.querySelector('.campfire-grid');
+
+    const btnHeal = document.createElement('button');
+    btnHeal.type = 'button';
+    btnHeal.className = 'retro-btn retro-btn-primary';
+    btnHeal.textContent = '💚 Recuperar Energia';
+    btnHeal.addEventListener('click', () => {
+      healFullParty();
+      renderCampfireModal();
+    });
+    gRest.appendChild(btnHeal);
+
+    const btnDawn = document.createElement('button');
+    btnDawn.type = 'button';
+    btnDawn.className = 'retro-btn retro-btn-amber';
+    btnDawn.textContent = '☀ Avançar p/ Amanhecer';
+    btnDawn.addEventListener('click', () => setDayPhaseTarget('day'));
+    gRest.appendChild(btnDawn);
+
+    const btnDusk = document.createElement('button');
+    btnDusk.type = 'button';
+    btnDusk.className = 'retro-btn retro-btn-neutral';
+    btnDusk.textContent = '🌙 Avançar p/ Anoitecer';
+    btnDusk.addEventListener('click', () => setDayPhaseTarget('night'));
+    gRest.appendChild(btnDusk);
+
+    const btnDex = document.createElement('button');
+    btnDex.type = 'button';
+    btnDex.className = 'retro-btn retro-btn-neutral';
+    btnDex.textContent = '📖 Abrir DinoDex';
+    btnDex.addEventListener('click', () => {
+      document.getElementById('modal-campfire').close();
+      openDinoDexModal();
+    });
+    gRest.appendChild(btnDex);
+    body.appendChild(secRest);
+
+    // 2. Companheiro Ativo & Alimentação
+    const secComp = document.createElement('section');
+    secComp.className = 'campfire-section';
+    const leadTitle = lead ? formatDinoDisplayName(lead) : 'Nenhum';
+    const passHtml = passive ? `<span class="companion-passive-pill">${passive.name}</span><p class="campfire-note">${passive.desc}</p>` : '';
+    secComp.innerHTML = `<h3>Companheiro Ativo: ${leadTitle}</h3>${passHtml}<div class="campfire-grid"></div>`;
+    const gComp = secComp.querySelector('.campfire-grid');
+
+    const btnSwap = document.createElement('button');
+    btnSwap.type = 'button';
+    btnSwap.className = 'retro-btn retro-btn-primary';
+    btnSwap.textContent = '🦖 Trocar Companheiro';
+    btnSwap.addEventListener('click', () => {
+      document.getElementById('modal-campfire').close();
+      openPartyModal('party');
+    });
+    gComp.appendChild(btnSwap);
+
+    if (lead && berries > 0) {
+      const btnFeedB = document.createElement('button');
+      btnFeedB.type = 'button';
+      btnFeedB.className = 'retro-btn retro-btn-amber';
+      btnFeedB.textContent = `🌿 Dar Fruta (${berries})`;
+      btnFeedB.addEventListener('click', () => {
+        feedDino(lead, 'berries');
+        renderCampfireModal();
+      });
+      gComp.appendChild(btnFeedB);
+    }
+    body.appendChild(secComp);
+
+    // 3. Aprimoramentos de Campo (Lanterna e Velocidade usando Frutas/Madeira/Âmbar)
+    const secUp = document.createElement('section');
+    secUp.className = 'campfire-section';
+    secUp.innerHTML = '<h3>Oficina de Campo (Frutas & Recursos)</h3><div class="campfire-grid"></div>';
+    const gUp = secUp.querySelector('.campfire-grid');
+
+    const btnLantern = document.createElement('button');
+    btnLantern.type = 'button';
+    btnLantern.className = 'retro-btn retro-btn-neutral';
+    if (up.lantern >= 2) {
+      btnLantern.textContent = '🔦 Lanterna Nv. MÁX';
+      btnLantern.disabled = true;
+    } else {
+      const lCostTxt = up.lantern === 0 ? '3🌿 + 2🪵' : '5🌿 + 1✦';
+      btnLantern.textContent = `🔦 Lanterna Nv.${up.lantern + 1} (${lCostTxt})`;
+      btnLantern.addEventListener('click', () => buyFieldUpgrade('lantern'));
+    }
+    gUp.appendChild(btnLantern);
+
+    const btnBoots = document.createElement('button');
+    btnBoots.type = 'button';
+    btnBoots.className = 'retro-btn retro-btn-neutral';
+    if (up.boots >= 2) {
+      btnBoots.textContent = '🥾 Botas Nv. MÁX';
+      btnBoots.disabled = true;
+    } else {
+      const bCostTxt = up.boots === 0 ? '3🌿 + 2🪵' : '5🌿 + 4🪵';
+      btnBoots.textContent = `🥾 Velocidade Nv.${up.boots + 1} (${bCostTxt})`;
+      btnBoots.addEventListener('click', () => buyFieldUpgrade('boots'));
+    }
+    gUp.appendChild(btnBoots);
+    body.appendChild(secUp);
   }
 
   function returnToCamp() {
@@ -7197,25 +7767,188 @@
     }
     const roll = hashInt2(tx, ty, getWorldSeed() + 1091);
     let msg = '';
-    if (roll < 0.45) {
+    if (roll < 0.36) {
       state.fragments += 1;
-      msg = `Escavação! Desenterrou ✦ +1 Fragmento de Âmbar (${state.fragments} no total)`;
-    } else if (roll < 0.65) {
+      msg = `⛏ Escavação! Desenterrou ✦ +1 Fragmento de Âmbar (${state.fragments} no total)`;
+    } else if (roll < 0.62) {
+      state.bag.berries = (state.bag.berries || 0) + 2;
+      msg = `⛏ Escavação! Desenterrou +2 Frutas/Raízes Silvestres (${state.bag.berries} na mochila)!`;
+    } else if (roll < 0.78) {
       state.bag.amber = (state.bag.amber || 0) + 2;
-      msg = 'Escavação! Desenterrou +2 Âmbares de Captura intactos!';
-    } else if (roll < 0.80) {
+      msg = '⛏ Escavação! Desenterrou +2 Âmbares de Captura intactos!';
+    } else if (roll < 0.89) {
       state.bag.potion = (state.bag.potion || 0) + 1;
-      msg = 'Escavação! Encontrou +1 Poção de Expedição enterrada!';
-    } else if (roll < 0.90) {
-      state.bag.amberGold = (state.bag.amberGold || 0) + 1;
-      msg = 'Escavação rara! Desenterrou +1 Âmbar Dourado!';
+      msg = '⛏ Escavação! Encontrou +1 Poção de Expedição enterrada!';
     } else {
       state.credits += 45;
-      msg = 'Escavação! Amostra fóssil catalogada (+45 CR)!';
+      msg = '⛏ Escavação! Fóssil raro catalogado (+45 CR)!';
     }
     Sound.fossil();
     updateTopHud();
     showToast(msg);
+    saveGame(true);
+  }
+
+  function prospectBoulderAt(tx, ty) {
+    const key = `rock_${tx},${ty}`;
+    if (!Array.isArray(state.dugSpots)) state.dugSpots = [];
+    explorerState.triggerAction('dig', 0.55);
+    const dx = tx * TILE_SIZE + 16;
+    const dy = ty * TILE_SIZE + 18;
+    for (let i = 0; i < 8; i++) {
+      stepFx.push({
+        kind: 'dirt',
+        x: dx + (Math.random() - 0.5) * 12,
+        y: dy + (Math.random() - 0.5) * 6,
+        vx: (Math.random() - 0.5) * 62,
+        vy: -32 - Math.random() * 28,
+        t: 0,
+        dur: 0.4 + Math.random() * 0.16,
+        col: i % 2 === 0 ? '#A8A498' : '#6A665E'
+      });
+    }
+    if (state.dugSpots.includes(key)) {
+      Sound.chop();
+      showToast('⛏ Rocha já garimpada — procure outras rochas ou pontos brilhantes.');
+      return;
+    }
+    state.dugSpots.push(key);
+    const roll = hashInt2(tx, ty, getWorldSeed() + 4409);
+    if (roll < 0.34) {
+      state.fragments += 1;
+      Sound.fossil();
+      explorerState.triggerMood('happy', 2.2);
+      showToast(`⛏ Picareta na rocha! Lascou ✦ +1 Fragmento de Âmbar (${state.fragments})!`);
+    } else if (roll < 0.68) {
+      state.bag.berries = (state.bag.berries || 0) + 1;
+      Sound.forage();
+      showToast(`⛏ Picareta na rocha! Encontrou +1 Fruta/Raiz Silvestre escondida!`);
+    } else {
+      state.credits += 25;
+      Sound.fossil();
+      showToast('⛏ Picareta na rocha! Fragmento mineral fóssil (+25 CR).');
+    }
+    updateTopHud();
+    saveGame(true);
+  }
+
+  function chopPropAt(tx, ty) {
+    const cell = getWorldTileData(tx, ty);
+    if (!cell || !cell.prop || !CHOPPABLE_PROPS.has(cell.prop.kind)) return false;
+    const key = `${tx},${ty}`;
+    const isLight = cell.prop.kind === 'fallen_log' || cell.prop.kind === 'tree_fern' || cell.prop.kind === 'tree_dead';
+    const maxHits = isLight ? 2 : 3;
+    const rec = chopProgressMap.get(key) || { hits: 0, maxHits, shakeT: 0 };
+    rec.hits += 1;
+    rec.maxHits = maxHits;
+    rec.shakeT = 0.36;
+    chopProgressMap.set(key, rec);
+
+    explorerState.triggerAction('axe', 0.46);
+    const pxW = tx * TILE_SIZE + 16;
+    const pyW = ty * TILE_SIZE + 14;
+    const isTree = cell.prop.kind !== 'fallen_log';
+    const propTheme = (cell.prop && cell.prop.theme) || 'meadow';
+    // Partículas de lascas de madeira e folhas caindo
+    for (let i = 0; i < 8; i++) {
+      stepFx.push({
+        kind: i < 5 ? 'dirt' : 'leaf',
+        x: pxW + (Math.random() - 0.5) * 14,
+        y: (i < 5 ? pyW + 4 : pyW - 18) + (Math.random() - 0.5) * 8,
+        vx: (Math.random() - 0.5) * 68,
+        vy: -34 - Math.random() * 30,
+        t: 0,
+        dur: 0.46 + Math.random() * 0.22,
+        col: i < 5 ? (i % 2 === 0 ? '#D8AF74' : '#8A5A2F') : (propTheme === 'snow' ? '#E4F4FC' : '#58A846')
+      });
+    }
+
+    if (rec.hits < rec.maxHits) {
+      Sound.chop();
+      showToast(`🪓 Cortando com o Machado (${rec.hits}/${rec.maxHits})...`);
+      return true;
+    }
+
+    // Derrubou a árvore ou tronco caído!
+    chopProgressMap.delete(key);
+    const woodGain = isLight ? 2 : 3;
+    state.wood = (state.wood || 0) + woodGain;
+    const droppedBerry = Math.random() < 0.38;
+    if (droppedBerry) state.bag.berries = (state.bag.berries || 0) + 1;
+
+    if (!state.choppedTrees || typeof state.choppedTrees !== 'object') state.choppedTrees = {};
+    state.choppedTrees[key] = getCurrentDayCycleFloat();
+
+    // Atualiza o chunk em memória: passagem liberada e toco de madeira no lugar
+    const { cx, cy } = worldToChunk(tx, ty);
+    const ch = chunkCache.get(chunkKey(cx, cy));
+    if (ch) {
+      const lx = tx - cx * CHUNK_SIZE;
+      const ly = ty - cy * CHUNK_SIZE;
+      const oldProp = ch.cells[ly][lx].prop;
+      ch.cells[ly][lx].solid = false;
+      ch.solid[ly][lx] = false;
+      ch.props = ch.props.filter((p) => !(p.tx === tx && p.ty === ty));
+      if (isTree) {
+        const stump = { kind: 'stump', tx, ty, v: (oldProp && oldProp.v) || 0, theme: (oldProp && oldProp.theme) || 'meadow' };
+        ch.cells[ly][lx].prop = stump;
+        ch.props.push(stump);
+      } else {
+        ch.cells[ly][lx].prop = null;
+      }
+    }
+
+    // Mais folhas e lascas ao tombar
+    for (let i = 0; i < 12; i++) {
+      stepFx.push({
+        kind: i % 2 === 0 ? 'leaf' : 'dirt',
+        x: pxW + (Math.random() - 0.5) * 28,
+        y: pyW - 8 + (Math.random() - 0.5) * 18,
+        vx: (Math.random() - 0.5) * 76,
+        vy: -24 - Math.random() * 40,
+        t: 0,
+        dur: 0.62 + Math.random() * 0.25,
+        col: i % 2 === 0 ? (propTheme === 'snow' ? '#F0F9FF' : '#6CC04E') : '#C8995E'
+      });
+    }
+
+    Sound.treeFall();
+    explorerState.triggerMood('happy', 1.8);
+    updateTopHud();
+    const berryTxt = droppedBerry ? ' + 1 Fruta Silvestre!' : '!';
+    showToast(`🪓 Caminho aberto! +${woodGain} Madeiras (${state.wood} 🪵)${berryTxt}`);
+    saveGame(true);
+    return true;
+  }
+
+  function stealthScanDino(wild) {
+    const sp = SPECIES_MAP[wild.speciesId];
+    const wasNew = !state.dexSeen.includes(sp.id);
+    markSeen(sp.id);
+    Sound.scan();
+    explorerState.triggerAction('discover', 0.55);
+    explorerState.triggerMood('happy', 2.4);
+    const fx = wild.x * TILE_SIZE;
+    const fy = wild.y * TILE_SIZE - Math.round(16 * wild.scale);
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      stepFx.push({
+        kind: 'sparkle',
+        x: fx + Math.cos(ang) * 12,
+        y: fy + Math.sin(ang) * 8,
+        vx: Math.cos(ang) * 14,
+        vy: Math.sin(ang) * 12 - 10,
+        t: 0,
+        dur: 0.6,
+        col: '#7CF5FF'
+      });
+    }
+    if (wasNew) {
+      grantCompanionExploreGrowth(1, 'observação furtiva');
+    }
+    const varTxt = wild.variant && VARIANT_META[wild.variant] ? ` ✦ ${VARIANT_META[wild.variant].label}` : '';
+    showToast(`🔍 Escaneamento furtivo: ${sp.speciesName} [${sp.stageLabel}]${varTxt} — ${sp.habitat}`);
+    updateTopHud();
     saveGame(true);
   }
 
@@ -7289,8 +8022,7 @@
       return;
     }
     if (action === 'campfire') {
-      healFullParty();
-      showToast('Descansou na fogueira do Acampamento Base!');
+      openCampfireModal(false);
       return;
     }
     if (action === 'sign') {
@@ -7321,6 +8053,15 @@
       return;
     }
 
+    // 2b. Fogueira portátil acesa à frente ou sob os pés
+    if (state.activeCampfire && (
+      (state.activeCampfire.x === fx && state.activeCampfire.y === fy) ||
+      (state.activeCampfire.x === state.player.x && state.activeCampfire.y === state.player.y)
+    )) {
+      openCampfireModal(false);
+      return;
+    }
+
     // 3. Cristal de âmbar minerável à frente
     const underCell = getWorldTileData(state.player.x, state.player.y);
     const cell = getWorldTileData(fx, fy);
@@ -7329,7 +8070,7 @@
       return;
     }
 
-    // 3b. Ponto de escavação brilhante (sob os pés ou imediatamente à frente)
+    // 3b. Ponto de escavação brilhante (Picareta — sob os pés ou imediatamente à frente)
     if (underCell && underCell.digKey) {
       digSpotAt(state.player.x, state.player.y);
       return;
@@ -7364,15 +8105,44 @@
       return;
     }
 
-    // 3d. Rastros de pegadas na areia ou lama úmida (sob os pés ou à frente)
+    // 3d. Modo Furtivo: escanear dinossauro arisco ou Alfa próximo (até 3.4 tiles) sem assustá-lo!
+    if (explorerState.isStealth()) {
+      const scanTarget = getActiveWildDinos().find((d) => Math.hypot(d.x - (state.player.x + 0.5), d.y - (state.player.y + 0.5)) < d.footRadius + 3.1);
+      if (scanTarget) {
+        stealthScanDino(scanTarget);
+        return;
+      }
+    }
+
+    // 3e. Machado contextual: cortar árvores ou troncos caídos à frente para abrir passagem e coletar Madeira
+    if (cell && cell.prop && CHOPPABLE_PROPS.has(cell.prop.kind)) {
+      chopPropAt(fx, fy);
+      return;
+    }
+
+    // 3f. Picareta contextual: garimpar rochas soltas à frente
+    if (cell && cell.prop && cell.prop.kind === 'boulder') {
+      prospectBoulderAt(fx, fy);
+      return;
+    }
+
+    // 3g. Rastros de pegadas (fixas na margem ou pegadas temporárias frescas)
     const trackCell = (underCell && underCell.trackSpecies) ? underCell : (cell && cell.trackSpecies) ? cell : null;
     if (trackCell) {
       Sound.ui();
       showToast(`Pegadas frescas de ${trackCell.trackSpecies} na margem do rio!`);
       return;
     }
+    const nearDynTrack = dynamicTracks.find((tr) =>
+      Math.hypot(tr.x - (state.player.x * TILE_SIZE + 16), tr.y - (state.player.y * TILE_SIZE + 16)) < 38
+    );
+    if (nearDynTrack) {
+      Sound.ui();
+      showToast(`Rastro recente de ${nearDynTrack.speciesName} [${nearDynTrack.stageLabel}] no solo!`);
+      return;
+    }
 
-    // 4. Dinossauro selvagem à frente (permite iniciar batalha com A/Enter)
+    // 4. Dinossauro selvagem à frente (permite iniciar batalha com A/Enter/E)
     const wild = getActiveWildDinos().find((d) => Math.hypot(d.x - (fx + 0.5), d.y - (fy + 0.5)) < d.footRadius + 0.65);
     if (wild) {
       startWildDinoEncounter(wild);
@@ -7519,6 +8289,10 @@
       }
     }
 
+    // Acampamento Base: fogueira abre descanso/ciclo também; exploração dá crescimento ao companheiro a cada 45 passos
+    if (state.steps % 45 === 0) {
+      grantCompanionExploreGrowth(1, 'exploração');
+    }
     updateTopHud();
     renderMinimap(true);
     if (state.steps % 30 === 0) saveGame(true);
@@ -8637,19 +9411,91 @@
               const sc = p.kind === 'tree_fern' ? 1.0 : TREE_SCALES[(Math.abs(p.tx * 7 + p.ty * 13 + (p.v || 0))) % 3];
               const dw = Math.round(spr.width * sc);
               const dh = Math.round(spr.height * sc);
-              const sway = p.kind === 'tree_dead' ? 0 : Math.round(Math.sin(animTick * 1.4 + p.tx * 0.9 + p.ty * 0.5));
+              const chopRec = chopProgressMap.get(`${p.tx},${p.ty}`);
+              const chopShake = chopRec && chopRec.shakeT > 0
+                ? Math.round(Math.sin(animTick * 48) * 3.4 * (chopRec.shakeT / 0.36))
+                : 0;
+              const sway = (p.kind === 'tree_dead' ? 0 : Math.round(Math.sin(animTick * 1.4 + p.tx * 0.9 + p.ty * 0.5))) + chopShake;
               const ox = Math.round((TILE_SIZE - dw) / 2);
               const oy = TILE_SIZE - dh + 4;
               const splitSrc = Math.round(spr.height * 0.68);
               const splitDst = Math.round(dh * 0.68);
               ctx.drawImage(spr, 0, 0, spr.width, splitSrc, sx + ox + sway, sy + oy, dw, splitDst);
-              ctx.drawImage(spr, 0, splitSrc, spr.width, spr.height - splitSrc, sx + ox, sy + oy + splitDst, dw, dh - splitDst);
+              ctx.drawImage(spr, 0, splitSrc, spr.width, spr.height - splitSrc, sx + ox + Math.round(chopShake * 0.4), sy + oy + splitDst, dw, dh - splitDst);
+              if (chopRec && chopRec.hits > 0) {
+                // Barra de progresso discreta do Machado sobre a base da árvore
+                const bw = 28;
+                const bx = sx + 2;
+                const by = sy + 2;
+                ctx.fillStyle = 'rgba(16, 20, 22, 0.88)';
+                ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
+                ctx.fillStyle = '#E6A832';
+                ctx.fillRect(bx, by, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
+              }
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
-              const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 2;
+              const chopRec = p.kind === 'fallen_log' ? chopProgressMap.get(`${p.tx},${p.ty}`) : null;
+              const shakeX = chopRec && chopRec.shakeT > 0 ? Math.round(Math.sin(animTick * 46) * 2.5) : 0;
+              const ox = Math.round((TILE_SIZE - spr.width) / 2) + shakeX;
+              const oy = TILE_SIZE - spr.height + (p.kind === 'stump' ? 4 : 2);
               ctx.drawImage(spr, sx + ox, sy + oy);
+              if (chopRec && chopRec.hits > 0) {
+                const bw = 28;
+                ctx.fillStyle = 'rgba(16, 20, 22, 0.88)';
+                ctx.fillRect(sx + 1, sy - 4, bw + 2, 6);
+                ctx.fillStyle = '#E6A832';
+                ctx.fillRect(sx + 2, sy - 3, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
+              }
             }
+          }
+        });
+      }
+    }
+
+    // 2b. Pegadas temporárias deixadas por dinossauros em movimento na areia, terra, lama e neve
+    for (const tr of dynamicTracks) {
+      if (tr.x < camX - 24 || tr.x > camX + viewW + 24 || tr.y < camY - 24 || tr.y > camY + viewH + 24) continue;
+      const alpha = Math.max(0, 1 - tr.t / tr.dur) * 0.56;
+      const r = Math.max(2, Math.round(2.4 * tr.scale));
+      ctx.save();
+      ctx.translate(Math.round(tr.x), Math.round(tr.y));
+      ctx.rotate(tr.angle);
+      ctx.fillStyle = `rgba(38, 28, 18, ${alpha.toFixed(2)})`;
+      if (tr.pred) {
+        // Pegada tridáctila de terópode
+        ctx.fillRect(-r, -Math.max(1, r >> 1), r, r);
+        ctx.fillRect(0, -r, Math.max(2, r), Math.max(1, r >> 1));
+        ctx.fillRect(1, -Math.max(1, r >> 2), Math.max(2, Math.round(r * 1.2)), Math.max(1, r >> 1));
+        ctx.fillRect(0, Math.max(1, r >> 1), Math.max(2, r), Math.max(1, r >> 1));
+      } else {
+        // Pegada arredondada pesada de herbívoro/saurópode
+        ctx.beginPath();
+        ctx.ellipse(0, 0, Math.max(2, r * 1.15), Math.max(1.5, r * 0.85), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Decai tremor de árvores sendo cortadas pelo Machado
+    for (const rec of chopProgressMap.values()) {
+      if (rec.shakeT > 0) rec.shakeT = Math.max(0, rec.shakeT - dt);
+    }
+
+    // 2c. Fogueira Portátil acesa no mundo aberto (com chamas animadas e brasas)
+    if (state.activeCampfire) {
+      const cfX = state.activeCampfire.x * TILE_SIZE;
+      const cfY = state.activeCampfire.y * TILE_SIZE;
+      if (cfX >= camX - 48 && cfX <= camX + viewW + 48 && cfY >= camY - 48 && cfY <= camY + viewH + 48) {
+        actors.push({
+          y: cfY + 30,
+          draw: () => {
+            const pulse = 0.24 + 0.10 * Math.sin(animTick * 8);
+            pixelEllipse(ctx, cfX + 16, cfY + 26, 17, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
+            ctx.drawImage(getObjectTile(17, frame), cfX, cfY - 2);
+            // Brasas suaves subindo
+            const eY = cfY + 6 - Math.round(((animTick * 18) % 16));
+            ctx.fillStyle = '#FFE488';
+            ctx.fillRect(cfX + 15 + Math.round(Math.sin(animTick * 6) * 3), eY, 2, 2);
           }
         });
       }
@@ -8686,11 +9532,11 @@
       ctx.fillRect(bx + 8, by + 18, 2, 3);
     };
 
-    // 4. Dinossauros vivos andando, pastando, fugindo em bando, caçando presas, bebendo água ou patrulhando/perseguindo
+    // 4. Dinossauros vivos andando, pastando, dormindo à noite, protegendo filhotes, fugindo em bando, caçando presas, bebendo água ou patrulhando/perseguindo
     let predatorAlertActive = false;
     for (const ch of activeChunks) {
       for (const d of ch.dinos) {
-        if (d.alertTimer > 0 || d.aiState === 'chase') predatorAlertActive = true;
+        if (d.alertTimer > 0 || d.aiState === 'chase' || d.aiState === 'protect') predatorAlertActive = true;
         const fx = d.x * TILE_SIZE;
         const fy = d.y * TILE_SIZE + 12;
         if (fx < camX - 140 || fx > camX + viewW + 140 || fy < camY - 140 || fy > camY + viewH + 140) continue;
@@ -8699,13 +9545,32 @@
         const isAqua = AQUATIC.has(spWild.speciesKey);
         const shRx = Math.round((isFlyer ? 16 : 17) * d.scale);
         const shRy = Math.max(3, Math.round((isFlyer ? 5 : 5.5) * d.scale));
-        const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'hunt_prey';
+        const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey';
+        const isSleeping = d.aiState === 'sleep' || d.aiState === 'rest';
         actors.push({
           y: fy,
           shadow: isAqua ? null : [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0],
           draw: () => {
-            const drinkDip = d.aiState === 'drink' ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3) : 0;
+            const drinkDip = d.aiState === 'drink'
+              ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3)
+              : d.aiState === 'graze'
+                ? Math.round(Math.abs(Math.sin(animTick * 3.8 + d.phase)) * 2.2)
+                : isSleeping
+                  ? 3
+                  : 0;
             drawWorldDino(d.speciesId, d.variant, fx, fy + drinkDip, d.faceRight, d.scale, d.phase, isMoving);
+            if (isSleeping) {
+              // Partículas suaves zZ enquanto dorme em grupo / descansa à noite
+              const zProg = (animTick * 0.75 + d.phase) % 1;
+              const topY = fy - Math.round(34 * d.scale) - Math.round(zProg * 14);
+              const zx = Math.round(fx + (d.faceRight ? 8 : -10) + Math.sin(animTick * 2.4 + d.phase) * 3);
+              ctx.save();
+              ctx.globalAlpha = Math.max(0.15, (1 - zProg) * 0.9);
+              ctx.fillStyle = '#D4EEFF';
+              ctx.font = 'bold 11px monospace';
+              ctx.fillText(zProg < 0.5 ? 'z' : 'Z', zx, topY);
+              ctx.restore();
+            }
             if (d.aiState === 'drink' && d.drinkWaterX !== undefined) {
               const wx = d.drinkWaterX * TILE_SIZE;
               const wy = d.drinkWaterY * TILE_SIZE;
@@ -8718,7 +9583,7 @@
               ctx.stroke();
               ctx.restore();
             }
-            if (d.alertTimer > 0 || d.aiState === 'chase') {
+            if (d.alertTimer > 0 || d.aiState === 'chase' || d.aiState === 'protect') {
               const topY = fy - Math.round(48 * d.scale * 0.85);
               drawPredatorAlert(fx, topY, d.alertTimer > 0 || (Math.floor(animTick * 6) % 2 === 0));
             }
@@ -8781,7 +9646,46 @@
       const compInShallow = !isFlyer && Boolean(compCell && compCell.shallow);
       const footX = cx * TILE_SIZE + 16;
       const footY = cy * TILE_SIZE + 30;
-      if (lead.variant && retractFactor > 0.3) compGlowPos = { x: footX, y: footY - Math.round(22 * compScale), r: Math.round(28 * compScale), variant: lead.variant };
+      const compPassive = getCompanionPassive(lead);
+      if ((lead.variant || (compPassive && compPassive.kind === 'illuminate')) && retractFactor > 0.3) {
+        compGlowPos = {
+          x: footX,
+          y: footY - Math.round(20 * compScale),
+          r: Math.round((compPassive && compPassive.kind === 'illuminate' ? 68 : 28) * Math.max(0.85, compScale)),
+          variant: lead.variant || 'aura'
+        };
+      }
+      // Passiva "Faro de Escavações": sinaliza ponto de escavação ou âmbar próximo com pulso verde-dourado
+      if (compPassive && compPassive.kind === 'sniff' && mode === 'EXPLORE' && retractFactor > 0.5) {
+        let bestSpot = null;
+        let bestDist = 11.5;
+        for (const ch of activeChunks) {
+          for (const p of ch.props) {
+            if (p.kind !== 'dig_spot' && p.kind !== 'amber_node') continue;
+            const dSpot = Math.hypot(p.tx - px, p.ty - py);
+            if (dSpot < bestDist) {
+              bestDist = dSpot;
+              bestSpot = p;
+            }
+          }
+        }
+        if (bestSpot) {
+          const angS = Math.atan2(bestSpot.ty - cy, bestSpot.tx - cx);
+          const pingX = Math.round(footX + Math.cos(angS) * 20);
+          const pingY = Math.round(footY - 12 + Math.sin(angS) * 16);
+          const pulseS = 0.45 + 0.55 * Math.sin(animTick * 6.5);
+          actors.push({
+            y: footY + 4,
+            draw: () => {
+              ctx.save();
+              ctx.fillStyle = `rgba(128, 255, 192, ${(0.82 * pulseS).toFixed(2)})`;
+              ctx.fillRect(pingX - 3, pingY - 1, 7, 2);
+              ctx.fillRect(pingX - 1, pingY - 3, 2, 7);
+              ctx.restore();
+            }
+          });
+        }
+      }
       if (retractFactor > 0.08) {
         const compSprinting = explorerState.isSprinting() && companion.moving;
         actors.push({
@@ -8807,13 +9711,14 @@
     // Atualiza retrato de expressão na HUD (Neutro / Entusiasmado / Alerta de predador)
     updateExplorerHudPortrait(predatorAlertActive);
 
-    // 6. Personagem Jogador ("O Explorador" — 3 quadros direcionais, corrida com inclinação, ações de campo e lanterna noturna)
+    // 6. Personagem Jogador ("O Explorador" — 3 quadros direcionais, corrida, modo furtivo agachado, picareta, machado e lanterna noturna)
+    const isStealthNow = explorerState.isStealth() && mode === 'EXPLORE';
     const isSprinting = explorerState.isSprinting() && moveState.moving;
     const isNightLantern = state.started && timeInfo.nightAlpha > 0.08 && mode === 'EXPLORE';
     const activeAction = explorerState.actionTimer > 0
       ? explorerState.action
       : (isNightLantern ? 'lantern' : null);
-    const walkFrame = activeAction === 'dig'
+    const walkFrame = (activeAction === 'dig' || activeAction === 'axe')
       ? (Math.floor(animTick * 12) % 2 === 0 ? 1 : 2)
       : activeAction === 'discover'
         ? 0
@@ -8821,21 +9726,33 @@
     const drawDir = activeAction === 'discover' ? 'down' : state.player.dir;
     const playerCell = getWorldTileData(Math.round(px), Math.round(py));
     const playerInShallow = Boolean(playerCell && playerCell.shallow);
+    const inCoverStealth = isStealthNow && isPlayerInCover();
     const pFootX = Math.round(px * TILE_SIZE) + 16;
     const pFootY = Math.round(py * TILE_SIZE) + 31;
     actors.push({
       y: py * TILE_SIZE + 30,
-      shadow: playerInShallow ? null : [pFootX, pFootY, 13, 4],
+      shadow: playerInShallow ? null : [pFootX, pFootY, isStealthNow ? 11 : 13, 4],
       draw: () => {
-        const spr = getExplorerActionSprite(activeAction, drawDir, walkFrame, isSprinting && explorerState.actionTimer <= 0);
+        const spr = getExplorerActionSprite(activeAction, drawDir, walkFrame, isSprinting && explorerState.actionTimer <= 0, isStealthNow && explorerState.actionTimer <= 0);
         const drawX = Math.round(px * TILE_SIZE) - 8;
         const drawY = Math.round(py * TILE_SIZE) - 13;
+        ctx.save();
+        if (inCoverStealth) ctx.globalAlpha = 0.72; // Camuflado na grama alta / arbustos
         if (playerInShallow) {
           // Desenha o Explorador com botas parcialmente imersas e ondinhas/respingos nos pés
           ctx.drawImage(spr, 0, 0, 48, 43, drawX, drawY + 3, 48, 43);
           drawWaterRipples(pFootX, pFootY + 1, isSprinting ? 1.24 : 1.0, moveState.moving);
         } else {
           ctx.drawImage(spr, drawX, drawY);
+        }
+        ctx.restore();
+        if (isStealthNow) {
+          // Indicador discreto de furtividade / camuflagem acima da cabeça
+          ctx.save();
+          ctx.fillStyle = inCoverStealth ? 'rgba(92, 232, 186, 0.92)' : 'rgba(182, 226, 232, 0.76)';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(inCoverStealth ? '● OCULTO' : '◐ FURTIVO', pFootX - 24, drawY + 2);
+          ctx.restore();
         }
         // Brilho dourado de descoberta ✦ acima do cristal erguido
         if (activeAction === 'discover') {
@@ -9011,25 +9928,31 @@
         ctx.fillRect(Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
       };
 
-      // Fogueira acolhedora do Acampamento Base (0, 0)
+      // Fogueira acolhedora do Acampamento Base (0, 0) e Fogueira Portátil acesa no mundo
       const fireX = 16 - camX;
       const fireY = 14 - camY;
       const firePulse = 0.88 + 0.12 * Math.sin(animTick * 7.5);
       drawSoftGlow(fireX, fireY, 72 * firePulse, 255, 168, 66, 0.56);
+      if (state.activeCampfire) {
+        const pFireX = state.activeCampfire.x * TILE_SIZE + 16 - camX;
+        const pFireY = state.activeCampfire.y * TILE_SIZE + 14 - camY;
+        drawSoftGlow(pFireX, pFireY, 84 * firePulse, 255, 174, 72, 0.62);
+      }
 
-      // Lanterna de mão automática do Explorador à noite: halo quente + cone direcional suave
+      // Lanterna de mão automática do Explorador à noite (alcance ampliado por melhorias da oficina de campo)
       if (state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE')) {
+        const lanternLv = (state.upgrades && state.upgrades.lantern) || 0;
         const dirAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
         const dirHand = { right: [10, -14], left: [-10, -14], down: [6, -12], up: [7, -15] }[state.player.dir] || [6, -12];
         const lOriginX = pFootX + dirHand[0] - camX;
         const lOriginY = pFootY + dirHand[1] - camY;
         const lAng = dirAngles[state.player.dir] ?? (Math.PI / 2);
         const lPulse = 0.94 + 0.06 * Math.sin(animTick * 9.5);
-        const coneLen = 142 * lPulse;
-        const halfSpread = 0.54; // ~62° de abertura natural
+        const coneLen = (142 + lanternLv * 46) * lPulse;
+        const halfSpread = 0.54 + lanternLv * 0.08; // Abertura ampliada nos níveis 1 e 2
 
         // Halo quente ao redor da mão e do Explorador
-        drawSoftGlow(lOriginX, lOriginY, 44 * lPulse, 255, 224, 148, 0.44);
+        drawSoftGlow(lOriginX, lOriginY, (44 + lanternLv * 14) * lPulse, 255, 224, 148, 0.44 + lanternLv * 0.06);
 
         // Cone direcional suave apontado para onde o Explorador olha
         ctx.save();
@@ -9069,19 +9992,34 @@
           drawSoftGlow(pxS, pyS, (p.kind === 'amber_node' ? 40 : 28) * aPulse, 255, 206, 78, p.kind === 'amber_node' ? 0.52 : 0.36);
         }
         for (const d of ch.dinos) {
-          if (!d.variant) continue;
+          const spN = SPECIES_MAP[d.speciesId];
           const dxS = d.x * TILE_SIZE - camX;
           const dyS = d.y * TILE_SIZE - Math.round(14 * d.scale) - camY;
-          const r = Math.round(30 * d.scale);
-          if (d.variant === 'albino') drawSoftGlow(dxS, dyS, r, 238, 250, 255, 0.42);
-          else drawSoftGlow(dxS, dyS, r, 255, 210, 92, 0.44);
+          if (d.variant) {
+            const r = Math.round(30 * d.scale);
+            if (d.variant === 'albino') drawSoftGlow(dxS, dyS, r, 238, 250, 255, 0.42);
+            else drawSoftGlow(dxS, dyS, r, 255, 210, 92, 0.44);
+          }
+          // Olhos brilhantes no escuro para predadores noturnos (Velociraptor, Dilofossauro)
+          if (NOCTURNAL_EYE_KEYS.has(spN.speciesKey) && d.aiState !== 'sleep' && d.aiState !== 'rest') {
+            const ex = dxS + (d.faceRight ? Math.round(10 * d.scale) : -Math.round(10 * d.scale));
+            const ey = dyS - Math.round(6 * d.scale);
+            if (ex >= -16 && ex <= viewW + 16 && ey >= -16 && ey <= viewH + 16) {
+              const eCol = spN.speciesKey === 'dilofossauro' ? [120, 255, 110] : [255, 214, 70];
+              drawSoftGlow(ex, ey, Math.max(7, Math.round(9 * d.scale)), eCol[0], eCol[1], eCol[2], 0.65);
+              ctx.fillStyle = spN.speciesKey === 'dilofossauro' ? '#B8FF9E' : '#FFF39A';
+              ctx.fillRect(Math.round(ex - 2), Math.round(ey), 2, 2);
+              ctx.fillRect(Math.round(ex + 1), Math.round(ey), 2, 2);
+            }
+          }
         }
       }
       if (compGlowPos) {
         const cxS = compGlowPos.x - camX;
         const cyS = compGlowPos.y - camY;
-        if (compGlowPos.variant === 'albino') drawSoftGlow(cxS, cyS, compGlowPos.r, 238, 250, 255, 0.42);
-        else drawSoftGlow(cxS, cyS, compGlowPos.r, 255, 210, 92, 0.44);
+        if (compGlowPos.variant === 'albino') drawSoftGlow(cxS, cyS, compGlowPos.r, 238, 250, 255, 0.48);
+        else if (compGlowPos.variant === 'aura') drawSoftGlow(cxS, cyS, compGlowPos.r, 255, 226, 134, 0.46);
+        else drawSoftGlow(cxS, cyS, compGlowPos.r, 255, 210, 92, 0.48);
       }
 
       // Vaga-lumes brilhando à noite nas florestas, pradarias e pântanos
@@ -9104,7 +10042,8 @@
     ctx.drawImage(getVignette(), 0, 0);
     renderMinimap(false);
 
-    // Dica contextual de interação sob os pés ou à frente
+    // Dica contextual inteligente de interação sob os pés ou à frente (Picareta, Machado, Escaneamento Furtivo, Fogueira)
+    const ctxHintEl = document.getElementById('hud-context-action');
     if (mode === 'EXPLORE') {
       const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
       const [dx, dy] = offsets[state.player.dir] || [0, 1];
@@ -9112,32 +10051,51 @@
       const fy = state.player.y + dy;
       const npc = CAMP_NPCS.find((n) => n.x === fx && n.y === fy);
       const struct = CAMP_STRUCT_MAP.get(`${fx},${fy}`);
+      const nearCampfire = Boolean(state.activeCampfire && (
+        (state.activeCampfire.x === fx && state.activeCampfire.y === fy) ||
+        (state.activeCampfire.x === state.player.x && state.activeCampfire.y === state.player.y)
+      ));
       const underCell = getWorldTileData(state.player.x, state.player.y);
       const cell = getWorldTileData(fx, fy);
       const hasAmber = Boolean(cell && cell.amberKey);
       const hasDig = Boolean((underCell && underCell.digKey) || (cell && cell.digKey));
       const forageKind = (underCell && underCell.forageKey) ? underCell.forageKind : (cell && cell.forageKey) ? cell.forageKind : null;
       const hasNest = Boolean(cell && cell.prop && cell.prop.kind === 'nest');
+      const hasChop = Boolean(cell && cell.prop && CHOPPABLE_PROPS.has(cell.prop.kind));
+      const hasBoulder = Boolean(cell && cell.prop && cell.prop.kind === 'boulder');
       const hasTracks = Boolean((underCell && underCell.trackSpecies) || (cell && cell.trackSpecies));
+      const stealthScan = explorerState.isStealth()
+        ? getActiveWildDinos().find((d) => Math.hypot(d.x - (state.player.x + 0.5), d.y - (state.player.y + 0.5)) < d.footRadius + 3.1)
+        : null;
 
-      if (npc || struct || hasAmber || hasDig || forageKind || hasNest || hasTracks) {
-        const label = hasAmber
-          ? 'E: Minerar'
-          : hasDig
-            ? 'E: Escavar'
-            : forageKind === 'fish'
-              ? 'E: Pescar'
-              : forageKind === 'berries'
-                ? 'E: Colher'
-                : hasNest
-                  ? 'E: Ninho'
-                  : hasTracks
-                    ? 'E: Pegadas'
-                    : (npc ? npc.label : struct.label);
+      let label = '';
+      if (hasAmber) label = 'E: ⛏ Minerar';
+      else if (hasDig) label = 'E: ⛏ Escavar';
+      else if (nearCampfire) label = 'E: 🔥 Fogueira';
+      else if (forageKind === 'fish') label = 'E: Pescar';
+      else if (forageKind === 'berries') label = 'E: Colher';
+      else if (hasNest) label = 'E: Ninho';
+      else if (stealthScan) label = 'E: 🔍 Escanear';
+      else if (hasChop) label = 'E: 🪓 Machado';
+      else if (hasBoulder) label = 'E: ⛏ Picareta';
+      else if (hasTracks) label = 'E: Pegadas';
+      else if (npc) label = npc.label;
+      else if (struct) label = struct.label;
+
+      if (ctxHintEl) {
+        if (label) {
+          ctxHintEl.textContent = label;
+          ctxHintEl.classList.remove('hidden');
+        } else {
+          ctxHintEl.classList.add('hidden');
+        }
+      }
+
+      if (label) {
         const screenPx = Math.round(px * TILE_SIZE - camX);
         const screenPy = Math.round(py * TILE_SIZE - camY);
-        const bw = 132;
-        const bx = Math.min(viewW - bw - 6, Math.max(6, screenPx - 46));
+        const bw = Math.max(132, label.length * 10 + 18);
+        const bx = Math.min(viewW - bw - 6, Math.max(6, screenPx - Math.round(bw / 2) + 16));
         const by = Math.max(6, screenPy - 36);
         ctx.fillStyle = 'rgba(20, 25, 28, 0.94)';
         ctx.fillRect(bx, by, bw, 26);
@@ -9145,9 +10103,11 @@
         ctx.lineWidth = 2;
         ctx.strokeRect(bx + 1, by + 1, bw - 2, 24);
         ctx.fillStyle = '#F6CE62';
-        ctx.font = 'bold 15px monospace';
-        ctx.fillText(label, bx + 12, by + 18);
+        ctx.font = 'bold 14px monospace';
+        ctx.fillText(label, bx + 10, by + 18);
       }
+    } else if (ctxHintEl) {
+      ctxHintEl.classList.add('hidden');
     }
   }
 
@@ -10166,6 +11126,8 @@
           ? `Crescimento: ${sp.stageLabel} → ${nextSp.stageLabel}`
           : 'Maturidade biológica completa';
         const varHtml = d.variant ? `<span class="variant-badge ${VARIANT_META[d.variant].badgeClass}">✦ ${VARIANT_META[d.variant].label}</span>` : '';
+        const passive = idx === 0 ? getCompanionPassive(d) : null;
+        const passiveHtml = passive ? `<div style="margin-top:4px"><span class="companion-passive-pill" title="${passive.desc}">${passive.name}</span></div>` : '';
 
         const card = document.createElement('article');
         card.className = `party-card${idx === 0 ? ' lead' : ''}`;
@@ -10177,6 +11139,7 @@
               <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
               <span class="stage-badge">${getSizeCategory(d.speciesId)}</span>
               ${varHtml}
+              ${passiveHtml}
             </div>
           </div>
           <div class="party-bars">
@@ -10548,6 +11511,12 @@
         openMapModal();
         return;
       }
+      const fireDlg = document.getElementById('modal-campfire');
+      if (e.code === 'KeyF' && fireDlg && fireDlg.open) {
+        e.preventDefault();
+        fireDlg.close();
+        return;
+      }
       if (e.code === 'Escape' || e.code === 'KeyX') handleActionB();
       return;
     }
@@ -10568,6 +11537,21 @@
       return;
     }
     if (mode === 'EXPLORE') {
+      if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
+        if (!e.repeat) {
+          explorerState.setStealth(!explorerState.isStealth());
+          Sound.ui();
+          showToast(explorerState.isStealth()
+            ? '◐ Modo Furtivo ativado! Agache na grama para observar e escanear (E) sem assustar.'
+            : 'Modo Furtivo desativado.');
+        }
+        return;
+      }
+      if (e.code === 'KeyF') {
+        e.preventDefault();
+        placeOrOpenCampfire();
+        return;
+      }
       if (e.code === 'KeyM') openMapModal();
       if (e.code === 'KeyH') returnToCamp();
       if (e.code === 'KeyT') openPartyModal('party');
@@ -10634,6 +11618,21 @@
     window.addEventListener('pointerdown', () => Sound.unlock(), { passive: true });
 
     document.getElementById('btn-return-camp').addEventListener('click', returnToCamp);
+    const stealthBtn = document.getElementById('btn-stealth');
+    const toggleStealthUi = () => {
+      explorerState.setStealth(!explorerState.isStealth());
+      Sound.ui();
+      showToast(explorerState.isStealth()
+        ? '◐ Modo Furtivo ativado! Aproxime-se na grama e aperte E para escanear sem assustar.'
+        : 'Modo Furtivo desativado.');
+    };
+    if (stealthBtn) stealthBtn.addEventListener('click', toggleStealthUi);
+    const campfireBtn = document.getElementById('btn-campfire');
+    if (campfireBtn) campfireBtn.addEventListener('click', placeOrOpenCampfire);
+    const padStealthBtn = document.getElementById('pad-btn-stealth');
+    if (padStealthBtn) padStealthBtn.addEventListener('click', toggleStealthUi);
+    const padCampfireBtn = document.getElementById('pad-btn-campfire');
+    if (padCampfireBtn) padCampfireBtn.addEventListener('click', placeOrOpenCampfire);
     document.getElementById('btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('btn-dex').addEventListener('click', openDinoDexModal);
     document.getElementById('pad-btn-party').addEventListener('click', () => openPartyModal('party'));
@@ -10765,8 +11764,10 @@
         const destCell = getWorldTileData(moveState.toX, moveState.toY);
         const curCell = getWorldTileData(moveState.fromX, moveState.fromY);
         const inShallow = Boolean((destCell && destCell.shallow) || (curCell && curCell.shallow));
-        const sprintMult = explorerState.isSprinting() ? 1.5 : 1.0;
-        const speed = (inShallow ? 4.35 : 6.5) * sprintMult; // 1.5x ao correr (Shift / CORRER), mais lento na água rasa
+        const bootsLv = (state.upgrades && state.upgrades.boots) || 0;
+        const bootsMult = 1 + bootsLv * 0.12;
+        const stanceMult = explorerState.isStealth() ? 0.64 : (explorerState.isSprinting() ? 1.5 : 1.0);
+        const speed = (inShallow ? 4.35 : 6.5) * stanceMult * bootsMult; // 1.5x correndo, 0.64x furtivo, +12%/nv de Botas
         moveState.progress += dt * speed;
         if (moveState.progress >= 1) finishStep();
       }

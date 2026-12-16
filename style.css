@@ -165,6 +165,12 @@ label.file-btn:focus-within {
   background: rgba(54, 39, 17, 0.75);
 }
 
+.hud-wood {
+  color: #EBC89A;
+  border-color: #755233;
+  background: rgba(52, 34, 20, 0.78);
+}
+
 .amber-gem-icon {
   width: 11px;
   height: 14px;
@@ -272,6 +278,25 @@ label.file-btn:focus-within {
   background: linear-gradient(180deg, #3C6E49 0%, #294E33 100%);
   border-color: #6DA878;
   color: #FFFBF0;
+}
+
+.hud-btn-stealth {
+  background: linear-gradient(180deg, #354A4F 0%, #243438 100%);
+  border-color: #5E7D85;
+  color: #DCF2F5;
+}
+
+.hud-btn-stealth[aria-pressed="true"] {
+  background: linear-gradient(180deg, #2D7A6E 0%, #1C544B 100%);
+  border-color: #7AE8D2;
+  color: #FFFFFF;
+  box-shadow: 0 0 8px rgba(100, 232, 204, 0.35);
+}
+
+.hud-btn-fire {
+  background: linear-gradient(180deg, #8A4322 0%, #5E2B14 100%);
+  border-color: #D4854E;
+  color: #FFECC8;
 }
 
 .hud-btn-sound {
@@ -1869,6 +1894,126 @@ label.file-btn:focus-within {
 .mini-btn-feed-meat {
   background: #8C3B2B;
   color: #FFF8DF;
+}
+
+/* Barra discreta de dicas de controle e ação contextual no rodapé da tela */
+.hud-field-hints {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  max-width: 94%;
+}
+
+.field-hint-ctx {
+  padding: 3px 10px;
+  background: rgba(18, 25, 24, 0.9);
+  color: #FFE48A;
+  border: 1.5px solid #D9A136;
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.74rem;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.field-hint-keys {
+  padding: 2px 8px;
+  background: rgba(16, 22, 22, 0.72);
+  color: #D8E0D4;
+  border: 1px solid rgba(138, 122, 86, 0.48);
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.pill-pad-stealth[aria-pressed="true"] {
+  background: #236B5E;
+  border-color: #7AE8D2;
+  color: #FFFFFF;
+}
+
+.pill-pad-fire {
+  background: #6D3419;
+  border-color: #D4854E;
+  color: #FFECC8;
+}
+
+/* Modal da Fogueira Portátil */
+.campfire-dialog {
+  width: min(540px, calc(100vw - 20px));
+}
+
+.campfire-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.campfire-section {
+  background: #FAF4E3;
+  border: 2px solid var(--border-dark);
+  border-radius: 5px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.campfire-section h3 {
+  margin: 0;
+  font-family: var(--font-retro);
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.campfire-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.campfire-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #3E484B;
+  line-height: 1.35;
+}
+
+.companion-passive-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-family: var(--font-retro);
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: #233B34;
+  color: #A6F4D0;
+  border: 1px solid #4AA683;
+}
+
+@media (max-width: 640px) {
+  .field-hint-keys {
+    display: none;
+  }
+
+  .campfire-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 640px) {
