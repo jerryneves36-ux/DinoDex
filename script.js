@@ -839,21 +839,78 @@
     const seed = cfg.seed || 1;
     const grain = Boolean(cfg.grain);
     const cleanShading = Boolean(cfg.cleanShading);
+    const smoothHD = Boolean(cfg.smoothHD);
     const buf = new Uint32Array(w * h);
     const fams = {};
-    const OUT = ci(cfg.outlineHex || OUTLINE);
+    const outHexBase = cfg.outlineHex || OUTLINE;
+    const OUT = ci(outHexBase);
+    const outRgb = hexToRgb(outHexBase);
 
     const X = (x) => (cx0 + (x - cx0) * g) * k;
     const Y = (y) => (gy0 - (gy0 - y) * g) * k;
     const S = (s) => s * g * k;
 
+    const packRgba = (r, gC, b, a = 255) => (
+      (((a & 255) << 24) | ((b & 255) << 16) | ((gC & 255) << 8) | (r & 255)) >>> 0
+    );
+
+    // Compositing suave Porter-Duff (source-over) para remover 100% do serrilhado nos dinossauros HD
+    function blendPixel(idx, nr, ng, nb, alpha) {
+      if (alpha <= 0.004) return;
+      if (alpha >= 0.992) {
+        buf[idx] = packRgba(nr, ng, nb, 255);
+        return;
+      }
+      const dst = buf[idx];
+      const da = (dst >>> 24) / 255;
+      if (da <= 0.004) {
+        buf[idx] = packRgba(nr, ng, nb, Math.round(alpha * 255));
+        return;
+      }
+      const outA = alpha + da * (1 - alpha);
+      const dr = dst & 255;
+      const dg = (dst >>> 8) & 255;
+      const db = (dst >>> 16) & 255;
+      const r = Math.round((nr * alpha + dr * da * (1 - alpha)) / outA);
+      const gC = Math.round((ng * alpha + dg * da * (1 - alpha)) / outA);
+      const b = Math.round((nb * alpha + db * da * (1 - alpha)) / outA);
+      buf[idx] = packRgba(r, gC, b, Math.round(outA * 255));
+    }
+
     function defFam(name, hex, over = {}) {
+      const hiHex = over.hi || mixHex(hex, '#fff8e2', 0.34);
+      const shHex = over.sh || mixHex(hex, '#1d201c', 0.36);
+      const edgeHex = over.edge || mixHex(hex, '#1a1e1a', 0.58);
       fams[name] = {
         base: ci(hex),
-        hi: ci(over.hi || mixHex(hex, '#fff8e2', 0.34)),
-        sh: ci(over.sh || mixHex(hex, '#1d201c', 0.36)),
-        edge: ci(over.edge || mixHex(hex, '#1a1e1a', 0.58))
+        hi: ci(hiHex),
+        sh: ci(shHex),
+        edge: ci(edgeHex),
+        baseRgb: hexToRgb(hex),
+        hiRgb: hexToRgb(hiHex),
+        specRgb: hexToRgb(mixHex(hiHex, '#FFFDF2', 0.28)),
+        shRgb: hexToRgb(shHex),
+        deepRgb: hexToRgb(mixHex(shHex, outHexBase, 0.36)),
+        edgeRgb: hexToRgb(edgeHex)
       };
+    }
+
+    const smoothstep = (e0, e1, v) => {
+      const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    // Cel-shading ilustrado 2D HD: 3 faixas orgânicas (sombra inferior, base rica, luz superior) sem costuras internas de "balão"
+    function smoothShadeRgb(f, s) {
+      const tBase = smoothstep(0.08, 0.28, s);
+      const tHi = smoothstep(0.56, 0.76, s);
+      let r = f.shRgb[0] + (f.baseRgb[0] - f.shRgb[0]) * tBase;
+      let gC = f.shRgb[1] + (f.baseRgb[1] - f.shRgb[1]) * tBase;
+      let b = f.shRgb[2] + (f.baseRgb[2] - f.shRgb[2]) * tBase;
+      r += (f.hiRgb[0] - r) * tHi;
+      gC += (f.hiRgb[1] - gC) * tHi;
+      b += (f.hiRgb[2] - b) * tHi;
+      return [r, gC, b];
     }
 
     function tone(f, s, x, y, rim) {
@@ -894,16 +951,35 @@
       const ay = Y(cy);
       const arx = Math.max(1, S(rx));
       const ary = Math.max(1, S(ry));
-      const x0 = Math.max(0, Math.floor(ax - arx));
-      const x1 = Math.min(w - 1, Math.ceil(ax + arx));
-      const y0 = Math.max(0, Math.floor(ay - ary));
-      const y1 = Math.min(h - 1, Math.ceil(ay + ary));
+      const pad = smoothHD ? 1.5 : 0;
+      const x0 = Math.max(0, Math.floor(ax - arx - pad));
+      const x1 = Math.min(w - 1, Math.ceil(ax + arx + pad));
+      const y0 = Math.max(0, Math.floor(ay - ary - pad));
+      const y1 = Math.min(h - 1, Math.ceil(ay + ary + pad));
       const rmin = Math.min(arx, ary);
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
           const nx = (x + 0.5 - ax) / arx;
           const ny = (y + 0.5 - ay) / ary;
           const d2 = nx * nx + ny * ny;
+          if (smoothHD) {
+            const dist = Math.sqrt(d2);
+            const edgePx = (1 - dist) * rmin;
+            if (edgePx <= -0.6) continue;
+            const isMark = fam === 'mark' || fam === 'spot';
+            const cov = (edgePx >= 0.9 ? 1 : (edgePx + 0.6) / 1.5) * (isMark ? 0.68 : 1);
+            const s = lightOf(nx, ny, Math.sqrt(Math.max(0, 1 - d2)));
+            let [r, gC, b] = smoothShadeRgb(f, s);
+            if (bf && ny > 0.14) {
+              const bt = Math.min(1, (ny - 0.14) / 0.30);
+              const [br, bg, bb] = smoothShadeRgb(bf, s);
+              r += (br - r) * bt;
+              gC += (bg - gC) * bt;
+              b += (bb - b) * bt;
+            }
+            blendPixel(y * w + x, Math.round(r), Math.round(gC), Math.round(b), cov);
+            continue;
+          }
           if (d2 > 1) continue;
           const dist = Math.sqrt(d2);
           const s = lightOf(nx, ny, Math.sqrt(1 - d2));
@@ -921,7 +997,7 @@
       const by = Y(y2);
       const ra = Math.max(0.9, S(r1));
       const rb = Math.max(0.9, S(r2));
-      const mx = Math.max(ra, rb);
+      const mx = Math.max(ra, rb) + (smoothHD ? 1.5 : 0);
       const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - mx));
       const xe = Math.min(w - 1, Math.ceil(Math.max(ax, bx) + mx));
       const y0 = Math.max(0, Math.floor(Math.min(ay, by) - mx));
@@ -939,6 +1015,17 @@
           const ox = px - (ax + dx * t);
           const oy = py - (ay + dy * t);
           const d2 = (ox * ox + oy * oy) / (r * r);
+          if (smoothHD) {
+            const dist = Math.sqrt(d2);
+            const edgePx = (1 - dist) * r;
+            if (edgePx <= -0.6) continue;
+            const isMark = fam === 'mark' || fam === 'spot';
+            const cov = (edgePx >= 0.9 ? 1 : (edgePx + 0.6) / 1.5) * (isMark ? 0.68 : 1);
+            const s = lightOf(ox / r, oy / r, Math.sqrt(Math.max(0, 1 - d2)));
+            const [cr, cg, cb] = smoothShadeRgb(f, s);
+            blendPixel(y * w + x, Math.round(cr), Math.round(cg), Math.round(cb), cov);
+            continue;
+          }
           if (d2 > 1) continue;
           const dist = Math.sqrt(d2);
           const s = lightOf(ox / r, oy / r, Math.sqrt(1 - d2));
@@ -965,10 +1052,11 @@
       const cy = (miny + maxy) / 2;
       const hx = Math.max(1, (maxx - minx) / 2);
       const hy = Math.max(1, (maxy - miny) / 2);
-      const x0 = Math.max(0, Math.floor(minx));
-      const x1 = Math.min(w - 1, Math.ceil(maxx));
-      const y0 = Math.max(0, Math.floor(miny));
-      const y1 = Math.min(h - 1, Math.ceil(maxy));
+      const pad = smoothHD ? 1.5 : 0;
+      const x0 = Math.max(0, Math.floor(minx - pad));
+      const x1 = Math.min(w - 1, Math.ceil(maxx + pad));
+      const y0 = Math.max(0, Math.floor(miny - pad));
+      const y1 = Math.min(h - 1, Math.ceil(maxy + pad));
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
           const px = x + 0.5;
@@ -986,6 +1074,18 @@
             t = t < 0 ? 0 : t > 1 ? 1 : t;
             const dd = Math.hypot(px - (xi + ex * t), py - (yi + ey * t));
             if (dd < minD) minD = dd;
+          }
+          if (smoothHD) {
+            if (!inside && minD > 0.75) continue;
+            const isMark = fam === 'mark' || fam === 'spot';
+            const cov = (inside ? (minD >= 0.9 ? 1 : 0.5 + minD * 0.55) : Math.max(0, 0.5 - minD * 0.66)) * (isMark ? 0.68 : 1);
+            const nx = ((px - cx) / hx) * 0.85;
+            const ny = ((py - cy) / hy) * 0.85;
+            const nz = Math.sqrt(Math.max(0, 1 - (nx * nx + ny * ny) * 0.5));
+            const s = lightOf(nx, ny, nz);
+            const [cr, cg, cb] = smoothShadeRgb(f, s);
+            blendPixel(y * w + x, Math.round(cr), Math.round(cg), Math.round(cb), Math.min(1, cov));
+            continue;
           }
           if (!inside) continue;
           const nx = ((px - cx) / hx) * 0.85;
@@ -1017,26 +1117,51 @@
       }
     }
 
-    // Olho 16-bit natural, compacto e integrado ao rosto (pupila escura definida + íris natural + 1 único pixel de brilho suave)
+    // Olho natural e compacto (em modo smoothHD usa discos suaves anti-aliased sem aparência pixelada!)
     function eye(x, y, big, eyeHex) {
+      const lidCol = fams.body ? fams.body.sh : OUT;
+      const upHex = eyeHex ? eyeHex.toUpperCase() : '';
+      const isRuby = upHex === '#A64552' || upHex === '#C83B4A' || upHex === '#D92B3A';
+      const irisHex = (eyeHex && eyeHex !== OUTLINE) ? eyeHex : '#5E4B35';
+      if (smoothHD) {
+        const cxE = X(x) + 0.5 * k;
+        const cyE = Y(y) + 0.5 * k;
+        const drawDisc = (dx0, dy0, rad, rgb, aMax = 1) => {
+          const x0 = Math.max(0, Math.floor(dx0 - rad - 1));
+          const x1 = Math.min(w - 1, Math.ceil(dx0 + rad + 1));
+          const y0 = Math.max(0, Math.floor(dy0 - rad - 1));
+          const y1 = Math.min(h - 1, Math.ceil(dy0 + rad + 1));
+          for (let yy = y0; yy <= y1; yy++) {
+            for (let xx = x0; xx <= x1; xx++) {
+              const dist = Math.hypot(xx + 0.5 - dx0, yy + 0.5 - dy0);
+              const cov = Math.min(1, Math.max(0, (rad - dist + 0.55) / 1.1)) * aMax;
+              if (cov > 0.01) blendPixel(yy * w + xx, rgb[0], rgb[1], rgb[2], cov);
+            }
+          }
+        };
+        const lidRgb = fams.body ? fams.body.deepRgb : outRgb;
+        const irisRgb = hexToRgb(isRuby ? '#A64552' : mixHex(irisHex, '#2A2118', 0.22));
+        const pupilRgb = hexToRgb(isRuby ? '#421720' : '#161311');
+        const glintRgb = hexToRgb(isRuby ? '#F2DFDB' : mixHex(irisHex, '#FFF7E0', big ? 0.58 : 0.42));
+        const rBase = (big ? 1.24 : 1.05) * k;
+        drawDisc(cxE, cyE - 0.35 * k, rBase * 1.18, lidRgb, 0.90);
+        drawDisc(cxE, cyE, rBase, irisRgb, 1);
+        drawDisc(cxE - rBase * 0.22, cyE + 0.06 * k, rBase * 0.62, pupilRgb, 1);
+        drawDisc(cxE + rBase * 0.30, cyE - rBase * 0.32, Math.max(0.55, rBase * 0.32), glintRgb, 0.92);
+        return;
+      }
+
       const px = Math.round(X(x));
       const py = Math.round(Y(y));
       const put = (xx, yy, c) => {
         if (xx >= 0 && yy >= 0 && xx < w && yy < h) buf[yy * w + xx] = c;
       };
-      const lidCol = fams.body ? fams.body.sh : OUT;
-      const upHex = eyeHex ? eyeHex.toUpperCase() : '';
-      const isRuby = upHex === '#A64552' || upHex === '#C83B4A' || upHex === '#D92B3A';
-      const irisHex = (eyeHex && eyeHex !== OUTLINE) ? eyeHex : '#5E4B35';
       const iris = ci(isRuby ? '#A64552' : mixHex(irisHex, '#2A2118', 0.25));
       const pupil = ci(isRuby ? '#421720' : '#161311');
       const glint = ci(isRuby ? '#EAD6D2' : mixHex(irisHex, '#EFE8D4', big ? 0.50 : 0.36));
 
       const sz = Math.max(2, Math.round(2.0 * k));
-      // Pálpebra superior sutil integrada à pele
       for (let xx = 0; xx < sz; xx++) put(px + xx, py - 1, lidCol);
-
-      // Pupila escura definida à frente + íris natural atrás
       const frontCols = Math.max(1, sz >> 1);
       for (let yy = 0; yy < sz; yy++) {
         for (let xx = 0; xx < sz; xx++) {
@@ -1044,11 +1169,60 @@
           else put(px + xx, py + yy, isRuby ? iris : (big ? ci(mixHex(irisHex, '#1C1612', 0.38)) : iris));
         }
       }
-      // Único pixel de brilho suave (nunca glowing eye ou ponto brilhante estourado)
       put(px + sz - 1, py, glint);
     }
 
     function outline(color = OUT) {
+      if (smoothHD) {
+        // Contorno suave e fino anti-aliased (sem blocos quadrados) usando a cor derivada da paleta
+        const cr = color & 255;
+        const cg = (color >>> 8) & 255;
+        const cb = (color >>> 16) & 255;
+        const src = new Uint32Array(buf);
+        const rad = Math.max(1, Math.min(2, Math.round(k * 0.62)));
+        const rNorm = Math.max(1.35, k * 0.68);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = y * w + x;
+            const curA = (src[idx] >>> 24) / 255;
+            if (curA >= 0.96) continue;
+            let best = 0;
+            for (let oy = -rad; oy <= rad; oy++) {
+              const yy = y + oy;
+              if (yy < 0 || yy >= h) continue;
+              for (let ox = -rad; ox <= rad; ox++) {
+                const xx = x + ox;
+                if (xx < 0 || xx >= w) continue;
+                const na = (src[yy * w + xx] >>> 24) / 255;
+                if (na < 0.35) continue;
+                const dist = Math.hypot(ox, oy);
+                const strength = Math.max(0, 1 - (dist - 0.5) / rNorm) * na;
+                if (strength > best) best = strength;
+              }
+            }
+            if (best > 0.08) {
+              // Desenha o contorno nítido e fino ATRÁS do pixel semi-transparente (destination-over)
+              const oA = Math.min(1, best * 1.55);
+              if (curA <= 0.01) {
+                buf[idx] = packRgba(cr, cg, cb, Math.round(oA * 255));
+              } else {
+                const invCur = 1 - curA;
+                const outA = curA + oA * invCur;
+                const sr = src[idx] & 255;
+                const sg = (src[idx] >>> 8) & 255;
+                const sb = (src[idx] >>> 16) & 255;
+                buf[idx] = packRgba(
+                  Math.round((sr * curA + cr * oA * invCur) / outA),
+                  Math.round((sg * curA + cg * oA * invCur) / outA),
+                  Math.round((sb * curA + cb * oA * invCur) / outA),
+                  Math.round(outA * 255)
+                );
+              }
+            }
+          }
+        }
+        return;
+      }
       const copy = new Uint32Array(buf);
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -1083,6 +1257,7 @@
     if (src._footY !== undefined) c._footY = src._footY;
     if (src._scaleW !== undefined) c._scaleW = src._scaleW;
     if (src._scaleH !== undefined) c._scaleH = src._scaleH;
+    if (src._isSmoothDino) c._isSmoothDino = true;
     return c;
   }
 
@@ -1232,21 +1407,21 @@
       return;
     }
 
-    // Sombreamento 16-bit limpo em 3 tons (luz superior suave, base natural, sombra orgânica e membros internos mais escuros)
-    const softDark = mixHex(pal.dark, outlineHex, 0.22);
+    // Sombreamento HD suave em 5 faixas (luz superior bem marcada, base rica, sombra inferior forte e membros internos profundos)
+    const softDark = mixHex(pal.dark, outlineHex, 0.34);
     p.defFam('body', pal.main, {
-      hi: mixHex(pal.light, '#FFF5D4', 0.16),
+      hi: mixHex(pal.light, '#FFF6D4', 0.26),
       sh: softDark,
       edge: outlineHex
     });
-    p.defFam('limb', mixHex(pal.dark, pal.main, 0.16), {
-      hi: mixHex(pal.main, pal.dark, 0.34),
-      sh: mixHex(pal.dark, outlineHex, 0.42),
+    p.defFam('limb', mixHex(pal.dark, pal.main, 0.12), {
+      hi: mixHex(pal.main, pal.dark, 0.26),
+      sh: mixHex(pal.dark, outlineHex, 0.48),
       edge: outlineHex
     });
     p.defFam('acc', pal.accent, {
-      hi: mixHex(pal.accent, '#FFF5D2', 0.24),
-      sh: mixHex(pal.accent, outlineHex, 0.34),
+      hi: mixHex(pal.accent, '#FFF6D4', 0.30),
+      sh: mixHex(pal.accent, outlineHex, 0.40),
       edge: outlineHex
     });
     p.defFam('belly', pal.belly, {
@@ -2434,8 +2609,14 @@
     const dh = Math.max(1, Math.round(spr.height * ratio));
     const dx = Math.round((boxW - dw) / 2);
     const dy = Math.round((boxH - dh) / 2);
-    targetCtx.imageSmoothingEnabled = false;
+    if (spr._isSmoothDino) {
+      targetCtx.imageSmoothingEnabled = true;
+      targetCtx.imageSmoothingQuality = 'high';
+    } else {
+      targetCtx.imageSmoothingEnabled = false;
+    }
     targetCtx.drawImage(spr, 0, 0, spr.width, spr.height, dx, dy, dw, dh);
+    targetCtx.imageSmoothingEnabled = false;
   }
 
   function renderDinoCanvas(speciesId, view, variant, size, walkFrame = 0, omitShadow = false) {
@@ -2454,7 +2635,8 @@
       k, g, cx: spec.cx, gy: spec.gy,
       seed: speciesId * 31 + (variant ? 7 : 0),
       grain: false,
-      cleanShading: true,
+      cleanShading: false,
+      smoothHD: true,
       outlineHex
     });
     defDinoFams(p, pal, outlineHex, variant);
@@ -2475,6 +2657,7 @@
     cv._footY = spec.gy / spec.lh;
     cv._scaleW = spec.lw / 64;
     cv._scaleH = spec.lh / 64;
+    cv._isSmoothDino = true;
     if (view === 'back') cv = flipCanvasH(cv);
     const aquatic = AQUATIC.has(sp.speciesKey);
     const cc = cv.getContext('2d');
@@ -2519,39 +2702,39 @@
     return cv;
   }
 
-  // Sprite de batalha/UI unificado em offscreen canvas (frente = adversário, costas = jogador)
+  // Sprite de batalha/UI unificado em alta resolução suave (3× = 192px) no spriteCache (frente = adversário, costas = jogador)
   function getDinoSprite(speciesId, view = 'front', variant = null) {
-    const key = `${speciesId}_${view}_${variant || 'normal'}_64`;
+    const key = `${speciesId}_${view}_${variant || 'normal'}_192`;
     if (spriteCache.has(key)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(key);
     }
     spriteCacheStats.misses += 1;
-    const cv = renderDinoCanvas(speciesId, view, variant, 64, 0, false);
+    const cv = renderDinoCanvas(speciesId, view, variant, 192, 0, false);
     spriteCache.set(key, cv);
     return cv;
   }
 
-  // Sprite de mapa em alta nitidez com 4 quadros de animação em offscreen canvas (60 FPS)
+  // Sprite de mapa em alta resolução suave (3× = 192px, zero efeito pixelado) com 4 quadros no spriteCache (60 FPS)
   function getDinoMapSprite(speciesId, variant = null, walkFrame = 0) {
     const f = walkFrame & 3;
-    const key = `map_${speciesId}_${variant || 'normal'}_f${f}`;
+    const key = `map_hd_${speciesId}_${variant || 'normal'}_f${f}`;
     if (spriteCache.has(key)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(key);
     }
     spriteCacheStats.misses += 1;
-    const cv = renderDinoCanvas(speciesId, 'front', variant, 64, f, true);
+    const cv = renderDinoCanvas(speciesId, 'front', variant, 192, f, true);
     spriteCache.set(key, cv);
     return cv;
   }
 
   function prewarmCommonDinoSprites() {
-    // Pré-aquece os 4 quadros dos iniciais e espécies mais comuns da pradaria sem bloquear a abertura
-    const commonIds = [1, 4, 7, 10, 11, 17, 32, 24];
+    // Pré-aquece apenas os 3 iniciais no quadro 0 para abertura instantânea; demais frames/espécies ficam em spriteCache sob demanda
+    const commonIds = [1, 4, 7];
     for (const sid of commonIds) {
       if (!SPECIES_MAP[sid]) continue;
-      for (let f = 0; f < 4; f++) getDinoMapSprite(sid, null, f);
+      getDinoMapSprite(sid, null, 0);
     }
   }
 
@@ -3097,51 +3280,51 @@
 
   const SOIL_THEMES = {
     grass: {
-      seed: 101, base: '#6A8B3C',
-      patches: ['#7A9C46', '#5B7C32', '#86A74E', '#4E6E2A'],
-      blades: ['#314D21', '#45682B', '#8FB052', '#C2CF68', '#273F1A'],
+      seed: 101, base: '#5E932F',
+      patches: ['#72A839', '#4E7E24', '#80B642', '#426D1D'],
+      blades: ['#214212', '#37621C', '#96C545', '#CEE264', '#18320D'],
       bladeN: 34, patchN: 10, pebble: false, flowers: true, clovers: true
     },
     swamp: {
-      seed: 155, base: '#3A5E47',
-      patches: ['#2E4E3B', '#487052', '#264433'],
-      blades: ['#1C3627', '#55845F', '#84AD6F', '#162B1F'],
+      seed: 155, base: '#2F5E42',
+      patches: ['#244B34', '#3D734E', '#1C3F2B'],
+      blades: ['#153020', '#4E8758', '#80B86A', '#102418'],
       bladeN: 28, patchN: 10, pebble: false, puddles: true
     },
     plateau: {
-      seed: 202, base: '#B28454',
-      patches: ['#BF9160', '#9E7144', '#C99E6E', '#92653D'],
-      blades: ['#764F2C', '#DEB986', '#654224', '#ECD0A2'],
+      seed: 202, base: '#C0864A',
+      patches: ['#CF9658', '#A86F38', '#DAA568', '#965F2D'],
+      blades: ['#754720', '#E8C286', '#5F3818', '#F2D6A2'],
       bladeN: 16, patchN: 11, pebble: false, flowers: false, rockySoil: true
     },
     forest: {
-      seed: 255, base: '#3B6330',
-      patches: ['#2E5225', '#497538', '#264720'],
-      blades: ['#1C3A18', '#568A42', '#94B858', '#8F6A38'],
+      seed: 255, base: '#2D5A24',
+      patches: ['#22481B', '#3B702E', '#1B3C15'],
+      blades: ['#122B0E', '#4F8B35', '#8AC048', '#8F612B'],
       bladeN: 36, patchN: 11, pebble: false, fallenLeaves: true, clovers: true
     },
     basalt: {
-      seed: 303, base: '#38343B',
-      patches: ['#433E47', '#2D2930', '#4D4752'],
-      blades: ['#211E24', '#5A5360', '#1A181D', '#7A5440'],
+      seed: 303, base: '#342F39',
+      patches: ['#423B48', '#27232B', '#4E4656'],
+      blades: ['#1B181E', '#5D5466', '#151218', '#845238'],
       bladeN: 14, patchN: 9, pebble: false, flowers: false, embers: true
     },
     sanctuary: {
-      seed: 365, base: '#578F56',
-      patches: ['#67A062', '#497E49', '#77AE6C'],
-      blades: ['#336337', '#89C478', '#B8E08A', '#F0D06B'],
+      seed: 365, base: '#4F9648',
+      patches: ['#62AC56', '#40813B', '#72BC62'],
+      blades: ['#285E2B', '#8CD26E', '#BFEA7E', '#F8D45C'],
       bladeN: 30, patchN: 9, pebble: false, sacredFlowers: true
     },
     dirt: {
-      seed: 404, base: '#AD8754',
-      patches: ['#BC9662', '#9A7546', '#C8A46E', '#8E6B3E'],
-      blades: ['#7C5B32', '#D8BA86', '#6D4F2B', '#E5CA98'],
+      seed: 404, base: '#B87F43',
+      patches: ['#CA9152', '#A16C34', '#D6A160', '#8C5928'],
+      blades: ['#724720', '#E4BC7A', '#5D3918', '#F0D094'],
       bladeN: 16, patchN: 10, pebble: false, flowers: false
     },
     sand: {
-      seed: 465, base: '#C2A675',
-      patches: ['#D1B684', '#AE9363', '#DCC496'],
-      blades: ['#8F774E', '#EEDBAE', '#7B6542', '#B79C6D'],
+      seed: 465, base: '#D9AA5A',
+      patches: ['#E8BF70', '#C49345', '#F0CE84'],
+      blades: ['#94692B', '#FAE5AA', '#7D5722', '#B9873E'],
       bladeN: 10, patchN: 9, pebble: false, flowers: false
     },
     snow: {
@@ -3270,24 +3453,24 @@
     27: { seed: 27, base: '#2A6B4A', dark: '#1A4731', mid: '#459E6D', mid2: '#39875C', light: '#8DF0B4', fleck: '#FFE878' }
   };
 
-  // Água cristalina profunda de rio/lago (limpa, suave e sem quadradinhos/pontinhos repetitivos)
+  // Água cristalina profunda de rio/lago (azul-oceano vibrante e nítido, sem aspecto lavado)
   function paintWater(c, v, frame) {
     const rng = mulberry32(720 + v * 43);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#1E617C', '#2D7692', (y / 32) * 0.72);
+      c.fillStyle = mixHex('#165E8A', '#2076A8', (y / 32) * 0.72);
       c.fillRect(0, y, 32, 2);
     }
     // Faixas orgânicas amplas e suaves de profundidade
-    c.fillStyle = 'rgba(12, 42, 60, 0.22)';
+    c.fillStyle = 'rgba(8, 36, 58, 0.24)';
     for (let i = 0; i < 2; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 12 + ((rng() * 8) | 0), 4 + ((rng() * 3) | 0));
-    // Correnteza longa e bem sutil (sem poluição de tracinhos curtos)
+    // Correnteza longa e limpa em contraste suave
     const sh = frame ? 5 : 0;
     for (let i = 0; i < 2; i++) {
       const x = (((rng() * 32) | 0) + sh) % 32;
       const y = 7 + i * 14 + ((rng() * 2) | 0);
-      c.fillStyle = 'rgba(116, 198, 218, 0.36)';
+      c.fillStyle = 'rgba(98, 206, 232, 0.44)';
       wrapRect(c, x, y, 10 + ((rng() * 6) | 0), 1);
-      c.fillStyle = 'rgba(210, 244, 252, 0.42)';
+      c.fillStyle = 'rgba(222, 250, 255, 0.56)';
       wrapRect(c, x + 3, y, 4, 1);
     }
   }
@@ -3306,21 +3489,21 @@
     }
   }
 
-  // Vau raso atravessável cristalino com transparência turquesa suave (zero ruído pontilhado)
+  // Vau raso atravessável em azul-turquesa vivo e translúcido (zero aspecto lavado)
   function paintShallowWater(c, v, frame) {
     const rng = mulberry32(820 + v * 37);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#52ACBF', '#70C6D2', (y / 32) * 0.68);
+      c.fillStyle = mixHex('#32B4CA', '#4FCDE0', (y / 32) * 0.68);
       c.fillRect(0, y, 32, 2);
     }
-    // Fundo arenoso suave e amplo visível através da água rasa
-    c.fillStyle = 'rgba(222, 204, 158, 0.18)';
+    // Fundo arenoso dourado muito sutil visível sob a água rasa
+    c.fillStyle = 'rgba(232, 212, 160, 0.14)';
     for (let i = 0; i < 2; i++) {
       wrapRect(c, (rng() * 24) | 0, (rng() * 24) | 0, 10 + ((rng() * 8) | 0), 5 + ((rng() * 4) | 0));
     }
-    // Ondinhas longas e sutis de correnteza
+    // Ondinhas longas e nítidas
     const sh = frame ? 5 : 0;
-    c.fillStyle = 'rgba(236, 253, 255, 0.42)';
+    c.fillStyle = 'rgba(242, 254, 255, 0.56)';
     for (let i = 0; i < 2; i++) {
       wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 8 + i * 14, 8, 1);
     }
@@ -3628,31 +3811,31 @@
     const sc = giant ? 1.22 : 1.0;
     const p = createPainter(W, H, { cx, gy, seed: 44 + v * 17 + (giant ? 31 : 0), grain: true });
 
-    // Paleta natural pré-histórica harmoniosa (menos saturada, sombreamento quente e contorno escuro orgânico)
+    // Paleta vibrante 16-bit de alto contraste (topo iluminado, corpo esmeralda rico, base verde-pinho e tronco marrom profundo)
     if (theme === 'swamp') {
-      const mCols = ['#2D5C4B', '#356654', '#275345'];
-      const lCols = ['#5C8E68', '#6B9A6E', '#518362'];
-      p.defFam('bark', '#523E2E', { hi: '#82644B', sh: '#281E17' });
-      p.defFam('moss', '#46744C', { hi: '#A4C87C', sh: '#1E3C28' });
-      p.defFam('leafD', '#18362C', { hi: '#295244', sh: '#0E211B' });
-      p.defFam('leafM', mCols[v % 3], { hi: '#548966', sh: '#1B3D31' });
-      p.defFam('leafL', lCols[v % 3], { hi: '#C8DF90', sh: '#35684D' });
+      const mCols = ['#246246', '#2D6E4E', '#1F563E'];
+      const lCols = ['#5FA464', '#70B26C', '#52965C'];
+      p.defFam('bark', '#5A361E', { hi: '#96613A', sh: '#26150A' });
+      p.defFam('moss', '#3F7A42', { hi: '#B0DC78', sh: '#17381F' });
+      p.defFam('leafD', '#102C20', { hi: '#22523D', sh: '#0A1C14' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#4E9864', sh: '#14382A' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#D4EC8A', sh: '#2D6C46' });
     } else if (theme === 'forest') {
-      const mCols = ['#2E5C2E', '#376733', '#28522C'];
-      const lCols = ['#689645', '#76A14D', '#5B8941'];
-      p.defFam('bark', '#5E3E24', { hi: '#926742', sh: '#2D1C0F' });
-      p.defFam('moss', '#4B7A3B', { hi: '#B4D16E', sh: '#21401B' });
-      p.defFam('leafD', '#19351C', { hi: '#2B532B', sh: '#0F2212' });
-      p.defFam('leafM', mCols[v % 3], { hi: '#568843', sh: '#1B3B1D' });
-      p.defFam('leafL', lCols[v % 3], { hi: '#D7E286', sh: '#3A6B32' });
+      const mCols = ['#2B6D2B', '#357930', '#246028'];
+      const lCols = ['#74B03C', '#86BE46', '#66A238'];
+      p.defFam('bark', '#683C1C', { hi: '#A66C3B', sh: '#2B1709' });
+      p.defFam('moss', '#468632', { hi: '#BCE068', sh: '#1B3D14' });
+      p.defFam('leafD', '#122E15', { hi: '#265624', sh: '#0A1C0C' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#559B3E', sh: '#173B18' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#E2F084', sh: '#357028' });
     } else {
-      const mCols = ['#3D6D34', '#487838', '#366432'];
-      const lCols = ['#7CA34A', '#8AAF52', '#6E9645'];
-      p.defFam('bark', '#6D4A2C', { hi: '#A3744A', sh: '#342112' });
-      p.defFam('moss', '#55803D', { hi: '#C2D874', sh: '#25441D' });
-      p.defFam('leafD', '#1F4021', { hi: '#346131', sh: '#122614' });
-      p.defFam('leafM', mCols[v % 3], { hi: '#6F9A48', sh: '#244A24' });
-      p.defFam('leafL', lCols[v % 3], { hi: '#E2E48C', sh: '#4C7A36' });
+      const mCols = ['#357C32', '#3F8836', '#2D702E'];
+      const lCols = ['#84BA40', '#96C848', '#74AA3B'];
+      p.defFam('bark', '#6F401D', { hi: '#AC713C', sh: '#2E1909' });
+      p.defFam('moss', '#4E8A34', { hi: '#CAE672', sh: '#1E4215' });
+      p.defFam('leafD', '#143318', { hi: '#2B5E29', sh: '#0C200F' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#68AC42', sh: '#1B441B' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#ECDC7E', sh: '#447F2D' });
     }
 
     // Tronco robusto com casca texturizada, raízes visíveis se abrindo na base e galhos fortes
@@ -4227,14 +4410,14 @@
       const pal = theme === 'snow'
         ? { sh: '#4E6676', base: '#7B94A6', sage: '#99B2C2', mid: '#BDD2DF', tip: '#EEF6FA' }
         : theme === 'swamp'
-        ? { sh: '#1B362D', base: '#2D594A', sage: '#43735E', mid: '#5F9374', tip: '#A9CFA0' }
+        ? { sh: '#132D22', base: '#215442', sage: '#357359', mid: '#4E946C', tip: '#B2E09C' }
         : theme === 'forest'
-          ? { sh: '#1A341E', base: '#2B5630', sage: '#437345', mid: '#5D8F4D', tip: '#B4CF7E' }
+          ? { sh: '#122914', base: '#205024', sage: '#367536', mid: '#569A42', tip: '#C0E272' }
           : theme === 'canyon'
-            ? { sh: '#5C4024', base: '#8B6539', sage: '#A6804D', mid: '#C19A5F', tip: '#E4CD8F' }
+            ? { sh: '#4E3218', base: '#84592B', sage: '#A6783C', mid: '#C8984C', tip: '#F0D684' }
             : theme === 'volcano'
-              ? { sh: '#2B2220', base: '#4F3C36', sage: '#6B4E40', mid: '#895E46', tip: '#CF8654' }
-              : { sh: '#203F23', base: '#346434', sage: '#507D4A', mid: '#6E9B4F', tip: '#C7D97E' };
+              ? { sh: '#241B19', base: '#4B3630', sage: '#6B493A', mid: '#8C5B40', tip: '#DE884C' }
+              : { sh: '#163518', base: '#285F24', sage: '#438438', mid: '#64A83E', tip: '#D6EB76' };
 
       // Sombra de contato macia na base do mato
       c.fillStyle = 'rgba(18, 28, 16, 0.28)';
@@ -4336,11 +4519,11 @@
     if (kind === 'tree_pine') {
       const p = createPainter(78, 116, { cx: 39, gy: 110, seed: 84 + v * 13, grain: false });
       const isSnow = theme === 'snow';
-      p.defFam('bark', isSnow ? '#523F38' : '#644127', { hi: isSnow ? '#856E63' : '#9C6D44', sh: '#2B1B10' });
-      const tone1 = isSnow ? '#1C3947' : theme === 'swamp' ? '#16362F' : '#193927';
-      const tone2 = isSnow ? '#2F5768' : theme === 'swamp' ? '#25564A' : '#29583B';
-      const tone3 = isSnow ? '#507F8F' : theme === 'swamp' ? '#3E7A66' : '#447D4A';
-      const tone4 = isSnow ? '#D5EBF6' : theme === 'swamp' ? '#65A486' : '#79AA58';
+      p.defFam('bark', isSnow ? '#523F38' : '#6A3D1C', { hi: isSnow ? '#856E63' : '#A66C3B', sh: '#281509' });
+      const tone1 = isSnow ? '#1C3947' : theme === 'swamp' ? '#0E2E24' : '#12331E';
+      const tone2 = isSnow ? '#2F5768' : theme === 'swamp' ? '#1E5242' : '#205832';
+      const tone3 = isSnow ? '#507F8F' : theme === 'swamp' ? '#367A62' : '#3C8442';
+      const tone4 = isSnow ? '#D5EBF6' : theme === 'swamp' ? '#62B284' : '#78BA48';
       p.defFam('pineD', tone1, { hi: tone2, sh: '#0E2218' });
       p.defFam('pineM', tone2, { hi: tone3, sh: tone1 });
       p.defFam('pineL', tone3, { hi: tone4, sh: tone2 });
@@ -4414,10 +4597,10 @@
     // Palmeira / Cicadácea Pré-Histórica (82×106 px — caule reto ou curvo com anéis horizontais e frondes arqueadas recortadas)
     if (kind === 'tree_palm') {
       const p = createPainter(82, 106, { cx: 41, gy: 100, seed: 124 + v * 11, grain: true });
-      p.defFam('trunk', '#845B38', { hi: '#BC8E60', sh: '#472D18' });
-      p.defFam('frondD', theme === 'canyon' ? '#3A5E2A' : '#29572C', { hi: '#4E7D3B', sh: '#163319' });
-      p.defFam('frondM', theme === 'canyon' ? '#567E3B' : '#447B3B', { hi: '#7FA852', sh: '#244A23' });
-      p.defFam('frondL', theme === 'canyon' ? '#799E4C' : '#6A9C48', { hi: '#DAE084', sh: '#3A6B30' });
+      p.defFam('trunk', '#8C5828', { hi: '#C89154', sh: '#3E220D' });
+      p.defFam('frondD', theme === 'canyon' ? '#2F581E' : '#1E4F22', { hi: '#467E32', sh: '#0F2A12' });
+      p.defFam('frondM', theme === 'canyon' ? '#4C7E2E' : '#3A7C32', { hi: '#78B446', sh: '#1C441A' });
+      p.defFam('frondL', theme === 'canyon' ? '#78A840' : '#6AAE40', { hi: '#E4EE7C', sh: '#306B28' });
       p.defFam('crown', '#4D321B', { hi: '#7D5432', sh: '#29190C' });
 
       // Caule curvo (v=0,1) ou reto (v=2) com base robusta e anéis horizontais de casca texturizada
@@ -4709,13 +4892,13 @@
     // Carvalho Antigo com raízes aparentes e copa em tufos orgânicos recortados (88×116 px)
     if (kind === 'tree_oak') {
       const p = createPainter(88, 116, { cx: 44, gy: 110, seed: 288 + v * 23, grain: true });
-      const midTones = ['#396B35', '#447639', '#326137'];
-      const topTones = ['#739C4A', '#83A952', '#649048'];
-      p.defFam('bark', '#634124', { hi: '#986B43', sh: '#301E10' });
-      p.defFam('moss', '#4B7B3D', { hi: '#B8D474', sh: '#20421E' });
-      p.defFam('leafD', '#1C3E22', { hi: '#305F34', sh: '#102414' });
-      p.defFam('leafM', midTones[v % 3], { hi: '#62934B', sh: '#204823' });
-      p.defFam('leafL', topTones[v % 3], { hi: '#E2E48C', sh: '#417439' });
+      const midTones = ['#2F722D', '#3B7E32', '#28682C'];
+      const topTones = ['#78B23C', '#8AC246', '#6AA43C'];
+      p.defFam('bark', '#683D1B', { hi: '#A66E3A', sh: '#2A1608' });
+      p.defFam('moss', '#468630', { hi: '#C2E46E', sh: '#1A3E14' });
+      p.defFam('leafD', '#133217', { hi: '#275A26', sh: '#0A1E0D' });
+      p.defFam('leafM', midTones[v % 3], { hi: '#5FA240', sh: '#18401B' });
+      p.defFam('leafL', topTones[v % 3], { hi: '#ECF082', sh: '#38722C' });
       // Tronco largo antigo com casca texturizada e 4 raízes espraiadas
       p.capsule(44, 106, 11.4, 44, 67, 8.2, 'bark');
       p.capsule(38, 102, 5.8, 21, 109, 2.6, 'bark');
@@ -4763,9 +4946,9 @@
     // Arbusto Florido Orgânico (Pradarias e Bosques: 44×36 px — atravessável, tufos recortados e microflores suaves)
     if (kind === 'flower_bush') {
       const p = createPainter(44, 36, { cx: 22, gy: 32, seed: 312 + v * 17, grain: true });
-      p.defFam('leafD', '#1F4725', { hi: '#346C3A', sh: '#122B16' });
-      p.defFam('leafM', '#3B753D', { hi: '#6BA153', sh: '#224E27' });
-      p.defFam('leafL', '#6A9D4E', { hi: '#D4E086', sh: '#3D743E' });
+      p.defFam('leafD', '#153A1B', { hi: '#2B6830', sh: '#0B220F' });
+      p.defFam('leafM', '#327B32', { hi: '#68AC48', sh: '#19471E' });
+      p.defFam('leafL', '#72B042', { hi: '#E2EE7A', sh: '#347430' });
       paintOrganicCluster(p, 13, 24, 9.0, 7.0, 'leafD', 1);
       paintOrganicCluster(p, 31, 24, 9.0, 7.0, 'leafD', 2);
       paintOrganicCluster(p, 22, 25, 11.0, 7.8, 'leafM', 3);
@@ -4839,12 +5022,12 @@
     // Árvore de Copa Cheia e Limpa (substitui o salgueiro de ramos pendurados: 84×112 px — estilo referência verde-musgo/floresta)
     if (kind === 'tree_willow') {
       const p = createPainter(84, 112, { cx: 42, gy: 106, seed: 378 + v * 29, grain: false });
-      p.defFam('bark', '#634735', { hi: '#8C684F', sh: '#3B281D', edge: '#241812' });
-      const toneShift = v === 1 ? '#396956' : v === 2 ? '#315E4D' : '#356452';
-      p.defFam('leafD', '#1F4136', { hi: '#2E584A', sh: '#152E26', edge: '#132620' });
-      p.defFam('leafM', toneShift, { hi: '#52806A', sh: '#204237', edge: '#173028' });
-      p.defFam('leafL', '#5E8A71', { hi: '#94B08E', sh: '#335E4E', edge: '#1C382E' });
-      p.defFam('leafTop', '#8BA687', { hi: '#ACC29E', sh: '#5A846B', edge: '#2B4E40' });
+      p.defFam('bark', '#6C4222', { hi: '#A26B3E', sh: '#321D0E', edge: '#1C1008' });
+      const toneShift = v === 1 ? '#2E7250' : v === 2 ? '#266848' : '#2A6D4C';
+      p.defFam('leafD', '#14382A', { hi: '#245A44', sh: '#0B2118', edge: '#0C1E16' });
+      p.defFam('leafM', toneShift, { hi: '#4E986C', sh: '#163D2C', edge: '#10281E' });
+      p.defFam('leafL', '#5FA26E', { hi: '#A8D28C', sh: '#286042', edge: '#142F22' });
+      p.defFam('leafTop', '#92C280', { hi: '#CBE49E', sh: '#569462', edge: '#224832' });
 
       // Tronco marrom texturizado firme com 5 raízes abertas na base e 2 ramos curtos sob a copa
       p.capsule(42, 102, 8.8, 42, 62, 7.2, 'bark');
@@ -5447,9 +5630,9 @@
     // Ponto de coleta: Frutas & Brotos de Samambaia (tufos orgânicos recortados: 40×34 px)
     if (kind === 'berry_bush') {
       const p = createPainter(40, 34, { cx: 20, gy: 30, seed: 544 + v * 19, grain: true });
-      p.defFam('leafD', '#1D4624', { hi: '#336C3B', sh: '#112915' });
-      p.defFam('leafM', '#35743B', { hi: '#669F52', sh: '#1F4B25' });
-      p.defFam('leafL', '#60984B', { hi: '#CFE080', sh: '#366F39' });
+      p.defFam('leafD', '#14381A', { hi: '#2A662F', sh: '#0A200E' });
+      p.defFam('leafM', '#2F7A33', { hi: '#64AC48', sh: '#17451D' });
+      p.defFam('leafL', '#68AA3E', { hi: '#E0EC74', sh: '#30702D' });
       paintOrganicCluster(p, 12, 22, 8.2, 6.4, 'leafD', 1);
       paintOrganicCluster(p, 28, 22, 8.2, 6.4, 'leafD', 2);
       paintOrganicCluster(p, 20, 23, 10.2, 7.2, 'leafM', 3);
@@ -9705,54 +9888,54 @@
                 continue;
               }
               if (side === 'u') {
-                // Transição terra → água ao norte (2.5D Ref. 3): borda orgânica de grama/solo + barranco de terra escura + espuma branca limpa + reflexo gradual
-                const bankCol = isSwamp ? '#334C38' : (nb && nb.biome === 'canyon' ? '#925F36' : '#7D5835');
-                const bankDark = isSwamp ? '#1B2E22' : (nb && nb.biome === 'canyon' ? '#58341B' : '#462D1A');
+                // Transição terra → água ao norte (2.5D Ref. 3): borda orgânica + barranco + ESPUMA BRANCA CONTÍNUA + sombra gradual
+                const bankCol = isSwamp ? '#2D4A32' : (nb && nb.biome === 'canyon' ? '#925A2E' : '#80522A');
+                const bankDark = isSwamp ? '#16291D' : (nb && nb.biome === 'canyon' ? '#4F2B14' : '#402512');
                 const bankH = Math.max(2, d - 4);
                 c.fillStyle = outerCol;  c.fillRect(px + i, py, 2, bankH);
-                // Pontinha de grama/borda superior caindo 1px sobre o barranco de terra
-                c.fillStyle = isSwamp ? '#27442E' : (nb && nb.biome === 'canyon' ? '#B28454' : '#4E722C');
+                c.fillStyle = isSwamp ? '#1F4228' : (nb && nb.biome === 'canyon' ? '#B27C44' : '#467422');
                 c.fillRect(px + i, py + bankH, 2, 1);
                 c.fillStyle = bankCol;   c.fillRect(px + i, py + bankH + 1, 2, 2);
                 c.fillStyle = bankDark;  c.fillRect(px + i, py + bankH + 3, 2, 2);
                 c.fillStyle = shoreLineCol; c.fillRect(px + i, py + bankH + 5, 2, 1);
-                // Sombreado/reflexo escuro gradual da parede norte logo abaixo da linha d'água
-                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.44)' : 'rgba(8, 28, 44, 0.40)';
+                // Sombra escura forte logo abaixo da margem norte para profundidade imediata
+                c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.50)' : 'rgba(6, 26, 44, 0.46)';
                 c.fillRect(px + i, py + bankH + 6, 2, 3);
-                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.24)' : 'rgba(8, 28, 44, 0.22)';
+                c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.28)' : 'rgba(6, 26, 44, 0.26)';
                 c.fillRect(px + i, py + bankH + 9, 2, 3);
-                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.11)' : 'rgba(8, 28, 44, 0.10)';
+                c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.12)' : 'rgba(6, 26, 44, 0.12)';
                 c.fillRect(px + i, py + bankH + 12, 2, 3);
-                // Linha sutil de espuma branca onde a água encosta na parede (recorte orgânico animado)
-                const foamOn = (((tx + (i >> 1) + frame) % 3) !== 0);
-                if (foamOn) {
-                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.58)' : 'rgba(246, 253, 255, 0.76)';
-                  c.fillRect(px + i, py + bankH + 6, 2, 1);
-                }
+                // Linha fina e CONTÍNUA de espuma branca acompanhando toda a borda (sem buracos!)
+                const pulseH = (((tx + (i >> 1) + frame) % 5) === 0) ? 2 : 1;
+                c.fillStyle = isSwamp ? 'rgba(216, 248, 232, 0.78)' : 'rgba(248, 254, 255, 0.92)';
+                c.fillRect(px + i, py + bankH + 5, 2, pulseH);
               } else if (side === 'd') {
                 c.fillStyle = outerCol;     c.fillRect(px + i, py + 32 - Math.max(1, d - 3), 2, Math.max(1, d - 3));
                 c.fillStyle = wetCol;       c.fillRect(px + i, py + 32 - d, 2, 3);
+                c.fillStyle = 'rgba(6, 26, 44, 0.24)';
+                c.fillRect(px + i, py + 29 - d, 2, 2);
                 c.fillStyle = shoreLineCol; c.fillRect(px + i, py + 31 - d, 2, 1);
-                if ((((tx + (i >> 1) + frame) % 3) !== 0)) {
-                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.48)' : 'rgba(242, 252, 255, 0.66)';
-                  c.fillRect(px + i, py + 30 - d, 2, 1);
-                }
+                const pulseH = (((tx + (i >> 1) + frame) % 5) === 0) ? 2 : 1;
+                c.fillStyle = isSwamp ? 'rgba(214, 246, 230, 0.72)' : 'rgba(248, 254, 255, 0.88)';
+                c.fillRect(px + i, py + 31 - d - pulseH + 1, 2, pulseH);
               } else if (side === 'l') {
                 c.fillStyle = outerCol;     c.fillRect(px, py + i, Math.max(1, d - 3), 2);
                 c.fillStyle = wetCol;       c.fillRect(px + d - 3, py + i, 3, 2);
+                c.fillStyle = 'rgba(6, 26, 44, 0.26)';
+                c.fillRect(px + d + 1, py + i, 2, 2);
                 c.fillStyle = shoreLineCol; c.fillRect(px + d, py + i, 1, 2);
-                if ((((ty + (i >> 1) + frame) % 3) !== 0)) {
-                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.48)' : 'rgba(242, 252, 255, 0.66)';
-                  c.fillRect(px + d + 1, py + i, 1, 2);
-                }
+                const pulseW = (((ty + (i >> 1) + frame) % 5) === 0) ? 2 : 1;
+                c.fillStyle = isSwamp ? 'rgba(214, 246, 230, 0.72)' : 'rgba(248, 254, 255, 0.88)';
+                c.fillRect(px + d, py + i, pulseW, 2);
               } else if (side === 'r') {
                 c.fillStyle = outerCol;     c.fillRect(px + 32 - Math.max(1, d - 3), py + i, Math.max(1, d - 3), 2);
                 c.fillStyle = wetCol;       c.fillRect(px + 32 - d, py + i, 3, 2);
+                c.fillStyle = 'rgba(6, 26, 44, 0.24)';
+                c.fillRect(px + 29 - d, py + i, 2, 2);
                 c.fillStyle = shoreLineCol; c.fillRect(px + 31 - d, py + i, 1, 2);
-                if ((((ty + (i >> 1) + frame) % 3) !== 0)) {
-                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.48)' : 'rgba(242, 252, 255, 0.66)';
-                  c.fillRect(px + 30 - d, py + i, 1, 2);
-                }
+                const pulseW = (((ty + (i >> 1) + frame) % 5) === 0) ? 2 : 1;
+                c.fillStyle = isSwamp ? 'rgba(214, 246, 230, 0.72)' : 'rgba(248, 254, 255, 0.88)';
+                c.fillRect(px + 31 - d - pulseW + 1, py + i, pulseW, 2);
               }
             }
           };
@@ -9779,8 +9962,8 @@
                 } else {
                   if (dist > R + 0.3) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
                   else if (dist > R - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 3.9) { c.fillStyle = shoreLineCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 5.0) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 4.1) { c.fillStyle = isSwamp ? 'rgba(216, 248, 232, 0.78)' : 'rgba(248, 254, 255, 0.90)'; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 5.8) { c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.30)' : 'rgba(6, 26, 44, 0.28)'; c.fillRect(rx, ry, 1, 1); }
                 }
               }
             }
@@ -9807,8 +9990,8 @@
                 } else {
                   if (d < r - 5.4) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
                   else if (d < r - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r - 1.3) { c.fillStyle = shoreLineCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 1.1) { c.fillStyle = isSwamp ? 'rgba(216, 248, 232, 0.78)' : 'rgba(248, 254, 255, 0.90)'; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r + 0.4) { c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.30)' : 'rgba(6, 26, 44, 0.28)'; c.fillRect(rx, ry, 1, 1); }
                 }
               }
             }
@@ -10118,6 +10301,42 @@
           if (nD.water || nD.ground === 34) drawWetApron('d', nD.ground === 34);
           if (nL.water || nL.ground === 34) drawWetApron('l', nL.ground === 34);
           if (nR.water || nR.ground === 34) drawWetApron('r', nR.ground === 34);
+
+          // Transição orgânica suave entre solos secos distintos (Floresta, Pradaria, Areia e Terra batida — sem linhas retas!)
+          if ((cell.elev || 0) === 0 && !cell.cliffWall && !cell.cliffStairs) {
+            const dryPrio = (g) => (g === 24 ? 4 : g === 0 ? 3 : g === 2 ? 2 : g === 29 ? 1 : 0);
+            const dryCol = (g) => (g === 24 ? '#2D5A24' : g === 0 ? '#5E932F' : g === 2 ? '#B87F43' : g === 29 ? '#D9AA5A' : null);
+            const dryHi  = (g) => (g === 24 ? '#468432' : g === 0 ? '#84BA40' : g === 2 ? '#D4A060' : g === 29 ? '#F0CE84' : null);
+            const myP = dryPrio(cell.ground);
+            const blendDryEdge = (side, nb) => {
+              if (!nb || nb.water || nb.lava || nb.cliffWall || nb.cliffStairs || (nb.elev || 0) !== 0) return;
+              const nP = dryPrio(nb.ground);
+              if (!myP || !nP || nP <= myP) return;
+              const col = dryCol(nb.ground);
+              const hi = dryHi(nb.ground);
+              for (let i = 0; i < 32; i += 2) {
+                const gc = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
+                const wv = Math.max(2, 4 + Math.round(Math.sin(gc * 0.19) * 2.2 + Math.cos(gc * 0.43) * 1.1));
+                c.fillStyle = col;
+                if (side === 'u') c.fillRect(px + i, py, 2, wv);
+                else if (side === 'd') c.fillRect(px + i, py + 32 - wv, 2, wv);
+                else if (side === 'l') c.fillRect(px, py + i, wv, 2);
+                else if (side === 'r') c.fillRect(px + 32 - wv, py + i, wv, 2);
+                // Tufinho orgânico espaçado suavizando ainda mais a costura
+                if (((i + tx * 3 + ty * 5) % 6) === 0) {
+                  c.fillStyle = hi;
+                  if (side === 'u') c.fillRect(px + i, py + wv - 1, 2, 1);
+                  else if (side === 'd') c.fillRect(px + i, py + 32 - wv, 2, 1);
+                  else if (side === 'l') c.fillRect(px + wv - 1, py + i, 1, 2);
+                  else if (side === 'r') c.fillRect(px + 32 - wv, py + i, 1, 2);
+                }
+              }
+            };
+            blendDryEdge('u', nU);
+            blendDryEdge('d', nD);
+            blendDryEdge('l', nL);
+            blendDryEdge('r', nR);
+          }
 
           // Pedrinha ocasional bem esparsa em caminhos de terra batida e margens (>90% menos pedrinhas para solo limpo)
           if (cell.ground === 2 || cell.ground === 29) {
@@ -16030,13 +16249,13 @@
   }
 
   const THEME_TINT = {
-    valley:    'rgba(255, 238, 170, 0.05)',
-    swamp:     'rgba(120, 210, 195, 0.09)',
-    canyon:    'rgba(255, 190, 105, 0.08)',
-    forest:    'rgba(40, 120, 65, 0.08)',
-    snow:      'rgba(180, 224, 255, 0.11)',
-    volcano:   'rgba(255, 70, 20, 0.10)',
-    sanctuary: 'rgba(255, 230, 130, 0.07)'
+    valley:    null,
+    swamp:     'rgba(20, 88, 72, 0.04)',
+    canyon:    'rgba(180, 96, 30, 0.03)',
+    forest:    null,
+    snow:      'rgba(140, 200, 245, 0.04)',
+    volcano:   'rgba(190, 42, 12, 0.05)',
+    sanctuary: null
   };
 
   const particles = [];
@@ -16404,7 +16623,8 @@
         : 0;
 
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = Boolean(sprite._isSmoothDino);
+    if (sprite._isSmoothDino) ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(footPxX), Math.round(footPxY + bob));
     if (tiltRad !== 0) ctx.rotate(tiltRad);
     ctx.scale(scaleX, scaleY);
@@ -17385,7 +17605,9 @@
         ctx.fill();
         ctx.restore();
       } else {
-        const shSpr = getOvalShadowSprite(sRx, ry, 0.30);
+        const shOuter = getOvalShadowSprite(sRx + 2, ry + 1, 0.22);
+        const shSpr = getOvalShadowSprite(sRx, ry, 0.40);
+        ctx.drawImage(shOuter, Math.round(sx + sOffX - shOuter.width / 2), Math.round(sy + 1 - shOuter.height / 2));
         ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy + 1 - shSpr.height / 2));
       }
     }
@@ -17462,29 +17684,20 @@
       ctx.fillStyle = THEME_TINT[currentTheme];
       ctx.fillRect(0, 0, viewW, viewH);
     }
-    // Iluminação global dourada de fim de tarde + raios de sol diagonais suaves entre as folhas (atenuada em climas severos)
+    // Raios de sol diagonais ultra-discretos sem véu leitoso (preserva saturação e contraste máximos durante o dia!)
     const cloudCover = Math.max(weatherState.rainIntensity, weatherState.severity, weatherState.blizzardIntensity, weatherState.sulfurIntensity * 0.7);
     if (timeInfo.nightAlpha < 0.12 && cloudCover < 0.45 && currentBiomeDef.id !== 'volcano') {
       const sunStrength = (1 - timeInfo.nightAlpha * 6) * (1 - cloudCover * 0.85);
       ctx.save();
-      // Banho quente dourado sutil vindo do canto superior esquerdo
-      const warmGrad = ctx.createLinearGradient(0, 0, viewW * 0.85, viewH);
-      warmGrad.addColorStop(0, `rgba(255, 224, 134, ${(0.11 * sunStrength).toFixed(3)})`);
-      warmGrad.addColorStop(0.55, `rgba(255, 208, 108, ${(0.04 * sunStrength).toFixed(3)})`);
-      warmGrad.addColorStop(1, 'rgba(30, 52, 24, 0.04)');
-      ctx.fillStyle = warmGrad;
-      ctx.fillRect(0, 0, viewW, viewH);
-
-      // 3 raios de sol suaves diagonais pulsando organicamente entre as copas
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 2; i++) {
         const pulse = 0.65 + 0.35 * Math.sin(animTick * 0.7 + i * 2.1);
-        const rx = viewW * (0.12 + i * 0.31) + Math.sin(animTick * 0.25 + i) * 18;
-        ctx.fillStyle = `rgba(255, 238, 166, ${(0.048 * pulse * sunStrength).toFixed(3)})`;
+        const rx = viewW * (0.16 + i * 0.42) + Math.sin(animTick * 0.25 + i) * 18;
+        ctx.fillStyle = `rgba(255, 240, 178, ${(0.020 * pulse * sunStrength).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(rx, 0);
-        ctx.lineTo(rx + 64, 0);
-        ctx.lineTo(rx + 185, viewH);
-        ctx.lineTo(rx + 95, viewH);
+        ctx.lineTo(rx + 56, 0);
+        ctx.lineTo(rx + 170, viewH);
+        ctx.lineTo(rx + 92, viewH);
         ctx.closePath();
         ctx.fill();
       }
@@ -18217,7 +18430,8 @@
     const anchorX = Math.round(drawW * fxRatio);
     const anchorY = Math.round(drawH * fyRatio);
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = Boolean(spr._isSmoothDino);
+    if (spr._isSmoothDino) ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(cx + o.dx), Math.round(groundY + o.dy));
     ctx.scale(1 - breath * 0.014, 1 + breath * 0.028);
     ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
@@ -19994,13 +20208,14 @@
         cv.width = cols * cellW;
         cv.height = rows * cellH + 40;
         const g = cv.getContext('2d');
-        g.imageSmoothingEnabled = false;
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = 'high';
         g.fillStyle = '#EFE9DD';
         g.fillRect(0, 0, cv.width, cv.height);
         g.fillStyle = '#3B3025';
         g.font = 'bold 18px sans-serif';
         g.textAlign = 'center';
-        g.fillText('DinoDex v41 — 20 Espécies + Variantes/Filhotes (spriteCache)', cv.width / 2, 26);
+        g.fillText('DinoDex v43 — 20 Espécies + Variantes/Filhotes (HD Suave)', cv.width / 2, 26);
 
         entries.forEach((it, idx) => {
           const col = idx % cols;
