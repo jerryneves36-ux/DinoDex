@@ -1,13 +1,18 @@
 /* Service Worker offline do DinoDex (compatível com GitHub Pages) */
-const CACHE_NAME = 'dinodex-cache-v48';
+const CACHE_NAME = 'dinodex-cache-v52';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './style.css',
   './script.js',
+  './js/data.js',
+  './js/audio.js',
   './js/sprites.js',
   './js/save.js',
+  './js/weather.js',
+  './js/minimap.js',
+  './js/modals.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'

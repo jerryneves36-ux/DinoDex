@@ -1,0 +1,939 @@
+/* ==========================================================================
+   DinoDex — Constantes, Catálogo, Biomas, Clima e Pools (Módulo ES)
+   ========================================================================== */
+
+export const TILE_SIZE = 32;
+export const CANVAS_W = 640;
+export const CANVAS_H = 480;
+export const CHROMATIC_RATE = 0.0075;      // 0,75% (0,5%–1%) para Albinos e Melânicos genuinamente raros
+export const ALPHA_EXTREME_RATE = 0.016;   // 1,6% (1%–2%) para Alfas ✦ em biomas distantes/extremos (Neve e Vulcão)
+export const LEGENDARY_COMBO_RATE = 0.003; // < 0,5% para combinação única Alfa + Cromático
+export const MAX_ACTIVE_WILD_DINOS = 20;   // Limite global ativo nos 3x3 chunks (~45–50% menos superlotação)
+export const FOSSIL_COST = 3;
+export const CHUNK_SIZE = 16;
+
+export const TYPES = {
+  planta: { label: 'Planta', color: '#2F6E49' },
+  fogo:   { label: 'Fogo',   color: '#D94E34' },
+  agua:   { label: 'Água',   color: '#2C7DA0' },
+  rocha:  { label: 'Rocha',  color: '#8C7A6B' }
+};
+
+export const TYPE_CHART = {
+  fogo:   { planta: 1.5, agua: 0.65, rocha: 0.65 },
+  planta: { agua: 1.5, rocha: 1.5, fogo: 0.65 },
+  agua:   { fogo: 1.5, rocha: 1.5, planta: 0.65 },
+  rocha:  { fogo: 1.5, planta: 0.65, agua: 0.65 }
+};
+
+export function getTypeMultiplier(atkType, defType) {
+  return (TYPE_CHART[atkType] && TYPE_CHART[atkType][defType]) || 1;
+}
+
+export const VARIANT_META = {
+  albino: {
+    label: 'Albino',
+    badgeClass: 'variant-albino',
+    palette: {
+      main: '#E6DDD0',
+      light: '#F5EFE6',
+      dark: '#C4B7A6',
+      accent: '#CFA296',
+      belly: '#EFE7DC',
+      eye: '#A64552'
+    }
+  },
+  melanico: {
+    label: 'Melânico',
+    badgeClass: 'variant-melanico',
+    palette: {
+      main: '#292D38',
+      light: '#545C70',
+      dark: '#14171F',
+      accent: '#E29C32',
+      belly: '#3D4454',
+      eye: '#CFA03C'
+    }
+  }
+};
+
+export const ITEMS = {
+  amber: {
+    id: 'amber',
+    name: 'Âmbar (Dino-Esfera)',
+    short: 'Âmbar',
+    kind: 'capture',
+    power: 1.0,
+    price: 40,
+    desc: 'Captura dinossauros selvagens. Mais eficaz em Filhotes e alvos com HP baixo.'
+  },
+  amberGold: {
+    id: 'amberGold',
+    name: 'Âmbar Dourado',
+    short: 'Âmbar Ouro',
+    kind: 'capture',
+    power: 1.75,
+    price: 110,
+    desc: 'Âmbar refinado com alta taxa de captura para Jovens, Adultos, Alfas e variantes ✦.'
+  },
+  potion: {
+    id: 'potion',
+    name: 'Poção de Cura',
+    short: 'Poção',
+    kind: 'heal',
+    power: 30,
+    price: 30,
+    desc: 'Recupera até 30 de HP de um dinossauro.'
+  },
+  superPotion: {
+    id: 'superPotion',
+    name: 'Super Poção',
+    short: 'Super Poção',
+    kind: 'heal',
+    power: 75,
+    price: 70,
+    desc: 'Recupera até 75 de HP de um dinossauro ferido.'
+  },
+  berries: {
+    id: 'berries',
+    name: 'Frutas e Samambaias',
+    short: 'Frutas',
+    kind: 'food',
+    diet: 'herbivore',
+    growth: 1,
+    heal: 14,
+    price: 0,
+    desc: 'Alimento natural coletado em pradarias e florestas. Acelera o crescimento biológico (bônus para herbívoros).'
+  },
+  fish: {
+    id: 'fish',
+    name: 'Peixes e Caça Fresca',
+    short: 'Peixe/Caça',
+    kind: 'food',
+    diet: 'carnivore',
+    growth: 1,
+    heal: 16,
+    price: 0,
+    desc: 'Alimento natural coletado perto de rios e margens. Acelera o crescimento biológico (bônus para carnívoros e aquáticos).'
+  },
+  mushrooms: {
+    id: 'mushrooms',
+    name: 'Cogumelo Silvestre',
+    short: 'Cogumelo',
+    kind: 'ingredient',
+    price: 0,
+    desc: 'Cogumelo colhido em florestas e pântanos. Pode ser grelhado na Fogueira (F) ou Cabana (0,0).'
+  },
+  roastedBerry: {
+    id: 'roastedBerry',
+    name: 'Fruta Assada',
+    short: 'Fruta Assada',
+    kind: 'cooked',
+    energy: 45,
+    price: 0,
+    desc: 'Fruta assada na brasa. Restaura +45 de Energia do Explorador (atalho Q).'
+  },
+  grilledMushroom: {
+    id: 'grilledMushroom',
+    name: 'Cogumelo Grelhado',
+    short: 'Cog. Grelhado',
+    kind: 'cooked',
+    energy: 65,
+    heal: 10,
+    price: 0,
+    desc: 'Cogumelo grelhado aromático. Restaura +65 de Energia e +10 HP ao companheiro (atalho Q).'
+  }
+};
+
+export const MOVES = {
+  investida:     { id: 'investida',     name: 'Investida',         type: 'rocha',  power: 35, acc: 98, pp: 25 },
+  chicote:       { id: 'chicote',       name: 'Chicote Samambaia', type: 'planta', power: 42, acc: 95, pp: 20 },
+  folhaNavalha:  { id: 'folhaNavalha',  name: 'Folha Navalha',     type: 'planta', power: 58, acc: 92, pp: 15 },
+  chifrada:      { id: 'chifrada',      name: 'Chifrada Selvagem', type: 'planta', power: 76, acc: 90, pp: 10 },
+  tempJurassica: { id: 'tempJurassica', name: 'Tempestade Verde',  type: 'planta', power: 92, acc: 86, pp: 8 },
+  arranhao:      { id: 'arranhao',      name: 'Arranhão Ágil',     type: 'fogo',   power: 38, acc: 98, pp: 25 },
+  brasa:         { id: 'brasa',         name: 'Brasa Vulcânica',   type: 'fogo',   power: 46, acc: 95, pp: 20 },
+  garraFogo:     { id: 'garraFogo',     name: 'Garra Flamejante',  type: 'fogo',   power: 64, acc: 92, pp: 14 },
+  mergulhoIgneo: { id: 'mergulhoIgneo', name: 'Mergulho Ígneo',    type: 'fogo',   power: 80, acc: 88, pp: 10 },
+  furiaMagma:    { id: 'furiaMagma',    name: 'Fúria Magmática',   type: 'fogo',   power: 96, acc: 85, pp: 8 },
+  jatoAgua:      { id: 'jatoAgua',      name: 'Jato d\'Água',      type: 'agua',   power: 42, acc: 96, pp: 22 },
+  mordidaMar:    { id: 'mordidaMar',    name: 'Mordida Marinha',   type: 'agua',   power: 56, acc: 94, pp: 16 },
+  ondaCretacea:  { id: 'ondaCretacea',  name: 'Onda Cretácea',     type: 'agua',   power: 74, acc: 90, pp: 12 },
+  turbilhao:     { id: 'turbilhao',     name: 'Turbilhão Abissal', type: 'agua',   power: 92, acc: 86, pp: 8 },
+  cabecada:      { id: 'cabecada',      name: 'Cabeçada Fóssil',   type: 'rocha',  power: 44, acc: 96, pp: 20 },
+  lancaPedra:    { id: 'lancaPedra',    name: 'Lança-Pedras',      type: 'rocha',  power: 58, acc: 92, pp: 15 },
+  caudaFerro:    { id: 'caudaFerro',    name: 'Cauda Blindada',    type: 'rocha',  power: 75, acc: 90, pp: 10 },
+  impactoSismo:  { id: 'impactoSismo',  name: 'Impacto Sísmico',   type: 'rocha',  power: 94, acc: 86, pp: 8 }
+};
+
+/* ========================================================================
+   2. CATÁLOGO DAS 20 ESPÉCIES × 46 ESTÁGIOS DE CRESCIMENTO BIOLÓGICO
+      (Sem níveis numéricos: Filhote → Jovem → Adulto / Alfa)
+   ======================================================================== */
+
+export const SPECIES_LIST = [
+  // 1. Triceratops (Inicial de Planta)
+  {
+    id: 1, speciesKey: 'triceratops', speciesName: 'Triceratops',
+    name: 'Triceratops Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'planta', starter: true,
+    base: { hp: 46, atk: 44, def: 50, spd: 36 }, catchRate: 0.78,
+    evolveTo: 2, growthThreshold: 3,
+    moves: ['investida', 'chicote', 'folhaNavalha'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Filhote curioso com pequenos brotos de chifres e gola flexível.',
+    palette: { main: '#6E8547', dark: '#45572C', light: '#99AD6B', accent: '#B87B4B', belly: '#C7CCA2' }
+  },
+  {
+    id: 2, speciesKey: 'triceratops', speciesName: 'Triceratops',
+    name: 'Triceratops Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'planta',
+    base: { hp: 66, atk: 64, def: 72, spd: 48 }, catchRate: 0.48,
+    evolveTo: 3, growthThreshold: 5,
+    moves: ['chicote', 'folhaNavalha', 'chifrada'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Já possui gola firme com pontas ósseas e chifres frontais definidos.',
+    palette: { main: '#637A3E', dark: '#3D4E25', light: '#8EA35F', accent: '#C4814A', belly: '#BDC496' }
+  },
+  {
+    id: 3, speciesKey: 'triceratops', speciesName: 'Triceratops',
+    name: 'Triceratops Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
+    type: 'planta',
+    base: { hp: 92, atk: 88, def: 98, spd: 62 }, catchRate: 0.26,
+    evolveTo: null, growthThreshold: null,
+    moves: ['folhaNavalha', 'chifrada', 'tempJurassica', 'impactoSismo'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Líder de manada com três chifres enormes, gola blindada e marcas de batalha.',
+    palette: { main: '#576E36', dark: '#32421E', light: '#819655', accent: '#CE8A48', belly: '#B2BA8C' }
+  },
+
+  // 2. Velociraptor (Inicial de Fogo)
+  {
+    id: 4, speciesKey: 'velociraptor', speciesName: 'Velociraptor',
+    name: 'Velociraptor Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'fogo', starter: true,
+    base: { hp: 40, atk: 50, def: 36, spd: 56 }, catchRate: 0.78,
+    evolveTo: 5, growthThreshold: 3,
+    moves: ['arranhao', 'brasa', 'garraFogo'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Ágil e inquieto, aquece a plumagem alaranjada antes de dar saltos curtos.',
+    palette: { main: '#C49558', dark: '#6E4A26', light: '#E3BA7D', accent: '#A86434', belly: '#EAD9B6' }
+  },
+  {
+    id: 5, speciesKey: 'velociraptor', speciesName: 'Velociraptor',
+    name: 'Velociraptor Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'fogo',
+    base: { hp: 58, atk: 74, def: 52, spd: 80 }, catchRate: 0.48,
+    evolveTo: 6, growthThreshold: 5,
+    moves: ['brasa', 'garraFogo', 'mergulhoIgneo'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Caçador veloz de listras dorsais escuras e garras em foice aquecidas.',
+    palette: { main: '#B8874B', dark: '#63401F', light: '#D8AD6E', accent: '#9B582C', belly: '#E2CEAA' }
+  },
+  {
+    id: 6, speciesKey: 'velociraptor', speciesName: 'Velociraptor',
+    name: 'Velociraptor Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'fogo',
+    base: { hp: 80, atk: 98, def: 68, spd: 106 }, catchRate: 0.26,
+    evolveTo: null, growthThreshold: null,
+    moves: ['garraFogo', 'mergulhoIgneo', 'furiaMagma', 'caudaFerro'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Predador no auge com penacho flamejante, garras longas e cicatriz no focinho.',
+    palette: { main: '#AA783E', dark: '#563619', light: '#CE9F62', accent: '#8F4D24', belly: '#DBC49D' }
+  },
+
+  // 3. Plesiossauro (Inicial de Água)
+  {
+    id: 7, speciesKey: 'plesiossauro', speciesName: 'Plesiossauro',
+    name: 'Plesiossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'agua', starter: true,
+    base: { hp: 48, atk: 42, def: 46, spd: 44 }, catchRate: 0.78,
+    evolveTo: 8, growthThreshold: 3,
+    moves: ['investida', 'jatoAgua', 'mordidaMar'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Filhote dócil de pescoço flexível que desliza por riachos cristalinos.',
+    palette: { main: '#3D84A8', dark: '#1F516E', light: '#70B2D1', accent: '#62A4C4', belly: '#D8E8EE' }
+  },
+  {
+    id: 8, speciesKey: 'plesiossauro', speciesName: 'Plesiossauro',
+    name: 'Plesiossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'agua',
+    base: { hp: 68, atk: 62, def: 66, spd: 64 }, catchRate: 0.48,
+    evolveTo: 9, growthThreshold: 5,
+    moves: ['jatoAgua', 'mordidaMar', 'ondaCretacea'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Suas quatro nadadeiras já vencem correntezas fortes com facilidade.',
+    palette: { main: '#337699', dark: '#194561', light: '#63A3C2', accent: '#5897B8', belly: '#CEE2EA' }
+  },
+  {
+    id: 9, speciesKey: 'plesiossauro', speciesName: 'Plesiossauro',
+    name: 'Plesiossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'agua',
+    base: { hp: 96, atk: 84, def: 88, spd: 82 }, catchRate: 0.26,
+    evolveTo: null, growthThreshold: null,
+    moves: ['mordidaMar', 'ondaCretacea', 'turbilhao', 'caudaFerro'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Majestoso guardião aquático com barbatanas estriadas e crista marinha.',
+    palette: { main: '#2B688A', dark: '#143A52', light: '#5693B5', accent: '#75B4CE', belly: '#C4DAE4' }
+  },
+
+  // 4. Estegossauro (Rocha)
+  {
+    id: 10, speciesKey: 'estegossauro', speciesName: 'Estegossauro',
+    name: 'Estegossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'rocha',
+    base: { hp: 50, atk: 42, def: 56, spd: 32 }, catchRate: 0.74,
+    evolveTo: 11, growthThreshold: 4,
+    moves: ['cabecada', 'lancaPedra', 'caudaFerro'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Pequenas placas triangulares despontam no dorso para regular o calor.',
+    palette: { main: '#7C858E', dark: '#4B535C', light: '#A5AEB8', accent: '#CC7342', belly: '#C8BFB2' }
+  },
+  {
+    id: 11, speciesKey: 'estegossauro', speciesName: 'Estegossauro',
+    name: 'Estegossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'rocha',
+    base: { hp: 88, atk: 78, def: 96, spd: 52 }, catchRate: 0.30,
+    evolveTo: null, growthThreshold: null,
+    moves: ['lancaPedra', 'caudaFerro', 'impactoSismo'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Placas dorsais imponentes e quatro espinhos afiados na ponta da cauda.',
+    palette: { main: '#6E7780', dark: '#414952', light: '#98A2AC', accent: '#C66939', belly: '#BEB4A6' }
+  },
+
+  // 5. Anquilossauro (Rocha)
+  {
+    id: 12, speciesKey: 'anquilossauro', speciesName: 'Anquilossauro',
+    name: 'Anquilossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'rocha',
+    base: { hp: 52, atk: 44, def: 62, spd: 28 }, catchRate: 0.70,
+    evolveTo: 13, growthThreshold: 4,
+    moves: ['cabecada', 'lancaPedra', 'caudaFerro'],
+    habitat: 'Cânions de Âmbar',
+    desc: 'Carapaça ainda arredondada, mas já consegue rebater pequenas pedras.',
+    palette: { main: '#827668', dark: '#4C4339', light: '#AFA393', accent: '#C2B193', belly: '#C6BBA8' }
+  },
+  {
+    id: 13, speciesKey: 'anquilossauro', speciesName: 'Anquilossauro',
+    name: 'Anquilossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'rocha',
+    base: { hp: 94, atk: 84, def: 112, spd: 44 }, catchRate: 0.28,
+    evolveTo: null, growthThreshold: null,
+    moves: ['lancaPedra', 'caudaFerro', 'impactoSismo'],
+    habitat: 'Cânions de Âmbar',
+    desc: 'Fortaleza viva com armadura espinhosa completa e clava caudal destruidora.',
+    palette: { main: '#726659', dark: '#3F372F', light: '#9E9282', accent: '#B8A688', belly: '#B8AC99' }
+  },
+
+  // 6. Pteranodon (Fogo)
+  {
+    id: 14, speciesKey: 'pteranodon', speciesName: 'Pteranodon',
+    name: 'Pteranodon Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'fogo',
+    base: { hp: 42, atk: 46, def: 36, spd: 58 }, catchRate: 0.74,
+    evolveTo: 15, growthThreshold: 4,
+    moves: ['arranhao', 'brasa', 'garraFogo'],
+    habitat: 'Cânions de Âmbar',
+    desc: 'Plana baixo entre as samambaias treinando mergulhos rápidos.',
+    palette: { main: '#B86E42', dark: '#703D1F', light: '#DD9868', accent: '#DCA860', belly: '#DFC5A0' }
+  },
+  {
+    id: 15, speciesKey: 'pteranodon', speciesName: 'Pteranodon',
+    name: 'Pteranodon Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'fogo',
+    base: { hp: 78, atk: 86, def: 64, spd: 104 }, catchRate: 0.30,
+    evolveTo: null, growthThreshold: null,
+    moves: ['garraFogo', 'mergulhoIgneo', 'furiaMagma'],
+    habitat: 'Cânions de Âmbar',
+    desc: 'Domina correntes térmicas com enorme envergadura e crista afiada.',
+    palette: { main: '#A85E36', dark: '#633219', light: '#CF8658', accent: '#D89E54', belly: '#D6B892' }
+  },
+
+  // 7. Braquiossauro (Planta)
+  {
+    id: 16, speciesKey: 'braquiossauro', speciesName: 'Braquiossauro',
+    name: 'Braquiossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'planta',
+    base: { hp: 58, atk: 40, def: 50, spd: 30 }, catchRate: 0.66,
+    evolveTo: 17, growthThreshold: 4,
+    moves: ['investida', 'chicote', 'folhaNavalha'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Filhote gentil que se alimenta dos brotos mais altos do vale.',
+    palette: { main: '#A39980', dark: '#675F4C', light: '#CBC2A8', accent: '#BEB498', belly: '#DCD6C2' }
+  },
+  {
+    id: 17, speciesKey: 'braquiossauro', speciesName: 'Braquiossauro',
+    name: 'Braquiossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'planta',
+    base: { hp: 114, atk: 80, def: 94, spd: 48 }, catchRate: 0.25,
+    evolveTo: null, growthThreshold: null,
+    moves: ['folhaNavalha', 'chifrada', 'tempJurassica', 'impactoSismo'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Colosso pacífico cujo pescoço se eleva acima das copas das árvores.',
+    palette: { main: '#968D74', dark: '#5A5342', light: '#BFB69C', accent: '#B4AA8E', belly: '#D4CEB8' }
+  },
+
+  // 8. Espinossauro (Água — 3 estágios / também revivível na Bancada de Fósseis)
+  {
+    id: 18, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
+    name: 'Espinossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'agua', fossil: true,
+    base: { hp: 48, atk: 52, def: 42, spd: 46 }, catchRate: 0.65,
+    evolveTo: 19, growthThreshold: 3,
+    moves: ['jatoAgua', 'mordidaMar', 'ondaCretacea'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Pequena vela dorsal colorida que corta a superfície dos rios.',
+    palette: { main: '#427A85', dark: '#244A54', light: '#70A6B0', accent: '#C66A3A', belly: '#C8D8D6' }
+  },
+  {
+    id: 19, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
+    name: 'Espinossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'agua',
+    base: { hp: 70, atk: 76, def: 60, spd: 68 }, catchRate: 0.42,
+    evolveTo: 20, growthThreshold: 5,
+    moves: ['mordidaMar', 'ondaCretacea', 'turbilhao'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Focinho alongado e vela serrilhada temidos por predadores fluviais.',
+    palette: { main: '#396E79', dark: '#1E414A', light: '#649BA6', accent: '#C46334', belly: '#C0D2D0' }
+  },
+  {
+    id: 20, speciesKey: 'espinossauro', speciesName: 'Espinossauro',
+    name: 'Espinossauro Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
+    type: 'agua',
+    base: { hp: 98, atk: 106, def: 82, spd: 88 }, catchRate: 0.22,
+    evolveTo: null, growthThreshold: null,
+    moves: ['ondaCretacea', 'turbilhao', 'caudaFerro', 'impactoSismo'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Soberano anfíbio com vela colossal em degradê solar e mandíbula esmagadora.',
+    palette: { main: '#31626D', dark: '#193842', light: '#588E99', accent: '#BF5C2E', belly: '#B6C9C8' }
+  },
+
+  // 9. T-Rex (Fogo — 3 estágios / também revivível na Bancada de Fósseis)
+  {
+    id: 21, speciesKey: 'trex', speciesName: 'T-Rex',
+    name: 'T-Rex Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'fogo', fossil: true,
+    base: { hp: 50, atk: 56, def: 44, spd: 44 }, catchRate: 0.62,
+    evolveTo: 22, growthThreshold: 3,
+    moves: ['arranhao', 'brasa', 'garraFogo'],
+    habitat: 'Terras Vulcânicas',
+    desc: 'Cabeça grande e rugido estridente, sempre pronto para desafiar rivais.',
+    palette: { main: '#B04A3A', dark: '#6B281E', light: '#D47664', accent: '#9E3D2E', belly: '#DCBCA0' }
+  },
+  {
+    id: 22, speciesKey: 'trex', speciesName: 'T-Rex',
+    name: 'T-Rex Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'fogo',
+    base: { hp: 74, atk: 84, def: 64, spd: 66 }, catchRate: 0.40,
+    evolveTo: 23, growthThreshold: 5,
+    moves: ['garraFogo', 'mergulhoIgneo', 'caudaFerro'],
+    habitat: 'Terras Vulcânicas',
+    desc: 'Ágil, musculoso e marcado por listras de caça ao longo do dorso.',
+    palette: { main: '#A34032', dark: '#5F2118', light: '#C86856', accent: '#8E3326', belly: '#D4B294' }
+  },
+  {
+    id: 23, speciesKey: 'trex', speciesName: 'T-Rex',
+    name: 'T-Rex Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
+    type: 'fogo',
+    base: { hp: 104, atk: 114, def: 86, spd: 86 }, catchRate: 0.20,
+    evolveTo: null, growthThreshold: null,
+    moves: ['mergulhoIgneo', 'furiaMagma', 'impactoSismo', 'garraFogo'],
+    habitat: 'Terras Vulcânicas',
+    desc: 'Rei supremo das terras vulcânicas com cabeça massiva, dentes expostos e cicatriz antiga.',
+    palette: { main: '#96372A', dark: '#541B14', light: '#BD5D4C', accent: '#C66A40', belly: '#CCA88A' }
+  },
+
+  // 10. Compsognato (Planta)
+  {
+    id: 24, speciesKey: 'compsognato', speciesName: 'Compsognato',
+    name: 'Compsognato Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'planta',
+    base: { hp: 38, atk: 42, def: 34, spd: 60 }, catchRate: 0.85,
+    evolveTo: 25, growthThreshold: 3,
+    moves: ['investida', 'chicote', 'folhaNavalha'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Pequenino e veloz, se camufla entre as samambaias das pradarias.',
+    palette: { main: '#82A864', dark: '#4B6B36', light: '#AFCE8E', accent: '#A8B872', belly: '#DCE4C0' }
+  },
+  {
+    id: 25, speciesKey: 'compsognato', speciesName: 'Compsognato',
+    name: 'Compsognato Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'planta',
+    base: { hp: 68, atk: 76, def: 58, spd: 102 }, catchRate: 0.36,
+    evolveTo: null, growthThreshold: null,
+    moves: ['folhaNavalha', 'chifrada', 'tempJurassica'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Líder de bando com crista folhosa vibrante e ataques relâmpago.',
+    palette: { main: '#729A54', dark: '#405E2C', light: '#9EC27D', accent: '#B89A58', belly: '#D4DEB2' }
+  },
+
+  // 11. Paquicefalossauro (Rocha)
+  {
+    id: 26, speciesKey: 'paquicefalossauro', speciesName: 'Paquicefalossauro',
+    name: 'Paquicefalossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'rocha',
+    base: { hp: 46, atk: 50, def: 48, spd: 46 }, catchRate: 0.72,
+    evolveTo: 27, growthThreshold: 4,
+    moves: ['cabecada', 'lancaPedra', 'caudaFerro'],
+    habitat: 'Cânions de Âmbar',
+    desc: 'Treina cabeçadas contra troncos para endurecer o topo do crânio.',
+    palette: { main: '#C29A5D', dark: '#73532C', light: '#E0BE84', accent: '#DCC89C', belly: '#EADBC0' }
+  },
+  {
+    id: 27, speciesKey: 'paquicefalossauro', speciesName: 'Paquicefalossauro',
+    name: 'Paquicefalossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'rocha',
+    base: { hp: 82, atk: 94, def: 86, spd: 76 }, catchRate: 0.30,
+    evolveTo: null, growthThreshold: null,
+    moves: ['lancaPedra', 'caudaFerro', 'impactoSismo'],
+    habitat: 'Cânions de Âmbar',
+    desc: 'Cúpula craniana maciça rodeada por coroa de pontas capaz de partir basalto.',
+    palette: { main: '#B68C4F', dark: '#674924', light: '#D6B174', accent: '#D8C294', belly: '#E2D0B2' }
+  },
+
+  // 12. Ictiossauro (Água)
+  {
+    id: 28, speciesKey: 'ictiossauro', speciesName: 'Ictiossauro',
+    name: 'Ictiossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'agua',
+    base: { hp: 44, atk: 44, def: 40, spd: 58 }, catchRate: 0.80,
+    evolveTo: 29, growthThreshold: 4,
+    moves: ['jatoAgua', 'mordidaMar', 'ondaCretacea'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Nadador hidrodinâmico de olhos grandes que salta sobre as águas.',
+    palette: { main: '#4A758E', dark: '#274659', light: '#7CA3B8', accent: '#9ABED0', belly: '#D8E8EE' }
+  },
+  {
+    id: 29, speciesKey: 'ictiossauro', speciesName: 'Ictiossauro',
+    name: 'Ictiossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'agua',
+    base: { hp: 78, atk: 82, def: 70, spd: 104 }, catchRate: 0.32,
+    evolveTo: null, growthThreshold: null,
+    moves: ['mordidaMar', 'ondaCretacea', 'turbilhao'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Cortador de ondas com barbatana dorsal alta e velocidade impressionante.',
+    palette: { main: '#3E6882', dark: '#1F3B4D', light: '#6D95AC', accent: '#8CB2C6', belly: '#CFE2EA' }
+  },
+
+  // 13. Quetzalcoatlus Ancestral (Fogo — Também revivível na Bancada de Fósseis!)
+  {
+    id: 30, speciesKey: 'quetzalcoatlus', speciesName: 'Quetzalcoatlus',
+    name: 'Quetzalcoatlus Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'fogo', fossil: true,
+    base: { hp: 54, atk: 58, def: 46, spd: 64 }, catchRate: 0.45,
+    evolveTo: 31, growthThreshold: 4,
+    moves: ['brasa', 'garraFogo', 'mergulhoIgneo'],
+    habitat: 'Cânions de Âmbar',
+    desc: 'Lendário réptil alado revivido de âmbar ancestral; exibe crista real dourada.',
+    palette: { main: '#BA986C', dark: '#725637', light: '#DCC096', accent: '#B8623E', belly: '#EADCC2' }
+  },
+  {
+    id: 31, speciesKey: 'quetzalcoatlus', speciesName: 'Quetzalcoatlus',
+    name: 'Quetzalcoatlus Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
+    type: 'fogo',
+    base: { hp: 96, atk: 108, def: 82, spd: 116 }, catchRate: 0.20,
+    evolveTo: null, growthThreshold: null,
+    moves: ['garraFogo', 'mergulhoIgneo', 'furiaMagma', 'impactoSismo'],
+    habitat: 'Cânions de Âmbar',
+    desc: 'Soberano absoluto dos céus com envergadura colossal e brilho solar.',
+    palette: { main: '#AE8B5E', dark: '#654B2E', light: '#D2B386', accent: '#C25E36', belly: '#E2D2B4' }
+  },
+
+  // 14. Parassaurolofo (Planta — Pradarias e Bosques)
+  {
+    id: 32, speciesKey: 'parassaurolofo', speciesName: 'Parassaurolofo',
+    name: 'Parassaurolofo Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'planta',
+    base: { hp: 48, atk: 42, def: 44, spd: 52 }, catchRate: 0.82,
+    evolveTo: 33, growthThreshold: 4,
+    moves: ['investida', 'chicote', 'folhaNavalha'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Herbívoro ágil cuja crista tubular começa a ecoar chamados suaves na pradaria.',
+    palette: { main: '#B6773E', dark: '#6E421E', light: '#D8A068', accent: '#9B5828', belly: '#E4CCA6' }
+  },
+  {
+    id: 33, speciesKey: 'parassaurolofo', speciesName: 'Parassaurolofo',
+    name: 'Parassaurolofo Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'planta',
+    base: { hp: 86, atk: 76, def: 78, spd: 88 }, catchRate: 0.34,
+    evolveTo: null, growthThreshold: null,
+    moves: ['chicote', 'folhaNavalha', 'chifrada', 'tempJurassica'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Líder de manada com crista tubular longa voltada para trás capaz de alertar toda a pradaria.',
+    palette: { main: '#A86B34', dark: '#623918', light: '#CE945C', accent: '#8F4D22', belly: '#DCBE96' }
+  },
+
+  // 15. Baryonyx (Água — Rios, Lagos e Pântanos)
+  {
+    id: 34, speciesKey: 'baryonyx', speciesName: 'Baryonyx',
+    name: 'Baryonyx Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'agua',
+    base: { hp: 48, atk: 54, def: 42, spd: 54 }, catchRate: 0.72,
+    evolveTo: 35, growthThreshold: 4,
+    moves: ['jatoAgua', 'mordidaMar', 'ondaCretacea'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Pescador semiaquático de focinho estreito e garras curvas que patrulha vaus rasos.',
+    palette: { main: '#4E6B73', dark: '#293E45', light: '#7A99A0', accent: '#62838A', belly: '#C8D6D0' }
+  },
+  {
+    id: 35, speciesKey: 'baryonyx', speciesName: 'Baryonyx',
+    name: 'Baryonyx Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'agua',
+    base: { hp: 86, atk: 96, def: 74, spd: 88 }, catchRate: 0.30,
+    evolveTo: null, growthThreshold: null,
+    moves: ['mordidaMar', 'ondaCretacea', 'turbilhao', 'caudaFerro'],
+    habitat: 'Rios, Lagos e Pântanos',
+    desc: 'Caçador incansável de margens e rios rasos armado com garras pesadas em gancho.',
+    palette: { main: '#425E66', dark: '#21333A', light: '#6E8D94', accent: '#56757D', belly: '#BECEC8' }
+  },
+
+  // 16. Dilofossauro (Planta — Floresta Densa)
+  {
+    id: 36, speciesKey: 'dilofossauro', speciesName: 'Dilofossauro',
+    name: 'Dilofossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'planta',
+    base: { hp: 42, atk: 52, def: 38, spd: 60 }, catchRate: 0.76,
+    evolveTo: 37, growthThreshold: 4,
+    moves: ['arranhao', 'chicote', 'folhaNavalha'],
+    habitat: 'Floresta Densa',
+    desc: 'Predador esguio da mata fechada com cristas duplas vibrantes que abrem em alerta.',
+    palette: { main: '#5D8847', dark: '#335225', light: '#8BB36E', accent: '#C65736', belly: '#D6DBA6' }
+  },
+  {
+    id: 37, speciesKey: 'dilofossauro', speciesName: 'Dilofossauro',
+    name: 'Dilofossauro Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'planta',
+    base: { hp: 76, atk: 92, def: 68, spd: 98 }, catchRate: 0.34,
+    evolveTo: null, growthThreshold: null,
+    moves: ['folhaNavalha', 'chifrada', 'garraFogo', 'tempJurassica'],
+    habitat: 'Floresta Densa',
+    desc: 'Emboscador veloz sob as samambaias gigantes, famoso pelas cristas duplas escarlates.',
+    palette: { main: '#517A3D', dark: '#2A471E', light: '#7EA662', accent: '#C44D2E', belly: '#CCD29A' }
+  },
+
+  // 17. Iguanodonte (Planta — Floresta Densa)
+  {
+    id: 38, speciesKey: 'iguanodonte', speciesName: 'Iguanodonte',
+    name: 'Iguanodonte Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'planta',
+    base: { hp: 52, atk: 46, def: 50, spd: 44 }, catchRate: 0.78,
+    evolveTo: 39, growthThreshold: 4,
+    moves: ['investida', 'chicote', 'cabecada'],
+    habitat: 'Floresta Densa',
+    desc: 'Herbívoro robusto que já exibe pequenos esporões nos polegares para defesa.',
+    palette: { main: '#7B8E4C', dark: '#49582A', light: '#A5B872', accent: '#9E945F', belly: '#D8D8B2' }
+  },
+  {
+    id: 39, speciesKey: 'iguanodonte', speciesName: 'Iguanodonte',
+    name: 'Iguanodonte Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'planta',
+    base: { hp: 94, atk: 84, def: 88, spd: 72 }, catchRate: 0.32,
+    evolveTo: null, growthThreshold: null,
+    moves: ['folhaNavalha', 'chifrada', 'caudaFerro', 'impactoSismo'],
+    habitat: 'Floresta Densa',
+    desc: 'Sentinela pesado das florestas densas capaz de repelir carnívoros com seus esporões.',
+    palette: { main: '#6E8142', dark: '#3F4E23', light: '#98AC66', accent: '#8F8756', belly: '#CFCFA6' }
+  },
+
+  // 18. Alossauro (Rocha — Floresta Densa)
+  {
+    id: 40, speciesKey: 'alossauro', speciesName: 'Alossauro',
+    name: 'Alossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'rocha',
+    base: { hp: 46, atk: 56, def: 42, spd: 56 }, catchRate: 0.68,
+    evolveTo: 41, growthThreshold: 3,
+    moves: ['cabecada', 'arranhao', 'lancaPedra'],
+    habitat: 'Floresta Densa',
+    desc: 'Caçador ágil de cristas oculares marcadas que persegue presas entre as árvores.',
+    palette: { main: '#57626B', dark: '#303840', light: '#818D96', accent: '#CC8440', belly: '#C79B68' }
+  },
+  {
+    id: 41, speciesKey: 'alossauro', speciesName: 'Alossauro',
+    name: 'Alossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'rocha',
+    base: { hp: 72, atk: 84, def: 64, spd: 78 }, catchRate: 0.42,
+    evolveTo: 42, growthThreshold: 5,
+    moves: ['lancaPedra', 'garraFogo', 'caudaFerro'],
+    habitat: 'Floresta Densa',
+    desc: 'Predador territorial que patrulha trilhas sombreadas na floresta jurássica.',
+    palette: { main: '#4C5760', dark: '#293138', light: '#76828C', accent: '#C87C38', belly: '#BE915E' }
+  },
+  {
+    id: 42, speciesKey: 'alossauro', speciesName: 'Alossauro',
+    name: 'Alossauro Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
+    type: 'rocha',
+    base: { hp: 98, atk: 112, def: 84, spd: 96 }, catchRate: 0.22,
+    evolveTo: null, growthThreshold: null,
+    moves: ['caudaFerro', 'impactoSismo', 'mergulhoIgneo', 'furiaMagma'],
+    habitat: 'Floresta Densa',
+    desc: 'Predador dominante da Floresta Densa, temido pela velocidade e mordida precisa.',
+    palette: { main: '#424C55', dark: '#222930', light: '#6A7680', accent: '#C97832', belly: '#B58755' }
+  },
+
+  // 19. Carnotauro (Fogo — Terras Vulcânicas)
+  {
+    id: 43, speciesKey: 'carnotauro', speciesName: 'Carnotauro',
+    name: 'Carnotauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'fogo',
+    base: { hp: 48, atk: 58, def: 44, spd: 62 }, catchRate: 0.62,
+    evolveTo: 44, growthThreshold: 4,
+    moves: ['brasa', 'investida', 'garraFogo'],
+    habitat: 'Terras Vulcânicas',
+    desc: 'Velocista das terras quentes com pequenos chifres frontais nascendo acima dos olhos.',
+    palette: { main: '#A83F3A', dark: '#63201E', light: '#CC6860', accent: '#D8B274', belly: '#D8B4A0' }
+  },
+  {
+    id: 44, speciesKey: 'carnotauro', speciesName: 'Carnotauro',
+    name: 'Carnotauro Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
+    type: 'fogo',
+    base: { hp: 92, atk: 110, def: 78, spd: 108 }, catchRate: 0.22,
+    evolveTo: null, growthThreshold: null,
+    moves: ['garraFogo', 'mergulhoIgneo', 'furiaMagma', 'impactoSismo'],
+    habitat: 'Terras Vulcânicas',
+    desc: 'Touro carnívoro de chifres curtos e robustos que dispara como uma flecha sobre o basalto.',
+    palette: { main: '#9A3430', dark: '#561A18', light: '#C05B54', accent: '#D6AA68', belly: '#CEA792' }
+  },
+
+  // 20. Giganotossauro (Fogo — Terras Vulcânicas)
+  {
+    id: 45, speciesKey: 'giganotossauro', speciesName: 'Giganotossauro',
+    name: 'Giganotossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'fogo',
+    base: { hp: 78, atk: 90, def: 70, spd: 74 }, catchRate: 0.34,
+    evolveTo: 46, growthThreshold: 5,
+    moves: ['garraFogo', 'lancaPedra', 'mergulhoIgneo'],
+    habitat: 'Terras Vulcânicas',
+    desc: 'Colosso carnívoro de escamas vulcânicas que rivaliza com o próprio T-Rex.',
+    palette: { main: '#6D6654', dark: '#3E3A2E', light: '#978F7B', accent: '#565040', belly: '#C4BDA6' }
+  },
+  {
+    id: 46, speciesKey: 'giganotossauro', speciesName: 'Giganotossauro',
+    name: 'Giganotossauro Alfa', stage: 'alfa', stageLabel: 'Alfa Adulto',
+    type: 'fogo',
+    base: { hp: 114, atk: 124, def: 92, spd: 86 }, catchRate: 0.16,
+    evolveTo: null, growthThreshold: null,
+    moves: ['mergulhoIgneo', 'furiaMagma', 'impactoSismo', 'caudaFerro'],
+    habitat: 'Terras Vulcânicas',
+    desc: 'Titã supremo das Terras Vulcânicas cuja mandíbula colossal estremece o solo.',
+    palette: { main: '#5F5949', dark: '#343026', light: '#89826E', accent: '#494336', belly: '#BAB29B' }
+  }
+];
+
+export const SPECIES_MAP = Object.fromEntries(SPECIES_LIST.map((s) => [s.id, s]));
+export const TOTAL_SPECIES_COUNT = new Set(SPECIES_LIST.map((s) => s.speciesKey)).size; // 20 espécies
+export const STARTER_IDS = [1, 4, 7];
+export const LAB_RECIPES = [
+  { speciesId: 30, tag: 'Fóssil Alado', note: 'Pterossauro ancestral que cresce até Quetzalcoatlus [Alfa Adulto].' },
+  { speciesId: 18, tag: 'Raro dos Rios', note: 'Predador semiaquático de 3 estágios: Filhote → Jovem → Alfa Adulto.' },
+  { speciesId: 21, tag: 'Predador Ápice', note: 'Rei pré-histórico de 3 estágios: Filhote → Jovem → Alfa Adulto.' }
+];
+
+export const BIOME_DEFS = {
+  camp:    { id: 'camp',    name: 'Acampamento Base',        theme: 'camp',    battleTheme: 'valley'  },
+  meadow:  { id: 'meadow',  name: 'Campos Abertos',          theme: 'valley',  battleTheme: 'valley'  },
+  forest:  { id: 'forest',  name: 'Floresta Densa',          theme: 'forest',  battleTheme: 'forest'  },
+  swamp:   { id: 'swamp',   name: 'Rios, Lagos e Pântanos',  theme: 'swamp',   battleTheme: 'swamp'   },
+  canyon:  { id: 'canyon',  name: 'Cânions de Âmbar',        theme: 'canyon',  battleTheme: 'canyon'  },
+  snow:    { id: 'snow',    name: 'Tundra Nevada',           theme: 'snow',    battleTheme: 'snow'    },
+  volcano: { id: 'volcano', name: 'Terras Vulcânicas',       theme: 'volcano', battleTheme: 'volcano' }
+};
+
+// Estruturas fixas e interativas da Vila do Acampamento Base (0, 0): 1 construção individual por serviço, bem espaçadas e ligadas por trilhas
+export const CAMP_STRUCTURES = [
+  // 1. Cabana Principal do Explorador (Centro-Norte: base sólida 3×2 em x=-1..1, y=-5..-4, 100% visível do pátio!)
+  { x: -1, y: -5, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana Principal' },
+  { x: 0,  y: -5, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana Principal' },
+  { x: 1,  y: -5, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana Principal' },
+  { x: -1, y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+  { x: 0,  y: -4, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+  { x: 1,  y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+  { x: -3, y: -4, propKind: 'camp_stump',   v: 0, action: null, label: '', name: 'Toco de Lenha' },
+  { x: 2,  y: -4, propKind: 'camp_crates',  v: 0, action: null, label: '', name: 'Caixote de Suprimentos' },
+  { x: -3, y: -3, propKind: 'camp_lamp',    v: 1, action: null, label: '', name: 'Lampião da Cabana' },
+
+  // 2. Laboratório / Centro DinoDex (Noroeste: base sólida 3×2 em x=-8..-6, y=-4..-3)
+  { x: -8, y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Laboratório DinoDex' },
+  { x: -7, y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Laboratório DinoDex' },
+  { x: -6, y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Laboratório DinoDex' },
+  { x: -8, y: -3, propKind: 'camp_blocker', action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -7, y: -3, propKind: 'camp_lab',     action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -6, y: -3, propKind: 'camp_blocker', action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -5, y: -3, propKind: 'camp_rack',    v: 0, action: 'lab', label: 'E: 🔬 Estante de Amostras', name: 'Estante do Laboratório' },
+  { x: -9, y: -3, propKind: 'camp_crates',  v: 2, action: null,  label: '', name: 'Caixa de Ferramentas' },
+
+  // 3. Clínica / Enfermaria (Oeste: base sólida 3×2 em x=-8..-6, y=2..3)
+  { x: -8, y: 2,  propKind: 'camp_blocker', action: null, label: '', name: 'Clínica / Enfermaria' },
+  { x: -7, y: 2,  propKind: 'camp_blocker', action: null, label: '', name: 'Clínica / Enfermaria' },
+  { x: -6, y: 2,  propKind: 'camp_blocker', action: null, label: '', name: 'Clínica / Enfermaria' },
+  { x: -8, y: 3,  propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+  { x: -7, y: 3,  propKind: 'camp_clinic',  action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+  { x: -6, y: 3,  propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+  { x: -5, y: 3,  propKind: 'camp_bench',   v: 0, action: 'heal', label: 'E: 💚 Descansar na Clínica', name: 'Banco da Clínica' },
+  { x: -9, y: 3,  propKind: 'camp_sign',    v: 2, action: 'sign', label: 'E: Placa de Aviso', name: 'Placa de Aviso' },
+
+  // 4. Loja / Mercadinho (Leste: base sólida 3×2 em x=6..8, y=-4..-3)
+  { x: 6,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Loja de Suprimentos' },
+  { x: 7,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Loja de Suprimentos' },
+  { x: 8,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Loja de Suprimentos' },
+  { x: 6,  y: -3, propKind: 'camp_blocker', action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 7,  y: -3, propKind: 'camp_shop',    action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 8,  y: -3, propKind: 'camp_blocker', action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 5,  y: -3, propKind: 'camp_barrels', v: 2, action: null, label: '', name: 'Barris Empilhados' },
+  { x: 5,  y: -2, propKind: 'camp_barrels', v: 0, action: null, label: '', name: 'Barril da Loja' },
+  { x: 9,  y: -3, propKind: 'camp_crates',  v: 1, action: null, label: '', name: 'Pilha de Caixotes' },
+
+  // 5. Área de Descanso & Pesquisa (Sudeste: bem separada da Loja)
+  { x: 7,  y: 2,  propKind: 'camp_tent',     v: 0, action: 'cabin',    label: 'E: ⛺ Barraca / Descanso', name: 'Barraca de Expedição' },
+  { x: 8,  y: 2,  propKind: 'camp_blocker',  v: 0, action: 'cabin',    label: 'E: ⛺ Barraca / Descanso', name: 'Barraca de Expedição' },
+  { x: 6,  y: 2,  propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Lampião do Acampamento' },
+  { x: 5,  y: 3,  propKind: 'camp_rack',     v: 0, action: 'lab',      label: 'E: 🔬 Estante de Pesquisa', name: 'Estante de Pesquisa' },
+  { x: 5,  y: 4,  propKind: 'camp_table',    v: 0, action: 'map',      label: 'E: 🗺 Mesa de Mapas', name: 'Mesa de Mapas' },
+  { x: 6,  y: 3,  propKind: 'camp_bedroll',  v: 0, action: 'campfire', label: 'E: 🏕 Descansar', name: 'Saco de Dormir' },
+  { x: 7,  y: 4,  propKind: 'camp_fire_out', v: 0, action: 'campfire', label: 'E: 🔥 Acender / Descansar', name: 'Fogueira de Campo' },
+  { x: 8,  y: 4,  propKind: 'camp_bedroll',  v: 1, action: 'cabin',    label: 'E: 🎒 Kit de Expedição', name: 'Kit de Expedição' },
+  { x: 9,  y: 3,  propKind: 'camp_barrels',  v: 1, action: null,       label: '', name: 'Barril de Água' },
+
+  // 6. Pátio Central Aberto (0, 0) — Fogueira acesa, caldeirão, banco, tronco, placas e postes de lampião
+  { x: 0,  y: 0,  propKind: 'camp_fire_lit', v: 0, action: 'campfire', label: 'E: 🔥 Fogueira Central', name: 'Fogueira Central' },
+  { x: 1,  y: -1, propKind: 'camp_cauldron', v: 0, action: 'campfire', label: 'E: 🍲 Caldeirão / Descansar', name: 'Caldeirão de Campo' },
+  { x: -2, y: 0,  propKind: 'camp_bench',    v: 0, action: 'campfire', label: 'E: 🔥 Descansar no Banco', name: 'Banco de Madeira' },
+  { x: 2,  y: 0,  propKind: 'camp_log',      v: 0, action: 'campfire', label: 'E: 🔥 Descansar no Tronco', name: 'Tronco da Fogueira' },
+  { x: -2, y: -2, propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Poste de Lampião' },
+  { x: 2,  y: -2, propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Poste de Lampião' },
+  { x: -4, y: 2,  propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Poste de Lampião' },
+  { x: 4,  y: 2,  propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Poste de Lampião' },
+  { x: -2, y: 2,  propKind: 'camp_sign',     v: 0, action: 'sign',     label: 'E: Placa de Boas-Vindas', name: 'Placa de Boas-Vindas' },
+  { x: 3,  y: -2, propKind: 'camp_sign',     v: 1, action: 'sign',     label: 'E: Mural de Avisos', name: 'Mural de Avisos' },
+
+  // 7. Terminal do Cercado Natural (ao lado esquerdo do cercado sul)
+  { x: -4, y: 4,  tile: 8, action: 'storage', label: 'E: Cercado', name: 'Terminal do Cercado' }
+];
+
+// Fontes fixas de luz noturna da Vila (fogueira, caldeirão, postes de lampião e janelas das 4 construções)
+export const CAMP_NIGHT_LIGHTS = [
+  { x: 0.5,  y: 0.4,  r: 148, str: 0.96, glowR: 88,  rgb: [255, 168, 66],  alpha: 0.36, flicker: true },  // Fogueira Central
+  { x: 1.5,  y: -0.6, r: 86,  str: 0.84, glowR: 48,  rgb: [255, 174, 72],  alpha: 0.28, flicker: true },  // Caldeirão
+  { x: -1.8, y: -2.2, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Lampião NW
+  { x: 2.2,  y: -2.2, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Lampião NE
+  { x: -3.8, y: 1.8,  r: 110, str: 0.88, glowR: 62,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Lampião SW
+  { x: 4.2,  y: 1.8,  r: 110, str: 0.88, glowR: 62,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Lampião SE
+  { x: 6.2,  y: 1.8,  r: 108, str: 0.86, glowR: 60,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Lampião Descanso
+  { x: -2.5, y: -3.2, r: 92,  str: 0.84, glowR: 54,  rgb: [255, 214, 118], alpha: 0.24, flicker: false }, // Lampião Cabana
+  { x: 0.5,  y: -4.2, r: 126, str: 0.90, glowR: 76,  rgb: [255, 216, 122], alpha: 0.28, flicker: true },  // Janelas/Lampiões Cabana
+  { x: -6.5, y: -3.1, r: 116, str: 0.88, glowR: 68,  rgb: [194, 244, 214], alpha: 0.24, flicker: false }, // Laboratório + Terminal
+  { x: -6.5, y: 2.9,  r: 116, str: 0.88, glowR: 68,  rgb: [255, 224, 140], alpha: 0.26, flicker: false }, // Clínica
+  { x: 7.5,  y: -3.1, r: 122, str: 0.90, glowR: 72,  rgb: [255, 212, 116], alpha: 0.28, flicker: false }  // Loja + Lampião
+];
+
+// Equipe de apoio do Acampamento Base posicionada na frente de sua própria construção
+export const CAMP_NPCS = [
+  { id: 'camp_nurse',    name: 'Centro de Cura',      x: -7, y: 4,  dir: 'down', style: 'nurse',    action: 'heal', label: 'E: Curar' },
+  { id: 'camp_fossil',   name: 'Dra. Helena',         x: -7, y: -2, dir: 'down', style: 'helena',   action: 'lab',  label: 'E: Dra. Helena' },
+  { id: 'camp_merchant', name: 'Loja de Expedição',   x: 7,  y: -2, dir: 'down', style: 'merchant', action: 'shop', label: 'E: Loja' }
+];
+
+export const CAMP_STRUCT_MAP = new Map(CAMP_STRUCTURES.map((s) => [`${s.x},${s.y}`, s]));
+
+export const CAMP_PEN = {
+  minTileX: -3,
+  maxTileX: 2,
+  minTileY: 4,
+  maxTileY: 6,
+  gateTilesX: [-1, 0]
+};
+
+export const WEATHER_DEFS = {
+  clear:      { id: 'clear',      label: '⛅ Limpo',        cls: 'weather-clear',     severe: false, stealthBonus: 0,    drainMult: 1.0  },
+  drizzle:    { id: 'drizzle',    label: '🌦 Garoa',        cls: 'weather-drizzle',   severe: false, stealthBonus: 0.12, drainMult: 1.0  },
+  heavy_rain: { id: 'heavy_rain', label: '⛈ Chuva Forte',  cls: 'weather-storm',     severe: true,  stealthBonus: 0.30, drainMult: 1.12 },
+  fog:        { id: 'fog',        label: '🌫 Neblina',      cls: 'weather-fog',       severe: false, stealthBonus: 0.16, drainMult: 1.0  },
+  heat:       { id: 'heat',       label: '☀ Calor Seco',    cls: 'weather-heat',      severe: false, stealthBonus: 0,    drainMult: 1.15 },
+  sandstorm:  { id: 'sandstorm',  label: '🌪 Temp. Areia',  cls: 'weather-sandstorm', severe: true,  stealthBonus: 0.34, drainMult: 1.55 },
+  light_snow: { id: 'light_snow', label: '❄ Neve Leve',     cls: 'weather-snow',      severe: false, stealthBonus: 0.10, drainMult: 1.08 },
+  blizzard:   { id: 'blizzard',   label: '🌨 Nevasca',      cls: 'weather-blizzard',  severe: true,  stealthBonus: 0.35, drainMult: 1.60 },
+  ashfall:    { id: 'ashfall',    label: '🌋 Chuva Cinzas', cls: 'weather-ash',       severe: false, stealthBonus: 0.14, drainMult: 1.18 },
+  sulfur_fog: { id: 'sulfur_fog', label: '🌫 Névoa Sulf.',  cls: 'weather-sulfur',    severe: false, stealthBonus: 0.20, drainMult: 1.12 }
+};
+
+export const WEATHER_CLASSES = [
+  'weather-clear', 'weather-rain', 'weather-drizzle', 'weather-storm',
+  'weather-fog', 'weather-heat', 'weather-sandstorm', 'weather-snow',
+  'weather-blizzard', 'weather-ash', 'weather-sulfur'
+];
+
+export const BIOME_WEATHER_POOLS = {
+  camp:    ['clear', 'drizzle', 'heavy_rain', 'fog'],
+  meadow:  ['clear', 'drizzle', 'heavy_rain', 'fog'],
+  forest:  ['clear', 'drizzle', 'heavy_rain', 'fog'],
+  swamp:   ['clear', 'fog', 'drizzle', 'heavy_rain'],
+  canyon:  ['heat', 'clear', 'sandstorm'],
+  snow:    ['light_snow', 'blizzard'],
+  volcano: ['ashfall', 'sulfur_fog']
+};
+
+export const WEATHER_TARGETS = {
+  clear:      { rain: 0,    storm: 0,   fog: 0,    heat: 0,   sand: 0,   snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0    },
+  drizzle:    { rain: 0.52, storm: 0,   fog: 0.10, heat: 0,   sand: 0,   snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.18 },
+  heavy_rain: { rain: 1.0,  storm: 1.0, fog: 0.24, heat: 0,   sand: 0,   snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.68 },
+  fog:        { rain: 0,    storm: 0,   fog: 0.92, heat: 0,   sand: 0,   snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.08 },
+  heat:       { rain: 0,    storm: 0,   fog: 0,    heat: 0.9, sand: 0.16, snow: 0,   blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.22 },
+  sandstorm:  { rain: 0,    storm: 0,   fog: 0,    heat: 0.4, sand: 1.0, snow: 0,    blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.95 },
+  light_snow: { rain: 0,    storm: 0,   fog: 0.12, heat: 0,   sand: 0,   snow: 0.62, blizzard: 0,   ash: 0,    sulfur: 0,   wind: 0.26 },
+  blizzard:   { rain: 0,    storm: 0,   fog: 0.30, heat: 0,   sand: 0,   snow: 1.0,  blizzard: 1.0, ash: 0,    sulfur: 0,   wind: 1.0  },
+  ashfall:    { rain: 0,    storm: 0,   fog: 0,    heat: 0.25, sand: 0,  snow: 0,    blizzard: 0,   ash: 0.95, sulfur: 0.28, wind: 0.34 },
+  sulfur_fog: { rain: 0,    storm: 0,   fog: 0,    heat: 0.2, sand: 0,   snow: 0,    blizzard: 0,   ash: 0.42, sulfur: 0.95, wind: 0.20 }
+};
+
+export function normalizeWeatherId(id) {
+  if (id === 'rain') return 'drizzle';
+  return WEATHER_DEFS[id] ? id : 'clear';
+}
+
+export const MINIMAP_COLORS = {
+  camp: '#B68E56',
+  meadow: '#58A84E',
+  forest: '#245E32',
+  swamp: '#2E7A74',
+  canyon: '#B88552',
+  snow: '#D8EEFA',
+  ice: '#8AD0E6',
+  volcano: '#4D3840',
+  water: '#3388B2',
+  shallow: '#5DC2CC',
+  lava: '#EB5E28'
+};
+
+export const WILD_POOLS = {
+  near: {
+    meadow:  [1, 4, 10, 24, 32],             // Filhotes dos Campos Abertos
+    swamp:   [18, 34, 16, 7, 28],            // Filhotes de Rios, Lagos e Pântanos
+    forest:  [36, 38, 40],                   // Filhotes da Floresta Densa
+    canyon:  [12, 26, 14, 30],               // Filhotes dos Cânions de Âmbar
+    snow:    [10, 26, 40, 14, 30, 7, 28],    // Filhotes adaptados ao frio (Tundra Nevada)
+    volcano: [21, 43]                        // Filhotes das Terras Vulcânicas
+  },
+  mid: {
+    meadow:  [2, 5],                         // Jovens dos Campos Abertos (Triceratops e Velociraptor)
+    swamp:   [19, 8],                        // Jovens de Rios, Lagos e Pântanos (Espinossauro e Plesiossauro)
+    forest:  [41, 41, 37, 39],               // Jovens e fauna madura da Floresta Densa
+    canyon:  [13, 27, 15],                   // Espécies maduras dos Cânions (espécies de 2 estágios)
+    snow:    [41, 8, 22, 11, 27],            // Jovens e fauna adaptada ao frio da Tundra Nevada
+    volcano: [22, 45]                        // Jovens das Terras Vulcânicas (T-Rex e Giganotossauro)
+  },
+  far: {
+    meadow:  [6, 11, 25, 33],                // Adultos normais dos Campos Abertos (sem Alfas)
+    swamp:   [35, 17, 9, 29],                // Adultos normais de Rios, Lagos e Pântanos
+    forest:  [37, 39],                       // Adultos normais da Floresta Densa
+    canyon:  [13, 27, 15],                   // Adultos normais dos Cânions
+    snow:    [11, 27, 15, 9, 29],            // Adultos normais da Tundra Nevada
+    volcano: [22, 45]                        // Jovens robustos das Terras Vulcânicas (Alfas ficam apenas no pool alfa)
+  },
+  alfa: {
+    meadow:  [3],                            // Triceratops Alfa
+    swamp:   [20],                           // Espinossauro Alfa
+    forest:  [42],                           // Alossauro Alfa
+    canyon:  [31],                           // Quetzalcoatlus Alfa
+    snow:    [42, 31, 23],                   // Alfas glaciais de alto risco (Alossauro, Quetzalcoatlus, T-Rex)
+    volcano: [23, 44, 46]                    // Alfas vulcânicos (T-Rex, Carnotauro, Giganotossauro)
+  }
+};
