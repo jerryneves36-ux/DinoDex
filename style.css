@@ -120,11 +120,6 @@ label.file-btn:focus-within {
   white-space: nowrap;
 }
 
-.brand-sub {
-  font-weight: 600;
-  color: #C9B98E;
-}
-
 .hud-readouts {
   display: flex;
   align-items: center;
@@ -160,27 +155,10 @@ label.file-btn:focus-within {
   font-weight: 600;
 }
 
-.hud-coords {
-  font-family: var(--font-retro);
-  color: #F3EEDB;
-}
-
 .hud-biome {
   color: #E8F5CE;
   border-color: #4D734E;
   background: rgba(29, 54, 34, 0.82);
-}
-
-.hud-amber {
-  color: #FFD978;
-  border-color: #7D5E29;
-  background: rgba(54, 39, 17, 0.78);
-}
-
-.hud-wood {
-  color: #EBC89A;
-  border-color: #755233;
-  background: rgba(52, 34, 20, 0.78);
 }
 
 .amber-gem-icon {
@@ -493,11 +471,6 @@ html:fullscreen .minimap-widget,
 html.is-fullscreen .minimap-widget {
   top: 12px;
   right: 12px;
-}
-
-html:fullscreen .hud-field-hints,
-html.is-fullscreen .hud-field-hints {
-  bottom: 12px;
 }
 
 /* ==========================================================================
@@ -1122,6 +1095,7 @@ html.is-fullscreen .hud-field-hints {
    ========================================================================== */
 
 .gamepad {
+  position: relative;
   display: none;
   align-items: center;
   justify-content: space-between;
@@ -1187,8 +1161,8 @@ html.is-fullscreen .hud-field-hints {
 }
 
 .pad-meta {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(74px, 1fr));
   gap: 8px;
   align-items: center;
 }
@@ -1205,6 +1179,45 @@ html.is-fullscreen .hud-field-hints {
   font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.06em;
+}
+
+.pad-menu-wrap {
+  display: flex;
+  width: 100%;
+}
+
+.pill-pad-menu[aria-expanded="true"] {
+  background: var(--amber);
+  border-color: #FFF0B3;
+  color: var(--ink);
+}
+
+.pad-menu-panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(268px, calc(100vw - 24px));
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-basalt);
+  border: 2px solid var(--amber);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.68);
+}
+
+.pad-menu-panel.hidden {
+  display: none;
+}
+
+.pad-menu-item {
+  width: 100%;
+  min-height: 42px;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .ab-cluster {
@@ -1694,6 +1707,34 @@ html.is-fullscreen .hud-field-hints {
   color: var(--jungle);
 }
 
+.confirm-dialog {
+  max-width: 440px;
+}
+
+.confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.confirm-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px dashed var(--magma);
+  border-radius: 5px;
+  background: #FBECE8;
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
 /* ==========================================================================
    Responsividade Mobile (< 680px) — Zero faixas pretas e controles >= 48px
    ========================================================================== */
@@ -1720,25 +1761,6 @@ html.is-fullscreen .hud-field-hints {
     padding: 4px 4px;
     font-size: 0.7rem;
     text-align: center;
-  }
-
-  .explore-bar {
-    padding: 4px 8px;
-    gap: 5px;
-  }
-
-  .explore-stats {
-    gap: 4px;
-  }
-
-  .explore-stats .pill {
-    font-size: 0.68rem;
-    padding: 2px 5px;
-  }
-
-  .explore-camp-btn {
-    font-size: 0.7rem;
-    padding: 3px 7px;
   }
 
   .screen-stage {
@@ -1797,10 +1819,6 @@ html.is-fullscreen .hud-field-hints {
     height: 8px;
   }
 
-  .brand-sub {
-    display: none;
-  }
-
   .type-badge,
   .stage-badge,
   .variant-badge {
@@ -1853,20 +1871,65 @@ html.is-fullscreen .hud-field-hints {
     font-size: 0.92rem;
   }
 
+  .gamepad {
+    padding: 10px 8px max(10px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
   .dpad {
-    grid-template-columns: repeat(3, 48px);
-    grid-template-rows: repeat(3, 48px);
+    flex-shrink: 0;
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(3, 42px);
   }
 
   .dpad-btn,
   .dpad-center {
+    width: 42px;
+    height: 42px;
+  }
+
+  .ab-cluster {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .action-btn {
     width: 48px;
     height: 48px;
   }
 
-  .action-btn {
-    width: 56px;
-    height: 56px;
+  .action-btn span {
+    font-size: 1.05rem;
+  }
+
+  .action-btn small {
+    font-size: 0.54rem;
+  }
+
+  .pad-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 146px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .pill-pad-btn {
+    min-width: 0;
+    width: 100%;
+    min-height: 38px;
+    padding: 5px 3px;
+    font-size: 0.6rem;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .helena-guide {
+    left: 6px;
+    bottom: 6px;
+    width: min(244px, calc(100% - 12px));
+    padding: 6px 8px;
+    font-size: 0.7rem;
   }
 }
 
@@ -2223,47 +2286,115 @@ html.is-fullscreen .hud-field-hints {
   color: #FFF8DF;
 }
 
-/* Barra discreta de dicas de controle e ação contextual no rodapé da tela */
-.hud-field-hints {
+/* Orientação Inicial Opcional (Dra. Helena — não bloqueante) */
+.helena-guide {
   position: absolute;
-  left: 50%;
-  bottom: 8px;
-  transform: translateX(-50%);
-  z-index: 14;
+  left: 10px;
+  bottom: 10px;
+  z-index: 16;
+  width: min(296px, calc(100% - 20px));
+  padding: 8px 10px;
+  background: rgba(20, 27, 29, 0.93);
+  color: var(--parchment);
+  border: 2px solid var(--amber);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.helena-guide.hidden {
+  display: none;
+}
+
+.helena-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-family: var(--font-retro);
+  color: #FFE48A;
+  font-size: 0.8rem;
+}
+
+.helena-guide-close {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 1px solid rgba(230, 168, 50, 0.55);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--parchment);
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.helena-guide-text {
+  margin: 0 0 8px;
+  color: var(--parchment);
+}
+
+.helena-guide-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.helena-btn {
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 2px solid var(--border-dark);
+  font-family: var(--font-retro);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.helena-btn-primary {
+  background: var(--jungle);
+  color: #FFFFFF;
+}
+
+.helena-btn-ghost {
+  background: #2C353B;
+  color: var(--parchment-dim);
+}
+
+.helena-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 4px;
-  pointer-events: none;
-  max-width: 94%;
 }
 
-.field-hint-ctx {
-  padding: 3px 10px;
-  background: rgba(18, 25, 24, 0.9);
-  color: #FFE48A;
-  border: 1.5px solid #D9A136;
+.helena-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 5px;
   border-radius: 4px;
-  font-family: var(--font-retro);
-  font-size: 0.74rem;
-  font-weight: 900;
-  white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  background: rgba(255, 255, 255, 0.05);
 }
 
-.field-hint-keys {
-  padding: 2px 8px;
-  background: rgba(16, 22, 22, 0.72);
-  color: #D8E0D4;
-  border: 1px solid rgba(138, 122, 86, 0.48);
-  border-radius: 4px;
-  font-family: var(--font-retro);
-  font-size: 0.66rem;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+.helena-step small {
+  display: block;
+  color: #BAC6C8;
+  font-size: 0.68rem;
+}
+
+.helena-step.done {
+  opacity: 0.74;
+  background: rgba(47, 110, 73, 0.28);
+}
+
+.helena-step.done strong {
+  text-decoration: line-through;
+  color: #9CF0BA;
 }
 
 .pill-pad-stealth[aria-pressed="true"] {
@@ -2523,10 +2654,6 @@ html.is-fullscreen .hud-field-hints {
 }
 
 @media (max-width: 640px) {
-  .field-hint-keys {
-    display: none;
-  }
-
   .campfire-grid {
     grid-template-columns: 1fr;
   }

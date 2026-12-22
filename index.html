@@ -42,7 +42,7 @@
         <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (P)">DinoDex</button>
         <button id="btn-missions" class="hud-btn hud-btn-missions" type="button" title="Missões de Campo Rápidas (J)">Missões 0/5</button>
         <button id="btn-return-camp" class="hud-btn hud-btn-camp" type="button" title="Voltar ao Acampamento Base (0, 0) [H]">Acampamento</button>
-        <button id="btn-lantern" class="hud-btn hud-btn-lantern" type="button" aria-pressed="true" title="Ligar ou desligar a Lanterna (L)">🔦 ON</button>
+        <button id="btn-lantern" class="hud-btn hud-btn-lantern" type="button" aria-pressed="false" title="Ligar ou desligar a Lanterna (L)">🌑 OFF</button>
         <button id="btn-options-menu" class="hud-btn hud-btn-menu" type="button" aria-haspopup="dialog" title="Opções, ferramentas secundárias e controles">☰ Opções</button>
       </nav>
     </header>
@@ -72,6 +72,37 @@
 
           <!-- Aviso rápido (auto-save, nova área, fóssil, captura) -->
           <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+          <!-- Orientação Inicial Opcional (Dra. Helena — não bloqueia o mapa) -->
+          <aside id="helena-guide-card" class="helena-guide hidden" aria-label="Orientação inicial da Dra. Helena" aria-live="polite">
+            <div class="helena-guide-head">
+              <strong id="helena-guide-title">👩‍🔬 Dra. Helena</strong>
+              <button id="btn-tutorial-skip" class="helena-guide-close" type="button" title="Dispensar orientação" aria-label="Dispensar orientação">✕</button>
+            </div>
+            <div id="helena-guide-invite" class="helena-guide-body">
+              <p class="helena-guide-text">Bem-vindo(a) ao Acampamento Base! Quer um guia rápido com 3 tarefas de campo enquanto explora livremente?</p>
+              <div class="helena-guide-actions">
+                <button id="btn-tutorial-accept" class="helena-btn helena-btn-primary" type="button">Aceitar guia (3)</button>
+                <button id="btn-tutorial-dismiss" class="helena-btn helena-btn-ghost" type="button">Explorar sem guia</button>
+              </div>
+            </div>
+            <div id="helena-guide-steps" class="helena-guide-body hidden">
+              <ul class="helena-steps-list">
+                <li id="tut-step-scan" class="helena-step">
+                  <span class="helena-step-icon" aria-hidden="true">☐</span>
+                  <span><strong>Escanear um dinossauro</strong> <small>(C + E perto de um dino)</small></span>
+                </li>
+                <li id="tut-step-chop" class="helena-step">
+                  <span class="helena-step-icon" aria-hidden="true">☐</span>
+                  <span><strong>Cortar uma árvore</strong> <small>(E com Machado)</small></span>
+                </li>
+                <li id="tut-step-campfire" class="helena-step">
+                  <span class="helena-step-icon" aria-hidden="true">☐</span>
+                  <span><strong>Acender a fogueira</strong> <small>(F fora da base com 2 🪵)</small></span>
+                </li>
+              </ul>
+            </div>
+          </aside>
 
           <!-- Tela de Título -->
           <section id="title-overlay" class="screen-overlay title-screen" aria-label="Tela inicial">
@@ -212,11 +243,16 @@
       <div class="pad-meta" aria-label="Atalhos rápidos">
         <button id="pad-btn-run" class="pill-pad-btn pill-pad-run" type="button" aria-pressed="false">CORRER</button>
         <button id="pad-btn-stealth" class="pill-pad-btn pill-pad-stealth" type="button" aria-pressed="false">FURTIVO</button>
-        <button id="pad-btn-lantern" class="pill-pad-btn pill-pad-lantern" type="button" aria-pressed="true">🔦 LUZ</button>
-        <button id="pad-btn-campfire" class="pill-pad-btn pill-pad-fire" type="button">FOGUEIRA</button>
-        <button id="pad-btn-party" class="pill-pad-btn" type="button">EQUIPE</button>
-        <button id="pad-btn-dex" class="pill-pad-btn" type="button">DEX</button>
         <button id="pad-btn-map" class="pill-pad-btn" type="button">MAPA</button>
+        <div class="pad-menu-wrap">
+          <button id="pad-btn-menu" class="pill-pad-btn pill-pad-menu" type="button" aria-expanded="false" aria-controls="pad-menu-panel" aria-haspopup="true">☰ MENU</button>
+          <div id="pad-menu-panel" class="pad-menu-panel hidden" role="menu" aria-label="Menu de ferramentas e telas">
+            <button id="pad-btn-lantern" class="pill-pad-btn pill-pad-lantern pad-menu-item" type="button" role="menuitem" aria-pressed="false">🌑 LUZ</button>
+            <button id="pad-btn-campfire" class="pill-pad-btn pill-pad-fire pad-menu-item" type="button" role="menuitem">🔥 FOGUEIRA</button>
+            <button id="pad-btn-party" class="pill-pad-btn pad-menu-item" type="button" role="menuitem">🦖 EQUIPE</button>
+            <button id="pad-btn-dex" class="pill-pad-btn pad-menu-item" type="button" role="menuitem">📖 DINODEX</button>
+          </div>
+        </div>
       </div>
 
       <div class="ab-cluster" role="group" aria-label="Botões de ação">
@@ -403,9 +439,9 @@
       <div class="options-section">
         <h3 class="options-heading">Ferramentas & Preferências</h3>
         <div class="options-btn-grid">
-          <button id="btn-lantern-opt" class="hud-btn hud-btn-lantern options-action-btn" type="button" aria-pressed="true" title="Ligar ou desligar a Lanterna (L)">🔦 Lanterna: ON (L)</button>
+          <button id="btn-lantern-opt" class="hud-btn hud-btn-lantern options-action-btn" type="button" aria-pressed="false" title="Ligar ou desligar a Lanterna (L)">🌑 Lanterna: OFF (L)</button>
           <button id="btn-campfire" class="hud-btn hud-btn-fire options-action-btn" type="button" title="Acender Fogueira Portátil (F) — custa 2 Madeiras">🔥 Fogueira (F)</button>
-          <button id="btn-stealth" class="hud-btn hud-btn-stealth options-action-btn" type="button" aria-pressed="false" title="Alternar Modo Furtivo (C ou Ctrl)">◐ Furtivo (C)</button>
+          <button id="btn-stealth" class="hud-btn hud-btn-stealth options-action-btn" type="button" aria-pressed="false" title="Alternar Modo Furtivo (C)">◐ Furtivo (C)</button>
           <button id="btn-save" class="hud-btn options-action-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">💾 Save & Backup</button>
           <button id="btn-toggle-pad" class="hud-btn options-action-btn" type="button" aria-pressed="false" title="Mostrar ou ocultar controles na tela">🎮 Gamepad</button>
           <button id="btn-mute" class="hud-btn hud-btn-sound options-action-btn" type="button" aria-pressed="false" title="Mutar ou ativar som">🔊 Som: ON</button>
@@ -429,7 +465,7 @@
           <div class="ctrl-row"><kbd>E / Espaço</kbd><span>Picareta / Machado / Interagir</span></div>
           <div class="ctrl-row"><kbd>L</kbd><span>Ligar / Desligar Lanterna</span></div>
           <div class="ctrl-row"><kbd>F</kbd><span>Fogueira Portátil</span></div>
-          <div class="ctrl-row"><kbd>C / Ctrl</kbd><span>Modo Furtivo & Escanear</span></div>
+          <div class="ctrl-row"><kbd>C</kbd><span>Modo Furtivo & Escanear</span></div>
           <div class="ctrl-row"><kbd>Q</kbd><span>Comer Alimento Assado</span></div>
           <div class="ctrl-row"><kbd>M</kbd><span>Expandir Mapa</span></div>
           <div class="ctrl-row"><kbd>T / P / J</kbd><span>Equipe · DinoDex · Missões</span></div>
@@ -444,7 +480,7 @@
     <div class="dialog-header">
       <div>
         <h2 id="save-title">Diário de Save & Backup</h2>
-        <p class="dialog-subtitle">Salvamento automático em <code>dinodex_save_v2</code></p>
+        <p class="dialog-subtitle">Salvamento automático em <code>dinodex_save_v3</code></p>
       </div>
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Save">✕</button>
     </div>
@@ -474,6 +510,24 @@
     </div>
   </dialog>
 
-  <script src="./script.js"></script>
+  <!-- Modal Confirmação de Nova Expedição -->
+  <dialog id="modal-confirm-new-game" class="retro-dialog confirm-dialog" aria-labelledby="confirm-new-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="confirm-new-title">Iniciar Nova Expedição?</h2>
+        <p class="dialog-subtitle">Já existe uma expedição salva neste navegador</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar confirmação">✕</button>
+    </div>
+    <div class="dialog-body confirm-body">
+      <p class="confirm-warning">Ao iniciar uma nova expedição e escolher seu filhote inicial, o progresso salvo atualmente em <code>dinodex_save_v3</code> será substituído.</p>
+      <div class="confirm-actions">
+        <button id="btn-confirm-new-game" class="retro-btn retro-btn-danger" type="button">Sim, iniciar nova expedição</button>
+        <button id="btn-cancel-new-game" class="retro-btn retro-btn-neutral" type="button">Cancelar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./script.js"></script>
 </body>
 </html>
