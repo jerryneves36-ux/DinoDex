@@ -5119,12 +5119,12 @@
     { x: -1, y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana de Expedição' },
     { x: 0,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana de Expedição' },
     { x: 1,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana de Expedição' },
-    { x: -1, y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana', name: 'Cabana de Expedição' },
-    { x: 0,  y: -3, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana', name: 'Cabana de Expedição' },
-    { x: 1,  y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana', name: 'Cabana de Expedição' },
+    { x: -1, y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana de Expedição' },
+    { x: 0,  y: -3, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana de Expedição' },
+    { x: 1,  y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana de Expedição' },
     // Barraca de Lona Auxiliar ao lado da Cabana (base sólida 2×1: x=2..3, y=-3)
-    { x: 2,  y: -3, propKind: 'camp_tent',    action: 'cabin', label: 'E: ⛺ Barraca', name: 'Barraca Auxiliar' },
-    { x: 3,  y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: ⛺ Barraca', name: 'Barraca Auxiliar' },
+    { x: 2,  y: -3, propKind: 'camp_tent',    action: 'cabin', label: 'E: ⛺ Barraca / Equipamentos', name: 'Barraca Auxiliar' },
+    { x: 3,  y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: ⛺ Barraca / Equipamentos', name: 'Barraca Auxiliar' },
     // Serviços de campo ao redor
     { x: -4, y: -3, tile: 7,  action: 'heal',     label: 'E: Curar',      name: 'Centro de Cura' },
     { x: -2, y: -3, tile: 18, action: 'lab',      label: 'E: Fósseis',    name: 'Bancada de Reviver Fósseis' },
@@ -5135,8 +5135,8 @@
     { x: 1,  y: 0,  propKind: 'camp_bench',  action: 'campfire', label: 'E: 🔥 Descansar', name: 'Tronco da Fogueira' },
     { x: -2, y: -1, propKind: 'camp_rack',   action: 'lab',      label: 'E: Amostras',     name: 'Estante de Amostras' },
     { x: -3, y: -1, propKind: 'camp_crates', action: null,       label: '',                name: 'Caixotes de Suprimentos' },
-    { x: 3,  y: 0,  propKind: 'camp_crates', action: null,       label: '',                name: 'Caixotes de Suprimentos' },
-    { x: 2,  y: 1,  propKind: 'camp_table',  action: 'map',      label: 'E: 🗺 Mapa',      name: 'Mesa de Campo' },
+    { x: 4,  y: 0,  propKind: 'camp_crates', action: null,       label: '',                name: 'Caixotes de Suprimentos' },
+    { x: 3,  y: 1,  propKind: 'camp_table',  action: 'map',      label: 'E: 🗺 Mapa',      name: 'Mesa de Campo' },
     { x: -4, y: 1,  tile: 8,  action: 'storage',  label: 'E: Cercado',    name: 'Terminal do Cercado' },
     { x: 4,  y: 1,  tile: 10, action: 'sign',     label: 'E: Placa',      name: 'Placa do Acampamento' }
   ];
@@ -5293,13 +5293,20 @@
         return { ground: 2, biome: 'camp', solid: true, prop: { kind: 'struct', tile: struct.tile, tx, ty, action: struct.action }, water: false, shallow: false };
       }
       if (isBorder && !gateOpen) {
-        if ((tx + ty) % 2 === 0) {
+        // Mantém a frente sul das Áreas Naturais (ty === 5) livre de árvores altas para não tampar o cercado nem os dinossauros
+        const isSouthFenceFront = ty === 5 && Math.abs(tx) >= 2 && Math.abs(tx) <= 5;
+        if (!isSouthFenceFront && (tx + ty) % 2 === 0) {
           const treeKind = (Math.abs(tx + ty) % 4 === 0) ? 'tree_pine' : 'tree_leaf';
           return { ground: 0, biome: 'camp', solid: true, prop: { kind: treeKind, tx, ty, v: Math.abs(tx * 3 + ty) % 3, theme: 'valley' }, water: false, shallow: false };
         }
         return { ground: 0, biome: 'camp', solid: false, prop: { kind: 'grass_tuft', tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' }, water: false, shallow: false };
       }
       return { ground: onPath ? 2 : 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
+    }
+
+    // Faixa visual livre logo ao sul dos cercados do acampamento (evita copas de árvores cobrindo a cerca frontal)
+    if ((ty === 6 || ty === 7) && Math.abs(tx) >= 2 && Math.abs(tx) <= 5) {
+      return { ground: 0, biome, solid: false, prop: ((tx + ty) % 2 === 0) ? { kind: 'grass_tuft', tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' } : null, water: false, shallow: false };
     }
 
     // Faixa de transição segura imediatamente ao redor do acampamento (sem rios nem obstáculos bloqueando as saídas)
@@ -10385,9 +10392,13 @@
 
   /* ---- Área Natural dos Dinossauros Recrutados no Acampamento Base (0, 0) ---- */
   const CAMP_NATURAL_ZONES = [
-    { minX: -5.1, maxX: -2.0, minY: 2.7, maxY: 4.35 }, // Clareira natural sudoeste (abaixo do Terminal)
-    { minX:  2.0, maxX:  5.1, minY: 2.7, maxY: 4.35 }  // Clareira natural sudeste (abaixo da Mesa/Placa)
+    { minX: -5.2, maxX: -2.05, minY: 2.85, maxY: 4.35, label: 'Oeste' }, // Clareira natural sudoeste (abaixo do Terminal)
+    { minX:  2.05, maxX:  5.2, minY: 2.85, maxY: 4.35, label: 'Leste' }  // Clareira natural sudeste (à direita/abaixo da Cabana e Barraca)
   ];
+
+  function isOnCabinPorch(tx, ty) {
+    return ty === -2 && tx >= -1 && tx <= 3;
+  }
 
   const campDinoMap = new Map(); // uid -> entidade visual volátil no acampamento (nunca salva em dinodex_save_v2)
 
@@ -11073,6 +11084,12 @@
     const struct = CAMP_STRUCT_MAP.get(`${fx},${fy}`);
     if (struct) {
       triggerCampAction(struct.action);
+      return;
+    }
+
+    // 2-cabana. Fallback na varanda da Cabana/Barraca (y=-2, x=-1..3): permite abrir com E independente da direção
+    if (isOnCabinPorch(state.player.x, state.player.y)) {
+      triggerCampAction('cabin');
       return;
     }
 
@@ -13282,25 +13299,154 @@
       ctx.fillRect(bx + 8, by + 18, 2, 3);
     };
 
-    // 3b. Área Natural dos Dinossauros Recrutados no Acampamento Base (0, 0) — Y-sorting, sono noturno e reação ao jogador
+    // 3b. Área Natural (Cercado de Madeira com Portão Aberto) sempre visível no Acampamento Base (0, 0), mesmo vazia
     const campDinosList = updateCampDinos(dt, px, py, timeInfo);
-    if (campDinosList.length > 0) {
-      // Marcação natural discreta no solo das duas clareiras dos dinos (sem bloquear passagens)
-      ctx.save();
-      ctx.strokeStyle = 'rgba(130, 178, 96, 0.35)';
-      ctx.lineWidth = 2;
-      for (const z of CAMP_NATURAL_ZONES) {
+    if (Math.hypot(px, py) < 22) {
+      for (let zi = 0; zi < CAMP_NATURAL_ZONES.length; zi++) {
+        const z = CAMP_NATURAL_ZONES[zi];
         const zx = Math.round(z.minX * TILE_SIZE);
         const zy = Math.round(z.minY * TILE_SIZE);
-        const zw = Math.round((z.maxX - z.minX + 0.6) * TILE_SIZE);
-        const zh = Math.round((z.maxY - z.minY + 0.6) * TILE_SIZE);
-        if (zx + zw < camX - 32 || zx > camX + viewW + 32 || zy + zh < camY - 32 || zy > camY + viewH + 32) continue;
-        ctx.fillStyle = 'rgba(72, 138, 62, 0.14)';
-        ctx.fillRect(zx, zy, zw, zh);
-        ctx.strokeRect(zx + 1, zy + 1, zw - 2, zh - 2);
-      }
-      ctx.restore();
+        const zw = Math.round((z.maxX - z.minX) * TILE_SIZE);
+        const zh = Math.round((z.maxY - z.minY) * TILE_SIZE);
+        if (zx + zw < camX - 48 || zx > camX + viewW + 48 || zy + zh < camY - 48 || zy > camY + viewH + 48) continue;
 
+        const gateW = 34;
+        const gateX1 = zx + Math.round((zw - gateW) / 2);
+        const gateX2 = gateX1 + gateW;
+
+        // Pasto natural interno (verde mais rico) + trilha de entrada no portão aberto
+        ctx.fillStyle = 'rgba(78, 146, 62, 0.28)';
+        ctx.fillRect(zx + 3, zy + 2, zw - 6, zh - 4);
+        ctx.fillStyle = 'rgba(132, 188, 86, 0.22)';
+        ctx.fillRect(zx + 7, zy + 6, zw - 14, zh - 12);
+        // Caminho de terra entrando pelo portão aberto
+        ctx.fillStyle = 'rgba(196, 155, 100, 0.65)';
+        ctx.fillRect(gateX1 + 4, zy - 6, gateW - 8, 16);
+        ctx.fillStyle = 'rgba(168, 127, 74, 0.55)';
+        ctx.fillRect(gateX1 + 8, zy - 3, 5, 3);
+        ctx.fillRect(gateX2 - 14, zy + 2, 4, 3);
+        // Tufos de grama e florzinhas internas determinísticas
+        ctx.fillStyle = '#5BA23F';
+        ctx.fillRect(zx + 14, zy + 18, 4, 2);
+        ctx.fillRect(zx + 15, zy + 16, 2, 2);
+        ctx.fillRect(zx + zw - 24, zy + 26, 4, 2);
+        ctx.fillRect(zx + zw - 23, zy + 24, 2, 2);
+        ctx.fillStyle = '#88C858';
+        ctx.fillRect(zx + 28, zy + zh - 14, 4, 2);
+        ctx.fillStyle = '#F6D860';
+        ctx.fillRect(zx + 16, zy + 15, 2, 2);
+        ctx.fillRect(zx + zw - 22, zy + 23, 2, 2);
+
+        // Pequeno bebedouro rústico de madeira no canto interno (dá identidade ao cercado mesmo vazio)
+        const troughX = zi === 1 ? zx + zw - 26 : zx + 10;
+        const troughY = zy + 10;
+        ctx.fillStyle = '#3B2412';
+        ctx.fillRect(troughX, troughY, 16, 9);
+        ctx.fillStyle = '#8A572E';
+        ctx.fillRect(troughX + 1, troughY + 1, 14, 7);
+        ctx.fillStyle = '#4CA6D8';
+        ctx.fillRect(troughX + 3, troughY + 2, 10, 4);
+        ctx.fillStyle = '#8ED6F5';
+        ctx.fillRect(troughX + 4, troughY + 2, 5, 1);
+
+        // Cerca de madeira baixa — fundo (com portão aberto central) e laterais
+        const drawFenceHSegment = (x1, x2, fy) => {
+          const w = x2 - x1;
+          if (w <= 2) return;
+          // Sombra no solo
+          ctx.fillStyle = 'rgba(24, 32, 18, 0.24)';
+          ctx.fillRect(x1, fy + 1, w, 3);
+          // Travessa superior e inferior (2 tábuas horizontais)
+          ctx.fillStyle = '#3B2412';
+          ctx.fillRect(x1, fy - 11, w, 4);
+          ctx.fillRect(x1, fy - 6, w, 4);
+          ctx.fillStyle = '#8C5930';
+          ctx.fillRect(x1, fy - 10, w, 2);
+          ctx.fillRect(x1, fy - 5, w, 2);
+          ctx.fillStyle = '#B27A46';
+          ctx.fillRect(x1, fy - 10, w, 1);
+        };
+        const drawFencePost = (pxPos, pyPos, isGatePost) => {
+          const pw = isGatePost ? 6 : 4;
+          const ph = isGatePost ? 16 : 14;
+          const ox = Math.round(pxPos - pw / 2);
+          ctx.fillStyle = 'rgba(24, 32, 18, 0.28)';
+          ctx.fillRect(ox, pyPos, pw + 1, 3);
+          ctx.fillStyle = '#3B2412';
+          ctx.fillRect(ox, pyPos - ph, pw, ph + 1);
+          ctx.fillStyle = '#7A4B26';
+          ctx.fillRect(ox + 1, pyPos - ph + 1, pw - 2, ph - 1);
+          ctx.fillStyle = '#B9834C';
+          ctx.fillRect(ox + 1, pyPos - ph + 1, pw - 2, 2);
+          if (isGatePost) {
+            ctx.fillStyle = '#9AA7AE';
+            ctx.fillRect(ox + 1, pyPos - 9, pw - 2, 2);
+          }
+        };
+        const drawFenceSide = (sx, yTop, yBot) => {
+          const h = yBot - yTop;
+          ctx.fillStyle = 'rgba(24, 32, 18, 0.22)';
+          ctx.fillRect(sx - 1, yTop, 5, h);
+          ctx.fillStyle = '#3B2412';
+          ctx.fillRect(sx - 2, yTop - 9, 4, h + 6);
+          ctx.fillStyle = '#8C5930';
+          ctx.fillRect(sx - 1, yTop - 8, 2, h + 4);
+          for (let pyStep = yTop + 16; pyStep < yBot - 6; pyStep += 18) {
+            drawFencePost(sx, pyStep, false);
+          }
+        };
+
+        // Fundo (esquerda e direita do portão aberto)
+        drawFenceHSegment(zx, gateX1, zy);
+        drawFenceHSegment(gateX2, zx + zw, zy);
+        drawFencePost(zx, zy, false);
+        drawFencePost(zx + Math.round((gateX1 - zx) / 2), zy, false);
+        drawFencePost(gateX1, zy, true);
+        drawFencePost(gateX2, zy, true);
+        drawFencePost(gateX2 + Math.round((zx + zw - gateX2) / 2), zy, false);
+        drawFencePost(zx + zw, zy, false);
+
+        // Laterais esquerda e direita
+        drawFenceSide(zx, zy, zy + zh);
+        drawFenceSide(zx + zw, zy, zy + zh);
+
+        // Cerca frontal inserida em actors para Y-sorting perfeito com o Explorador e os dinos
+        const frontY = zy + zh;
+        actors.push({
+          y: frontY + 4,
+          shadow: null,
+          draw: () => {
+            // Sombra e travessas horizontais da frente
+            ctx.fillStyle = 'rgba(24, 32, 18, 0.24)';
+            ctx.fillRect(zx, frontY + 1, zw, 3);
+            ctx.fillStyle = '#3B2412';
+            ctx.fillRect(zx, frontY - 11, zw, 4);
+            ctx.fillRect(zx, frontY - 6, zw, 4);
+            ctx.fillStyle = '#8C5930';
+            ctx.fillRect(zx, frontY - 10, zw, 2);
+            ctx.fillRect(zx, frontY - 5, zw, 2);
+            ctx.fillStyle = '#B27A46';
+            ctx.fillRect(zx, frontY - 10, zw, 1);
+            // Postes da frente
+            const steps = 4;
+            for (let s = 0; s <= steps; s++) {
+              const pX = zx + Math.round((zw * s) / steps);
+              const ox = pX - 2;
+              ctx.fillStyle = 'rgba(24, 32, 18, 0.28)';
+              ctx.fillRect(ox, frontY, 5, 3);
+              ctx.fillStyle = '#3B2412';
+              ctx.fillRect(ox, frontY - 14, 4, 15);
+              ctx.fillStyle = '#7A4B26';
+              ctx.fillRect(ox + 1, frontY - 13, 2, 13);
+              ctx.fillStyle = '#B9834C';
+              ctx.fillRect(ox + 1, frontY - 13, 2, 2);
+            }
+          }
+        });
+      }
+    }
+
+    if (campDinosList.length > 0) {
       for (const cd of campDinosList) {
         const cfx = cd.x * TILE_SIZE;
         const cfy = cd.y * TILE_SIZE + 12;
@@ -14102,6 +14248,7 @@
       else if (hasTracks) label = 'E: Pegadas';
       else if (npc) label = npc.label;
       else if (struct) label = struct.label;
+      else if (isOnCabinPorch(state.player.x, state.player.y)) label = 'E: 🏡 Cabana / Equipamentos';
 
       if (ctxHintEl) {
         if (label) {
