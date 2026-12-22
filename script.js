@@ -1148,10 +1148,10 @@
     1: 0.64,  2: 1.08,  3: 2.02, // Triceratops (Filhote → Jovem → Alfa Adulto)
     4: 0.60,  5: 0.98,  6: 1.46, // Velociraptor (Filhote → Jovem → Adulto)
     7: 0.66,  8: 1.12,  9: 1.76, // Plesiossauro (Filhote → Jovem → Adulto)
-    10: 0.66, 11: 1.68,          // Estegossauro (Filhote → Adulto — canvas 92×68 com cauda longa + thagomizer)
+    10: 0.66, 11: 1.72,          // Estegossauro (Filhote → Adulto — canvas 100×68 com cauda longa afilada + thagomizer)
     12: 0.66, 13: 1.66,          // Anquilossauro (Filhote → Adulto — carapaça arredondada + porrete duplo)
     14: 0.62, 15: 1.42,          // Pteranodon (Filhote → Adulto)
-    16: 0.76, 17: 2.18,          // Braquiossauro (Filhote → Saurópode Gigante Adulto em canvas 108×92, ~3.9 tiles de altura!)
+    16: 0.80, 17: 2.38,          // Braquiossauro (Filhote → Saurópode Gigante Adulto em canvas 118×96, porte colossal + cauda longa fluida)
     18: 0.68, 19: 1.16, 20: 2.12,// Espinossauro (Filhote → Jovem → Alfa Adulto)
     21: 0.70, 22: 1.18, 23: 2.18,// T-Rex (Filhote → Jovem → Alfa Adulto)
     24: 0.56, 25: 0.78,          // Compsognato (Filhote → Adulto)
@@ -1175,8 +1175,8 @@
   function getDinoBattleScale(speciesId) {
     const ws = getDinoVisualScale(speciesId);
     const sp = SPECIES_MAP[speciesId];
-    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.72 : 0.90;
-    if (sp && sp.speciesKey === 'estegossauro') return sp.stage === 'filhote' ? 0.80 : 1.04;
+    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.74 : 0.96;
+    if (sp && sp.speciesKey === 'estegossauro') return sp.stage === 'filhote' ? 0.82 : 1.06;
     return Math.max(0.76, Math.min(1.30, 0.56 + ws * 0.33));
   }
 
@@ -1383,7 +1383,7 @@
     }
   }
 
-  // ESTEGOSSAURO (canvas 92×68, cx=36, gy=60): Dorso arqueado limpo (zero costelas), placas losangulares terracota em 2 fileiras e CAUDA LONGA com thagomizer de 4 espigões destacados
+  // ESTEGOSSAURO (canvas 100×68, cx=36, gy=60): Dorso arqueado limpo (zero costelas), placas losangulares terracota em 2 fileiras e CAUDA BEM LONGA com afunilamento suave + thagomizer de 4 espigões destacados
   function drawStegosaurus(c) {
     const { p, pal, back, sc, alfa, u, hs, big, st, outCol } = c;
     const legA = st * 2.6;
@@ -1393,16 +1393,17 @@
     const bob = -Math.abs(st) * 0.45;
     const tw = st * 1.5;
 
-    // CAUDA LONGA E FLUIDA estendendo-se bem para trás (x=47 → 87) com leve curva erguida na ponta + 4 espigões destacados (thagomizer!)
-    p.capsule(47.0, 42.5 + bob, 5.6, 61.0, 44.6 + tw * 0.45, 3.6, 'body');
-    p.capsule(61.0, 44.6 + tw * 0.45, 3.6, 74.5, 44.4 + tw * 0.8, 2.2, 'body');
-    p.capsule(74.5, 44.4 + tw * 0.8, 2.2, 86.2, 40.2 + tw, 0.95, 'body');
+    // CAUDA BEM LONGA E FLUIDA estendendo-se de x=47 → 94 com afunilamento suave e leve curva erguida + 4 espigões destacados (thagomizer!)
+    p.capsule(47.0, 42.5 + bob, 5.6, 61.5, 44.6 + tw * 0.35, 3.8, 'body');
+    p.capsule(61.5, 44.6 + tw * 0.35, 3.8, 75.0, 44.8 + tw * 0.65, 2.4, 'body');
+    p.capsule(75.0, 44.8 + tw * 0.65, 2.4, 86.2, 42.6 + tw * 0.90, 1.4, 'body');
+    p.capsule(86.2, 42.6 + tw * 0.90, 1.4, 94.2, 39.2 + tw, 0.85, 'body');
     // 4 espigões ósseos afiados em leque diagonal (thagomizer) bem destacados na ponta erguida da cauda
-    const spkL = 4.2 + 4.2 * u;
-    p.capsule(74.8, 43.2 + tw * 0.8, 1.15, 72.8, 43.2 + tw * 0.8 - spkL * 0.92, 0.35, 'bone');
-    p.capsule(78.2, 42.4 + tw * 0.9, 1.15, 79.4, 42.4 + tw * 0.9 - spkL * 0.98, 0.35, 'bone');
-    p.capsule(81.6, 41.2 + tw, 1.10, 85.4, 41.2 + tw - spkL * 0.82, 0.35, 'bone');
-    p.capsule(84.2, 40.4 + tw, 1.00, 89.2, 40.4 + tw - spkL * 0.45, 0.32, 'bone');
+    const spkL = 4.6 + 4.4 * u;
+    p.capsule(80.8, 43.2 + tw * 0.80, 1.20, 78.6, 43.2 + tw * 0.80 - spkL * 0.94, 0.35, 'bone');
+    p.capsule(84.8, 42.2 + tw * 0.88, 1.20, 86.2, 42.2 + tw * 0.88 - spkL * 1.00, 0.35, 'bone');
+    p.capsule(88.6, 41.0 + tw * 0.96, 1.12, 92.8, 41.0 + tw * 0.96 - spkL * 0.84, 0.35, 'bone');
+    p.capsule(91.8, 39.8 + tw, 1.02, 97.2, 39.8 + tw - spkL * 0.48, 0.32, 'bone');
 
     // Patas distantes (traseira mais alta)
     p.capsule(45.5, 47.0, 4.8, 46.2 + legB, 58.6 - liftB, 3.5, 'limb');
@@ -1575,7 +1576,7 @@
     drawHerbivoreFoot(p, 24.4 + legB, 56.2 - liftB, 3.6, 1.7, 'limb');
   }
 
-  // BRAQUIOSSAURO (canvas gigante 108×92, cx=40, gy=85): Porte real de saurópode gigante, corpo/patas robustos, pescoço altíssimo e liso sem ruído, e CAUDA LONGA FLUIDA descendo até o solo
+  // BRAQUIOSSAURO (canvas gigante 118×96, cx=40, gy=89): Porte colossal de saurópode gigante, corpo/patas robustos, pescoço altíssimo e liso, e CAUDA SUBSTANCIALMENTE ALONGADA E FLUIDA
   function drawBrachiosaurus(c) {
     const { p, pal, back, sc, alfa, hs, big, st, outCol } = c;
     const nk = [0.68, 0.86, 1.02, 1.08][sc];
@@ -1584,31 +1585,35 @@
     const liftA = st > 0 ? 1.6 : 0;
     const liftB = st < 0 ? 1.6 : 0;
     const bob = -Math.abs(st) * 0.35;
-    const tw = st * 1.4;
+    const tw = st * 1.45;
 
-    // CAUDA MUITO LONGA, FLUIDA E AFILADA descendo organicamente em direção ao solo (x=54 → 102)
-    p.capsule(52.5, 60.5 + bob, 6.4, 67.5, 67.6 + tw * 0.35, 4.4, 'body');
-    p.capsule(67.5, 67.6 + tw * 0.35, 4.4, 84.5, 74.8 + tw * 0.7, 2.5, 'body');
-    p.capsule(84.5, 74.8 + tw * 0.7, 2.5, 100.5, 79.4 + tw, 0.95, 'body');
+    // CAUDA MUITO LONGA, FLUIDA E AFILADA descendo organicamente em curva elegante (x=52.5 → 112.5)
+    p.capsule(52.5, 64.0 + bob, 6.6, 68.0, 71.0 + tw * 0.28, 4.7, 'body');
+    p.capsule(68.0, 71.0 + tw * 0.28, 4.7, 84.5, 77.6 + tw * 0.56, 3.0, 'body');
+    p.capsule(84.5, 77.6 + tw * 0.56, 3.0, 100.0, 82.2 + tw * 0.82, 1.75, 'body');
+    p.capsule(100.0, 82.2 + tw * 0.82, 1.75, 112.8, 84.6 + tw, 0.85, 'body');
 
     // Patas distantes em coluna massiva (dianteira bem mais alta que traseira)
-    p.capsule(51.2, 65.5, 5.2, 51.8 + legB, 83.2 - liftB, 4.2, 'limb');
-    p.ellipse(51.0 + legB, 83.8 - liftB, 4.8, 2.1, 'limb');
-    p.capsule(32.5, 56.0, 5.8, 32.0 + legA, 83.2 - liftA, 4.5, 'limb');
-    p.ellipse(31.2 + legA, 83.8 - liftA, 5.2, 2.2, 'limb');
+    p.capsule(51.2, 69.0, 5.3, 51.8 + legB, 87.2 - liftB, 4.3, 'limb');
+    p.ellipse(51.0 + legB, 87.8 - liftB, 4.9, 2.1, 'limb');
+    p.capsule(32.5, 59.5, 5.9, 32.0 + legA, 87.2 - liftA, 4.6, 'limb');
+    p.ellipse(31.2 + legA, 87.8 - liftA, 5.3, 2.2, 'limb');
 
-    // Tronco colossal inclinado de saurópode (ombros altos e largos → garupa sólida, sem ruído visual!)
-    p.capsule(31.0, 51.0 + bob, 11.4, 50.5, 60.4 + bob, 8.8, 'body');
-    p.ellipse(41.2, 58.6 + bob, 14.8, 8.6, 'body', { belly: true });
+    // Tronco colossal inclinado de saurópode (ombros altos e largos → garupa sólida, pele contínua em 3 tons sem ruído visual)
+    p.capsule(30.8, 54.5 + bob, 11.8, 50.8, 64.0 + bob, 9.0, 'body');
+    p.ellipse(41.2, 62.2 + bob, 15.2, 8.9, 'body', { belly: true });
+    if (sc >= 1) {
+      p.ellipse(40.8, 54.4 + bob, 9.2, 2.2, 'mark');
+    }
 
-    // Pescoço altíssimo, liso e gracioso em S suave (zero linhas/dobras ruidosas!)
-    const base = [29.0, 48.2 + bob];
+    // Pescoço altíssimo, liso e gracioso em S suave
+    const base = [29.0, 51.6 + bob];
     const swayX = st * 1.4;
     const N = [
-      [28.5, 48.0, 7.0],
-      [23.8 + swayX * 0.3, 35.5, 5.4],
-      [20.2 + swayX * 0.65, 22.8, 4.2],
-      [18.2 + swayX, 11.4, 3.3]
+      [28.5, 51.2, 7.1],
+      [23.6 + swayX * 0.3, 37.8, 5.5],
+      [19.8 + swayX * 0.65, 24.4, 4.3],
+      [17.6 + swayX, 11.8, 3.3]
     ];
     for (let i = 0; i < N.length - 1; i++) {
       const a = N[i];
@@ -1618,7 +1623,7 @@
         base[0] + (b[0] - base[0]) * nk, base[1] + (b[1] - base[1]) * nk, b[2], 'body'
       );
     }
-    // Faixa clara suave na garganta acompanhando a frente do pescoço (limpa e orgânica como na referência)
+    // Faixa clara suave na garganta acompanhando a frente do pescoço
     for (let i = 0; i < N.length - 1; i++) {
       const a = N[i];
       const b = N[i + 1];
@@ -1633,21 +1638,21 @@
     const hd = N[N.length - 1];
     const hx = base[0] + (hd[0] - base[0]) * nk - 3.0;
     const hy = base[1] + (hd[1] - base[1]) * nk - 1.0;
-    p.ellipse(hx, hy, 4.6 * hs, 3.3 * hs, 'body');
+    p.ellipse(hx, hy, 4.7 * hs, 3.3 * hs, 'body');
     p.ellipse(hx + 0.3, hy - 2.8 * hs, 2.3 * hs, 2.2 * hs, 'acc');
-    p.capsule(hx - 2.0, hy + 0.6, 2.2 * hs, hx - 5.8, hy + 1.8, 1.4 * hs, 'body');
+    p.capsule(hx - 2.0, hy + 0.6, 2.2 * hs, hx - 5.9, hy + 1.8, 1.4 * hs, 'body');
     if (!back) {
       p.eye(hx - 0.3, hy - 1.0, big, pal.eye);
-      p.rect(hx - 6.0, hy + 2.6, 3.8, 0.65, outCol);
+      p.rect(hx - 6.1, hy + 2.6, 3.8, 0.65, outCol);
     }
 
     // Patas próximas em coluna massiva arredondada (ombro largo + perna dianteira alta + traseira firme com cascos integrados)
-    p.ellipse(49.2 + legA * 0.25, 65.8, 6.8, 8.2, 'body');
-    p.capsule(49.2 + legA * 0.25, 70.5, 5.2, 49.4 + legA, 82.8 - liftA, 4.4, 'limb');
-    drawHerbivoreFoot(p, 48.6 + legA, 83.4 - liftA, 5.2, 2.2, 'limb');
-    p.ellipse(29.6 + legB * 0.25, 57.5, 7.2, 10.6, 'body');
-    p.capsule(29.6 + legB * 0.25, 64.0, 5.6, 29.2 + legB, 82.8 - liftB, 4.8, 'limb');
-    drawHerbivoreFoot(p, 28.4 + legB, 83.4 - liftB, 5.5, 2.3, 'limb');
+    p.ellipse(49.2 + legA * 0.25, 69.2, 6.9, 8.4, 'body');
+    p.capsule(49.2 + legA * 0.25, 74.2, 5.3, 49.4 + legA, 86.8 - liftA, 4.5, 'limb');
+    drawHerbivoreFoot(p, 48.6 + legA, 87.4 - liftA, 5.3, 2.2, 'limb');
+    p.ellipse(29.6 + legB * 0.25, 61.0, 7.4, 10.8, 'body');
+    p.capsule(29.6 + legB * 0.25, 67.8, 5.7, 29.2 + legB, 86.8 - liftB, 4.9, 'limb');
+    drawHerbivoreFoot(p, 28.4 + legB, 87.4 - liftB, 5.6, 2.3, 'limb');
   }
 
   // PAQUICEFALOSSAURO: Bípede herbívoro equilibrado com domo craniano alto, coroa de nódulos ósseos e cauda longa (sem costelas)
@@ -2399,8 +2404,8 @@
 
   // Dimensões adaptativas do offscreen canvas por morfologia — evita qualquer corte de cauda longa ou pescoço gigante
   const DINO_CANVAS_SPECS = {
-    braquiossauro: { lw: 108, lh: 92, cx: 40, gy: 85 },
-    estegossauro:  { lw: 92,  lh: 68, cx: 36, gy: 60 },
+    braquiossauro: { lw: 118, lh: 96, cx: 40, gy: 89 },
+    estegossauro:  { lw: 100, lh: 68, cx: 36, gy: 60 },
     default:       { lw: 78,  lh: 64, cx: 32, gy: 57 }
   };
 
@@ -3079,55 +3084,55 @@
       seed: 101, base: '#6A8B3C',
       patches: ['#7A9C46', '#5B7C32', '#86A74E', '#4E6E2A'],
       blades: ['#314D21', '#45682B', '#8FB052', '#C2CF68', '#273F1A'],
-      bladeN: 64, patchN: 13, pebble: false, flowers: true, clovers: true
+      bladeN: 34, patchN: 10, pebble: false, flowers: true, clovers: true
     },
     swamp: {
       seed: 155, base: '#3A5E47',
       patches: ['#2E4E3B', '#487052', '#264433'],
       blades: ['#1C3627', '#55845F', '#84AD6F', '#162B1F'],
-      bladeN: 54, patchN: 12, pebble: false, puddles: true
+      bladeN: 28, patchN: 10, pebble: false, puddles: true
     },
     plateau: {
       seed: 202, base: '#B28454',
       patches: ['#BF9160', '#9E7144', '#C99E6E', '#92653D'],
       blades: ['#764F2C', '#DEB986', '#654224', '#ECD0A2'],
-      bladeN: 42, patchN: 16, pebble: true, flowers: false, rockySoil: true
+      bladeN: 16, patchN: 11, pebble: false, flowers: false, rockySoil: true
     },
     forest: {
       seed: 255, base: '#3B6330',
       patches: ['#2E5225', '#497538', '#264720'],
       blades: ['#1C3A18', '#568A42', '#94B858', '#8F6A38'],
-      bladeN: 68, patchN: 14, pebble: false, fallenLeaves: true, clovers: true
+      bladeN: 36, patchN: 11, pebble: false, fallenLeaves: true, clovers: true
     },
     basalt: {
       seed: 303, base: '#38343B',
       patches: ['#433E47', '#2D2930', '#4D4752'],
       blades: ['#211E24', '#5A5360', '#1A181D', '#7A5440'],
-      bladeN: 28, patchN: 11, pebble: true, flowers: false, embers: true
+      bladeN: 14, patchN: 9, pebble: false, flowers: false, embers: true
     },
     sanctuary: {
       seed: 365, base: '#578F56',
       patches: ['#67A062', '#497E49', '#77AE6C'],
       blades: ['#336337', '#89C478', '#B8E08A', '#F0D06B'],
-      bladeN: 54, patchN: 10, pebble: false, sacredFlowers: true
+      bladeN: 30, patchN: 9, pebble: false, sacredFlowers: true
     },
     dirt: {
       seed: 404, base: '#AD8754',
       patches: ['#BC9662', '#9A7546', '#C8A46E', '#8E6B3E'],
       blades: ['#7C5B32', '#D8BA86', '#6D4F2B', '#E5CA98'],
-      bladeN: 34, patchN: 13, pebble: true, flowers: false
+      bladeN: 16, patchN: 10, pebble: false, flowers: false
     },
     sand: {
       seed: 465, base: '#C2A675',
       patches: ['#D1B684', '#AE9363', '#DCC496'],
       blades: ['#8F774E', '#EEDBAE', '#7B6542', '#B79C6D'],
-      bladeN: 24, patchN: 12, pebble: true, flowers: false
+      bladeN: 10, patchN: 9, pebble: false, flowers: false
     },
     snow: {
       seed: 525, base: '#DAEBF5',
       patches: ['#ECF6FC', '#C3DCEC', '#F5FBFF', '#B5D1E4'],
       blades: ['#A5C4DA', '#FFFFFF', '#8AAEC8', '#E2F2FA'],
-      bladeN: 28, patchN: 14, pebble: false, flowers: false
+      bladeN: 14, patchN: 10, pebble: false, flowers: false
     }
   };
 
@@ -3140,7 +3145,7 @@
       if (th.rockySoil) {
         const px = (rng() * 32) | 0;
         const py = (rng() * 32) | 0;
-        const pw = 3 + ((rng() * 5) | 0);
+        const pw = 5 + ((rng() * 8) | 0);
         const ph = 3 + ((rng() * 5) | 0);
         wrapRect(c, px, py, pw, ph);
         wrapRect(c, px + 1, py - 1, Math.max(2, pw - 2), ph + 2);
@@ -3148,24 +3153,25 @@
         // Manchas orgânicas suaves em múltiplos formatos (evita padrão quadrado repetitivo)
         const px = (rng() * 32) | 0;
         const py = (rng() * 32) | 0;
-        const pw = 5 + ((rng() * 10) | 0);
-        const ph = 3 + ((rng() * 6) | 0);
+        const pw = 6 + ((rng() * 10) | 0);
+        const ph = 4 + ((rng() * 6) | 0);
         wrapRect(c, px, py, pw, ph);
         wrapRect(c, px + 2, py - 1, Math.max(2, pw - 4), ph + 2);
       }
     }
     if (th.rockySoil) {
-      for (let i = 0; i < 36; i++) {
+      // Apenas 6 grãos suaves por tile (reduz drasticamente o ruído visual no Deserto/Cânion)
+      for (let i = 0; i < 6; i++) {
         c.fillStyle = pick(rng, th.blades);
-        wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 1, 1);
+        wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 2, 1);
       }
-      c.fillStyle = '#734A28';
-      const cx = 6 + ((rng() * 16) | 0);
-      const cy = 6 + ((rng() * 16) | 0);
-      wrapRect(c, cx, cy, 2, 1);
-      wrapRect(c, cx + 2, cy + 1, 2, 1);
-      wrapRect(c, cx + 3, cy + 2, 1, 2);
-      wrapRect(c, cx + 1, cy - 1, 1, 1);
+      if (v === 0) {
+        c.fillStyle = 'rgba(115, 74, 40, 0.55)';
+        const cx = 8 + ((rng() * 12) | 0);
+        const cy = 8 + ((rng() * 12) | 0);
+        wrapRect(c, cx, cy, 3, 1);
+        wrapRect(c, cx + 3, cy + 1, 2, 1);
+      }
     }
     if (th.puddles) {
       c.fillStyle = '#244A4A';
@@ -3248,26 +3254,26 @@
     27: { seed: 27, base: '#2A6B4A', dark: '#1A4731', mid: '#459E6D', mid2: '#39875C', light: '#8DF0B4', fleck: '#FFE878' }
   };
 
-  // Água cristalina e limpa de rio com correnteza suave (pedras submersas e vitórias-régias são geradas de forma bem esparsa no bakeChunkCanvas)
+  // Água cristalina profunda de rio/lago (tom mais escuro no centro contrastando com a água rasa da margem)
   function paintWater(c, v, frame) {
     const rng = mulberry32(720 + v * 43);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#317D96', '#4697AE', (y / 32) * 0.72);
+      c.fillStyle = mixHex('#236A84', '#337F99', (y / 32) * 0.72);
       c.fillRect(0, y, 32, 2);
     }
     // Faixas orgânicas de profundidade
-    c.fillStyle = 'rgba(20, 62, 82, 0.22)';
+    c.fillStyle = 'rgba(14, 48, 66, 0.28)';
     for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 8 + ((rng() * 8) | 0), 3 + ((rng() * 4) | 0));
-    c.fillStyle = 'rgba(156, 224, 236, 0.16)';
+    c.fillStyle = 'rgba(142, 212, 228, 0.14)';
     wrapRect(c, 3 + v * 5, 5 + (frame ? 2 : 0), 13, 3);
     // Correnteza suave animada
     const sh = frame ? 6 : 0;
     for (let i = 0; i < 4; i++) {
       const x = (((rng() * 32) | 0) + sh) % 32;
       const y = 3 + i * 7 + ((rng() * 2) | 0);
-      c.fillStyle = '#6DBDD0';
+      c.fillStyle = '#5CAFC4';
       wrapRect(c, x, y, 7 + ((rng() * 5) | 0), 1);
-      c.fillStyle = '#D4F5FA';
+      c.fillStyle = '#C8F0F8';
       wrapRect(c, x + 2, y, 3, 1);
     }
     // Brilho delicado da água
@@ -3278,58 +3284,58 @@
     c.fillRect(sx + 1, sy - 1, 1, 3);
   }
 
-  // Água escura limpa do Pântano com reflexos esmeralda suaves
+  // Água escura profunda do Pântano com reflexos esmeralda suaves
   function paintSwampWater(c, v, frame) {
     const rng = mulberry32(760 + v * 41);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#1B4947', '#2E6E66', (y / 32) * 0.68);
+      c.fillStyle = mixHex('#153E3D', '#255B54', (y / 32) * 0.68);
       c.fillRect(0, y, 32, 2);
     }
     const sh = frame ? 6 : 0;
-    c.fillStyle = '#5CA094';
+    c.fillStyle = '#4F9185';
     for (let i = 0; i < 4; i++) {
       wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 4 + i * 7, 8, 1);
     }
-    c.fillStyle = '#C6F2E8';
+    c.fillStyle = '#BCECE0';
     c.fillRect((12 + sh + v * 5) % 30, 6 + v * 7, 3, 1);
   }
 
-  // Vau raso atravessável limpo com transparência turquesa e fundo arenoso suave
+  // Vau raso atravessável limpo com transparência turquesa mais clara e fundo arenoso suave
   function paintShallowWater(c, v, frame) {
     const rng = mulberry32(820 + v * 37);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#4599AE', '#64B8C6', (y / 32) * 0.68);
+      c.fillStyle = mixHex('#50A8BC', '#72C6D2', (y / 32) * 0.68);
       c.fillRect(0, y, 32, 2);
     }
     // Fundo arenoso suave visível através da água rasa
-    c.fillStyle = 'rgba(206, 186, 138, 0.22)';
+    c.fillStyle = 'rgba(218, 198, 152, 0.24)';
     for (let i = 0; i < 5; i++) {
       wrapRect(c, (rng() * 26) | 0, (rng() * 26) | 0, 6 + ((rng() * 7) | 0), 3 + ((rng() * 4) | 0));
     }
     // Reflexo suave do céu na água
-    c.fillStyle = 'rgba(226, 248, 255, 0.22)';
+    c.fillStyle = 'rgba(232, 250, 255, 0.24)';
     wrapRect(c, (4 + v * 7 + (frame ? 4 : 0)) % 28, 6 + v * 5, 11, 2);
     // Ondinhas finas de correnteza
     const sh = frame ? 6 : 0;
-    c.fillStyle = 'rgba(234, 252, 255, 0.56)';
+    c.fillStyle = 'rgba(238, 253, 255, 0.58)';
     for (let i = 0; i < 3; i++) {
       wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 5 + i * 9, 6, 1);
     }
   }
 
-  // Água rasa esverdeada limpa do Pântano (evita corte azul-verde nas margens pantanosas)
+  // Água rasa esverdeada translúcida do Pântano (evita corte azul-verde nas margens pantanosas)
   function paintShallowSwampWater(c, v, frame) {
     const rng = mulberry32(842 + v * 41);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#317264', '#4A8E76', (y / 32) * 0.65);
+      c.fillStyle = mixHex('#387D6D', '#529C82', (y / 32) * 0.65);
       c.fillRect(0, y, 32, 2);
     }
-    c.fillStyle = 'rgba(130, 168, 108, 0.20)';
+    c.fillStyle = 'rgba(138, 178, 116, 0.22)';
     for (let i = 0; i < 5; i++) {
       wrapRect(c, (rng() * 26) | 0, (rng() * 26) | 0, 6 + ((rng() * 6) | 0), 3 + ((rng() * 4) | 0));
     }
     const sh = frame ? 5 : 0;
-    c.fillStyle = 'rgba(186, 232, 208, 0.44)';
+    c.fillStyle = 'rgba(196, 238, 214, 0.46)';
     for (let i = 0; i < 3; i++) {
       wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 6 + i * 9, 6, 1);
     }
@@ -3732,6 +3738,221 @@
     cc.fillStyle = 'rgba(16, 24, 14, 0.28)';
     cc.beginPath(); cc.ellipse(cx + 1 * sc, gy + 1, 18 * sc, 5.8 * sc, 0, 0, Math.PI * 2); cc.fill();
     cc.globalCompositeOperation = 'source-over';
+    tileCache.set(key, cv);
+    return cv;
+  }
+
+  // Paletas 16-bit de penhascos 2.5D e escadas naturais de pedra adaptadas a cada bioma
+  function getCliffPalette(biome = 'meadow') {
+    if (biome === 'canyon') {
+      return {
+        rockHi: '#D49862', rockMid: '#A6693B', rockSh: '#6C3D1F', crack: '#381C0C',
+        topEdge: '#B28454', topHi: '#E0BC88', topSh: '#7E542E',
+        stepHi: '#DFB380', stepMid: '#B87E4E', stepSh: '#744726',
+        overhangStyle: 'arid'
+      };
+    }
+    if (biome === 'volcano') {
+      return {
+        rockHi: '#6E6676', rockMid: '#46404F', rockSh: '#292431', crack: '#131019',
+        topEdge: '#38343B', topHi: '#5C5564', topSh: '#221E27',
+        stepHi: '#81798C', stepMid: '#554F5E', stepSh: '#2F2A37',
+        overhangStyle: 'basalt'
+      };
+    }
+    if (biome === 'snow') {
+      return {
+        rockHi: '#9DB7CC', rockMid: '#6A849C', rockSh: '#41586E', crack: '#1D2D3D',
+        topEdge: '#DAEBF5', topHi: '#F7FCFF', topSh: '#A3C4DA',
+        stepHi: '#C8DFEE', stepMid: '#8EA8BE', stepSh: '#4F6980',
+        overhangStyle: 'snow'
+      };
+    }
+    if (biome === 'forest') {
+      return {
+        rockHi: '#857A86', rockMid: '#615666', rockSh: '#3E3544', crack: '#221C28',
+        topEdge: '#3B6330', topHi: '#69A449', topSh: '#24421C',
+        stepHi: '#A096A0', stepMid: '#746A78', stepSh: '#463D4B',
+        overhangStyle: 'grass'
+      };
+    }
+    // meadow / padrão: rocha marrom-acinzentada / ardósia suave com grama orgânica caindo sobre a quina
+    return {
+      rockHi: '#8F8288', rockMid: '#6B5E68', rockSh: '#473D48', crack: '#27202B',
+      topEdge: '#6A8B3C', topHi: '#9EC25B', topSh: '#446326',
+      stepHi: '#A99CA0', stepMid: '#7C7078', stepSh: '#4B424C',
+      overhangStyle: 'grass'
+    };
+  }
+
+  // Pré-renderiza parede vertical de rocha 2.5D em 3 tons por bioma (1 tile ou 2 tiles de altura) no tileCache
+  function getCliffWallTile(biome = 'meadow', part = 'single', v = 0) {
+    const bKey = (biome === 'canyon' || biome === 'volcano' || biome === 'snow' || biome === 'forest') ? biome : 'meadow';
+    const key = `cliff25d_wall_${bKey}_${part}_${v}`;
+    if (tileCache.has(key)) return tileCache.get(key);
+    const cv = makeOffscreen(TILE_SIZE, TILE_SIZE);
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const cp = getCliffPalette(bKey);
+    const rng = mulberry32(9103 + bKey.length * 131 + (part === 'top2' ? 17 : part === 'bot2' ? 43 : 0) + v * 71);
+
+    // 1. Corpo vertical da rocha em 3 tons com facetas orgânicas em camadas (sem linhas verticais retas tipo madeira!)
+    c.fillStyle = cp.rockMid;
+    c.fillRect(0, 0, 32, 32);
+
+    // 3 camadas horizontais irregulares de blocos/estratos de rocha natural
+    const rows = [
+      { y: 5,  h: 9,  splits: [11 + ((v * 3) % 4), 23 + ((v * 2) % 3)] },
+      { y: 14, h: 8,  splits: [7 + ((v * 5) % 4), 19 + ((v * 3) % 4)] },
+      { y: 22, h: 8,  splits: [13 + ((v * 2) % 4), 25 + ((v * 3) % 3)] }
+    ];
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      const pts = [0, ...row.splits, 32];
+      // Linha suave de estrato horizontal entre camadas de rocha
+      c.fillStyle = cp.rockSh;
+      c.fillRect(0, row.y, 32, 1);
+      c.fillStyle = cp.rockHi;
+      c.fillRect(0, row.y + 1, 32, 1);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const x0 = pts[i];
+        const x1 = pts[i + 1];
+        const w = x1 - x0;
+        if (w < 3) continue;
+        // Faceta superior-esquerda iluminada e base direita sombreada (volume 3D em cada afloramento de pedra)
+        c.fillStyle = cp.rockHi;
+        c.fillRect(x0 + 1, row.y + 1, Math.max(2, w - 3), 2);
+        c.fillRect(x0 + 1, row.y + 2, Math.max(1, Math.floor(w * 0.28)), Math.max(2, row.h - 4));
+        c.fillStyle = cp.rockSh;
+        c.fillRect(x0 + 1, row.y + row.h - 2, w - 2, 2);
+        c.fillRect(x1 - 2, row.y + 2, 2, Math.max(2, row.h - 2));
+        // Fenda curta e orgânica entre blocos (apenas na altura da camada, nunca linha reta de cima a baixo)
+        if (i > 0) {
+          c.fillStyle = cp.crack;
+          c.fillRect(x0, row.y + 1, 1, Math.max(2, row.h - 3));
+          if (row.h >= 7) c.fillRect(x0 + (((r + v) & 1) ? 1 : -1), row.y + row.h - 2, 1, 2);
+        }
+      }
+    }
+
+    // Detalhes sutis de relevo mineral (3 tons, limpos sem ruído)
+    for (let i = 0; i < 4; i++) {
+      const rx = 3 + ((rng() * 23) | 0);
+      const ry = 8 + ((rng() * 17) | 0);
+      c.fillStyle = i % 2 === 0 ? cp.rockHi : cp.rockSh;
+      c.fillRect(rx, ry, 3 + ((rng() * 3) | 0), 2);
+    }
+
+    // 2. Quina superior com vegetação/grama/neve/terra do topo "caindo" sobre o penhasco (em single e top2)
+    if (part === 'single' || part === 'top2') {
+      // Sombra projetada da aba superior sobre a face da rocha
+      c.fillStyle = 'rgba(18, 12, 20, 0.36)';
+      for (let x = 0; x < 32; x += 2) {
+        const drop = 4 + Math.round(Math.sin((x + v * 9) * 0.32) * 1.5 + Math.cos(x * 0.18) * 1.0);
+        c.fillRect(x, drop + 2, 2, 3);
+      }
+      // Franja orgânica da vegetação/neve/solo do topo caindo sobre a quina
+      for (let x = 0; x < 32; x += 2) {
+        const drop = 4 + Math.round(Math.sin((x + v * 9) * 0.32) * 1.5 + Math.cos(x * 0.18) * 1.0);
+        c.fillStyle = cp.topEdge;
+        c.fillRect(x, 0, 2, drop);
+        c.fillStyle = cp.topHi;
+        c.fillRect(x, 0, 2, Math.max(1, drop - 2));
+        c.fillStyle = cp.topSh;
+        c.fillRect(x, drop, 2, 2);
+        c.fillStyle = cp.crack;
+        c.fillRect(x, drop + 2, 2, 1);
+      }
+      // Pequenas pontinhas de grama ou gelo pendendo na quina
+      if (cp.overhangStyle === 'grass' || cp.overhangStyle === 'snow') {
+        for (let x = 3; x < 30; x += 7) {
+          const tip = 6 + ((x + v * 3) % 3);
+          c.fillStyle = cp.topEdge;
+          c.fillRect(x, 3, 2, tip - 3);
+          c.fillStyle = cp.topHi;
+          c.fillRect(x, 2, 1, 2);
+        }
+      }
+    }
+
+    // 3. Base firme encostada no terreno inferior (em single e bot2)
+    if (part === 'single' || part === 'bot2') {
+      c.fillStyle = cp.rockSh;
+      c.fillRect(0, 26, 32, 4);
+      c.fillStyle = cp.crack;
+      c.fillRect(0, 30, 32, 2);
+      // Pequenos calços de pedra na base
+      c.fillStyle = cp.rockMid;
+      c.fillRect(4 + v * 3, 28, 5, 2);
+      c.fillRect(19 - v * 2, 28, 6, 2);
+    }
+
+    tileCache.set(key, cv);
+    return cv;
+  }
+
+  // Pré-renderiza escada / rampa natural de pedra encaixada na parede de penhasco por bioma (60 FPS)
+  function getCliffStairsTile(biome = 'meadow', part = 'single', v = 0) {
+    const bKey = (biome === 'canyon' || biome === 'volcano' || biome === 'snow' || biome === 'forest') ? biome : 'meadow';
+    const key = `cliff25d_stairs_${bKey}_${part}_${v}`;
+    if (tileCache.has(key)) return tileCache.get(key);
+    const cv = makeOffscreen(TILE_SIZE, TILE_SIZE);
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const cp = getCliffPalette(bKey);
+
+    // Base rochosa nas muretas laterais (integra perfeitamente com a parede ao lado)
+    c.fillStyle = cp.rockMid;
+    c.fillRect(0, 0, 32, 32);
+    // Mureta esquerda (x=0..4) e direita (x=27..31)
+    c.fillStyle = cp.rockHi;  c.fillRect(0, 0, 2, 32);
+    c.fillStyle = cp.rockSh;  c.fillRect(3, 0, 1, 32);
+    c.fillStyle = cp.crack;   c.fillRect(4, 0, 1, 32);
+    c.fillStyle = cp.crack;   c.fillRect(27, 0, 1, 32);
+    c.fillStyle = cp.rockHi;  c.fillRect(28, 0, 2, 32);
+    c.fillStyle = cp.rockSh;  c.fillRect(30, 0, 2, 32);
+
+    // 4 degraus de pedra natural em 3 tons com profundidade e sombra sob cada degrau
+    for (let s = 0; s < 4; s++) {
+      const sy = s * 8;
+      // Piso superior iluminado do degrau
+      c.fillStyle = cp.stepHi;
+      c.fillRect(5, sy, 22, 2);
+      // Superfície caminhável principal
+      c.fillStyle = cp.stepMid;
+      c.fillRect(5, sy + 2, 22, 3);
+      // Espelho vertical sombreado do degrau
+      c.fillStyle = cp.stepSh;
+      c.fillRect(5, sy + 5, 22, 2);
+      // Linha fina de sombra entre degraus
+      c.fillStyle = cp.crack;
+      c.fillRect(5, sy + 7, 22, 1);
+      // Leves juntas naturais de pedra (2 pedras por degrau)
+      const splitX = 13 + ((s * 5 + v * 3) % 7);
+      c.fillStyle = cp.stepSh;
+      c.fillRect(splitX, sy + 1, 1, 5);
+      // Detalhe de musgo/neve discreto nos cantinhos do degrau
+      if (cp.overhangStyle === 'grass' && s % 2 === 0) {
+        c.fillStyle = cp.topEdge;
+        c.fillRect(5, sy + 1, 2, 2);
+        c.fillRect(25, sy + 2, 2, 2);
+      } else if (cp.overhangStyle === 'snow') {
+        c.fillStyle = cp.topHi;
+        c.fillRect(5, sy, 4, 2);
+        c.fillRect(23, sy, 4, 2);
+      }
+    }
+
+    // Vegetação/neve no topo das muretas laterais em single e top2
+    if (part === 'single' || part === 'top2') {
+      c.fillStyle = cp.topEdge;
+      c.fillRect(0, 0, 4, 4);
+      c.fillRect(28, 0, 4, 4);
+      c.fillStyle = cp.topHi;
+      c.fillRect(0, 0, 4, 2);
+      c.fillRect(28, 0, 4, 2);
+    }
+
     tileCache.set(key, cv);
     return cv;
   }
@@ -6002,6 +6223,136 @@
     return span >= 2 && span <= 6;
   }
 
+  /* ---- Profundidade 2.5D: Elevações, Platôs Transitáveis, Penhascos (1–2 tiles) e Escadas Naturais ---- */
+  function isFlatProtectedForPlateau(tx, ty, seed) {
+    if (Math.hypot(tx, ty) < 15.5) return true; // Nunca bloqueia Acampamento Base (0,0) nem o Cercado
+    const biome = getBiomeAt(tx, ty);
+    if (biome === 'camp' || biome === 'swamp') return true;
+    if (biome === 'volcano') {
+      const lavaPool = fbm2D(tx * 0.165, ty * 0.165, seed + 887, 2);
+      if (lavaPool > 0.72) return true;
+    } else {
+      const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
+      const riverBand = Math.abs(riverField - 0.5) * 2;
+      if (riverBand < 0.185) return true; // Protege rios, margens e pontes
+      if (biome !== 'canyon') {
+        const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
+        if (lakeNoise > 0.695) return true; // Protege lagos e margens
+      }
+      if (biome === 'meadow') {
+        const trailField = fbm2D(tx * 0.032, ty * 0.032, seed + 1237, 2);
+        if (Math.abs(trailField - 0.5) < 0.046) return true; // Protege trilhas principais
+      }
+    }
+    return false;
+  }
+
+  function getRawPlateauHeight(tx, ty, seed) {
+    if (isFlatProtectedForPlateau(tx, ty, seed)) return 0;
+    const biome = getBiomeAt(tx, ty);
+    // Ruído suave de 2 oitavas em escala larga (cria platôs e pequenas montanhas orgânicas de ~5–14 tiles de largura em todos os biomas terrestres)
+    const elevN = fbm2D(tx * 0.048, ty * 0.048, seed + 619, 2);
+    const t1 = (biome === 'canyon' || biome === 'volcano') ? 0.595 : biome === 'snow' ? 0.605 : 0.618;
+    if (elevN <= t1) return 0;
+    const t2 = t1 + 0.085;
+    return elevN > t2 ? 2 : 1;
+  }
+
+  // Altura efetiva do platô (0 = base, 1 = parede de 1 tile, 2 = parede de 2 tiles), eliminando pilares isolados ou faces sobre água
+  function getPlateauHeightAt(tx, ty, seed) {
+    let h = getRawPlateauHeight(tx, ty, seed);
+    if (h === 0) return 0;
+    // Evita pilares minúsculos de 1 tile: exige pelo menos 2 vizinhos cardeais também elevados
+    let nCount = 0;
+    if (getRawPlateauHeight(tx - 1, ty, seed) > 0) nCount++;
+    if (getRawPlateauHeight(tx + 1, ty, seed) > 0) nCount++;
+    if (getRawPlateauHeight(tx, ty - 1, seed) > 0) nCount++;
+    if (getRawPlateauHeight(tx, ty + 1, seed) > 0) nCount++;
+    if (nCount < 2) return 0;
+    // Se a face sul cair diretamente em área protegida (rio/camp/lava), recua o platô em 1 tile
+    if (getRawPlateauHeight(tx, ty + 1, seed) === 0 && isFlatProtectedForPlateau(tx, ty + 1, seed)) return 0;
+    if (h === 2 && getRawPlateauHeight(tx, ty + 1, seed) === 0 && isFlatProtectedForPlateau(tx, ty + 2, seed)) h = 1;
+    return h;
+  }
+
+  // Determina escadas/rampas naturais de pedra centralizadas nas faces frontais sul dos platôs (garante acesso a todo platô >= 3 tiles!)
+  function isPlateauStairColumn(tx, topY, wallRows, seed) {
+    // Precisa de platô firme nos dois lados (emoldura a escada com parede de rocha esquerda/direita)
+    if (getPlateauHeightAt(tx - 1, topY, seed) === 0 || getPlateauHeightAt(tx + 1, topY, seed) === 0) return false;
+    // Garante saída livre no chão logo abaixo da escada
+    const exitY = topY + wallRows + 1;
+    if (isFlatProtectedForPlateau(tx, exitY, seed) || getPlateauHeightAt(tx, exitY, seed) > 0) return false;
+    // Verifica o trecho contínuo de face sul ao qual (tx, topY) pertence (até 12 tiles para cada lado)
+    const isSouthEdge = (x) =>
+      getPlateauHeightAt(x, topY, seed) > 0 &&
+      getPlateauHeightAt(x, topY + 1, seed) === 0 &&
+      !isFlatProtectedForPlateau(x, topY + 1, seed);
+    if (!isSouthEdge(tx)) return false;
+    let leftX = tx;
+    while (tx - leftX < 12 && isSouthEdge(leftX - 1)) leftX--;
+    let rightX = tx;
+    while (rightX - tx < 12 && isSouthEdge(rightX + 1)) rightX++;
+    const span = rightX - leftX + 1;
+    if (span < 3) return false;
+    // Escolhe o centro da face sul (ou uma escada a cada ~10 tiles em paredões extensos)
+    if (span <= 11) {
+      return tx === Math.floor((leftX + rightX) / 2);
+    }
+    const localIdx = tx - leftX;
+    return localIdx >= 2 && localIdx <= span - 3 && (localIdx % 9 === 4);
+  }
+
+  function getCliffCellRole(tx, ty, seed) {
+    const hSelf = getPlateauHeightAt(tx, ty, seed);
+    if (hSelf > 0) {
+      return { elev: 1, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null };
+    }
+    if (isFlatProtectedForPlateau(tx, ty, seed)) {
+      return { elev: 0, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null };
+    }
+    const hN1 = getPlateauHeightAt(tx, ty - 1, seed);
+    if (hN1 > 0) {
+      const topY = ty - 1;
+      const isTall = hN1 === 2 && !isFlatProtectedForPlateau(tx, ty + 1, seed) && getPlateauHeightAt(tx, ty + 1, seed) === 0;
+      const wallRows = isTall ? 2 : 1;
+      const stairs = isPlateauStairColumn(tx, topY, wallRows, seed);
+      return {
+        elev: 0,
+        cliffWall: !stairs,
+        cliffStairs: stairs,
+        cliffPart: isTall ? 'top2' : 'single',
+        cliffBiome: getBiomeAt(tx, topY)
+      };
+    }
+    const hN2 = getPlateauHeightAt(tx, ty - 2, seed);
+    if (hN2 === 2 && !isFlatProtectedForPlateau(tx, ty - 1, seed) && getPlateauHeightAt(tx, ty - 1, seed) === 0) {
+      const topY = ty - 2;
+      const stairs = isPlateauStairColumn(tx, topY, 2, seed);
+      return {
+        elev: 0,
+        cliffWall: !stairs,
+        cliffStairs: stairs,
+        cliffPart: 'bot2',
+        cliffBiome: getBiomeAt(tx, topY)
+      };
+    }
+    return { elev: 0, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null };
+  }
+
+  function isStairLandingClear(tx, ty, seed) {
+    const sSouth = getCliffCellRole(tx, ty + 1, seed);
+    if (sSouth.cliffStairs && (sSouth.cliffPart === 'single' || sSouth.cliffPart === 'top2')) return true;
+    const sNorth = getCliffCellRole(tx, ty - 1, seed);
+    if (sNorth.cliffStairs && (sNorth.cliffPart === 'single' || sNorth.cliffPart === 'bot2')) return true;
+    return false;
+  }
+
+  function isElevationTransitionBlocked(fromCell, toCell) {
+    if (!fromCell || !toCell) return false;
+    if (fromCell.cliffStairs || toCell.cliffStairs) return false;
+    return (fromCell.elev || 0) !== (toCell.elev || 0);
+  }
+
   // Gera deterministicamente o terreno, colisão e objeto natural de qualquer coordenada (tx, ty)
   function sampleWorldTile(tx, ty) {
     const seed = getWorldSeed();
@@ -6205,18 +6556,30 @@
       }
     }
 
-    // 4. Morros e montanhas de pedra natural (Cânion: 5, Tundra: 35, Vulcão: 32) — PROIBIDO gerar cristais de âmbar no topo!
-    if ((biome === 'canyon' || biome === 'volcano' || biome === 'snow') && dist >= 14) {
-      const lavaNear = biome === 'volcano' && fbm2D(tx * 0.165, ty * 0.165, seed + 887, 2) > 0.74;
-      const cliffN = fbm2D(tx * 0.072, ty * 0.072, seed + 619, 2);
-      if (!lavaNear && cliffN > (biome === 'snow' ? 0.775 : 0.755)) {
-        const cliffGround = biome === 'volcano' ? 32 : biome === 'snow' ? 35 : 5;
-        return { ground: cliffGround, biome, solid: true, prop: null, water: false, shallow: false };
-      }
+    // 4. Elevações 2.5D: platôs transitáveis, paredes verticais de penhasco (1–2 tiles ao sul) e escadas/rampas naturais de pedra
+    const cliffRole = getCliffCellRole(tx, ty, seed);
+    const elev = cliffRole.elev;
+    if (cliffRole.cliffWall) {
+      return {
+        ground, biome, solid: true, prop: null, water: false, shallow: false,
+        elev: 0, cliffWall: true, cliffStairs: false,
+        cliffPart: cliffRole.cliffPart, cliffBiome: cliffRole.cliffBiome || biome
+      };
+    }
+    if (cliffRole.cliffStairs) {
+      return {
+        ground, biome, solid: false, prop: null, water: false, shallow: false,
+        elev: 0, cliffWall: false, cliffStairs: true,
+        cliffPart: cliffRole.cliffPart, cliffBiome: cliffRole.cliffBiome || biome
+      };
+    }
+    // Mantém entrada superior e saída inferior de qualquer escada natural 100% livres de obstáculos
+    if (isStairLandingClear(tx, ty, seed)) {
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
     }
 
-    // 5. Cristais de âmbar RAROS e ESPARSOS apenas no solo plano transitável do Cânion (máx. 1 por área 11×11, nunca em grade nem sobre elevações!)
-    if (biome === 'canyon' && dist >= 14) {
+    // 5. Cristais de âmbar RAROS e ESPARSOS apenas no solo plano transitável do Cânion (máx. 1 por área 11×11, nunca em grade nem sobre penhascos!)
+    if (biome === 'canyon' && dist >= 14 && elev === 0) {
       const aCell = 11;
       const acx = Math.floor(tx / aCell);
       const acy = Math.floor(ty / aCell);
@@ -6227,7 +6590,7 @@
           const key = `${tx},${ty}`;
           const mined = isPropBrokenAt(tx, ty) || (state.minedAmber && state.minedAmber.includes(key));
           if (!mined) {
-            return { ground, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key }, amberKey: key, water: false, shallow: false };
+            return { ground, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key }, amberKey: key, water: false, shallow: false, elev };
           }
         }
       }
@@ -6238,7 +6601,7 @@
       const key = `${tx},${ty}`;
       const dug = isPropBrokenAt(tx, ty) || (state.dugSpots && state.dugSpots.includes(key));
       if (!dug) {
-        return { ground, biome, solid: false, prop: { kind: 'dig_spot', tx, ty, key, v: (rSub * 3) | 0, theme }, digKey: key, water: false, shallow: false };
+        return { ground, biome, solid: false, prop: { kind: 'dig_spot', tx, ty, key, v: (rSub * 3) | 0, theme }, digKey: key, water: false, shallow: false, elev };
       }
     }
 
@@ -6248,7 +6611,7 @@
     if (dist >= 13 && biome !== 'volcano' && cluster < 0.45 && hashInt2(tx, ty, seed + 983) < 0.0055) {
       const nestPool = biome === 'forest' ? [37, 39] : biome === 'swamp' ? [17, 20] : biome === 'canyon' ? [13, 27] : [3, 11, 33];
       const guardSpeciesId = nestPool[(hashInt2(tx, ty, seed + 991) * nestPool.length) | 0];
-      return { ground, biome, solid: true, prop: { kind: 'nest', tx, ty, v, theme, guardSpeciesId }, nestGuardId: guardSpeciesId, water: false, shallow: false };
+      return { ground, biome, solid: true, prop: { kind: 'nest', tx, ty, v, theme, guardSpeciesId }, nestGuardId: guardSpeciesId, water: false, shallow: false, elev };
     }
 
     // 5d. Pontos de coleta natural: Frutas & Brotos de Samambaia (Pradarias e Floresta Densa)
@@ -6259,14 +6622,14 @@
         return {
           ground, biome, solid: false,
           prop: { kind: 'berry_bush', tx, ty, key: fKey, forageKind: 'berries', v, theme },
-          forageKey: fKey, forageKind: 'berries', water: false, shallow: false
+          forageKey: fKey, forageKind: 'berries', water: false, shallow: false, elev
         };
       }
     }
 
-    // 6. Natureza variada por bioma em agrupamentos orgânicos (árvores, palmeiras, 3 árvores secas, samambaias e baixa densidade de troncos/pedras)
+    // 6. Natureza variada por bioma em agrupamentos orgânicos (densidade limpa de pedras e troncos caídos, trilhas e entorno de 0,0 abertos!)
     const canPlaceBigTree = ((tx & 1) === 0 && (ty & 1) === 0);
-    const canPlaceSparseRockOrLog = (Math.abs(tx) % 3 === 0 && Math.abs(ty) % 3 === 0);
+    const canPlaceSparseRockOrLog = (dist >= 12.5 && Math.abs(tx) % 4 === 0 && Math.abs(ty) % 4 === 0);
     const foliagePatch = fbm2D(tx * 0.23, ty * 0.23, seed + 1451, 2);
     const fernPatch = fbm2D(tx * 0.27, ty * 0.27, seed + 1609, 2);
     const deadVar = Math.floor(hashInt2(tx, ty, seed + 1777) * 3) % 3;
@@ -6275,96 +6638,96 @@
       // Campos Abertos amplos: clareiras largas com bosques suaves e moitas orgânicas perto de troncos/trilhas
       if (canPlaceBigTree && cluster > 0.62 && rMain < 0.30) {
         const kind = rSub < 0.34 ? 'tree_leaf' : rSub < 0.60 ? 'tree_oak' : rSub < 0.84 ? 'tree_pine' : 'tree_palm';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
       if (!canPlaceBigTree && (cluster > 0.56 || fernPatch > 0.62) && rMain < 0.14) {
         const bKind = rSub < 0.44 ? 'fern_ground' : rSub < 0.82 ? 'flower_bush' : 'tree_fern';
-        return { ground, biome, solid: bKind === 'tree_fern', prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: bKind === 'tree_fern', prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.968) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (canPlaceSparseRockOrLog && rMain > 0.935 && rMain <= 0.968 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.972) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.946 && rMain <= 0.972 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
       if (foliagePatch > 0.56 && rMain < 0.36) {
         const gKind = (fernPatch > 0.60 && rSub > 0.62) ? 'fern_ground' : 'grass_tuft';
-        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
     }
 
     if (biome === 'snow') {
       // Tundra Pré-Histórica Nevada: pinheiros com neve, poucas rochas geladas bem espaçadas e moitas agrupadas
       if (canPlaceBigTree && cluster > 0.56 && rMain < 0.34) {
-        return { ground, biome, solid: true, prop: { kind: 'tree_pine', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+        return { ground, biome, solid: true, prop: { kind: 'tree_pine', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.925 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.945 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
       if (foliagePatch > 0.58 && rMain < 0.28) {
-        return { ground, biome, solid: false, prop: { kind: rSub > 0.72 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+        return { ground, biome, solid: false, prop: { kind: rSub > 0.72 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
       }
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
     }
 
     if (biome === 'forest') {
       if (canPlaceBigTree && cluster > 0.45 && rMain < 0.56) {
         const kind = rSub < 0.28 ? 'tree_pine' : rSub < 0.54 ? 'tree_giant' : rSub < 0.78 ? 'tree_fern_giant' : 'tree_leaf';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
       if (!canPlaceBigTree && fernPatch > 0.54 && rMain < 0.26) {
         const fKind = rSub < 0.68 ? 'fern_ground' : 'tree_fern';
-        return { ground, biome, solid: fKind === 'tree_fern', prop: { kind: fKind, tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: fKind === 'tree_fern', prop: { kind: fKind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.942) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (canPlaceSparseRockOrLog && rMain > 0.905 && rMain <= 0.942 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.955) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.925 && rMain <= 0.955 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
       if (foliagePatch > 0.52 && rMain < 0.42) {
         const gKind = (fernPatch > 0.56 && rSub > 0.48) ? 'fern_ground' : 'grass_tuft';
-        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
     }
 
     if (biome === 'swamp') {
       if (canPlaceBigTree && cluster > 0.50 && rMain < 0.42) {
         const kind = rSub < 0.50 ? 'tree_willow' : rSub < 0.80 ? 'tree_palm' : 'tree_fern_giant';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
       }
       if (foliagePatch > 0.56 && rMain > 0.84 && rMain <= 0.965) {
-        return { ground, biome, solid: false, prop: { kind: rSub < 0.65 ? 'reeds' : 'fern_ground', tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: false, prop: { kind: rSub < 0.65 ? 'reeds' : 'fern_ground', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.948) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.962) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
       if (foliagePatch > 0.52 && rMain < 0.36) {
-        return { ground, biome, solid: false, prop: { kind: fernPatch > 0.55 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: false, prop: { kind: fernPatch > 0.55 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
       }
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev: 0 };
     }
 
     if (biome === 'canyon') {
       if (canPlaceBigTree && rMain < 0.088) {
         const kind = rSub < 0.58 ? 'tree_dead' : 'tree_palm';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v: kind === 'tree_dead' ? deadVar : v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v: kind === 'tree_dead' ? deadVar : v, theme }, water: false, shallow: false, elev };
       }
       if (rMain >= 0.088 && rMain < 0.125) {
-        return { ground, biome, solid: false, prop: { kind: 'succulent', tx, ty, v, theme }, water: false, shallow: false };
+        return { ground, biome, solid: false, prop: { kind: 'succulent', tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.928 && rMain <= 0.972 && !isPropBrokenAt(tx, ty)) {
-        return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.974 && !isPropBrokenAt(tx, ty)) {
+        return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      if (rMain > 0.972 && !isPropBrokenAt(tx, ty)) {
-        return { ground, biome, solid: true, prop: { kind: 'amber_rock', tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain > 0.974 && dist >= 13 && !isPropBrokenAt(tx, ty)) {
+        return { ground, biome, solid: true, prop: { kind: 'amber_rock', tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      if (foliagePatch > 0.56 && rMain < 0.34) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+      if (foliagePatch > 0.56 && rMain < 0.34) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false, elev };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
     }
 
     // volcano: solo basáltico caminhável amplo com 3 variações de árvores secas, suculentas e poucas rochas espaçadas
     if (canPlaceBigTree && rMain < 0.068) {
-      return { ground, biome, solid: true, prop: { kind: 'tree_dead', tx, ty, v: deadVar, theme }, water: false, shallow: false };
+      return { ground, biome, solid: true, prop: { kind: 'tree_dead', tx, ty, v: deadVar, theme }, water: false, shallow: false, elev };
     }
     if (rMain >= 0.068 && rMain < 0.098) {
-      return { ground, biome, solid: false, prop: { kind: 'succulent', tx, ty, v, theme }, water: false, shallow: false };
+      return { ground, biome, solid: false, prop: { kind: 'succulent', tx, ty, v, theme }, water: false, shallow: false, elev };
     }
-    if (canPlaceSparseRockOrLog && rMain > 0.935 && !isPropBrokenAt(tx, ty)) {
-      return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+    if (canPlaceSparseRockOrLog && rMain > 0.950 && !isPropBrokenAt(tx, ty)) {
+      return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
     }
-    if (foliagePatch > 0.58 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
-    return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+    if (foliagePatch > 0.58 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false, elev };
+    return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
   }
 
   // Comportamento ecológico da fauna no overworld
@@ -6460,6 +6823,7 @@
   // Remove imediatamente um fóssil, pedra ou veio de âmbar do mapa (sprite, colisão, interação, brilho e marcador) e persiste no estado do mundo
   function removeBreakablePropAt(tx, ty, opts = {}) {
     const key = `${tx},${ty}`;
+    if (typeof mineProgressMap !== 'undefined') mineProgressMap.delete(key);
     markPropBrokenAt(tx, ty);
     if (opts.amber) {
       if (!Array.isArray(state.minedAmber)) state.minedAmber = [];
@@ -7415,9 +7779,11 @@
 
   function isCellSolidByRule(cell) {
     if (!cell) return true;
-    // Separação explícita de colisão: Água Rasa (shallow_water: 30/36) é transitável; apenas Água Profunda (deep_water: 4/20) bloqueia!
+    // Separação explícita de colisão: Água Rasa e Escadas de penhasco são transitáveis; Água Profunda, lava e paredes de penhasco bloqueiam!
+    if (cell.cliffStairs) return false;
     const terrainSolid = (
       isDeepWaterCell(cell) ||
+      Boolean(cell.cliffWall) ||
       cell.ground === 14 || cell.ground === 5 || cell.ground === 32 || cell.ground === 35 ||
       Boolean(cell.lava)
     );
@@ -7459,6 +7825,7 @@
     const pxW = CHUNK_SIZE * TILE_SIZE;
     const cv = makeOffscreen(pxW, pxW);
     const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
     const ox = chunk.cx * CHUNK_SIZE;
     const oy = chunk.cy * CHUNK_SIZE;
 
@@ -7717,24 +8084,46 @@
             if (nDL.ground === 34 && nD.ground !== 34 && nL.ground !== 34) drawFloatingIceCorner(0, 1);
             if (nDR.ground === 34 && nD.ground !== 34 && nR.ground !== 34) drawFloatingIceCorner(1, 1);
 
-            // Faixa turquesa suave onde água profunda encontra água rasa
+            // Transição orgânica suave e arredondada onde água profunda encontra água rasa (elimina quadrados em bolsões profundos!)
             if (!cell.shallow) {
-              const turq = isSwamp ? 'rgba(64, 144, 120, 0.42)' : 'rgba(92, 198, 212, 0.40)';
+              const shallowFill = isSwamp ? '#448B76' : '#5EB4C4';
+              const turqMid = isSwamp ? 'rgba(68, 146, 122, 0.54)' : 'rgba(94, 186, 204, 0.52)';
+              const shU = Boolean(nU && nU.water && nU.shallow);
+              const shD = Boolean(nD && nD.water && nD.shallow);
+              const shL = Boolean(nL && nL.water && nL.shallow);
+              const shR = Boolean(nR && nR.water && nR.shallow);
               const drawShallowGrad = (side) => {
-                c.fillStyle = turq;
                 for (let i = 0; i < 32; i += 2) {
                   const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-                  const w = 5 + Math.round(Math.sin(gCoord * 0.16) * 2.2);
+                  const w = 6 + Math.round(Math.sin(gCoord * 0.16) * 2.4);
+                  c.fillStyle = turqMid;
                   if (side === 'u') c.fillRect(px + i, py, 2, w);
                   if (side === 'd') c.fillRect(px + i, py + 32 - w, 2, w);
                   if (side === 'l') c.fillRect(px, py + i, w, 2);
                   if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 2);
                 }
               };
-              if (nU.water && nU.shallow) drawShallowGrad('u');
-              if (nD.water && nD.shallow) drawShallowGrad('d');
-              if (nL.water && nL.shallow) drawShallowGrad('l');
-              if (nR.water && nR.shallow) drawShallowGrad('r');
+              const roundDeepCorner = (cxOff, cyOff) => {
+                const R = 15;
+                for (let dy = 0; dy < R; dy += 2) {
+                  for (let dx = 0; dx < R; dx += 2) {
+                    const dist = Math.hypot(R - dx, R - dy);
+                    if (dist < R - 4) continue;
+                    const rx = cxOff === 0 ? px + dx : px + 30 - dx;
+                    const ry = cyOff === 0 ? py + dy : py + 30 - dy;
+                    c.fillStyle = dist > R - 0.5 ? shallowFill : turqMid;
+                    c.fillRect(rx, ry, 2, 2);
+                  }
+                }
+              };
+              if (shU) drawShallowGrad('u');
+              if (shD) drawShallowGrad('d');
+              if (shL) drawShallowGrad('l');
+              if (shR) drawShallowGrad('r');
+              if (shU && shL) roundDeepCorner(0, 0);
+              if (shU && shR) roundDeepCorner(1, 0);
+              if (shD && shL) roundDeepCorner(0, 1);
+              if (shD && shR) roundDeepCorner(1, 1);
             }
           } else {
             // 1b-gelo-aberto. Borda irregular de gelo quebrado/flutuante onde Gelo (34) encontra Água Aberta (sem linha reta!)
@@ -7866,25 +8255,49 @@
                 continue;
               }
               if (side === 'u') {
-                c.fillStyle = outerCol;     c.fillRect(px + i, py, 2, Math.max(1, d - 3));
-                c.fillStyle = wetCol;       c.fillRect(px + i, py + d - 3, 2, 3);
-                c.fillStyle = shoreLineCol; c.fillRect(px + i, py + d, 2, 1);
-                c.fillStyle = foamSoftCol;  c.fillRect(px + i, py + d + 1, 2, 1);
+                // Transição terra → água ao norte: barranco fino de terra escura + espuma branca sutil + reflexo/sombra suave da parede na água
+                const bankCol = isSwamp ? '#2E4432' : (nb && nb.biome === 'canyon' ? '#8C5B34' : '#735331');
+                const bankDark = isSwamp ? '#1B2D22' : (nb && nb.biome === 'canyon' ? '#58341B' : '#432D19');
+                const bankH = Math.max(1, d - 4);
+                c.fillStyle = outerCol;  c.fillRect(px + i, py, 2, bankH);
+                c.fillStyle = bankCol;   c.fillRect(px + i, py + bankH, 2, 2);
+                c.fillStyle = bankDark;  c.fillRect(px + i, py + bankH + 2, 2, 2);
+                c.fillStyle = shoreLineCol; c.fillRect(px + i, py + bankH + 4, 2, 1);
+                // Reflexo / sombra suave da parede projetada logo abaixo da linha d'água
+                c.fillStyle = isSwamp ? 'rgba(8, 22, 18, 0.34)' : 'rgba(12, 36, 52, 0.28)';
+                c.fillRect(px + i, py + bankH + 5, 2, 3);
+                c.fillStyle = isSwamp ? 'rgba(8, 22, 18, 0.16)' : 'rgba(12, 36, 52, 0.13)';
+                c.fillRect(px + i, py + bankH + 8, 2, 3);
+                // Linha sutil de espuma branca onde a água encosta na parede (recorte orgânico animado)
+                const foamOn = (((tx + (i >> 1) + frame) % 3) !== 0);
+                if (foamOn) {
+                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.56)' : 'rgba(244, 253, 255, 0.72)';
+                  c.fillRect(px + i, py + bankH + 5, 2, 1);
+                }
               } else if (side === 'd') {
                 c.fillStyle = outerCol;     c.fillRect(px + i, py + 32 - Math.max(1, d - 3), 2, Math.max(1, d - 3));
                 c.fillStyle = wetCol;       c.fillRect(px + i, py + 32 - d, 2, 3);
                 c.fillStyle = shoreLineCol; c.fillRect(px + i, py + 31 - d, 2, 1);
-                c.fillStyle = foamSoftCol;  c.fillRect(px + i, py + 30 - d, 2, 1);
+                if ((((tx + (i >> 1) + frame) % 3) !== 0)) {
+                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.48)' : 'rgba(242, 252, 255, 0.66)';
+                  c.fillRect(px + i, py + 30 - d, 2, 1);
+                }
               } else if (side === 'l') {
                 c.fillStyle = outerCol;     c.fillRect(px, py + i, Math.max(1, d - 3), 2);
                 c.fillStyle = wetCol;       c.fillRect(px + d - 3, py + i, 3, 2);
                 c.fillStyle = shoreLineCol; c.fillRect(px + d, py + i, 1, 2);
-                c.fillStyle = foamSoftCol;  c.fillRect(px + d + 1, py + i, 1, 2);
+                if ((((ty + (i >> 1) + frame) % 3) !== 0)) {
+                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.48)' : 'rgba(242, 252, 255, 0.66)';
+                  c.fillRect(px + d + 1, py + i, 1, 2);
+                }
               } else if (side === 'r') {
                 c.fillStyle = outerCol;     c.fillRect(px + 32 - Math.max(1, d - 3), py + i, Math.max(1, d - 3), 2);
                 c.fillStyle = wetCol;       c.fillRect(px + 32 - d, py + i, 3, 2);
                 c.fillStyle = shoreLineCol; c.fillRect(px + 31 - d, py + i, 1, 2);
-                c.fillStyle = foamSoftCol;  c.fillRect(px + 30 - d, py + i, 1, 2);
+                if ((((ty + (i >> 1) + frame) % 3) !== 0)) {
+                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.48)' : 'rgba(242, 252, 255, 0.66)';
+                  c.fillRect(px + 30 - d, py + i, 1, 2);
+                }
               }
             }
           };
@@ -7949,6 +8362,23 @@
           if (!openU && !openR && !isWaterOrBridge(nUR)) roundShoreInner(1, 0, nUR);
           if (!openD && !openL && !isWaterOrBridge(nDL)) roundShoreInner(0, 1, nDL);
           if (!openD && !openR && !isWaterOrBridge(nDR)) roundShoreInner(1, 1, nDR);
+
+          // Vegetação subaquática discreta na água rasa (perto da margem, translúcida e limpa)
+          if (!isIce && cell.shallow && !openU && !cell.prop) {
+            const weedHash = hashInt2(tx, ty, 7907);
+            if (weedHash < 0.082) {
+              const wx = px + 9 + ((Math.abs(tx * 13 + ty * 7)) % 13);
+              const wy = py + 12 + ((Math.abs(tx * 5 + ty * 11)) % 10);
+              const sw = frame ? 1 : 0;
+              c.fillStyle = isSwamp ? 'rgba(30, 84, 62, 0.44)' : 'rgba(34, 102, 86, 0.36)';
+              c.fillRect(wx + sw, wy - 4, 2, 5);
+              c.fillRect(wx + 3 - sw, wy - 2, 2, 4);
+              c.fillRect(wx - 2, wy - 1, 2, 3);
+              c.fillStyle = isSwamp ? 'rgba(84, 150, 108, 0.34)' : 'rgba(78, 162, 134, 0.32)';
+              c.fillRect(wx + sw, wy - 4, 1, 2);
+              c.fillRect(wx + 3 - sw, wy - 2, 1, 2);
+            }
+          }
 
           // Detalhes aquáticos bem esparsos (~90% menos pedras/bolinhas na água para leitura cristalina!)
           if (!isIce && !openU && !openD && !openL && !openR && !cell.prop) {
@@ -8045,6 +8475,28 @@
           if (openU && openR) roundLavaCorner(1, 0);
           if (openD && openL) roundLavaCorner(0, 1);
           if (openD && openR) roundLavaCorner(1, 1);
+        } else if (cell.cliffWall || cell.cliffStairs) {
+          // Parede vertical de penhasco 2.5D (1–2 tiles de altura) ou Escada/Rampa natural de pedra pré-renderizada no tileCache
+          const cBiome = cell.cliffBiome || cell.biome;
+          const cPart = cell.cliffPart || 'single';
+          const cSpr = cell.cliffStairs
+            ? getCliffStairsTile(cBiome, cPart, v)
+            : getCliffWallTile(cBiome, cPart, v);
+          c.drawImage(cSpr, px, py);
+          // Acabamento orgânico nas laterais externas da parede de penhasco (evita canto reto brusco contra o solo ao lado)
+          if (cell.cliffWall) {
+            const cp = getCliffPalette(cBiome);
+            const leftOpen = !(nL && (nL.cliffWall || nL.cliffStairs || (nL.elev || 0) > 0));
+            const rightOpen = !(nR && (nR.cliffWall || nR.cliffStairs || (nR.elev || 0) > 0));
+            if (leftOpen) {
+              c.fillStyle = cp.crack; c.fillRect(px, py, 1, 32);
+              c.fillStyle = cp.rockHi; c.fillRect(px + 1, py + 4, 1, 24);
+            }
+            if (rightOpen) {
+              c.fillStyle = cp.rockSh; c.fillRect(px + 30, py + 2, 1, 28);
+              c.fillStyle = cp.crack; c.fillRect(px + 31, py, 1, 32);
+            }
+          }
         } else if (cell.ground === 5 || cell.ground === 32 || cell.ground === 35) {
           // Morros, colinas rochosas e pequenas montanhas 16-bit com relevo real (paredão vertical/inclinado, topo arredondado e zero quinas 90°!)
           const isVolc = cell.ground === 32;
@@ -8207,15 +8659,66 @@
             }
           }
 
-          // Sombra projetada suave e longa na base sul dos morros e montanhas (dá altura 2.5D real)
-          if (nU.ground === 5 || nU.ground === 32 || nU.ground === 35) {
+          // Sombra projetada suave e longa na base sul dos penhascos/escadas 2.5D e morros (profundidade real)
+          if (nU && (nU.cliffWall || nU.cliffStairs || nU.ground === 5 || nU.ground === 32 || nU.ground === 35) && !(cell.elev > 0)) {
             for (let i = 0; i < 32; i += 2) {
               const gCoord = tx * 32 + i;
               const sh = Math.max(6, 9 + Math.round(Math.sin(gCoord * 0.14) * 2));
-              c.fillStyle = 'rgba(18, 12, 8, 0.34)';
+              c.fillStyle = 'rgba(16, 12, 18, 0.34)';
               c.fillRect(px + i, py, 2, Math.max(3, sh - 3));
-              c.fillStyle = 'rgba(18, 12, 8, 0.16)';
+              c.fillStyle = 'rgba(16, 12, 18, 0.15)';
               c.fillRect(px + i, py + Math.max(3, sh - 3), 2, 4);
+            }
+          }
+          // Sombra lateral suave projetada à direita de um platô elevado ou parede de penhasco
+          if (nL && ((nL.elev || 0) > 0 || nL.cliffWall) && !(cell.elev > 0)) {
+            c.fillStyle = 'rgba(16, 12, 18, 0.22)';
+            c.fillRect(px, py, 3, 32);
+            c.fillStyle = 'rgba(16, 12, 18, 0.10)';
+            c.fillRect(px + 3, py, 2, 32);
+          }
+
+          // Bordas orgânicas de platôs elevados (topo transitável elev === 1) para leitura 2.5D clara em todos os lados
+          if ((cell.elev || 0) > 0) {
+            const cp = getCliffPalette(cell.biome);
+            // Leve realce solar no topo do platô
+            c.fillStyle = 'rgba(255, 250, 224, 0.065)';
+            c.fillRect(px, py, 32, 32);
+            const dropU = !(nU && (nU.elev || 0) > 0);
+            const dropL = !(nL && (nL.elev || 0) > 0);
+            const dropR = !(nR && (nR.elev || 0) > 0);
+            const dropD = Boolean(nD && (nD.cliffWall || nD.cliffStairs));
+            if (dropU) {
+              for (let i = 0; i < 32; i += 2) {
+                const wob = Math.round(Math.sin((tx * 32 + i) * 0.18) * 1.2);
+                const rY = Math.max(1, 2 + wob);
+                c.fillStyle = cp.crack;  c.fillRect(px + i, py, 2, rY);
+                c.fillStyle = cp.rockSh; c.fillRect(px + i, py + rY, 2, 2);
+                c.fillStyle = cp.topHi;  c.fillRect(px + i, py + rY + 2, 2, 2);
+              }
+            }
+            if (dropL) {
+              for (let i = 0; i < 32; i += 2) {
+                const wob = Math.round(Math.sin((ty * 32 + i) * 0.18) * 1.0);
+                const rX = Math.max(1, 2 + wob);
+                c.fillStyle = cp.crack;   c.fillRect(px, py + i, 1, 2);
+                c.fillStyle = cp.rockMid; c.fillRect(px + 1, py + i, rX, 2);
+                c.fillStyle = cp.topHi;   c.fillRect(px + 1 + rX, py + i, 2, 2);
+              }
+            }
+            if (dropR) {
+              for (let i = 0; i < 32; i += 2) {
+                const wob = Math.round(Math.sin((ty * 32 + i) * 0.18 + 1.1) * 1.0);
+                const rX = Math.max(1, 2 + wob);
+                c.fillStyle = cp.crack;  c.fillRect(px + 31, py + i, 1, 2);
+                c.fillStyle = cp.rockSh; c.fillRect(px + 31 - rX, py + i, rX, 2);
+                c.fillStyle = cp.topSh;  c.fillRect(px + 29 - rX, py + i, 2, 2);
+              }
+            }
+            if (dropD && nD.cliffWall) {
+              // Realce suave de luz na quina frontal superior do platô antes de a vegetação cair sobre a rocha
+              c.fillStyle = cp.topHi;
+              c.fillRect(px, py + 30, 32, 2);
             }
           }
 
@@ -8236,7 +8739,8 @@
             return null;
           };
           const drawSoftBorder = (nb, side) => {
-            if (nb.ground === cell.ground || nb.water || nb.ground === 14) return;
+            if (!nb || nb.ground === cell.ground || nb.water || nb.ground === 14 || nb.cliffWall || nb.cliffStairs) return;
+            if ((nb.elev || 0) !== (cell.elev || 0)) return;
             const col = blendColorOf(nb.ground);
             if (!col) return;
             if (nb.ground !== 5 && nb.ground !== 32 && nb.ground !== 35 && nb.ground > cell.ground) return;
@@ -8271,7 +8775,8 @@
             }
           };
           const drawSoftCorner = (nbA, nbB, cxOff, cyOff) => {
-            if (!nbA || !nbB || nbA.ground !== nbB.ground || nbA.ground === cell.ground || nbA.water || nbA.ground === 14) return;
+            if (!nbA || !nbB || nbA.ground !== nbB.ground || nbA.ground === cell.ground || nbA.water || nbA.ground === 14 || nbA.cliffWall || nbA.cliffStairs || nbB.cliffWall || nbB.cliffStairs) return;
+            if ((nbA.elev || 0) !== (cell.elev || 0) || (nbB.elev || 0) !== (cell.elev || 0)) return;
             const col = blendColorOf(nbA.ground);
             if (!col) return;
             if (nbA.ground !== 5 && nbA.ground !== 32 && nbA.ground !== 35 && nbA.ground > cell.ground) return;
@@ -8411,10 +8916,10 @@
       const tDeep = isDeepWaterCell(t);
       const tShallow = isShallowWaterCell(t);
       const tPropSolid = Boolean(t.prop && t.prop.kind && (SOLID_TRUNK_PROPS.has(t.prop.kind) || SOLID_OBJECT_PROPS.has(t.prop.kind)));
-      const tCliffOrLava = t.ground === 14 || t.ground === 5 || t.ground === 32 || t.ground === 35 || Boolean(t.lava);
+      const tCliffOrLava = Boolean(t.cliffWall) || t.ground === 14 || t.ground === 5 || t.ground === 32 || t.ground === 35 || Boolean(t.lava);
       if (isAqua) return (tDeep || tShallow) && !tPropSolid;
       if (isSemi) return !tCliffOrLava && !tPropSolid;
-      // Terrestre: caminha em terra firme e água rasa; bloqueado por água profunda, lava, morros e props sólidos
+      // Terrestre: caminha em terra firme, platôs elevados, escadas e água rasa; bloqueado por água profunda, lava, paredes de penhasco e props sólidos
       return !tDeep && !tCliffOrLava && !tPropSolid;
     };
     if (!checkPoint(x, y)) return false;
@@ -8682,6 +9187,64 @@
   ]);
   const TREE_REGROW_CYCLES = 2.5;
   const chopProgressMap = new Map(); // key "tx,ty" -> { hits, maxHits, shakeT }
+  const mineProgressMap = new Map(); // key "tx,ty" -> { hits, maxHits, shakeT, flashT, kind }
+  let mineBumpCooldown = 0; // Impede que segurar tecla direcional contra um veio de âmbar aplique múltiplos golpes em 1 único toque
+
+  // Durabilidade de mineração em múltiplos golpes antes de desaparecer do mapa (compatível com upgrades de ferramenta)
+  function getResourceMaxHits(kind) {
+    const toolsLv = (state.upgrades && state.upgrades.tools) || 0;
+    if (kind === 'boulder') return Math.max(2, 3 - (toolsLv >= 2 ? 1 : 0)); // Pedra: 3 golpes padrão (mín. 2)
+    if (kind === 'giant_skeleton' || kind === 'dig_spot') return Math.max(2, 4 - Math.min(2, toolsLv)); // Fóssil: 4 golpes padrão
+    if (kind === 'amber_rock' || kind === 'amber_node' || kind === 'amber_crater') return Math.max(2, 4 - Math.min(2, toolsLv)); // Veio de âmbar: 4 golpes padrão
+    return 3;
+  }
+
+  // Aplica 1 golpe de picareta com tremor, flash de impacto e poucas partículas leves; só quebra quando vida chega a 0
+  function hitBreakableResourceAt(tx, ty, kind) {
+    const key = `${tx},${ty}`;
+    const maxHits = getResourceMaxHits(kind);
+    const rec = mineProgressMap.get(key) || { hits: 0, maxHits, shakeT: 0, flashT: 0, kind };
+    rec.hits += 1;
+    rec.maxHits = maxHits;
+    rec.shakeT = 0.28;
+    rec.flashT = 0.13;
+    rec.kind = kind;
+    mineProgressMap.set(key, rec);
+
+    explorerState.triggerAction('dig', 0.36);
+
+    const isAmber = kind === 'amber_rock' || kind === 'amber_node' || kind === 'amber_crater';
+    const isFossil = kind === 'giant_skeleton' || kind === 'dig_spot';
+    const pxW = tx * TILE_SIZE + 16;
+    const pyW = ty * TILE_SIZE + 18;
+    for (let i = 0; i < 4; i++) {
+      stepFx.push({
+        kind: isAmber && i % 2 === 0 ? 'sparkle' : 'dirt',
+        x: pxW + (Math.random() - 0.5) * 10,
+        y: pyW + (Math.random() - 0.5) * 6,
+        vx: (Math.random() - 0.5) * 46,
+        vy: -22 - Math.random() * 20,
+        t: 0,
+        dur: 0.24 + Math.random() * 0.10,
+        col: isAmber
+          ? (i % 2 === 0 ? '#F4C44E' : '#7E7266')
+          : isFossil
+            ? (i % 2 === 0 ? '#EAE0C6' : '#8E7354')
+            : (i % 2 === 0 ? '#B2AEA2' : '#6A665E')
+      });
+    }
+    if (stepFx.length > 64) stepFx.splice(0, stepFx.length - 64);
+
+    if (rec.hits < rec.maxHits) {
+      Sound.chop();
+      const label = isAmber ? 'veio de âmbar' : isFossil ? 'fóssil' : 'pedra';
+      showToast(`⛏ Minerando ${label} (${rec.hits}/${rec.maxHits})...`);
+      return { broken: false, hits: rec.hits, maxHits: rec.maxHits };
+    }
+
+    mineProgressMap.delete(key);
+    return { broken: true, hits: rec.hits, maxHits: rec.maxHits };
+  }
 
   function getCurrentDayCycleFloat() {
     return (state.dayCycles || 0) + ((animTick + dayTimeOffset) / DAY_CYCLE_DURATION);
@@ -8760,7 +9323,7 @@
     const lx = 3 + Math.floor(hashInt2(cx + 19, cy - 11, seed + 101) * (CHUNK_SIZE - 6));
     const ly = 3 + Math.floor(hashInt2(cx - 23, cy + 29, seed + 211) * (CHUNK_SIZE - 6));
     const cell = cells[ly] && cells[ly][lx];
-    if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp') return;
+    if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp' || cell.cliffWall || cell.cliffStairs) return;
     if (cell.ground === 14 || cell.ground === 5 || cell.ground === 32 || cell.ground === 35) return;
 
     const tx = ox + lx;
@@ -9529,12 +10092,16 @@
         const ny = d.y + stepDy;
         const distCamp = Math.hypot(nx, ny);
         const blockedByCamp = distCamp < 8.2;
-        const blockedByTerrain = !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
+        const nextTileD = getWorldTileData(Math.floor(nx), Math.floor(ny));
+        const blockedByElev = !isFlyer && !isAqua && isElevationTransitionBlocked(curTile, nextTileD);
+        const blockedByTerrain = blockedByElev || !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
 
         if (blockedByCamp || blockedByTerrain) {
           if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water') {
-            const canX = canDinoStandAt(sp.speciesKey, d.x + stepDx, d.y, d.footRadius);
-            const canY = canDinoStandAt(sp.speciesKey, d.x, d.y + stepDy, d.footRadius);
+            const tileX = getWorldTileData(Math.floor(d.x + stepDx), Math.floor(d.y));
+            const tileY = getWorldTileData(Math.floor(d.x), Math.floor(d.y + stepDy));
+            const canX = (!isFlyer && !isAqua && isElevationTransitionBlocked(curTile, tileX)) ? false : canDinoStandAt(sp.speciesKey, d.x + stepDx, d.y, d.footRadius);
+            const canY = (!isFlyer && !isAqua && isElevationTransitionBlocked(curTile, tileY)) ? false : canDinoStandAt(sp.speciesKey, d.x, d.y + stepDy, d.footRadius);
             if (canX && Math.hypot(d.x + stepDx, d.y) >= 8.2) {
               d.x += stepDx;
             } else if (canY && Math.hypot(d.x, d.y + stepDy) >= 8.2) {
@@ -11749,6 +12316,8 @@
   }
 
   function mineAmberAt(tx, ty) {
+    const res = hitBreakableResourceAt(tx, ty, 'amber_node');
+    if (!res.broken) return;
     removeAmberNodeAt(tx, ty);
     addCappedResource('fragments', 1);
     explorerState.triggerAction('discover', 0.65);
@@ -11777,6 +12346,8 @@
   }
 
   function digSpotAt(tx, ty) {
+    const res = hitBreakableResourceAt(tx, ty, 'dig_spot');
+    if (!res.broken) return;
     removeDigSpotAt(tx, ty);
     explorerState.triggerAction('dig', 0.52);
     explorerState.triggerMood('happy', 2.0);
@@ -11827,7 +12398,9 @@
     const cell = getWorldTileData(tx, ty);
     if (!cell || !cell.prop || (cell.prop.kind !== 'boulder' && cell.prop.kind !== 'amber_rock')) return;
     const isAmberRock = cell.prop.kind === 'amber_rock';
-    // Remove imediatamente a pedra/veio de âmbar do mapa (sprite, colisão e interação) e salva no estado do mundo
+    const res = hitBreakableResourceAt(tx, ty, cell.prop.kind);
+    if (!res.broken) return;
+    // Só quando a vida chega a 0 remove a pedra/veio de âmbar do mapa (sprite, colisão e interação) e salva no estado do mundo
     removeBreakablePropAt(tx, ty, { amber: isAmberRock });
     explorerState.triggerAction('dig', 0.48);
     const dx = tx * TILE_SIZE + 16;
@@ -12280,6 +12853,12 @@
       else if (kind === 'giant_skeleton') showToast('🦴 Esqueleto Gigante já escavado.');
       else if (kind === 'amber_crater') showToast('✦ Cratera de Âmbar já minerada. Verifique os cristais ao redor!');
       return;
+    }
+
+    // Fósseis (giant_skeleton) e crateras de âmbar (amber_crater) exigem múltiplos golpes antes de quebrar e sumir do mapa
+    if (kind === 'giant_skeleton' || kind === 'amber_crater') {
+      const res = hitBreakableResourceAt(tx, ty, kind);
+      if (!res.broken) return;
     }
 
     state.lootedPois.push(key);
@@ -12785,13 +13364,18 @@
     }
 
     if (CAMP_NPCS.some((n) => n.x === nx && n.y === ny)) return;
+    const curCell = getWorldTileData(state.player.x, state.player.y);
     const nextCell = getWorldTileData(nx, ny);
     if (nextCell && nextCell.amberKey) {
-      // Encostar no cristal de âmbar minera automaticamente com praticidade
-      mineAmberAt(nx, ny);
+      // Encostar no cristal de âmbar aplica 1 golpe ritmado (com cooldown de 0.34s para nunca quebrar instantaneamente ao segurar a seta)
+      if (mineBumpCooldown <= 0) {
+        mineBumpCooldown = 0.34;
+        mineAmberAt(nx, ny);
+      }
       return;
     }
     if (isTileSolidWorld(nx, ny)) return;
+    if (isElevationTransitionBlocked(curCell, nextCell)) return;
 
     // Colisão física com dinossauros selvagens: nunca atravessa o corpo de um dino!
     // (Fora do modo furtivo e sem cooldown, encostar intencionalmente inicia a batalha; caso contrário bloqueia a passagem.)
@@ -14172,6 +14756,7 @@
     ctx.fillRect(0, 0, viewW, viewH);
 
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     ctx.translate(-camX, -camY);
 
     // 1. Terreno pré-renderizado dos 3x3 chunks ativos
@@ -14187,6 +14772,29 @@
     const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_oak', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern']);
     const TREE_SCALES = [0.93, 1.0, 1.07];
     const actors = [];
+
+    // Helper 60 FPS para renderizar tremor, flash de impacto e barra discreta de vida em pedras, fósseis e veios de âmbar
+    const drawBreakableWithFx = (spr, dx, dy, mineRec, barX, barY, isAmberBar = false) => {
+      const shakeX = mineRec && mineRec.shakeT > 0
+        ? Math.round(Math.sin(animTick * 56) * 2.8 * (mineRec.shakeT / 0.28))
+        : 0;
+      ctx.drawImage(spr, dx + shakeX, dy);
+      if (mineRec && mineRec.flashT > 0) {
+        const wSpr = getWhiteSprite(spr);
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.72, (mineRec.flashT / 0.13) * 0.72);
+        ctx.drawImage(wSpr, dx + shakeX, dy);
+        ctx.restore();
+      }
+      if (mineRec && mineRec.hits > 0 && mineRec.hits < mineRec.maxHits) {
+        const bw = 26;
+        const hpRatio = Math.max(0.08, (mineRec.maxHits - mineRec.hits) / mineRec.maxHits);
+        ctx.fillStyle = 'rgba(16, 20, 22, 0.88)';
+        ctx.fillRect(barX - 1, barY - 1, bw + 2, 5);
+        ctx.fillStyle = isAmberBar ? '#F4C64E' : '#E69B38';
+        ctx.fillRect(barX, barY, Math.round(bw * hpRatio), 3);
+      }
+    };
 
     for (const ch of activeChunks) {
       for (const p of ch.props) {
@@ -14228,7 +14836,13 @@
         if (p.kind === 'amber_crater') {
           if (state.started && Math.hypot(px - p.tx, py - p.ty) < 8.5) discoverPoiAt('amber_crater', p.tx, p.ty);
           const spr = getNaturePropSprite('amber_crater', p.v, p.theme);
-          ctx.drawImage(spr, sx - Math.round((spr.width - TILE_SIZE) / 2), sy - Math.round((spr.height - TILE_SIZE) / 2));
+          const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
+          drawBreakableWithFx(
+            spr,
+            sx - Math.round((spr.width - TILE_SIZE) / 2),
+            sy - Math.round((spr.height - TILE_SIZE) / 2),
+            mineRec, sx + 3, sy - 4, true
+          );
           continue;
         }
         if (p.kind === 'ancient_ruins' || p.kind === 'giant_skeleton') {
@@ -14236,7 +14850,8 @@
         }
         if (p.kind === 'dig_spot') {
           const spr = getNaturePropSprite('dig_spot', p.v, p.theme);
-          ctx.drawImage(spr, sx - 1, sy);
+          const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
+          drawBreakableWithFx(spr, sx - 1, sy, mineRec, sx + 3, sy - 4, false);
           // Brilho cintilante dourado indicando ponto de escavação interativo
           const pulse = 0.5 + 0.5 * Math.sin(animTick * 5.2 + p.tx * 1.7 + p.ty * 1.3);
           const gx = sx + 16;
@@ -14264,7 +14879,13 @@
               const glow = 0.20 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.09;
               pixelEllipse(ctx, sx + 16, sy + 27, 17, 5, `rgba(246, 198, 86, ${glow.toFixed(2)})`);
               const aSpr = getNaturePropSprite('amber_node', p.v || 0, p.theme || 'canyon');
-              ctx.drawImage(aSpr, sx + Math.round((TILE_SIZE - aSpr.width) / 2), sy + TILE_SIZE - aSpr.height + 4);
+              const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
+              drawBreakableWithFx(
+                aSpr,
+                sx + Math.round((TILE_SIZE - aSpr.width) / 2),
+                sy + TILE_SIZE - aSpr.height + 4,
+                mineRec, sx + 3, sy - 4, true
+              );
             } else if (p.kind === 'grass_tuft' || p.kind === 'fern_ground' || p.kind === 'flower_bush' || p.kind === 'berry_bush' || p.kind === 'reeds' || p.kind === 'succulent') {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const distP = Math.hypot(px - p.tx, py - p.ty);
@@ -14317,17 +14938,24 @@
               ctx.drawImage(spr, sx, sy + TILE_SIZE - spr.height + 6);
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
-              const chopRec = p.kind === 'fallen_log' ? chopProgressMap.get(`${p.tx},${p.ty}`) : null;
-              const shakeX = chopRec && chopRec.shakeT > 0 ? Math.round(Math.sin(animTick * 46) * 2.5) : 0;
-              const ox = Math.round((TILE_SIZE - spr.width) / 2) + shakeX;
-              const oy = TILE_SIZE - spr.height + (p.kind === 'stump' ? 4 : 2);
-              ctx.drawImage(spr, sx + ox, sy + oy);
-              if (chopRec && chopRec.hits > 0) {
-                const bw = 28;
-                ctx.fillStyle = 'rgba(16, 20, 22, 0.88)';
-                ctx.fillRect(sx + 1, sy - 4, bw + 2, 6);
-                ctx.fillStyle = '#E6A832';
-                ctx.fillRect(sx + 2, sy - 3, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
+              const mineRec = BREAKABLE_RESOURCE_PROPS.has(p.kind) ? mineProgressMap.get(`${p.tx},${p.ty}`) : null;
+              if (mineRec) {
+                const ox = Math.round((TILE_SIZE - spr.width) / 2);
+                const oy = TILE_SIZE - spr.height + 2;
+                drawBreakableWithFx(spr, sx + ox, sy + oy, mineRec, sx + 3, sy - 5, p.kind === 'amber_rock');
+              } else {
+                const chopRec = p.kind === 'fallen_log' ? chopProgressMap.get(`${p.tx},${p.ty}`) : null;
+                const shakeX = chopRec && chopRec.shakeT > 0 ? Math.round(Math.sin(animTick * 46) * 2.5) : 0;
+                const ox = Math.round((TILE_SIZE - spr.width) / 2) + shakeX;
+                const oy = TILE_SIZE - spr.height + (p.kind === 'stump' ? 4 : 2);
+                ctx.drawImage(spr, sx + ox, sy + oy);
+                if (chopRec && chopRec.hits > 0) {
+                  const bw = 28;
+                  ctx.fillStyle = 'rgba(16, 20, 22, 0.88)';
+                  ctx.fillRect(sx + 1, sy - 4, bw + 2, 6);
+                  ctx.fillStyle = '#E6A832';
+                  ctx.fillRect(sx + 2, sy - 3, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
+                }
               }
             }
           }
@@ -14359,9 +14987,14 @@
       ctx.restore();
     }
 
-    // Decai tremor de árvores sendo cortadas pelo Machado
+    // Decai tremor de árvores (Machado) e tremor/flash de impacto em pedras, fósseis e veios de âmbar (Picareta)
+    if (mineBumpCooldown > 0) mineBumpCooldown = Math.max(0, mineBumpCooldown - dt);
     for (const rec of chopProgressMap.values()) {
       if (rec.shakeT > 0) rec.shakeT = Math.max(0, rec.shakeT - dt);
+    }
+    for (const rec of mineProgressMap.values()) {
+      if (rec.shakeT > 0) rec.shakeT = Math.max(0, rec.shakeT - dt);
+      if (rec.flashT > 0) rec.flashT = Math.max(0, rec.flashT - dt);
     }
 
     // 2c. Fogueira Portátil acesa no mundo aberto (com chamas animadas e brasas)
@@ -17671,6 +18304,116 @@
       endBattleNow: () => {
         if (mode === 'BATTLE') endBattle(false);
         return mode;
+      },
+      getMineProgress: (tx, ty) => {
+        const rec = mineProgressMap.get(`${tx},${ty}`);
+        return rec ? { hits: rec.hits, maxHits: rec.maxHits, shakeT: Number(rec.shakeT.toFixed(3)), flashT: Number(rec.flashT.toFixed(3)), kind: rec.kind } : null;
+      },
+      findPlateauWithStairs: (targetBiome = null, maxRadius = 150) => {
+        // Varre em anéis quadrados completos (sem pular tiles!) para achar um platô 2.5D com escada natural de pedra no bioma solicitado
+        const seed = getWorldSeed();
+        const tryCoord = (tx, ty) => {
+          const role = getCliffCellRole(tx, ty, seed);
+          if (!role.cliffStairs || role.cliffPart === 'top2') return null;
+          const cBiome = role.cliffBiome || getBiomeAt(tx, ty);
+          if (targetBiome && cBiome !== targetBiome) return null;
+          const exitY = ty + 1;
+          const wallRows = role.cliffPart === 'bot2' ? 2 : 1;
+          const topY = ty - wallRows;
+          const exitCell = sampleWorldTile(tx, exitY);
+          const leftBaseCell = sampleWorldTile(tx - 1, exitY);
+          const topCell = sampleWorldTile(tx, topY);
+          const wallLeft = sampleWorldTile(tx - 1, ty);
+          if (!exitCell || exitCell.solid || exitCell.water || exitCell.lava || (exitCell.elev || 0) !== 0) return null;
+          if (!leftBaseCell || leftBaseCell.solid || leftBaseCell.water || leftBaseCell.lava || (leftBaseCell.elev || 0) !== 0) return null;
+          if (!topCell || topCell.solid || (topCell.elev || 0) !== 1) return null;
+          if (!wallLeft || !wallLeft.cliffWall) return null;
+          state.player.x = tx;
+          state.player.y = exitY;
+          state.player.dir = 'up';
+          moveState.moving = false;
+          companion.reset('world', tx, exitY);
+          camera.snap = true;
+          const { cx, cy } = worldToChunk(tx, exitY);
+          ensureActiveChunks(cx, cy);
+          return {
+            biome: cBiome,
+            wallRows,
+            stairX: tx,
+            stairBottomY: ty,
+            topY,
+            exitY,
+            wallLeftX: tx - 1,
+            wallLeftY: ty
+          };
+        };
+        const minR = targetBiome === 'snow' || targetBiome === 'volcano' ? 72 : 16;
+        for (let r = minR; r <= maxRadius; r++) {
+          for (let x = -r; x <= r; x++) {
+            const res1 = tryCoord(x, -r);
+            if (res1) return res1;
+            const res2 = tryCoord(x, r);
+            if (res2) return res2;
+          }
+          for (let y = -r + 1; y <= r - 1; y++) {
+            const res3 = tryCoord(-r, y);
+            if (res3) return res3;
+            const res4 = tryCoord(r, y);
+            if (res4) return res4;
+          }
+        }
+        return null;
+      },
+      getPlayerPosAndElev: () => {
+        const c = getWorldTileData(state.player.x, state.player.y);
+        return {
+          x: state.player.x,
+          y: state.player.y,
+          moving: moveState.moving,
+          elev: c ? (c.elev || 0) : 0,
+          cliffWall: Boolean(c && c.cliffWall),
+          cliffStairs: Boolean(c && c.cliffStairs),
+          biome: c ? c.biome : null
+        };
+      },
+      spawnAquaticAndFlyerShowcase: () => {
+        const px = state.player.x;
+        const py = state.player.y;
+        const { cx, cy } = worldToChunk(px, py);
+        const ch = getChunk(cx, cy);
+        const lineup = [
+          { sid: 9,  variant: null, dx: -4.2, dy: -1.6, faceRight: false }, // Plesiossauro Adulto
+          { sid: 29, variant: null, dx:  0.4, dy: -1.6, faceRight: false }, // Ictiossauro Adulto
+          { sid: 15, variant: null, dx:  4.6, dy: -1.6, faceRight: false }, // Pteranodon Adulto
+          { sid: 31, variant: null, dx: -3.2, dy:  2.4, faceRight: true  }, // Quetzalcoatlus Alfa
+          { sid: 11, variant: null, dx:  1.4, dy:  2.4, faceRight: false }, // Estegossauro Adulto (cauda alongada)
+          { sid: 17, variant: null, dx:  5.4, dy:  2.8, faceRight: false }  // Braquiossauro Gigante (cauda alongada)
+        ];
+        ch.dinos = ch.dinos.filter((d) => !String(d.id).startsWith('v34_show_') && !String(d.id).startsWith('v35_show_') && !String(d.id).startsWith('v36_show_'));
+        for (let i = 0; i < lineup.length; i++) {
+          const it = lineup[i];
+          ch.dinos.push({
+            id: `v36_show_${i}`,
+            speciesId: it.sid,
+            variant: it.variant,
+            x: px + it.dx,
+            y: py + it.dy,
+            vx: 0,
+            vy: 0,
+            homeX: px + it.dx,
+            homeY: py + it.dy,
+            faceRight: it.faceRight,
+            aiState: 'idle',
+            aiTimer: 99,
+            phase: i * 0.7,
+            scale: getDinoVisualScale(it.sid),
+            footRadius: getDinoFootRadius(it.sid),
+            alertTimer: 0
+          });
+          markSeen(it.sid);
+        }
+        encounterCooldown = 30;
+        return lineup.length;
       }
     };
 
