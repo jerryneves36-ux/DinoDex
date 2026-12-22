@@ -750,9 +750,32 @@
         (tudo gerado uma única vez em memória; zero imagens externas)
      ======================================================================== */
 
-  const OUTLINE = '#141a1c';
+  const OUTLINE = '#1c211f';
   const spriteCache = new Map();
   const iconDataUrlCache = new Map();
+  const ovalShadowCache = new Map();
+  const spriteCacheStats = { hits: 0, misses: 0 };
+
+  function getOvalShadowSprite(rx, ry, alpha = 0.28) {
+    const qRx = Math.max(4, Math.round(rx / 2) * 2);
+    const qRy = Math.max(2, Math.round(ry / 2) * 2);
+    const key = `sh_${qRx}_${qRy}_${Math.round(alpha * 100)}`;
+    if (ovalShadowCache.has(key)) return ovalShadowCache.get(key);
+    const w = qRx * 2 + 4;
+    const h = qRy * 2 + 4;
+    const cv = makeOffscreen(w, h);
+    const c = cv.getContext('2d');
+    c.fillStyle = `rgba(14, 24, 16, ${(alpha * 0.62).toFixed(2)})`;
+    c.beginPath();
+    c.ellipse(w / 2, h / 2, qRx, qRy, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = `rgba(12, 20, 14, ${(alpha * 0.58).toFixed(2)})`;
+    c.beginPath();
+    c.ellipse(w / 2, h / 2, Math.max(2, qRx * 0.68), Math.max(1.5, qRy * 0.68), 0, 0, Math.PI * 2);
+    c.fill();
+    ovalShadowCache.set(key, cv);
+    return cv;
+  }
 
   function makeOffscreen(w, h) {
     const c = document.createElement('canvas');
@@ -815,9 +838,10 @@
     const gy0 = cfg.gy === undefined ? 57 : cfg.gy;
     const seed = cfg.seed || 1;
     const grain = Boolean(cfg.grain);
+    const cleanShading = Boolean(cfg.cleanShading);
     const buf = new Uint32Array(w * h);
     const fams = {};
-    const OUT = ci(OUTLINE);
+    const OUT = ci(cfg.outlineHex || OUTLINE);
 
     const X = (x) => (cx0 + (x - cx0) * g) * k;
     const Y = (y) => (gy0 - (gy0 - y) * g) * k;
@@ -826,13 +850,19 @@
     function defFam(name, hex, over = {}) {
       fams[name] = {
         base: ci(hex),
-        hi: ci(over.hi || mixHex(hex, '#ffffff', 0.4)),
-        sh: ci(over.sh || mixHex(hex, '#0a0e12', 0.4)),
-        edge: ci(over.edge || mixHex(hex, '#0a0e12', 0.68))
+        hi: ci(over.hi || mixHex(hex, '#fff8e2', 0.34)),
+        sh: ci(over.sh || mixHex(hex, '#1d201c', 0.36)),
+        edge: ci(over.edge || mixHex(hex, '#1a1e1a', 0.58))
       };
     }
 
     function tone(f, s, x, y, rim) {
+      if (cleanShading) {
+        // Sombreamento 16-bit limpo em 3 tons (luz superior suave, base natural, sombra inferior sem pixel clutter)
+        if (s > 0.66) return f.hi;
+        if (s > 0.19) return f.base;
+        return f.sh;
+      }
       const d = ((x + y) & 1) === 0;
       const T1 = 0.74;
       const T2 = 0.2;
@@ -1077,12 +1107,33 @@
      Dinossauros: anatomia por espécie, crescimento Filhote → Jovem → Adulto/Alfa
      ======================================================================== */
 
+  function getHarmonicOutline(pal, variant = null) {
+    if (variant === 'albino') return '#74685E';
+    if (variant === 'melanico') return '#1E232C';
+    return mixHex(pal.dark, '#221E19', 0.50);
+  }
+
+  function harmonizeDinoPalette(rawPal, variant = null) {
+    if (variant) return rawPal;
+    // Suaviza saturação excessiva mantendo riqueza natural e leitura clara contra grama e árvores
+    const warmNeutral = '#7A7263';
+    return {
+      ...rawPal,
+      main: mixHex(rawPal.main, warmNeutral, 0.11),
+      light: mixHex(rawPal.light, '#EAE4CC', 0.12),
+      dark: mixHex(rawPal.dark, '#2B2822', 0.10),
+      accent: mixHex(rawPal.accent, warmNeutral, 0.08),
+      belly: mixHex(rawPal.belly, '#ECE4CE', 0.10)
+    };
+  }
+
   function getEffectivePalette(speciesId, variant = null) {
     const sp = SPECIES_MAP[speciesId];
     if (variant && VARIANT_META[variant]) return VARIANT_META[variant].palette;
     const isPred = sp.type === 'fogo' || sp.speciesKey === 'espinossauro' || sp.speciesKey === 'baryonyx' || sp.speciesKey === 'alossauro' || sp.speciesKey === 'dilofossauro';
-    const defaultEye = sp.stage === 'alfa' ? '#F6C244' : (isPred ? '#E8A838' : OUTLINE);
-    return { ...sp.palette, eye: defaultEye };
+    const pal = harmonizeDinoPalette(sp.palette, null);
+    const defaultEye = sp.stage === 'alfa' ? '#F2BE48' : (isPred ? '#E4A63A' : getHarmonicOutline(pal, null));
+    return { ...pal, eye: defaultEye };
   }
 
   const STAGE_INDEX = { filhote: 0, jovem: 1, adulto: 2, alfa: 3 };
@@ -1131,31 +1182,33 @@
 
   const tipOf = (b, t, f) => [b[0] + (t[0] - b[0]) * f, b[1] + (t[1] - b[1]) * f];
 
-  function defDinoFams(p, pal) {
-    // Sombreamento 16-bit limpo em 3 tons (luz solar suave, base rica, sombra profunda e borda)
+  function defDinoFams(p, pal, outlineHex = OUTLINE) {
+    // Sombreamento 16-bit limpo em 3 tons (luz superior suave, base natural, sombra orgânica e membros internos mais escuros)
+    const softDark = mixHex(pal.dark, outlineHex, 0.22);
     p.defFam('body', pal.main, {
-      hi: mixHex(pal.light, '#FFF4C8', 0.18),
-      sh: pal.dark,
-      edge: mixHex(pal.dark, OUTLINE, 0.56)
+      hi: mixHex(pal.light, '#FFF5D4', 0.16),
+      sh: softDark,
+      edge: outlineHex
     });
-    p.defFam('limb', mixHex(pal.dark, pal.main, 0.18), {
-      hi: mixHex(pal.main, pal.dark, 0.28),
-      sh: mixHex(pal.dark, OUTLINE, 0.45),
-      edge: mixHex(pal.dark, OUTLINE, 0.72)
+    p.defFam('limb', mixHex(pal.dark, pal.main, 0.14), {
+      hi: mixHex(pal.main, pal.dark, 0.34),
+      sh: mixHex(pal.dark, outlineHex, 0.42),
+      edge: outlineHex
     });
     p.defFam('acc', pal.accent, {
-      hi: mixHex(pal.accent, '#FFF6CC', 0.30),
-      sh: mixHex(pal.accent, OUTLINE, 0.36)
+      hi: mixHex(pal.accent, '#FFF5D2', 0.28),
+      sh: mixHex(pal.accent, outlineHex, 0.34),
+      edge: outlineHex
     });
     p.defFam('belly', pal.belly, {
-      hi: mixHex(pal.belly, '#FFFDF0', 0.35),
-      sh: mixHex(pal.belly, pal.dark, 0.36),
-      edge: mixHex(pal.dark, OUTLINE, 0.50)
+      hi: mixHex(pal.belly, '#FFFDF4', 0.30),
+      sh: mixHex(pal.belly, pal.dark, 0.34),
+      edge: outlineHex
     });
-    p.defFam('bone', '#F4EAD0', {
-      hi: '#FFFDF4',
-      sh: '#B8A884',
-      edge: '#4A4030'
+    p.defFam('bone', '#F0E6CC', {
+      hi: '#FFFDF5',
+      sh: '#B8A886',
+      edge: '#584B39'
     });
   }
 
@@ -2291,36 +2344,43 @@
   function renderDinoCanvas(speciesId, view, variant, size, walkFrame = 0, omitShadow = false) {
     const sp = SPECIES_MAP[speciesId];
     const pal = getEffectivePalette(speciesId, variant);
+    const outlineHex = getHarmonicOutline(pal, variant);
     const sc = STAGE_INDEX[sp.stage] ?? 0;
     const k = size / 64;
     const flyer = FLYING.has(sp.speciesKey);
-    const growth = flyer ? [0.74, 0.86, 0.96, 1.02][sc] : [0.68, 0.82, 0.95, 1.02][sc];
+    const growth = flyer ? [0.72, 0.86, 0.96, 1.03][sc] : [0.66, 0.82, 0.96, 1.03][sc];
     const g = growth * (SPECIES_SCALE[sp.speciesKey] || 1);
-    const p = createPainter(size, size, { k, g, cx: 32, gy: 57, seed: speciesId * 31 + (variant ? 7 : 0), grain: false });
-    defDinoFams(p, pal);
+    const p = createPainter(size, size, {
+      k, g, cx: 32, gy: 57,
+      seed: speciesId * 31 + (variant ? 7 : 0),
+      grain: false,
+      cleanShading: true,
+      outlineHex
+    });
+    defDinoFams(p, pal, outlineHex);
     const ctxD = {
       p, pal, sc,
       back: view === 'back',
       alfa: sp.stage === 'alfa',
-      u: [0.34, 0.64, 0.90, 1.12][sc],
-      hs: [1.24, 1.08, 1.00, 1.03][sc],
+      u: [0.30, 0.62, 0.94, 1.14][sc],
+      hs: [1.28, 1.08, 0.98, 1.03][sc],
       big: sc === 0,
       st: WALK_STRIDES[walkFrame & 3]
     };
     DINO_DRAWERS[sp.speciesKey](ctxD);
-    p.outline();
+    p.outline(ci(outlineHex));
     let cv = p.toCanvas();
     if (view === 'back') cv = flipCanvasH(cv);
     const aquatic = AQUATIC.has(sp.speciesKey);
     const cc = cv.getContext('2d');
 
-    // Leve aura dourada ✦ nos estágios Alfa (visível na DinoDex, Batalha e Overworld)
+    // Leve aura dourada ✦ nos estágios Alfa (sutil e limpa, sem poluir o sprite)
     if (sp.stage === 'alfa' && !omitShadow) {
       cc.save();
       cc.globalCompositeOperation = 'destination-over';
-      const auraGrad = cc.createRadialGradient(32 * k, 36 * k, 4 * k, 32 * k, 36 * k, 28 * k);
-      auraGrad.addColorStop(0, 'rgba(255, 224, 108, 0.34)');
-      auraGrad.addColorStop(0.65, 'rgba(246, 184, 62, 0.14)');
+      const auraGrad = cc.createRadialGradient(32 * k, 36 * k, 5 * k, 32 * k, 36 * k, 27 * k);
+      auraGrad.addColorStop(0, 'rgba(255, 224, 118, 0.28)');
+      auraGrad.addColorStop(0.65, 'rgba(246, 184, 62, 0.11)');
       auraGrad.addColorStop(1, 'rgba(246, 184, 62, 0)');
       cc.fillStyle = auraGrad;
       cc.fillRect(0, 0, size, size);
@@ -2352,7 +2412,11 @@
   // Sprite de batalha 64×64 (frente = adversário, costas = jogador)
   function getDinoSprite(speciesId, view = 'front', variant = null) {
     const key = `${speciesId}_${view}_${variant || 'normal'}_64`;
-    if (spriteCache.has(key)) return spriteCache.get(key);
+    if (spriteCache.has(key)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(key);
+    }
+    spriteCacheStats.misses += 1;
     const cv = renderDinoCanvas(speciesId, view, variant, 64, 0, false);
     spriteCache.set(key, cv);
     return cv;
@@ -2362,10 +2426,23 @@
   function getDinoMapSprite(speciesId, variant = null, walkFrame = 0) {
     const f = walkFrame & 3;
     const key = `map_${speciesId}_${variant || 'normal'}_f${f}`;
-    if (spriteCache.has(key)) return spriteCache.get(key);
+    if (spriteCache.has(key)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(key);
+    }
+    spriteCacheStats.misses += 1;
     const cv = renderDinoCanvas(speciesId, 'front', variant, 64, f, true);
     spriteCache.set(key, cv);
     return cv;
+  }
+
+  function prewarmCommonDinoSprites() {
+    // Pré-aquece os 4 quadros dos iniciais e espécies mais comuns da pradaria sem bloquear a abertura
+    const commonIds = [1, 4, 7, 10, 32, 24];
+    for (const sid of commonIds) {
+      if (!SPECIES_MAP[sid]) continue;
+      for (let f = 0; f < 4; f++) getDinoMapSprite(sid, null, f);
+    }
   }
 
   function getDinoIconUrl(speciesId, variant = null) {
@@ -4200,69 +4277,203 @@
       return cv;
     }
 
-    // Salgueiro com Folhagem Pendente e Copa em Tufos Orgânicos (Margens de Rios e Pântanos: 84×112 px)
+    // Árvore de Copa Cheia e Limpa (substitui o salgueiro de ramos pendurados: 84×112 px — estilo referência verde-musgo/floresta)
     if (kind === 'tree_willow') {
-      const p = createPainter(84, 112, { cx: 42, gy: 106, seed: 378 + v * 29, grain: true });
-      p.defFam('bark', '#564234', { hi: '#856A53', sh: '#2B2018' });
-      p.defFam('leafD', '#1B4439', { hi: '#2F6857', sh: '#102821' });
-      p.defFam('leafM', v === 1 ? '#3A745E' : '#316A56', { hi: '#5F9A7E', sh: '#1B4638' });
-      p.defFam('leafL', v === 2 ? '#6DA684' : '#609B7A', { hi: '#C6E2B2', sh: '#346E57' });
-      const lean = v % 2 === 0 ? 4 : -4;
-      p.capsule(42, 104, 8.8, 42 + lean, 66, 6.2, 'bark');
-      p.capsule(38, 102, 4.6, 26, 106, 2.2, 'bark');
-      p.capsule(46, 102, 4.6, 58, 106, 2.2, 'bark');
-      for (let y = 68; y <= 102; y += 2) {
-        p.dot(40, y, '#2B2018');
-        p.dot(43, y + 1, '#8D725B');
+      const p = createPainter(84, 112, { cx: 42, gy: 106, seed: 378 + v * 29, grain: false });
+      p.defFam('bark', '#634735', { hi: '#8C684F', sh: '#3B281D', edge: '#241812' });
+      const toneShift = v === 1 ? '#396956' : v === 2 ? '#315E4D' : '#356452';
+      p.defFam('leafD', '#1F4136', { hi: '#2E584A', sh: '#152E26', edge: '#132620' });
+      p.defFam('leafM', toneShift, { hi: '#52806A', sh: '#204237', edge: '#173028' });
+      p.defFam('leafL', '#5E8A71', { hi: '#94B08E', sh: '#335E4E', edge: '#1C382E' });
+      p.defFam('leafTop', '#8BA687', { hi: '#ACC29E', sh: '#5A846B', edge: '#2B4E40' });
+
+      // Tronco marrom texturizado firme com 5 raízes abertas na base e 2 ramos curtos sob a copa
+      p.capsule(42, 102, 8.8, 42, 62, 7.2, 'bark');
+      p.capsule(38, 99, 4.6, 22, 105, 1.8, 'bark');
+      p.capsule(46, 99, 4.6, 62, 105, 1.8, 'bark');
+      p.capsule(40, 101, 4.0, 32, 108, 1.8, 'bark');
+      p.capsule(44, 101, 4.0, 52, 108, 1.8, 'bark');
+      p.capsule(42, 102, 3.2, 41, 107, 1.6, 'bark');
+      // Pequena bifurcação superior aparecendo logo abaixo da copa cheia
+      p.capsule(39, 68, 4.4, 30, 58, 3.0, 'bark');
+      p.capsule(45, 68, 4.4, 54, 58, 3.0, 'bark');
+      // Textura de casca com dithering diagonal quente
+      for (let y = 64; y <= 102; y += 2) {
+        const sft = (y >> 1) & 1;
+        p.dot(37 + sft, y, '#38251A');
+        p.dot(40 + sft, y + 1, '#8F6A50');
+        p.dot(43 - sft, y, '#3D291D');
+        p.dot(46, y + 1, '#2D1E15');
       }
-      const drapes = [14, 21, 28, 36, 46, 54, 62, 69];
-      drapes.forEach((dx, idx) => {
-        const bottom = 78 + ((idx * 7 + v * 5) % 19);
-        const top = 32 + Math.abs(dx - 42) * 0.35;
-        p.capsule(dx, top, 3.6, dx + (dx < 42 ? -2 : 2), bottom, 2.0, idx % 2 ? 'leafM' : 'leafD');
-        p.capsule(dx, top + 2, 2.3, dx + (dx < 42 ? -1 : 1), bottom - 4, 1.2, 'leafL');
-      });
-      paintOrganicCluster(p, 26, 36, 15.5, 12.5, 'leafM', 1);
-      paintOrganicCluster(p, 58, 36, 15.5, 12.5, 'leafM', 2);
-      paintOrganicCluster(p, 42, 28, 21, 14.5, 'leafM', 3);
-      paintOrganicCluster(p, 36, 20, 15.5, 10.5, 'leafL', 4);
-      paintOrganicCluster(p, 48, 22, 14, 9.5, 'leafL', 5);
-      for (let i = 0; i < 18; i++) p.rect(20 + ((i * 9) % 44), 12 + ((i * 5) % 16), 2, 1, '#CFE6B8');
-      p.outline(ci('#152922'));
+
+      // Helper de tufo arredondado com borda inferior sombreada bem definida (copa cheia, zero ramos pendurados!)
+      const drawFullTuft = (tx, ty, rx, ry, famMain, famRim = 'leafD') => {
+        p.ellipse(tx, ty + 2.2, rx + 0.8, ry + 0.6, famRim);
+        p.ellipse(tx, ty, rx, ry, famMain);
+      };
+
+      // Camada 1: contorno inferior volumoso em verde-musgo profundo (sem nada pendurado)
+      drawFullTuft(20, 56, 12, 9, 'leafD', 'leafD');
+      drawFullTuft(64, 56, 12, 9, 'leafD', 'leafD');
+      drawFullTuft(33, 58, 13, 9, 'leafD', 'leafD');
+      drawFullTuft(51, 58, 13, 9, 'leafD', 'leafD');
+
+      // Camada 2: tufos médios largos preenchendo a silhueta arredondada
+      drawFullTuft(17, 45, 11.5, 9.5, 'leafM', 'leafD');
+      drawFullTuft(67, 45, 11.5, 9.5, 'leafM', 'leafD');
+      drawFullTuft(31, 48, 13.5, 10, 'leafM', 'leafD');
+      drawFullTuft(52, 48, 13.5, 10, 'leafM', 'leafD');
+      drawFullTuft(42, 42, 14, 10.5, 'leafM', 'leafD');
+
+      // Camada 3: tufos superiores volumosos com leitura clara em camadas
+      drawFullTuft(21, 33, 11.5, 9.2, 'leafM', 'leafD');
+      drawFullTuft(63, 33, 11.5, 9.2, 'leafM', 'leafD');
+      drawFullTuft(34, 34, 12.5, 9.5, 'leafL', 'leafD');
+      drawFullTuft(50, 34, 12.5, 9.5, 'leafL', 'leafD');
+
+      // Camada 4: coroa iluminada suave no topo (verde-sálvia claro)
+      drawFullTuft(27, 22, 10.5, 8.2, 'leafL', 'leafM');
+      drawFullTuft(56, 23, 10.2, 8.0, 'leafL', 'leafM');
+      drawFullTuft(41, 22, 12.5, 9.0, 'leafTop', 'leafM');
+      drawFullTuft(33, 15, 9.5, 7.2, 'leafTop', 'leafL');
+      drawFullTuft(47, 16, 9.2, 7.0, 'leafTop', 'leafL');
+
+      // Micro-luz suave no topo da copa
+      for (let i = 0; i < 16; i++) {
+        p.rect(24 + ((i * 7 + v * 5) % 36), 10 + ((i * 3) % 14), 2, 1, '#B8CCB0');
+      }
+
+      p.outline(ci('#1B2C25'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(12, 22, 18, 0.32)';
-      cc.beginPath(); cc.ellipse(44, 106, 33, 9.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 24, 18, 0.30)';
+      cc.beginPath(); cc.ellipse(42, 106, 28, 7.8, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Árvore Seca Retorcida (Cânions de Âmbar e Terras Vulcânicas: 66×92 px)
+    // Árvores Secas (3 variações distintas via v=0,1,2 para Cânions e Terras Vulcânicas: Tronco Retorcido, Tronco Bifurcado e Clássica)
     if (kind === 'tree_dead') {
-      const p = createPainter(66, 92, { cx: 33, gy: 87, seed: 412 + v * 21, grain: true });
       const isVolc = theme === 'volcano';
-      p.defFam('dead', isVolc ? '#4D454A' : '#7D6048', { hi: isVolc ? '#82767E' : '#BA9574', sh: isVolc ? '#241F22' : '#3E2C1E' });
-      const twist = v % 2 === 0 ? 5 : -5;
-      p.capsule(33, 86, 6.8, 33 + twist, 56, 4.6, 'dead');
-      p.capsule(33 + twist, 56, 4.6, 33 - twist * 0.5, 32, 3.0, 'dead');
-      // Raízes secas
-      p.capsule(29, 85, 3.4, 19, 88, 1.6, 'dead');
-      p.capsule(37, 85, 3.4, 47, 88, 1.6, 'dead');
-      // Galhos retorcidos sem folhas apontando para o céu
-      p.capsule(33 + twist * 0.5, 50, 3.2, 13, 34, 1.6, 'dead');
-      p.capsule(13, 34, 1.6, 8, 22, 0.9, 'dead');
-      p.capsule(33 + twist * 0.4, 44, 3.0, 52, 28, 1.5, 'dead');
-      p.capsule(52, 28, 1.5, 58, 18, 0.9, 'dead');
-      p.capsule(33 - twist * 0.5, 32, 2.8, 25, 13, 1.2, 'dead');
-      p.capsule(33 - twist * 0.5, 32, 2.4, 43, 12, 1.1, 'dead');
-      p.outline(ci('#1A1412'));
+      const variant = ((v | 0) % 3 + 3) % 3;
+      const W = variant === 2 ? 74 : 84;
+      const H = variant === 2 ? 98 : 108;
+      const cx = Math.round(W / 2);
+      const gy = H - 6;
+      const p = createPainter(W, H, { cx, gy, seed: 412 + variant * 37, grain: true });
+      const baseCol = isVolc ? '#564C4D' : '#6A4E3B';
+      const hiCol   = isVolc ? '#827677' : '#96745A';
+      const shCol   = isVolc ? '#322B2C' : '#3E2C20';
+      const outCol  = isVolc ? '#221D1E' : '#281C15';
+      const knotCol = isVolc ? '#1E191A' : '#251811';
+      p.defFam('dead', baseCol, { hi: hiCol, sh: shCol, edge: outCol });
+      p.defFam('knot', knotCol, { hi: shCol, sh: '#17100B', edge: outCol });
+
+      const paintBarkDither = (xMid, yTop, yBot, spread = 4) => {
+        for (let y = yTop; y <= yBot; y += 2) {
+          const j = ((y >> 1) % 3) - 1;
+          p.dot(xMid - spread * 0.55 + j, y, shCol);
+          p.dot(xMid + spread * 0.2, y + 1, hiCol);
+          p.dot(xMid + spread * 0.65 - j * 0.5, y, shCol);
+        }
+      };
+
+      if (variant === 0) {
+        // Variação A — Tronco Retorcido (curva em S, nós escuros na casca, raízes largas retorcidas e galhos assimétricos)
+        // 6 raízes largas retorcidas na base
+        p.capsule(cx - 4, gy - 6, 4.4, cx - 22, gy - 1, 1.5, 'dead');
+        p.capsule(cx - 2, gy - 4, 3.8, cx - 15, gy + 2, 1.3, 'dead');
+        p.capsule(cx + 1, gy - 4, 3.4, cx - 5, gy + 2, 1.2, 'dead');
+        p.capsule(cx + 3, gy - 4, 3.8, cx + 12, gy + 2, 1.3, 'dead');
+        p.capsule(cx + 5, gy - 6, 4.4, cx + 23, gy - 1, 1.5, 'dead');
+        p.capsule(cx + 1, gy - 5, 3.2, cx + 20, gy + 1, 1.1, 'dead');
+        // Tronco grosso curvado em S
+        p.capsule(cx, gy - 4, 9.6, cx - 5.5, gy - 26, 7.6, 'dead');
+        p.capsule(cx - 5.5, gy - 26, 7.6, cx - 7.5, gy - 44, 6.8, 'dead');
+        p.capsule(cx - 7.5, gy - 44, 6.6, cx + 1.5, gy - 62, 5.2, 'dead');
+        p.capsule(cx + 1.5, gy - 62, 5.0, cx + 7.5, gy - 78, 3.2, 'dead');
+        // Galhos assimétricos principais e sub-galhos secos finos
+        // Esquerda inferior
+        p.capsule(cx - 6, gy - 48, 3.6, cx - 23, gy - 56, 2.0, 'dead');
+        p.capsule(cx - 23, gy - 56, 2.0, cx - 34, gy - 66, 0.9, 'dead');
+        p.capsule(cx - 21, gy - 55, 1.5, cx - 33, gy - 52, 0.7, 'dead');
+        p.capsule(cx - 17, gy - 54, 1.6, cx - 22, gy - 69, 0.75, 'dead');
+        // Esquerda superior
+        p.capsule(cx - 2, gy - 66, 2.9, cx - 15, gy - 81, 1.4, 'dead');
+        p.capsule(cx - 15, gy - 81, 1.4, cx - 22, gy - 90, 0.7, 'dead');
+        p.capsule(cx - 12, gy - 78, 1.2, cx - 21, gy - 76, 0.65, 'dead');
+        // Direita inferior
+        p.capsule(cx + 2, gy - 53, 3.4, cx + 21, gy - 59, 1.9, 'dead');
+        p.capsule(cx + 21, gy - 59, 1.9, cx + 34, gy - 64, 0.85, 'dead');
+        p.capsule(cx + 18, gy - 58, 1.6, cx + 26, gy - 71, 0.75, 'dead');
+        p.capsule(cx + 14, gy - 56, 1.4, cx + 25, gy - 49, 0.7, 'dead');
+        // Topo e direita superior
+        p.capsule(cx + 7.5, gy - 78, 2.6, cx + 11, gy - 96, 0.85, 'dead');
+        p.capsule(cx + 8.5, gy - 84, 1.4, cx + 3, gy - 93, 0.65, 'dead');
+        p.capsule(cx + 6, gy - 74, 2.1, cx + 22, gy - 84, 0.8, 'dead');
+        p.capsule(cx + 14, gy - 79, 1.2, cx + 21, gy - 89, 0.65, 'dead');
+        // 2 nós ovais escuros na casca + textura vertical
+        paintBarkDither(cx - 3, gy - 58, gy - 12, 6);
+        p.ellipse(cx - 9.5, gy - 38, 2.8, 4.2, 'knot');
+        p.ellipse(cx + 2.5, gy - 24, 2.2, 3.4, 'knot');
+      } else if (variant === 1) {
+        // Variação B — Tronco Bifurcado em Y (tronco ereto com nó lateral, raízes expostas e dois ramos principais no topo)
+        // 5 raízes expostas na base
+        p.capsule(cx - 4, gy - 6, 4.4, cx - 20, gy - 1, 1.4, 'dead');
+        p.capsule(cx - 2, gy - 4, 3.6, cx - 12, gy + 2, 1.2, 'dead');
+        p.capsule(cx + 1, gy - 4, 3.4, cx + 3, gy + 2, 1.2, 'dead');
+        p.capsule(cx + 4, gy - 4, 3.6, cx + 13, gy + 2, 1.2, 'dead');
+        p.capsule(cx + 5, gy - 6, 4.4, cx + 21, gy - 1, 1.4, 'dead');
+        // Tronco ereto robusto até a bifurcação em Y
+        p.capsule(cx, gy - 4, 9.2, cx, gy - 44, 6.8, 'dead');
+        // Ramo esquerdo do Y
+        p.capsule(cx - 2, gy - 42, 5.4, cx - 13, gy - 62, 3.8, 'dead');
+        p.capsule(cx - 13, gy - 62, 3.6, cx - 12, gy - 84, 2.1, 'dead');
+        p.capsule(cx - 12, gy - 84, 2.0, cx - 13, gy - 96, 0.75, 'dead');
+        p.capsule(cx - 12, gy - 62, 2.8, cx - 28, gy - 68, 1.3, 'dead');
+        p.capsule(cx - 28, gy - 68, 1.2, cx - 35, gy - 76, 0.65, 'dead');
+        p.capsule(cx - 23, gy - 66, 1.2, cx - 34, gy - 62, 0.65, 'dead');
+        p.capsule(cx - 13, gy - 75, 2.2, cx - 27, gy - 86, 0.85, 'dead');
+        p.capsule(cx - 22, gy - 82, 1.2, cx - 32, gy - 84, 0.65, 'dead');
+        p.capsule(cx - 11, gy - 72, 1.4, cx - 4, gy - 82, 0.65, 'dead');
+        // Ramo direito do Y
+        p.capsule(cx + 2, gy - 42, 5.4, cx + 13, gy - 62, 3.8, 'dead');
+        p.capsule(cx + 13, gy - 62, 3.6, cx + 14, gy - 83, 2.1, 'dead');
+        p.capsule(cx + 14, gy - 83, 2.0, cx + 11, gy - 96, 0.75, 'dead');
+        p.capsule(cx + 13, gy - 63, 2.8, cx + 28, gy - 69, 1.3, 'dead');
+        p.capsule(cx + 28, gy - 69, 1.2, cx + 35, gy - 78, 0.65, 'dead');
+        p.capsule(cx + 24, gy - 67, 1.2, cx + 34, gy - 63, 0.65, 'dead');
+        p.capsule(cx + 14, gy - 76, 2.2, cx + 28, gy - 87, 0.85, 'dead');
+        p.capsule(cx + 12, gy - 72, 1.5, cx + 4, gy - 83, 0.65, 'dead');
+        // Casca texturizada + nó lateral direito
+        paintBarkDither(cx, gy - 42, gy - 10, 6);
+        p.ellipse(cx + 5.2, gy - 26, 2.1, 3.5, 'knot');
+      } else {
+        // Variação C — Árvore Seca Clássica Refinada
+        const twist = 4.5;
+        p.capsule(cx, gy - 4, 7.6, cx + twist, gy - 34, 5.0, 'dead');
+        p.capsule(cx + twist, gy - 34, 5.0, cx - twist * 0.4, gy - 62, 3.2, 'dead');
+        p.capsule(cx - 4, gy - 5, 3.8, cx - 16, gy, 1.5, 'dead');
+        p.capsule(cx + 4, gy - 5, 3.8, cx + 17, gy, 1.5, 'dead');
+        p.capsule(cx - 1, gy - 4, 3.0, cx - 7, gy + 2, 1.2, 'dead');
+        p.capsule(cx + 2, gy - 4, 3.0, cx + 9, gy + 2, 1.2, 'dead');
+        p.capsule(cx + twist * 0.5, gy - 40, 3.2, cx - 18, gy - 58, 1.5, 'dead');
+        p.capsule(cx - 18, gy - 58, 1.5, cx - 24, gy - 72, 0.8, 'dead');
+        p.capsule(cx + twist * 0.4, gy - 46, 3.0, cx + 20, gy - 64, 1.5, 'dead');
+        p.capsule(cx + 20, gy - 64, 1.5, cx + 26, gy - 76, 0.8, 'dead');
+        p.capsule(cx - twist * 0.4, gy - 62, 2.8, cx - 8, gy - 82, 1.0, 'dead');
+        p.capsule(cx - twist * 0.4, gy - 62, 2.4, cx + 12, gy - 84, 1.0, 'dead');
+        paintBarkDither(cx + 2, gy - 58, gy - 10, 5);
+      }
+
+      p.outline(ci(outCol));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(10, 10, 12, 0.30)';
-      cc.beginPath(); cc.ellipse(35, 87, 21, 5.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(18, 16, 14, 0.28)';
+      cc.beginPath(); cc.ellipse(cx, gy, 24, 6.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -5636,7 +5847,7 @@
           prop = { kind: 'footprints', tx, ty, v: trackSpecies === 'Braquiossauro' ? 2 : ((rSub * 2) | 0), theme, trackSpecies };
         } else if (bankPatch > 0.44 && rMain < 0.34) {
           prop = { kind: (biome !== 'canyon' && biome !== 'volcano' && rSub > 0.55) ? 'fern_ground' : 'grass_tuft', tx, ty, v: (rSub * 3) | 0, theme };
-        } else if (rMain < 0.365) {
+        } else if (((tx % 3) === 0 && (ty % 3) === 0) && rMain > 0.965) {
           prop = { kind: 'boulder', tx, ty, v: (rSub * 3) | 0, theme };
           solid = true;
         }
@@ -5719,10 +5930,12 @@
       }
     }
 
-    // 6. Natureza variada por bioma em agrupamentos orgânicos (árvores, palmeiras, samambaias radiais e moitas de mato alto atravessáveis)
+    // 6. Natureza variada por bioma em agrupamentos orgânicos (árvores, palmeiras, 3 árvores secas, samambaias e baixa densidade de troncos/pedras)
     const canPlaceBigTree = ((tx & 1) === 0 && (ty & 1) === 0);
+    const canPlaceSparseRockOrLog = (Math.abs(tx) % 3 === 0 && Math.abs(ty) % 3 === 0);
     const foliagePatch = fbm2D(tx * 0.23, ty * 0.23, seed + 1451, 2);
     const fernPatch = fbm2D(tx * 0.27, ty * 0.27, seed + 1609, 2);
+    const deadVar = Math.floor(hashInt2(tx, ty, seed + 1777) * 3) % 3;
 
     if (biome === 'meadow') {
       // Campos Abertos amplos: clareiras largas com bosques suaves e moitas orgânicas perto de troncos/trilhas
@@ -5734,8 +5947,8 @@
         const bKind = rSub < 0.44 ? 'fern_ground' : rSub < 0.82 ? 'flower_bush' : 'tree_fern';
         return { ground, biome, solid: bKind === 'tree_fern', prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.974) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain > 0.956) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.968) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.935 && rMain <= 0.968) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       if (foliagePatch > 0.56 && rMain < 0.36) {
         const gKind = (fernPatch > 0.60 && rSub > 0.62) ? 'fern_ground' : 'grass_tuft';
         return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
@@ -5744,11 +5957,11 @@
     }
 
     if (biome === 'snow') {
-      // Tundra Pré-Histórica Nevada: pinheiros com neve, rochas geladas e moitas agrupadas de capim/samambaia fria
+      // Tundra Pré-Histórica Nevada: pinheiros com neve, poucas rochas geladas bem espaçadas e moitas agrupadas
       if (canPlaceBigTree && cluster > 0.56 && rMain < 0.34) {
         return { ground, biome, solid: true, prop: { kind: 'tree_pine', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       }
-      if (rMain > 0.946) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.925) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       if (foliagePatch > 0.58 && rMain < 0.28) {
         return { ground, biome, solid: false, prop: { kind: rSub > 0.72 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       }
@@ -5764,8 +5977,8 @@
         const fKind = rSub < 0.68 ? 'fern_ground' : 'tree_fern';
         return { ground, biome, solid: fKind === 'tree_fern', prop: { kind: fKind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.942) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain > 0.922) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.942) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.905 && rMain <= 0.942) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       if (foliagePatch > 0.52 && rMain < 0.42) {
         const gKind = (fernPatch > 0.56 && rSub > 0.48) ? 'fern_ground' : 'grass_tuft';
         return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
@@ -5781,7 +5994,7 @@
       if (foliagePatch > 0.56 && rMain > 0.84 && rMain <= 0.965) {
         return { ground, biome, solid: false, prop: { kind: rSub < 0.65 ? 'reeds' : 'fern_ground', tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.965) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.948) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (foliagePatch > 0.52 && rMain < 0.36) {
         return { ground, biome, solid: false, prop: { kind: fernPatch > 0.55 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       }
@@ -5790,12 +6003,14 @@
 
     if (biome === 'canyon') {
       if (canPlaceBigTree && rMain < 0.088) {
-        const kind = rSub < 0.48 ? 'tree_dead' : 'tree_palm';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+        const kind = rSub < 0.58 ? 'tree_dead' : 'tree_palm';
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v: kind === 'tree_dead' ? deadVar : v, theme }, water: false, shallow: false };
       }
-      if (rMain >= 0.088 && rMain < 0.145) {
-        const kind = rSub < 0.62 ? 'succulent' : 'boulder';
-        return { ground, biome, solid: kind !== 'succulent', prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+      if (rMain >= 0.088 && rMain < 0.125) {
+        return { ground, biome, solid: false, prop: { kind: 'succulent', tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (canPlaceSparseRockOrLog && rMain > 0.928 && rMain <= 0.972) {
+        return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.972) {
         return { ground, biome, solid: true, prop: { kind: 'amber_rock', tx, ty, v, theme }, water: false, shallow: false };
@@ -5804,13 +6019,15 @@
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
-    // volcano: solo basáltico caminhável amplo com árvores secas retorcidas, suculentas e rochas
-    if (canPlaceBigTree && rMain < 0.065) {
-      return { ground, biome, solid: true, prop: { kind: 'tree_dead', tx, ty, v, theme }, water: false, shallow: false };
+    // volcano: solo basáltico caminhável amplo com 3 variações de árvores secas, suculentas e poucas rochas espaçadas
+    if (canPlaceBigTree && rMain < 0.068) {
+      return { ground, biome, solid: true, prop: { kind: 'tree_dead', tx, ty, v: deadVar, theme }, water: false, shallow: false };
     }
-    if (rMain >= 0.065 && rMain < 0.115) {
-      const kind = rSub < 0.45 ? 'succulent' : 'boulder';
-      return { ground, biome, solid: kind !== 'succulent', prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
+    if (rMain >= 0.068 && rMain < 0.098) {
+      return { ground, biome, solid: false, prop: { kind: 'succulent', tx, ty, v, theme }, water: false, shallow: false };
+    }
+    if (canPlaceSparseRockOrLog && rMain > 0.935) {
+      return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
     }
     if (foliagePatch > 0.58 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
     return { ground, biome, solid: false, prop: null, water: false, shallow: false };
@@ -13331,6 +13548,7 @@
         : 0;
 
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     ctx.translate(Math.round(footPxX), Math.round(footPxY + bob));
     if (tiltRad !== 0) ctx.rotate(tiltRad);
     ctx.scale(scaleX, scaleY);
@@ -14178,10 +14396,11 @@
         ctx.fill();
         ctx.restore();
       } else {
-        pixelEllipse(ctx, sx + sOffX, sy + 1, sRx, ry, 'rgba(12, 24, 12, 0.16)');
-        pixelEllipse(ctx, sx + Math.round(sOffX * 0.5), sy + 1, Math.round(sRx * 0.72), Math.max(1, Math.round(ry * 0.72)), 'rgba(10, 20, 10, 0.18)');
+        const shSpr = getOvalShadowSprite(sRx, ry, 0.30);
+        ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy + 1 - shSpr.height / 2));
       }
     }
+    ctx.imageSmoothingEnabled = false;
     for (const a of actors) a.draw();
 
     // 6b. Partículas de passos, nuvens de poeira da corrida, respingos na água, terra da escavação e faíscas ✦
@@ -16580,6 +16799,87 @@
             y: Number(d.y.toFixed(2))
           }))
         };
+      }
+    };
+
+    // Pré-aquece os 4 quadros dos dinossauros mais comuns em spriteCache e expõe métricas de cache / vitrine visual
+    prewarmCommonDinoSprites();
+    window.__dinodexSprites = {
+      getStats: () => ({
+        hits: spriteCacheStats.hits,
+        misses: spriteCacheStats.misses,
+        cacheSize: spriteCache.size,
+        ovalShadowsCached: ovalShadowCache.size
+      }),
+      resetStats: () => {
+        spriteCacheStats.hits = 0;
+        spriteCacheStats.misses = 0;
+      },
+      spawnShowcaseInPen: () => {
+        // Coloca Filhote, Jovem, Adulto + Albino, Melânico e Alfa no Cercado Expandido para inspeção visual e teste de 60 FPS
+        const specs = [
+          { sid: 1, variant: null },        // Triceratops Filhote
+          { sid: 5, variant: 'albino' },    // Velociraptor Jovem Albino
+          { sid: 11, variant: null },       // Estegossauro Adulto
+          { sid: 23, variant: 'melanico' }, // T-Rex Alfa Melânico
+          { sid: 3, variant: null },        // Triceratops Alfa
+          { sid: 44, variant: null }        // Carnotauro Adulto
+        ];
+        const lead = getActiveLeadCompanion();
+        state.party = lead ? [lead] : [createDinoInstance(1, null)];
+        state.storage = [];
+        for (const s of specs) {
+          const inst = createDinoInstance(s.sid, s.variant);
+          state.storage.push(inst);
+          markCaught(s.sid, s.variant);
+        }
+        syncCampDinos();
+        updateTopHud();
+        return specs.length;
+      },
+      placeTreeShowcaseNearPlayer: () => {
+        // Coloca a nova árvore cheia (tree_willow) e as 3 variações de árvore seca (v=0,1,2) ao redor do Explorador para inspeção visual
+        const px = state.player.x;
+        const py = state.player.y;
+        const items = [
+          { dx: -3, dy: -2, kind: 'tree_willow', v: 0, theme: 'swamp' },
+          { dx: -1, dy: -2, kind: 'tree_dead', v: 0, theme: 'canyon' }, // Tronco Retorcido
+          { dx:  1, dy: -2, kind: 'tree_dead', v: 1, theme: 'canyon' }, // Tronco Bifurcado
+          { dx:  3, dy: -2, kind: 'tree_dead', v: 2, theme: 'volcano' } // Clássica Vulcânica
+        ];
+        for (const it of items) {
+          const tx = px + it.dx;
+          const ty = py + it.dy;
+          const { cx, cy } = worldToChunk(tx, ty);
+          const ch = getChunk(cx, cy);
+          const lx = tx - cx * CHUNK_SIZE;
+          const ly = ty - cy * CHUNK_SIZE;
+          const cell = ch.cells[ly][lx];
+          for (let i = ch.props.length - 1; i >= 0; i--) {
+            if (ch.props[i].tx === tx && ch.props[i].ty === ty) ch.props.splice(i, 1);
+          }
+          const propObj = { kind: it.kind, tx, ty, v: it.v, theme: it.theme };
+          cell.prop = propObj;
+          cell.solid = true;
+          ch.solid[ly][lx] = true;
+          ch.props.push(propObj);
+        }
+        return items.length;
+      },
+      countLogsAndBoulders: (radius = 36) => {
+        let fallenLogs = 0;
+        let boulders = 0;
+        let deadTreesByVar = [0, 0, 0];
+        for (let y = -radius; y <= radius; y++) {
+          for (let x = -radius; x <= radius; x++) {
+            const c = getWorldTileData(x, y);
+            if (!c || !c.prop) continue;
+            if (c.prop.kind === 'fallen_log') fallenLogs++;
+            else if (c.prop.kind === 'boulder') boulders++;
+            else if (c.prop.kind === 'tree_dead') deadTreesByVar[(c.prop.v || 0) % 3]++;
+          }
+        }
+        return { fallenLogs, boulders, deadTreesByVar };
       }
     };
 
