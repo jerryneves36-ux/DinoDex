@@ -360,11 +360,23 @@
     <div class="dialog-header">
       <div>
         <h2 id="cabin-title">🏡 Cabana de Expedição</h2>
-        <p id="cabin-subtitle" class="dialog-subtitle">Acampamento Base (0, 0) · Descanso gratuito, Companheiro e Oficina</p>
+        <p id="cabin-subtitle" class="dialog-subtitle">Acampamento Base (0, 0) · Base, Equipamentos e Companheiros</p>
       </div>
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Cabana">✕</button>
     </div>
     <div id="cabin-body" class="dialog-body campfire-body"></div>
+  </dialog>
+
+  <!-- Modal Interação Rápida com Dinossauro na Área Natural do Acampamento -->
+  <dialog id="modal-camp-dino" class="retro-dialog nest-dialog" aria-labelledby="camp-dino-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="camp-dino-title">🦖 Área Natural do Acampamento</h2>
+        <p id="camp-dino-subtitle" class="dialog-subtitle">Interaja ou defina como companheiro ativo</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar">✕</button>
+    </div>
+    <div id="camp-dino-body" class="dialog-body nest-body"></div>
   </dialog>
 
   <!-- Modal Ninho de Dinossauro (Escanear ou Coletar Ovo) -->

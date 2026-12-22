@@ -8867,7 +8867,7 @@
       fossils: 0,
       wood: 0,
       dayCycles: 0,
-      upgrades: { lantern: 0, boots: 0, tools: 0 },
+      upgrades: { lantern: 0, boots: 0, tools: 0, backpack: 0 },
       choppedTrees: {},
       activeCampfire: null,
       minedAmber: [],
@@ -8991,9 +8991,10 @@
       wood: typeof parsed.wood === 'number' ? Math.max(0, parsed.wood) : 0,
       dayCycles: typeof parsed.dayCycles === 'number' ? Math.max(0, parsed.dayCycles) : 0,
       upgrades: {
-        lantern: Math.max(0, Math.min(2, Number(parsed.upgrades?.lantern) || 0)),
-        boots: Math.max(0, Math.min(2, Number(parsed.upgrades?.boots) || 0)),
-        tools: Math.max(0, Math.min(2, Number(parsed.upgrades?.tools) || 0))
+        lantern: Math.max(0, Math.min(3, Number(parsed.upgrades?.lantern) || 0)),
+        boots: Math.max(0, Math.min(3, Number(parsed.upgrades?.boots) || 0)),
+        tools: Math.max(0, Math.min(2, Number(parsed.upgrades?.tools) || 0)),
+        backpack: Math.max(0, Math.min(3, Number(parsed.upgrades?.backpack) || 0))
       },
       choppedTrees: (parsed.choppedTrees && typeof parsed.choppedTrees === 'object' && !Array.isArray(parsed.choppedTrees)) ? parsed.choppedTrees : {},
       activeCampfire: (parsed.activeCampfire && typeof parsed.activeCampfire.x === 'number' && typeof parsed.activeCampfire.y === 'number')
@@ -9345,8 +9346,15 @@
     if (creditsEl) creditsEl.textContent = `${state.credits} CR`;
     if (biomeEl) biomeEl.textContent = biomeDef.name;
     if (coordsEl) coordsEl.textContent = `X: ${fmtCoord(state.player.x)}, Y: ${fmtCoord(state.player.y)}`;
-    if (fragEl) fragEl.textContent = `${state.fragments} ✦`;
-    if (woodEl) woodEl.textContent = `${state.wood || 0}`;
+    const caps = getBackpackCaps();
+    if (fragEl) {
+      fragEl.textContent = `${state.fragments} ✦`;
+      if (fragEl.parentElement) fragEl.parentElement.title = `Fragmentos de Âmbar: ${state.fragments}/${caps.fragments} ✦ (melhore a Mochila na Cabana)`;
+    }
+    if (woodEl) {
+      woodEl.textContent = `${state.wood || 0}`;
+      if (woodEl.parentElement) woodEl.parentElement.title = `Madeira: ${state.wood || 0}/${caps.wood} 🪵 (melhore a Mochila na Cabana)`;
+    }
     if (dexEl) dexEl.textContent = `DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length}`;
     if (hintsEl) hintsEl.classList.toggle('hidden', !state.started || mode !== 'EXPLORE');
     updateHudTimeIndicator();
@@ -9681,20 +9689,147 @@
     renderCabinModal();
   }
 
+  /* ---- Equipamentos da Cabana (Lanterna, Botas de Campo, Mochila Maior e Ferramentas) ---- */
+  const BACKPACK_TIERS = [
+    { wood: 20, fragments: 15, fossils: 10, food: 12 },
+    { wood: 35, fragments: 25, fossils: 18, food: 20 },
+    { wood: 55, fragments: 40, fossils: 28, food: 32 },
+    { wood: 80, fragments: 60, fossils: 45, food: 50 }
+  ];
+
+  const CABIN_EQUIP_DEFS = {
+    lantern: {
+      key: 'lantern',
+      label: '🔦 Lanterna Aprimorada',
+      maxLv: 3,
+      costs: [
+        { wood: 3, fragments: 1, fossils: 0 },
+        { wood: 5, fragments: 2, fossils: 1 },
+        { wood: 7, fragments: 3, fossils: 2 }
+      ],
+      desc: (lv) => `Alcance noturno ${142 + lv * 48}px · Abertura ${Math.round((0.54 + lv * 0.10) * 114)}°`
+    },
+    boots: {
+      key: 'boots',
+      label: '🥾 Botas de Campo',
+      maxLv: 3,
+      costs: [
+        { wood: 3, fragments: 0, fossils: 1 },
+        { wood: 5, fragments: 1, fossils: 2 },
+        { wood: 7, fragments: 2, fossils: 3 }
+      ],
+      desc: (lv) => {
+        const wPct = [74, 84, 93, 100][Math.min(3, lv)];
+        const sPct = [80, 88, 95, 100][Math.min(3, lv)];
+        return `Água rasa ${wPct}% · Neve ${sPct}% · Velocidade +${lv * 8}%`;
+      }
+    },
+    backpack: {
+      key: 'backpack',
+      label: '🎒 Mochila Maior',
+      maxLv: 3,
+      costs: [
+        { wood: 4, fragments: 1, fossils: 0 },
+        { wood: 6, fragments: 2, fossils: 1 },
+        { wood: 8, fragments: 3, fossils: 2 }
+      ],
+      desc: (lv) => {
+        const cap = BACKPACK_TIERS[Math.min(3, lv)];
+        return `Capacidade: ${cap.wood}🪵 · ${cap.fragments}✦ · ${cap.fossils}🦴 · ${cap.food} alimentos`;
+      }
+    },
+    tools: {
+      key: 'tools',
+      label: '🪓⛏ Ferramentas',
+      maxLv: 2,
+      costs: [
+        { wood: 4, fragments: 0, fossils: 1 },
+        { wood: 6, fragments: 1, fossils: 2 }
+      ],
+      desc: (lv) => `Corte e escavação mais rápidos · Bônus de coleta Nv.${lv}`
+    }
+  };
+
+  function getBackpackCaps() {
+    const lv = Math.max(0, Math.min(3, (state.upgrades && state.upgrades.backpack) || 0));
+    return BACKPACK_TIERS[lv];
+  }
+
+  function addCappedResource(kind, amount) {
+    const caps = getBackpackCaps();
+    if (kind === 'wood') {
+      const cur = state.wood || 0;
+      const max = Math.max(cur, caps.wood);
+      const next = Math.min(max, cur + amount);
+      state.wood = next;
+      return next - cur;
+    }
+    if (kind === 'fragments') {
+      const cur = state.fragments || 0;
+      const max = Math.max(cur, caps.fragments);
+      const next = Math.min(max, cur + amount);
+      state.fragments = next;
+      return next - cur;
+    }
+    if (kind === 'fossils') {
+      const cur = state.fossils || 0;
+      const max = Math.max(cur, caps.fossils);
+      const next = Math.min(max, cur + amount);
+      state.fossils = next;
+      return next - cur;
+    }
+    if (kind === 'berries' || kind === 'fish') {
+      const cur = (state.bag && state.bag[kind]) || 0;
+      const max = Math.max(cur, caps.food);
+      const next = Math.min(max, cur + amount);
+      state.bag[kind] = next;
+      return next - cur;
+    }
+    return amount;
+  }
+
+  function getLanternStats() {
+    const lv = Math.max(0, Math.min(3, (state.upgrades && state.upgrades.lantern) || 0));
+    return {
+      level: lv,
+      coneLen: 142 + lv * 48,
+      halfSpread: Number((0.54 + lv * 0.10).toFixed(3)),
+      haloRadius: 44 + lv * 14
+    };
+  }
+
+  function getExplorerMoveSpeed(inShallow, inSnow) {
+    const bootsLv = Math.max(0, Math.min(3, (state.upgrades && state.upgrades.boots) || 0));
+    const shallowMult = [0.74, 0.84, 0.93, 1.0][bootsLv];
+    const snowMult = [0.80, 0.88, 0.95, 1.0][bootsLv];
+    const terrainMult = inShallow ? shallowMult : (inSnow ? snowMult : 1.0);
+    const bootsBonus = 1 + bootsLv * 0.08;
+    const stanceMult = explorerState.isStealth() ? 0.64 : (explorerState.isSprinting() ? 1.5 : 1.0);
+    return 6.5 * terrainMult * bootsBonus * stanceMult;
+  }
+
+  function formatCostText(cost) {
+    const parts = [];
+    if (cost.wood) parts.push(`${cost.wood}🪵`);
+    if (cost.fragments) parts.push(`${cost.fragments}✦`);
+    if (cost.fossils) parts.push(`${cost.fossils}🦴`);
+    return parts.join(' + ');
+  }
+
+  let activeCabinTab = 'base';
+
   function buyCabinUpgrade(kind) {
-    if (!state.upgrades) state.upgrades = { lantern: 0, boots: 0, tools: 0 };
+    if (!state.upgrades) state.upgrades = { lantern: 0, boots: 0, tools: 0, backpack: 0 };
+    const def = CABIN_EQUIP_DEFS[kind];
+    if (!def) return false;
     const curLv = state.upgrades[kind] || 0;
-    if (curLv >= 2) return;
-    const cost = kind === 'lantern'
-      ? (curLv === 0 ? { wood: 3, fragments: 1, fossils: 0 } : { wood: 5, fragments: 2, fossils: 1 })
-      : kind === 'tools'
-        ? (curLv === 0 ? { wood: 4, fragments: 0, fossils: 1 } : { wood: 6, fragments: 1, fossils: 2 })
-        : (curLv === 0 ? { wood: 3, fragments: 0, fossils: 1 } : { wood: 5, fragments: 1, fossils: 2 });
+    if (curLv >= def.maxLv) return false;
+    const cost = def.costs[curLv];
 
     if ((state.wood || 0) < cost.wood || (state.fragments || 0) < cost.fragments || (state.fossils || 0) < cost.fossils) {
       Sound.back();
       showToast('Recursos insuficientes! Colete Madeira (Machado), Âmbar e Fósseis (Picareta).');
-      return;
+      return false;
     }
     state.wood -= cost.wood;
     state.fragments -= cost.fragments;
@@ -9703,18 +9838,15 @@
     Sound.evolve();
     explorerState.triggerMood('happy', 2.8);
     updateTopHud();
-    const labels = {
-      lantern: `🔦 Lanterna aprimorada p/ Nv.${curLv + 1}! Alcance noturno ampliado.`,
-      tools: `🪓⛏ Machado & Picareta Nv.${curLv + 1}! Corte mais rápido e mais recursos!`,
-      boots: `🥾 Botas Nv.${curLv + 1}! Velocidade de expedição aumentada.`
-    };
-    showToast(labels[kind]);
+    showToast(`${def.label} aprimorado p/ Nv.${curLv + 1}! ${def.desc(curLv + 1)}`);
     saveGame(true);
-    renderCabinModal();
+    renderCabinModal(activeCabinTab);
+    return true;
   }
 
-  function openCabinModal() {
-    renderCabinModal();
+  function openCabinModal(tab = null) {
+    if (tab) activeCabinTab = tab;
+    renderCabinModal(activeCabinTab);
     const dlg = document.getElementById('modal-cabin');
     if (dlg && !dlg.open) {
       Sound.ui();
@@ -9722,137 +9854,454 @@
     }
   }
 
-  function renderCabinModal() {
+  function renderCabinModal(tab = activeCabinTab) {
+    activeCabinTab = tab || 'base';
     const sub = document.getElementById('cabin-subtitle');
     const body = document.getElementById('cabin-body');
     if (!body) return;
     const wood = state.wood || 0;
     const frags = state.fragments || 0;
     const fossils = state.fossils || 0;
-    const up = state.upgrades || { lantern: 0, boots: 0, tools: 0 };
-    if (sub) sub.textContent = `Madeira: ${wood} 🪵 · Âmbar: ${frags} ✦ · Fósseis: ${fossils} 🦴`;
+    const caps = getBackpackCaps();
+    const up = {
+      lantern: (state.upgrades && state.upgrades.lantern) || 0,
+      boots: (state.upgrades && state.upgrades.boots) || 0,
+      tools: (state.upgrades && state.upgrades.tools) || 0,
+      backpack: (state.upgrades && state.upgrades.backpack) || 0
+    };
+    if (sub) sub.textContent = `Madeira: ${wood}/${caps.wood} 🪵 · Âmbar: ${frags}/${caps.fragments} ✦ · Fósseis: ${fossils}/${caps.fossils} 🦴`;
 
     body.innerHTML = '';
 
-    // 1. Descansar na Cabana (Grátis — cura total + Amanhecer / Anoitecer)
-    const secRest = document.createElement('section');
-    secRest.className = 'campfire-section';
-    secRest.innerHTML = '<h3>1. Descansar na Cabana (Sem gastar madeira)</h3><div class="campfire-grid"></div>';
-    const gRest = secRest.querySelector('.campfire-grid');
-
-    const btnRestDay = document.createElement('button');
-    btnRestDay.type = 'button';
-    btnRestDay.className = 'retro-btn retro-btn-amber';
-    btnRestDay.textContent = '☀ Descansar até o Amanhecer';
-    btnRestDay.addEventListener('click', () => {
-      healFullParty();
-      setDayPhaseTarget('day');
-      renderCabinModal();
+    // Barra de Abas da Cabana (Base & Incubadora | Equipamentos | Companheiros)
+    const tabsBar = document.createElement('div');
+    tabsBar.className = 'cabin-tabs';
+    tabsBar.setAttribute('role', 'tablist');
+    const tabDefs = [
+      { id: 'base', label: '⛺ Base & Ovos' },
+      { id: 'equip', label: '🎒 Equipamentos' },
+      { id: 'companions', label: '🦖 Companheiros' }
+    ];
+    tabDefs.forEach((td) => {
+      const tb = document.createElement('button');
+      tb.type = 'button';
+      tb.className = `cabin-tab-btn${activeCabinTab === td.id ? ' active' : ''}`;
+      tb.dataset.cabinTab = td.id;
+      tb.setAttribute('role', 'tab');
+      tb.setAttribute('aria-selected', String(activeCabinTab === td.id));
+      tb.textContent = td.label;
+      tb.addEventListener('click', () => {
+        Sound.ui();
+        renderCabinModal(td.id);
+      });
+      tabsBar.appendChild(tb);
     });
-    gRest.appendChild(btnRestDay);
+    body.appendChild(tabsBar);
 
-    const btnRestNight = document.createElement('button');
-    btnRestNight.type = 'button';
-    btnRestNight.className = 'retro-btn retro-btn-primary';
-    btnRestNight.textContent = '🌙 Descansar até o Anoitecer';
-    btnRestNight.addEventListener('click', () => {
-      healFullParty();
-      setDayPhaseTarget('night');
-      renderCabinModal();
-    });
-    gRest.appendChild(btnRestNight);
-    body.appendChild(secRest);
+    if (activeCabinTab === 'base') {
+      // 1. Descansar na Cabana (Grátis — cura total + Amanhecer / Anoitecer)
+      const secRest = document.createElement('section');
+      secRest.className = 'campfire-section';
+      secRest.innerHTML = '<h3>Descansar na Cabana (Sem gastar madeira)</h3><div class="campfire-grid"></div>';
+      const gRest = secRest.querySelector('.campfire-grid');
 
-    // 1b. Incubadora de Ovos Coletados de Ninhos (chocam após 1 ciclo dia/noite)
-    const eggs = Array.isArray(state.incubatingEggs) ? state.incubatingEggs : [];
-    const secEggs = document.createElement('section');
-    secEggs.className = 'campfire-section';
-    secEggs.innerHTML = `<h3>🥚 Incubadora de Ovos (${eggs.length}/3)</h3><div class="shop-list"></div>`;
-    const eggList = secEggs.querySelector('.shop-list');
-    if (eggs.length === 0) {
-      const note = document.createElement('p');
-      note.className = 'campfire-note';
-      note.textContent = 'Colete ovos em ninhos selvagens (E) e traga-os ao Acampamento Base para chocar filhotes após 1 ciclo de dia/noite.';
-      eggList.appendChild(note);
-    } else {
-      const curCycle = state.dayCycles || 0;
-      eggs.forEach((egg) => {
-        const sp = SPECIES_MAP[egg.speciesId];
-        const remaining = Math.max(0, Number(((egg.readyCycle || 1) - curCycle).toFixed(1)));
-        const ready = remaining <= 0;
-        const row = document.createElement('div');
-        row.className = `egg-card${ready ? ' ready' : ''}`;
-        const info = document.createElement('span');
-        info.textContent = ready
-          ? `🥚 Ovo de ${sp ? sp.speciesName : 'Dinossauro'} — Pronto para chocar!`
-          : `🥚 Ovo de ${sp ? sp.speciesName : 'Dinossauro'} — Faltam ${remaining} ciclo(s)`;
-        row.appendChild(info);
+      const btnRestDay = document.createElement('button');
+      btnRestDay.type = 'button';
+      btnRestDay.className = 'retro-btn retro-btn-amber';
+      btnRestDay.textContent = '☀ Descansar até o Amanhecer';
+      btnRestDay.addEventListener('click', () => {
+        healFullParty();
+        setDayPhaseTarget('day');
+        renderCabinModal('base');
+      });
+      gRest.appendChild(btnRestDay);
+
+      const btnRestNight = document.createElement('button');
+      btnRestNight.type = 'button';
+      btnRestNight.className = 'retro-btn retro-btn-primary';
+      btnRestNight.textContent = '🌙 Descansar até o Anoitecer';
+      btnRestNight.addEventListener('click', () => {
+        healFullParty();
+        setDayPhaseTarget('night');
+        renderCabinModal('base');
+      });
+      gRest.appendChild(btnRestNight);
+      body.appendChild(secRest);
+
+      // 1b. Incubadora de Ovos Coletados de Ninhos (chocam após 1 ciclo dia/noite)
+      const eggs = Array.isArray(state.incubatingEggs) ? state.incubatingEggs : [];
+      const secEggs = document.createElement('section');
+      secEggs.className = 'campfire-section';
+      secEggs.innerHTML = `<h3>🥚 Incubadora de Ovos (${eggs.length}/3)</h3><div class="shop-list"></div>`;
+      const eggList = secEggs.querySelector('.shop-list');
+      if (eggs.length === 0) {
+        const note = document.createElement('p');
+        note.className = 'campfire-note';
+        note.textContent = 'Colete ovos em ninhos selvagens (E) e traga-os ao Acampamento Base para chocar filhotes após 1 ciclo de dia/noite.';
+        eggList.appendChild(note);
+      } else {
+        const curCycle = state.dayCycles || 0;
+        eggs.forEach((egg) => {
+          const sp = SPECIES_MAP[egg.speciesId];
+          const remaining = Math.max(0, Number(((egg.readyCycle || 1) - curCycle).toFixed(1)));
+          const ready = remaining <= 0;
+          const row = document.createElement('div');
+          row.className = `egg-card${ready ? ' ready' : ''}`;
+          const info = document.createElement('span');
+          info.textContent = ready
+            ? `🥚 Ovo de ${sp ? sp.speciesName : 'Dinossauro'} — Pronto para chocar!`
+            : `🥚 Ovo de ${sp ? sp.speciesName : 'Dinossauro'} — Faltam ${remaining} ciclo(s)`;
+          row.appendChild(info);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `mini-btn ${ready ? 'mini-btn-primary' : ''}`;
+          btn.textContent = ready ? 'Chocar Filhote' : 'Incubando...';
+          btn.disabled = !ready;
+          if (ready) {
+            btn.addEventListener('click', () => {
+              hatchIncubatingEgg(egg.id);
+              renderCabinModal('base');
+            });
+          }
+          row.appendChild(btn);
+          eggList.appendChild(row);
+        });
+      }
+      body.appendChild(secEggs);
+    }
+
+    if (activeCabinTab === 'equip') {
+      const secUp = document.createElement('section');
+      secUp.className = 'campfire-section';
+      secUp.innerHTML = '<h3>Equipamentos de Expedição (Madeira, Âmbar & Fósseis)</h3><div class="equip-list"></div>';
+      const list = secUp.querySelector('.equip-list');
+
+      ['lantern', 'boots', 'backpack', 'tools'].forEach((key) => {
+        const def = CABIN_EQUIP_DEFS[key];
+        const lv = up[key] || 0;
+        const card = document.createElement('div');
+        card.className = 'equip-card';
+
+        const info = document.createElement('div');
+        info.className = 'equip-info';
+        const pipsHtml = Array.from({ length: def.maxLv }, (_, idx) => `<span class="equip-pip${idx < lv ? ' filled' : ''}"></span>`).join('');
+        info.innerHTML = `
+          <div class="equip-title-row">
+            <span class="equip-name">${def.label} (Nv.${lv}/${def.maxLv})</span>
+            <span class="equip-pips" aria-hidden="true">${pipsHtml}</span>
+          </div>
+          <p class="equip-desc">${def.desc(lv)}</p>
+        `;
+        card.appendChild(info);
+
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `mini-btn ${ready ? 'mini-btn-primary' : ''}`;
-        btn.textContent = ready ? 'Chocar Filhote' : 'Incubando...';
-        btn.disabled = !ready;
-        if (ready) {
-          btn.addEventListener('click', () => {
-            hatchIncubatingEgg(egg.id);
-            renderCabinModal();
-          });
+        btn.dataset.upgradeKey = key;
+        if (lv >= def.maxLv) {
+          btn.className = 'mini-btn';
+          btn.textContent = 'Nv. MÁX';
+          btn.disabled = true;
+        } else {
+          const nextCost = def.costs[lv];
+          const canAfford = wood >= nextCost.wood && frags >= nextCost.fragments && fossils >= nextCost.fossils;
+          btn.className = `mini-btn ${canAfford ? 'mini-btn-primary' : ''}`;
+          btn.textContent = `Nv.${lv + 1} (${formatCostText(nextCost)})`;
+          btn.addEventListener('click', () => buyCabinUpgrade(key));
         }
-        row.appendChild(btn);
-        eggList.appendChild(row);
+        card.appendChild(btn);
+        list.appendChild(card);
       });
+      body.appendChild(secUp);
     }
-    body.appendChild(secEggs);
 
-    // 2. Trocar Companheiro (qualquer dinossauro já catalogado na DinoDex!)
-    const secComp = document.createElement('section');
-    secComp.className = 'campfire-section';
+    if (activeCabinTab === 'companions') {
+      const secComp = document.createElement('section');
+      secComp.className = 'campfire-section';
+      const lead = getActiveLeadCompanion();
+      const leadName = lead ? formatDinoDisplayName(lead) : 'Nenhum';
+      const catalogIds = Array.from(new Set([...(state.dexCaught || []), ...state.party.map((d) => d.speciesId), ...state.storage.map((d) => d.speciesId)]))
+        .filter((id) => Boolean(SPECIES_MAP[id]))
+        .sort((a, b) => a - b);
+      secComp.innerHTML = `<h3>Trocar Companheiro (${catalogIds.length} catalogados · Atual: ${leadName})</h3><p class="campfire-note">Os dinossauros inativos também passeiam livres na Área Natural ao sul do Acampamento Base — aproxime-se e aperte E para interagir!</p><div class="campfire-grid"></div>`;
+      const gComp = secComp.querySelector('.campfire-grid');
+
+      catalogIds.slice(0, 14).forEach((sid) => {
+        const sp = SPECIES_MAP[sid];
+        const isCurrent = lead && lead.speciesId === sid;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `retro-btn ${isCurrent ? 'retro-btn-primary' : 'retro-btn-neutral'}`;
+        btn.textContent = `${isCurrent ? '★ ' : ''}${sp.speciesName} [${sp.stageLabel}]`;
+        btn.disabled = Boolean(isCurrent);
+        btn.addEventListener('click', () => selectCompanionFromDex(sid));
+        gComp.appendChild(btn);
+      });
+      body.appendChild(secComp);
+    }
+  }
+
+  /* ---- Área Natural dos Dinossauros Recrutados no Acampamento Base (0, 0) ---- */
+  const CAMP_NATURAL_ZONES = [
+    { minX: -5.1, maxX: -2.0, minY: 2.7, maxY: 4.35 }, // Clareira natural sudoeste (abaixo do Terminal)
+    { minX:  2.0, maxX:  5.1, minY: 2.7, maxY: 4.35 }  // Clareira natural sudeste (abaixo da Mesa/Placa)
+  ];
+
+  const campDinoMap = new Map(); // uid -> entidade visual volátil no acampamento (nunca salva em dinodex_save_v2)
+
+  function getInactiveRecruitedDinos() {
     const lead = getActiveLeadCompanion();
-    const leadName = lead ? formatDinoDisplayName(lead) : 'Nenhum';
-    const catalogIds = Array.from(new Set([...(state.dexCaught || []), ...state.party.map((d) => d.speciesId), ...state.storage.map((d) => d.speciesId)]))
-      .filter((id) => Boolean(SPECIES_MAP[id]))
-      .sort((a, b) => a - b);
-    secComp.innerHTML = `<h3>2. Trocar Companheiro (${catalogIds.length} catalogados · Atual: ${leadName})</h3><div class="campfire-grid"></div>`;
-    const gComp = secComp.querySelector('.campfire-grid');
-
-    catalogIds.slice(0, 12).forEach((sid) => {
-      const sp = SPECIES_MAP[sid];
-      const isCurrent = lead && lead.speciesId === sid;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `retro-btn ${isCurrent ? 'retro-btn-primary' : 'retro-btn-neutral'}`;
-      btn.textContent = `${isCurrent ? '★ ' : ''}${sp.speciesName} [${sp.stageLabel}]`;
-      btn.disabled = Boolean(isCurrent);
-      btn.addEventListener('click', () => selectCompanionFromDex(sid));
-      gComp.appendChild(btn);
-    });
-    body.appendChild(secComp);
-
-    // 3. Oficina de Campo (Upgrades: Lanterna, Machado/Picareta, Velocidade)
-    const secUp = document.createElement('section');
-    secUp.className = 'campfire-section';
-    secUp.innerHTML = '<h3>3. Oficina de Campo (Madeira, Âmbar & Fósseis)</h3><div class="campfire-grid"></div>';
-    const gUp = secUp.querySelector('.campfire-grid');
-
-    const upDefs = [
-      { key: 'lantern', label: '🔦 Lanterna', lv: up.lantern || 0, c0: '3🪵 + 1✦', c1: '5🪵 + 2✦ + 1🦴' },
-      { key: 'tools',   label: '🪓⛏ Ferramentas', lv: up.tools || 0, c0: '4🪵 + 1🦴', c1: '6🪵 + 1✦ + 2🦴' },
-      { key: 'boots',   label: '🥾 Velocidade', lv: up.boots || 0, c0: '3🪵 + 1🦴', c1: '5🪵 + 1✦ + 2🦴' }
-    ];
-    upDefs.forEach((u) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'retro-btn retro-btn-neutral';
-      if (u.lv >= 2) {
-        b.textContent = `${u.label} Nv. MÁX`;
-        b.disabled = true;
-      } else {
-        b.textContent = `${u.label} Nv.${u.lv + 1} (${u.lv === 0 ? u.c0 : u.c1})`;
-        b.addEventListener('click', () => buyCabinUpgrade(u.key));
+    const leadUid = lead ? lead.uid : '';
+    const out = [];
+    if (Array.isArray(state.party)) {
+      for (const d of state.party) {
+        if (d && d.uid !== leadUid && SPECIES_MAP[d.speciesId]) out.push(d);
       }
-      gUp.appendChild(b);
+    }
+    if (Array.isArray(state.storage)) {
+      for (const d of state.storage) {
+        if (d && d.uid !== leadUid && SPECIES_MAP[d.speciesId]) out.push(d);
+      }
+    }
+    return out.slice(0, 8);
+  }
+
+  function syncCampDinos() {
+    const list = getInactiveRecruitedDinos();
+    const aliveUids = new Set(list.map((d) => d.uid));
+    for (const uid of campDinoMap.keys()) {
+      if (!aliveUids.has(uid)) campDinoMap.delete(uid);
+    }
+    list.forEach((inst, idx) => {
+      const existing = campDinoMap.get(inst.uid);
+      const zoneIdx = idx % 2;
+      const z = CAMP_NATURAL_ZONES[zoneIdx];
+      if (!existing) {
+        const slot = Math.floor(idx / 2);
+        const col = slot % 2;
+        const row = Math.floor(slot / 2) % 2;
+        const sx = z.minX + 0.65 + col * 1.45;
+        const sy = z.minY + 0.45 + row * 0.95;
+        const sc = Math.min(1.35, getDinoVisualScale(inst.speciesId));
+        campDinoMap.set(inst.uid, {
+          uid: inst.uid,
+          speciesId: inst.speciesId,
+          variant: inst.variant || null,
+          zoneIdx,
+          x: Math.max(z.minX, Math.min(z.maxX, sx)),
+          y: Math.max(z.minY, Math.min(z.maxY, sy)),
+          vx: 0,
+          vy: 0,
+          faceRight: zoneIdx === 0,
+          aiState: 'idle',
+          aiTimer: 1.2 + (idx * 0.7) % 2.4,
+          reactTimer: 0,
+          phase: idx * 1.37 + 0.4,
+          scale: sc,
+          footRadius: Math.max(0.30, sc * 0.30)
+        });
+      } else {
+        existing.speciesId = inst.speciesId;
+        existing.variant = inst.variant || null;
+        existing.scale = Math.min(1.35, getDinoVisualScale(inst.speciesId));
+        existing.footRadius = Math.max(0.30, existing.scale * 0.30);
+      }
     });
-    body.appendChild(secUp);
+    return Array.from(campDinoMap.values());
+  }
+
+  function updateCampDinos(dt, px, py, timeInfo) {
+    if (!state.started || Math.hypot(px, py) > 22) return [];
+    const list = syncCampDinos();
+    if (list.length === 0) return list;
+
+    const pCenterX = px + 0.5;
+    const pCenterY = py + 0.5;
+    const isNight = timeInfo && timeInfo.phase === 'night';
+
+    for (const d of list) {
+      const z = CAMP_NATURAL_ZONES[d.zoneIdx] || CAMP_NATURAL_ZONES[0];
+      if (d.reactTimer > 0) d.reactTimer = Math.max(0, d.reactTimer - dt);
+      const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
+
+      // Reação amigável ao Explorador se aproximar
+      if (distP < 2.55) {
+        if (Math.abs(pCenterX - d.x) > 0.12) d.faceRight = pCenterX > d.x;
+        if (d.reactTimer <= 0.15) d.reactTimer = 1.8;
+        if (d.aiState === 'sleep' && distP < 1.8) {
+          d.aiState = 'idle';
+          d.aiTimer = 2.0;
+        }
+      }
+
+      if (isNight && distP >= 1.8) {
+        d.aiState = 'sleep';
+        d.vx = 0;
+        d.vy = 0;
+      } else {
+        if (d.aiState === 'sleep') {
+          d.aiState = 'idle';
+          d.aiTimer = 1.0 + Math.random() * 1.4;
+        }
+        d.aiTimer -= dt;
+        if (d.aiTimer <= 0) {
+          if (d.aiState === 'idle') {
+            d.aiState = 'walk';
+            d.aiTimer = 1.1 + Math.random() * 1.6;
+            const tx = z.minX + 0.35 + Math.random() * (z.maxX - z.minX - 0.7);
+            const ty = z.minY + 0.3 + Math.random() * (z.maxY - z.minY - 0.6);
+            const ang = Math.atan2(ty - d.y, tx - d.x);
+            const spd = 0.58 + Math.random() * 0.25;
+            d.vx = Math.cos(ang) * spd;
+            d.vy = Math.sin(ang) * spd;
+            if (Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
+          } else {
+            d.aiState = 'idle';
+            d.aiTimer = 1.8 + Math.random() * 2.4;
+            d.vx = 0;
+            d.vy = 0;
+          }
+        }
+      }
+
+      if (d.aiState === 'walk') {
+        d.x = Math.max(z.minX, Math.min(z.maxX, d.x + d.vx * dt));
+        d.y = Math.max(z.minY, Math.min(z.maxY, d.y + d.vy * dt));
+      }
+
+      // Repulsão suave em relação ao Explorador (nunca trava o jogador!)
+      const minPlayerSep = d.footRadius + 0.65;
+      if (distP < minPlayerSep) {
+        const pushAng = distP > 0.001 ? Math.atan2(d.y - pCenterY, d.x - pCenterX) : (d.phase || 0.7);
+        const step = Math.min(0.22, (minPlayerSep - distP) * Math.min(1, dt * 8) + 0.02);
+        d.x = Math.max(z.minX, Math.min(z.maxX, d.x + Math.cos(pushAng) * step));
+        d.y = Math.max(z.minY, Math.min(z.maxY, d.y + Math.sin(pushAng) * step));
+      }
+    }
+
+    // Repulsão física entre dinossauros da área natural (zero sobreposição de sprites)
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        const za = CAMP_NATURAL_ZONES[a.zoneIdx] || CAMP_NATURAL_ZONES[0];
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j];
+          const zb = CAMP_NATURAL_ZONES[b.zoneIdx] || CAMP_NATURAL_ZONES[0];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minSep = (a.footRadius + b.footRadius) * 1.65 + 0.24;
+          if (dist >= minSep) continue;
+          const ang = dist > 0.001 ? Math.atan2(dy, dx) : (a.phase + j * 1.4);
+          const push = Math.min(0.26, (minSep - dist) * 0.55 + 0.02);
+          a.x = Math.max(za.minX, Math.min(za.maxX, a.x - Math.cos(ang) * push));
+          a.y = Math.max(za.minY, Math.min(za.maxY, a.y - Math.sin(ang) * push));
+          b.x = Math.max(zb.minX, Math.min(zb.maxX, b.x + Math.cos(ang) * push));
+          b.y = Math.max(zb.minY, Math.min(zb.maxY, b.y + Math.sin(ang) * push));
+        }
+      }
+    }
+
+    return list;
+  }
+
+  function findNearbyCampDino(px, py, fx, fy) {
+    if (Math.hypot(px, py) > 10) return null;
+    const list = Array.from(campDinoMap.values());
+    let best = null;
+    let bestDist = 1.95;
+    for (const d of list) {
+      const df = Math.hypot(d.x - (fx + 0.5), d.y - (fy + 0.5));
+      const dp = Math.hypot(d.x - (px + 0.5), d.y - (py + 0.5));
+      const score = Math.min(df, dp * 1.12);
+      if (score < bestDist) {
+        bestDist = score;
+        best = d;
+      }
+    }
+    return best;
+  }
+
+  function promoteRecruitedDinoToCompanion(uid) {
+    const pIdx = state.party.findIndex((d) => d.uid === uid);
+    if (pIdx >= 0) {
+      const [picked] = state.party.splice(pIdx, 1);
+      state.party.unshift(picked);
+      companion.notifyLeaderChanged();
+      companion.reset('world', state.player.x, state.player.y);
+      syncCampDinos();
+      Sound.ui();
+      saveGame(true);
+      showToast(`🦖 ${formatDinoDisplayName(picked)} agora é seu companheiro ativo!`);
+      return picked;
+    }
+    const sIdx = state.storage.findIndex((d) => d.uid === uid);
+    if (sIdx >= 0) {
+      const [picked] = state.storage.splice(sIdx, 1);
+      if (state.party.length >= 6) state.storage.push(state.party.pop());
+      state.party.unshift(picked);
+      companion.notifyLeaderChanged();
+      companion.reset('world', state.player.x, state.player.y);
+      syncCampDinos();
+      Sound.ui();
+      saveGame(true);
+      showToast(`🦖 ${formatDinoDisplayName(picked)} veio da Área Natural para acompanhar você!`);
+      return picked;
+    }
+    return null;
+  }
+
+  function openCampDinoModal(campDino) {
+    const dlg = document.getElementById('modal-camp-dino');
+    const title = document.getElementById('camp-dino-title');
+    const sub = document.getElementById('camp-dino-subtitle');
+    const body = document.getElementById('camp-dino-body');
+    if (!dlg || !body) return;
+    const inst = state.party.find((d) => d.uid === campDino.uid) || state.storage.find((d) => d.uid === campDino.uid);
+    if (!inst) return;
+    const sp = SPECIES_MAP[inst.speciesId];
+
+    if (title) title.textContent = `🦖 ${formatDinoDisplayName(inst)}`;
+    if (sub) sub.textContent = `Área Natural do Acampamento · HP ${inst.hp}/${inst.maxHp}`;
+    body.innerHTML = '';
+
+    const info = document.createElement('div');
+    info.className = 'nest-info-box';
+    info.textContent = `${sp.speciesName} está descansando em segurança na Área Natural do Acampamento Base. Você pode chamá-lo como companheiro ativo ou fazer um carinho!`;
+    body.appendChild(info);
+
+    const actions = document.createElement('div');
+    actions.className = 'nest-actions';
+
+    const btnSwap = document.createElement('button');
+    btnSwap.id = 'btn-camp-dino-swap';
+    btnSwap.type = 'button';
+    btnSwap.className = 'retro-btn retro-btn-primary';
+    btnSwap.textContent = '★ Chamar Companheiro';
+    btnSwap.addEventListener('click', () => {
+      promoteRecruitedDinoToCompanion(inst.uid);
+      dlg.close();
+    });
+    actions.appendChild(btnSwap);
+
+    const btnPet = document.createElement('button');
+    btnPet.id = 'btn-camp-dino-pet';
+    btnPet.type = 'button';
+    btnPet.className = 'retro-btn retro-btn-amber';
+    btnPet.textContent = '♥ Carinho';
+    btnPet.addEventListener('click', () => {
+      campDino.reactTimer = 3.0;
+      explorerState.triggerMood('happy', 2.2);
+      Sound.eat();
+      showToast(`♥ ${sp.speciesName} adorou o carinho no Acampamento!`);
+      dlg.close();
+    });
+    actions.appendChild(btnPet);
+
+    body.appendChild(actions);
+    if (!dlg.open) {
+      Sound.ui();
+      dlg.showModal();
+    }
   }
 
   function returnToCamp() {
@@ -9928,7 +10377,7 @@
 
   function mineAmberAt(tx, ty) {
     removeAmberNodeAt(tx, ty);
-    state.fragments += 1;
+    addCappedResource('fragments', 1);
     explorerState.triggerAction('discover', 0.95);
     explorerState.triggerMood('happy', 2.5);
     const sx = state.player.x * TILE_SIZE + 16;
@@ -10164,12 +10613,17 @@
 
   function forageSpotAt(tx, ty, forageKind) {
     removeForageSpotAt(tx, ty);
+    const caps = getBackpackCaps();
     if (forageKind === 'fish') {
-      state.bag.fish = (state.bag.fish || 0) + 2;
-      showToast(`Pesca/Caça coletada! +2 Peixes/Caça (${state.bag.fish} na mochila — use na Equipe)`);
+      const gained = addCappedResource('fish', 2);
+      showToast(gained > 0
+        ? `Pesca/Caça coletada! +${gained} Peixes/Caça (${state.bag.fish}/${caps.food} na mochila)`
+        : `Mochila cheia de Peixes (${state.bag.fish}/${caps.food})! Melhore a Mochila na Cabana (0,0).`);
     } else {
-      state.bag.berries = (state.bag.berries || 0) + 2;
-      showToast(`Colheita natural! +2 Frutas/Samambaias (${state.bag.berries} na mochila — use na Equipe)`);
+      const gained = addCappedResource('berries', 2);
+      showToast(gained > 0
+        ? `Colheita natural! +${gained} Frutas/Samambaias (${state.bag.berries}/${caps.food} na mochila)`
+        : `Mochila cheia de Frutas (${state.bag.berries}/${caps.food})! Melhore a Mochila na Cabana (0,0).`);
     }
     Sound.forage();
     updateTopHud();
@@ -10268,6 +10722,13 @@
     const struct = CAMP_STRUCT_MAP.get(`${fx},${fy}`);
     if (struct) {
       triggerCampAction(struct.action);
+      return;
+    }
+
+    // 2a. Dinossauro recrutado na Área Natural do Acampamento Base (interagir / trocar companheiro)
+    const nearbyCampDino = findNearbyCampDino(state.player.x, state.player.y, fx, fy);
+    if (nearbyCampDino) {
+      openCampDinoModal(nearbyCampDino);
       return;
     }
 
@@ -12464,6 +12925,58 @@
       ctx.fillRect(bx + 8, by + 18, 2, 3);
     };
 
+    // 3b. Área Natural dos Dinossauros Recrutados no Acampamento Base (0, 0) — Y-sorting, sono noturno e reação ao jogador
+    const campDinosList = updateCampDinos(dt, px, py, timeInfo);
+    if (campDinosList.length > 0) {
+      // Marcação natural discreta no solo das duas clareiras dos dinos (sem bloquear passagens)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(130, 178, 96, 0.35)';
+      ctx.lineWidth = 2;
+      for (const z of CAMP_NATURAL_ZONES) {
+        const zx = Math.round(z.minX * TILE_SIZE);
+        const zy = Math.round(z.minY * TILE_SIZE);
+        const zw = Math.round((z.maxX - z.minX + 0.6) * TILE_SIZE);
+        const zh = Math.round((z.maxY - z.minY + 0.6) * TILE_SIZE);
+        if (zx + zw < camX - 32 || zx > camX + viewW + 32 || zy + zh < camY - 32 || zy > camY + viewH + 32) continue;
+        ctx.fillStyle = 'rgba(72, 138, 62, 0.14)';
+        ctx.fillRect(zx, zy, zw, zh);
+        ctx.strokeRect(zx + 1, zy + 1, zw - 2, zh - 2);
+      }
+      ctx.restore();
+
+      for (const cd of campDinosList) {
+        const cfx = cd.x * TILE_SIZE;
+        const cfy = cd.y * TILE_SIZE + 12;
+        if (cfx < camX - 90 || cfx > camX + viewW + 90 || cfy < camY - 90 || cfy > camY + viewH + 90) continue;
+        const cdSleeping = cd.aiState === 'sleep';
+        const cdMoving = cd.aiState === 'walk';
+        actors.push({
+          y: cfy,
+          shadow: [cfx, cfy, Math.round(15 * cd.scale), Math.max(3, Math.round(5 * cd.scale))],
+          draw: () => {
+            drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null);
+            if (cdSleeping) {
+              const zProg = (animTick * 0.65 + cd.phase) % 1;
+              const topY = cfy - Math.round(30 * cd.scale) - Math.round(zProg * 12);
+              ctx.save();
+              ctx.globalAlpha = Math.max(0.15, (1 - zProg) * 0.88);
+              ctx.fillStyle = '#D4EEFF';
+              ctx.font = 'bold 11px monospace';
+              ctx.fillText(zProg < 0.5 ? 'z' : 'Z', Math.round(cfx + 6), topY);
+              ctx.restore();
+            } else if (cd.reactTimer > 0) {
+              const hy = cfy - Math.round(44 * cd.scale * 0.85) + Math.round(Math.sin(animTick * 5 + cd.phase) * 2);
+              ctx.save();
+              ctx.fillStyle = '#FF9EB4';
+              ctx.font = 'bold 12px monospace';
+              ctx.fillText('♥', Math.round(cfx - 4), Math.round(hy));
+              ctx.restore();
+            }
+          }
+        });
+      }
+    }
+
     // 4. Dinossauros vivos andando, pastando, dormindo em grupo com vigia, protegendo filhotes, rugindo, fugindo, caçando ou migrando para água rasa
     let predatorAlertActive = false;
     for (const ch of activeChunks) {
@@ -13022,20 +13535,20 @@
         drawSoftGlow(mcX, mcY, 64 * firePulse, 255, 160, 74, 0.64);
       }
 
-      // Lanterna de mão automática do Explorador à noite (alcance ampliado por melhorias da oficina de campo)
+      // Lanterna de mão automática do Explorador à noite (alcance e abertura ampliados pelos níveis da Cabana)
       if (state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE')) {
-        const lanternLv = (state.upgrades && state.upgrades.lantern) || 0;
+        const lStats = getLanternStats();
         const dirAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
         const dirHand = { right: [10, -14], left: [-10, -14], down: [6, -12], up: [7, -15] }[state.player.dir] || [6, -12];
         const lOriginX = pFootX + dirHand[0] - camX;
         const lOriginY = pFootY + dirHand[1] - camY;
         const lAng = dirAngles[state.player.dir] ?? (Math.PI / 2);
         const lPulse = 0.94 + 0.06 * Math.sin(animTick * 9.5);
-        const coneLen = (142 + lanternLv * 46) * lPulse;
-        const halfSpread = 0.54 + lanternLv * 0.08; // Abertura ampliada nos níveis 1 e 2
+        const coneLen = lStats.coneLen * lPulse;
+        const halfSpread = lStats.halfSpread;
 
         // Halo quente ao redor da mão e do Explorador
-        drawSoftGlow(lOriginX, lOriginY, (44 + lanternLv * 14) * lPulse, 255, 224, 148, 0.44 + lanternLv * 0.06);
+        drawSoftGlow(lOriginX, lOriginY, lStats.haloRadius * lPulse, 255, 224, 148, 0.44 + lStats.level * 0.05);
 
         // Cone direcional suave apontado para onde o Explorador olha
         ctx.save();
@@ -13170,8 +13683,10 @@
         ? getActiveWildDinos().find((d) => Math.hypot(d.x - (state.player.x + 0.5), d.y - (state.player.y + 0.5)) < d.footRadius + 3.1)
         : null;
 
+      const nearbyCampDino = findNearbyCampDino(state.player.x, state.player.y, fx, fy);
       let label = '';
       if (hasMeteor) label = 'E: ☄ Meteoro';
+      else if (nearbyCampDino) label = `E: 🦖 ${SPECIES_MAP[nearbyCampDino.speciesId].speciesName}`;
       else if (poiProp && poiProp.kind === 'giant_skeleton') label = 'E: ⛏ Esqueleto';
       else if (poiProp && poiProp.kind === 'ancient_ruins') label = 'E: 🏛 Ruínas';
       else if (poiProp && poiProp.kind === 'hot_spring') label = 'E: ♨ Fonte Termal';
@@ -14899,10 +15414,8 @@
         const destCell = getWorldTileData(moveState.toX, moveState.toY);
         const curCell = getWorldTileData(moveState.fromX, moveState.fromY);
         const inShallow = isShallowWaterCell(destCell) || isShallowWaterCell(curCell);
-        const bootsLv = (state.upgrades && state.upgrades.boots) || 0;
-        const bootsMult = 1 + bootsLv * 0.12;
-        const stanceMult = explorerState.isStealth() ? 0.64 : (explorerState.isSprinting() ? 1.5 : 1.0);
-        const speed = (inShallow ? 4.85 : 6.5) * stanceMult * bootsMult; // Leve redução na água rasa; 1.5x correndo, 0.64x furtivo, +12%/nv de Botas
+        const inSnow = (destCell && destCell.biome === 'snow') || (curCell && curCell.biome === 'snow');
+        const speed = getExplorerMoveSpeed(inShallow, inSnow);
         moveState.progress += dt * speed;
         if (moveState.progress >= 1) finishStep();
       }
@@ -15164,6 +15677,65 @@
         explorerEnergy: Number(explorerState.energy.toFixed(1)),
         nearWarmShelter: explorerState.isNearWarmShelter()
       })
+    };
+
+    // API leve para validação do Acampamento Base (Equipamentos da Cabana + Área Natural dos Dinossauros)
+    window.__dinodexCamp = {
+      grantTestResources: (wood = 20, fragments = 10, fossils = 10) => {
+        state.wood = wood;
+        state.fragments = fragments;
+        state.fossils = fossils;
+        updateTopHud();
+        saveGame(true);
+      },
+      recruitTestDinos: () => {
+        const allSp = Object.values(SPECIES_MAP);
+        const pick = (key, stage) => (allSp.find((s) => s.speciesKey === key && s.stage === stage) || allSp.find((s) => s.speciesKey === key))?.id || 1;
+        const extras = [pick('estegossauro', 'filhote'), pick('velociraptor', 'jovem'), pick('parassaurolofo', 'filhote')];
+        for (const sid of extras) {
+          const inst = createDinoInstance(sid, null);
+          state.party.push(inst);
+          markCaught(sid, null);
+        }
+        syncCampDinos();
+        updateTopHud();
+        saveGame(true);
+        return extras.length;
+      },
+      openCabinTab: (tab) => openCabinModal(tab),
+      testCappedWoodAdd: (amount) => addCappedResource('wood', amount),
+      getState: () => {
+        const campList = Array.from(campDinoMap.values());
+        let overlappingPairs = 0;
+        for (let i = 0; i < campList.length; i++) {
+          for (let j = i + 1; j < campList.length; j++) {
+            const a = campList[i];
+            const b = campList[j];
+            if (Math.hypot(b.x - a.x, b.y - a.y) < (a.footRadius + b.footRadius) * 0.92) overlappingPairs++;
+          }
+        }
+        const lead = getActiveLeadCompanion();
+        return {
+          resources: { wood: state.wood || 0, fragments: state.fragments || 0, fossils: state.fossils || 0 },
+          upgrades: { ...(state.upgrades || {}) },
+          lanternStats: getLanternStats(),
+          backpackCaps: getBackpackCaps(),
+          speedShallow: Number(getExplorerMoveSpeed(true, false).toFixed(3)),
+          speedSnow: Number(getExplorerMoveSpeed(false, true).toFixed(3)),
+          leadUid: lead ? lead.uid : null,
+          leadSpeciesId: lead ? lead.speciesId : null,
+          campDinosCount: campList.length,
+          overlappingPairs,
+          campDinos: campList.map((d) => ({
+            uid: d.uid,
+            speciesKey: SPECIES_MAP[d.speciesId].speciesKey,
+            aiState: d.aiState,
+            reactTimer: Number((d.reactTimer || 0).toFixed(2)),
+            x: Number(d.x.toFixed(2)),
+            y: Number(d.y.toFixed(2))
+          }))
+        };
+      }
     };
 
     requestAnimationFrame(gameLoop);

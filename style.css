@@ -2180,6 +2180,94 @@ html.is-fullscreen .hud-field-hints {
   background: #EFFAEF;
 }
 
+/* Abas e Cartões de Equipamentos da Cabana de Expedição (0, 0) */
+.cabin-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cabin-tab-btn {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  background: #E8DEC2;
+  color: var(--ink);
+  border: 2px solid var(--border-dark);
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.cabin-tab-btn.active {
+  background: var(--jungle);
+  color: #FFFFFF;
+}
+
+.equip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.equip-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  background: #FFF9EB;
+  border: 2px solid #96896E;
+  border-radius: 5px;
+}
+
+.equip-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.equip-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.equip-name {
+  font-family: var(--font-retro);
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.equip-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.equip-pip {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--border-dark);
+  border-radius: 2px;
+  background: #D6C9A8;
+}
+
+.equip-pip.filled {
+  background: var(--amber);
+}
+
+.equip-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #384245;
+  line-height: 1.3;
+}
+
 .campfire-body {
   display: flex;
   flex-direction: column;
