@@ -3719,74 +3719,80 @@
     return cv;
   }
 
-  // Paletas 16-bit de penhascos 2.5D e escadas naturais de pedra adaptadas a cada bioma
+  // Paletas 16-bit de penhascos 2.5D multi-nível (1–3 tiles) e escadas naturais de pedra adaptadas a cada bioma
   function getCliffPalette(biome = 'meadow') {
     if (biome === 'canyon') {
       return {
-        rockHi: '#D49862', rockMid: '#A6693B', rockSh: '#6C3D1F', crack: '#381C0C',
-        topEdge: '#B28454', topHi: '#E0BC88', topSh: '#7E542E',
-        stepHi: '#DFB380', stepMid: '#B87E4E', stepSh: '#744726',
+        rockHi: '#D89B62', rockMid: '#AA6B3C', rockSh: '#6E3E20', crack: '#381C0C',
+        topEdge: '#B48654', topHi: '#E2BE8A', topSh: '#7E542E',
+        stepHi: '#E4BA86', stepMid: '#BD8452', stepSh: '#764826',
+        vine: '#8A8C42', vineHi: '#B8B85C', vineSh: '#4F5224',
         overhangStyle: 'arid'
       };
     }
     if (biome === 'volcano') {
       return {
-        rockHi: '#6E6676', rockMid: '#46404F', rockSh: '#292431', crack: '#131019',
-        topEdge: '#38343B', topHi: '#5C5564', topSh: '#221E27',
-        stepHi: '#81798C', stepMid: '#554F5E', stepSh: '#2F2A37',
+        rockHi: '#6F6878', rockMid: '#484152', rockSh: '#2A2533', crack: '#14111A',
+        topEdge: '#39353D', topHi: '#5E5766', topSh: '#221E28',
+        stepHi: '#857D90', stepMid: '#585262', stepSh: '#312B39',
+        vine: '#5A4A44', vineHi: '#7D6860', vineSh: '#2E2522',
         overhangStyle: 'basalt'
       };
     }
     if (biome === 'snow') {
       return {
-        rockHi: '#9DB7CC', rockMid: '#6A849C', rockSh: '#41586E', crack: '#1D2D3D',
-        topEdge: '#DAEBF5', topHi: '#F7FCFF', topSh: '#A3C4DA',
-        stepHi: '#C8DFEE', stepMid: '#8EA8BE', stepSh: '#4F6980',
+        rockHi: '#A0BBD0', rockMid: '#6C87A0', rockSh: '#425970', crack: '#1E2E3E',
+        topEdge: '#DCECF6', topHi: '#F8FDFF', topSh: '#A2C4DA',
+        stepHi: '#CCE2F0', stepMid: '#91ABC2', stepSh: '#506A82',
+        vine: '#C4E0F0', vineHi: '#F0FAFF', vineSh: '#7DA2BA',
         overhangStyle: 'snow'
       };
     }
     if (biome === 'forest') {
       return {
-        rockHi: '#857A86', rockMid: '#615666', rockSh: '#3E3544', crack: '#221C28',
-        topEdge: '#3B6330', topHi: '#69A449', topSh: '#24421C',
-        stepHi: '#A096A0', stepMid: '#746A78', stepSh: '#463D4B',
+        rockHi: '#8E786E', rockMid: '#685458', rockSh: '#42333E', crack: '#231A24',
+        topEdge: '#3F6E32', topHi: '#74B24E', topSh: '#24451C',
+        stepHi: '#B0A49C', stepMid: '#807474', stepSh: '#4D4349',
+        vine: '#448236', vineHi: '#82C256', vineSh: '#1E4618',
         overhangStyle: 'grass'
       };
     }
-    // meadow / padrão: rocha marrom-acinzentada / ardósia suave com grama orgânica caindo sobre a quina
+    // meadow / padrão: rocha terrosa quente / marrom-acinzentada com grama e vinhas orgânicas (Ref. 3)
     return {
-      rockHi: '#8F8288', rockMid: '#6B5E68', rockSh: '#473D48', crack: '#27202B',
-      topEdge: '#6A8B3C', topHi: '#9EC25B', topSh: '#446326',
-      stepHi: '#A99CA0', stepMid: '#7C7078', stepSh: '#4B424C',
+      rockHi: '#AA8258', rockMid: '#825D3F', rockSh: '#543A2A', crack: '#2B1C14',
+      topEdge: '#6A923A', topHi: '#A4CE5C', topSh: '#426422',
+      stepHi: '#C8BA9E', stepMid: '#988A72', stepSh: '#5E5242',
+      vine: '#528E36', vineHi: '#96CE58', vineSh: '#264E18',
       overhangStyle: 'grass'
     };
   }
 
-  // Pré-renderiza parede vertical de rocha 2.5D em 3 tons por bioma (1 tile ou 2 tiles de altura) no tileCache
+  // Pré-renderiza parede vertical de rocha 2.5D em 3 tons por bioma (1, 2 ou 3 tiles de altura: single, top2/bot2, top3/mid3/bot3) no tileCache
   function getCliffWallTile(biome = 'meadow', part = 'single', v = 0) {
     const bKey = (biome === 'canyon' || biome === 'volcano' || biome === 'snow' || biome === 'forest') ? biome : 'meadow';
-    const key = `cliff25d_wall_${bKey}_${part}_${v}`;
+    const key = `cliff25d_wall3_${bKey}_${part}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
     const cv = makeOffscreen(TILE_SIZE, TILE_SIZE);
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = false;
     const cp = getCliffPalette(bKey);
-    const rng = mulberry32(9103 + bKey.length * 131 + (part === 'top2' ? 17 : part === 'bot2' ? 43 : 0) + v * 71);
+    const partSalt = part === 'top2' ? 17 : part === 'bot2' ? 43 : part === 'top3' ? 59 : part === 'mid3' ? 83 : part === 'bot3' ? 107 : 0;
+    const rng = mulberry32(9103 + bKey.length * 131 + partSalt + v * 71);
+    const isTop = part === 'single' || part === 'top2' || part === 'top3';
+    const isBot = part === 'single' || part === 'bot2' || part === 'bot3';
 
-    // 1. Corpo vertical da rocha em 3 tons com facetas orgânicas em camadas (sem linhas verticais retas tipo madeira!)
+    // 1. Corpo vertical da rocha em 3 tons com blocos/estratos orgânicos esculpidos (estilo 16-bit Ref. 3)
     c.fillStyle = cp.rockMid;
     c.fillRect(0, 0, 32, 32);
 
-    // 3 camadas horizontais irregulares de blocos/estratos de rocha natural
     const rows = [
-      { y: 5,  h: 9,  splits: [11 + ((v * 3) % 4), 23 + ((v * 2) % 3)] },
-      { y: 14, h: 8,  splits: [7 + ((v * 5) % 4), 19 + ((v * 3) % 4)] },
-      { y: 22, h: 8,  splits: [13 + ((v * 2) % 4), 25 + ((v * 3) % 3)] }
+      { y: 4,  h: 10, splits: [10 + ((v * 3 + partSalt) % 5), 22 + ((v * 2) % 4)] },
+      { y: 14, h: 9,  splits: [6 + ((v * 5 + partSalt) % 5), 18 + ((v * 3) % 5)] },
+      { y: 23, h: 8,  splits: [12 + ((v * 2 + partSalt) % 5), 24 + ((v * 3) % 4)] }
     ];
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r];
       const pts = [0, ...row.splits, 32];
-      // Linha suave de estrato horizontal entre camadas de rocha
       c.fillStyle = cp.rockSh;
       c.fillRect(0, row.y, 32, 1);
       c.fillStyle = cp.rockHi;
@@ -3796,60 +3802,66 @@
         const x1 = pts[i + 1];
         const w = x1 - x0;
         if (w < 3) continue;
-        // Faceta superior-esquerda iluminada e base direita sombreada (volume 3D em cada afloramento de pedra)
+        // Facetas verticais iluminadas à esquerda e sombreadas à direita para sensação de penhasco esculpido
         c.fillStyle = cp.rockHi;
         c.fillRect(x0 + 1, row.y + 1, Math.max(2, w - 3), 2);
-        c.fillRect(x0 + 1, row.y + 2, Math.max(1, Math.floor(w * 0.28)), Math.max(2, row.h - 4));
+        c.fillRect(x0 + 1, row.y + 2, Math.max(2, Math.floor(w * 0.34)), Math.max(2, row.h - 4));
         c.fillStyle = cp.rockSh;
         c.fillRect(x0 + 1, row.y + row.h - 2, w - 2, 2);
         c.fillRect(x1 - 2, row.y + 2, 2, Math.max(2, row.h - 2));
-        // Fenda curta e orgânica entre blocos (apenas na altura da camada, nunca linha reta de cima a baixo)
         if (i > 0) {
           c.fillStyle = cp.crack;
-          c.fillRect(x0, row.y + 1, 1, Math.max(2, row.h - 3));
+          c.fillRect(x0, row.y + 1, 1, Math.max(2, row.h - 2));
           if (row.h >= 7) c.fillRect(x0 + (((r + v) & 1) ? 1 : -1), row.y + row.h - 2, 1, 2);
         }
       }
     }
 
-    // Detalhes sutis de relevo mineral (3 tons, limpos sem ruído)
+    // Detalhes sutis de afloramentos minerais limpos
     for (let i = 0; i < 4; i++) {
       const rx = 3 + ((rng() * 23) | 0);
-      const ry = 8 + ((rng() * 17) | 0);
+      const ry = 7 + ((rng() * 17) | 0);
       c.fillStyle = i % 2 === 0 ? cp.rockHi : cp.rockSh;
       c.fillRect(rx, ry, 3 + ((rng() * 3) | 0), 2);
     }
 
-    // Degradê vertical 2.5D bem marcado: topo mais iluminado sob a grama e base progressivamente bem mais escura
+    // Degradê vertical 2.5D bem marcado por altura (1, 2 ou 3 tiles: topo mais iluminado → base mais sombria)
     const vGrad = c.createLinearGradient(0, 0, 0, 32);
-    if (part === 'top2') {
-      vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.14)');
-      vGrad.addColorStop(0.65, 'rgba(14, 10, 18, 0.06)');
-      vGrad.addColorStop(1, 'rgba(12, 8, 16, 0.22)');
-    } else if (part === 'bot2') {
-      vGrad.addColorStop(0, 'rgba(12, 8, 16, 0.18)');
-      vGrad.addColorStop(0.60, 'rgba(10, 6, 16, 0.30)');
-      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.46)');
-    } else {
+    if (part === 'top3') {
+      vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.16)');
+      vGrad.addColorStop(1, 'rgba(14, 10, 18, 0.14)');
+    } else if (part === 'mid3') {
+      vGrad.addColorStop(0, 'rgba(14, 10, 18, 0.14)');
+      vGrad.addColorStop(1, 'rgba(10, 6, 14, 0.28)');
+    } else if (part === 'bot3') {
+      vGrad.addColorStop(0, 'rgba(10, 6, 14, 0.28)');
+      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.50)');
+    } else if (part === 'top2') {
       vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.15)');
-      vGrad.addColorStop(0.45, 'rgba(14, 10, 18, 0.05)');
+      vGrad.addColorStop(0.65, 'rgba(14, 10, 18, 0.08)');
+      vGrad.addColorStop(1, 'rgba(12, 8, 16, 0.24)');
+    } else if (part === 'bot2') {
+      vGrad.addColorStop(0, 'rgba(12, 8, 16, 0.20)');
+      vGrad.addColorStop(0.60, 'rgba(10, 6, 16, 0.32)');
+      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.48)');
+    } else {
+      vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.16)');
+      vGrad.addColorStop(0.45, 'rgba(14, 10, 18, 0.06)');
       vGrad.addColorStop(0.82, 'rgba(10, 6, 16, 0.26)');
-      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.42)');
+      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.44)');
     }
     c.fillStyle = vGrad;
     c.fillRect(0, 0, 32, 32);
 
-    // 2. Quina superior com vegetação/grama/neve/terra do topo "caindo" organicamente sobre o penhasco (em single e top2)
-    if (part === 'single' || part === 'top2') {
-      // Sombra suave em 2 camadas projetada pela franja superior sobre a rocha
+    // 2. Quina superior com vegetação/grama/neve do topo "caindo" organicamente sobre o penhasco
+    if (isTop) {
       for (let x = 0; x < 32; x += 2) {
         const drop = 4 + Math.round(Math.sin((x + v * 9) * 0.28) * 1.8 + Math.cos(x * 0.17) * 1.1);
-        c.fillStyle = 'rgba(14, 10, 18, 0.40)';
+        c.fillStyle = 'rgba(14, 10, 18, 0.42)';
         c.fillRect(x, drop + 1, 2, 2);
         c.fillStyle = 'rgba(14, 10, 18, 0.18)';
         c.fillRect(x, drop + 3, 2, 3);
       }
-      // Franja orgânica da vegetação/neve/solo do topo caindo sobre a quina
       for (let x = 0; x < 32; x += 2) {
         const drop = 4 + Math.round(Math.sin((x + v * 9) * 0.28) * 1.8 + Math.cos(x * 0.17) * 1.1);
         c.fillStyle = cp.topEdge;
@@ -3859,7 +3871,6 @@
         c.fillStyle = cp.topSh;
         c.fillRect(x, drop, 2, 2);
       }
-      // Pontinhas irregulares de grama ou neve pendendo além da quina
       if (cp.overhangStyle === 'grass' || cp.overhangStyle === 'snow') {
         for (let x = 2; x < 30; x += 5) {
           const tip = 6 + ((x * 3 + v * 5) % 4);
@@ -3873,115 +3884,134 @@
       }
     }
 
-    // 3. Base firme e escura encostada no terreno inferior (em single e bot2)
-    if (part === 'single' || part === 'bot2') {
+    // 2b. Vinhas verdes orgânicas pendendo sobre falésias de Floresta e Pradaria (Ref. 3)
+    if (cp.overhangStyle === 'grass' && (v === 1 || (v === 2 && (part === 'top3' || part === 'mid3' || part === 'top2')))) {
+      const vx = v === 1 ? 8 : 20;
+      const vLen = part === 'mid3' ? 24 : 18;
+      const startY = isTop ? 4 : 0;
+      for (let dy = 0; dy < vLen && startY + dy < 29; dy += 3) {
+        const sway = Math.round(Math.sin(dy * 0.35 + v) * 1.4);
+        const lx = vx + sway;
+        const ly = startY + dy;
+        c.fillStyle = cp.vineSh; c.fillRect(lx, ly + 1, 3, 3);
+        c.fillStyle = cp.vine;   c.fillRect(lx, ly, 3, 2);
+        c.fillStyle = cp.vineHi; c.fillRect(lx, ly, 2, 1);
+        if (dy % 6 === 0) {
+          c.fillStyle = cp.vine; c.fillRect(lx + 3, ly + 1, 2, 2);
+          c.fillStyle = cp.vineHi; c.fillRect(lx + 3, ly + 1, 1, 1);
+        }
+      }
+    }
+
+    // 3. Base firme e escura encostada no terreno inferior + pedrinhas de calço
+    if (isBot) {
       c.fillStyle = cp.rockSh;
       c.fillRect(0, 27, 32, 3);
       c.fillStyle = cp.crack;
       c.fillRect(0, 30, 32, 2);
-      // Pequenos calços de pedra na base
+      // Calços orgânicos de pedra na base do paredão
       c.fillStyle = cp.rockMid;
-      c.fillRect(4 + v * 3, 28, 5, 2);
-      c.fillRect(19 - v * 2, 28, 6, 2);
+      c.fillRect(4 + v * 3, 26, 6, 4);
+      c.fillStyle = cp.rockHi;
+      c.fillRect(5 + v * 3, 26, 4, 1);
+      c.fillStyle = cp.rockMid;
+      c.fillRect(19 - v * 2, 27, 7, 3);
+      c.fillStyle = cp.rockHi;
+      c.fillRect(20 - v * 2, 27, 4, 1);
     }
 
     tileCache.set(key, cv);
     return cv;
   }
 
-  // Pré-renderiza escada/rampa natural de pedra DEITADA em 2.5D (conectada em 2 ou 3 tiles consecutivos sem divisórias grossas!)
+  // Pré-renderiza escada/rampa natural de pedra DEITADA em 2.5D (conectada em 2 ou 3 tiles consecutivos sem divisórias grossas, suportando 1–3 níveis!)
   function getCliffStairsTile(biome = 'meadow', part = 'single', edge = 'mid', v = 0) {
     const bKey = (biome === 'canyon' || biome === 'volcano' || biome === 'snow' || biome === 'forest') ? biome : 'meadow';
     const eKey = (edge === 'left' || edge === 'right') ? edge : 'mid';
-    const key = `cliff25d_ramp_${bKey}_${part}_${eKey}_${v}`;
+    const key = `cliff25d_ramp3_${bKey}_${part}_${eKey}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
     const cv = makeOffscreen(TILE_SIZE, TILE_SIZE);
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = false;
     const cp = getCliffPalette(bKey);
+    const isTop = part === 'single' || part === 'top2' || part === 'top3';
 
-    // 1. Degraus/patamares LARGOS e DEITADOS (3 patamares por tile: 8px de piso claro onde se pisa + apenas 2px de espelho vertical!)
-    const treads = [
-      { y: 0,  h: 11 },
-      { y: 11, h: 11 },
-      { y: 22, h: 10 }
-    ];
+    // 1. Degraus LARGOS e BEM DEITADOS (piso horizontal amplo 9–10px em tom claro + espelho vertical fino 2px em sombra!)
+    const treads = part === 'mid3'
+      ? [{ y: 0, h: 12 }, { y: 12, h: 10 }, { y: 22, h: 10 }]
+      : [{ y: 0, h: 11 }, { y: 11, h: 11 }, { y: 22, h: 10 }];
     for (let s = 0; s < treads.length; s++) {
       const tr = treads[s];
-      // Piso horizontal amplo e claro em degradê inclinado para dar sensação de ladeira suave
+      // Piso horizontal largo e luminoso onde se pisa
       c.fillStyle = cp.stepHi;
-      c.fillRect(0, tr.y, 32, 4);
-      c.fillStyle = mixHex(cp.stepHi, cp.stepMid, 0.45);
-      c.fillRect(0, tr.y + 4, 32, tr.h - 6);
-      // Borda frontal e espelho vertical bem fino (2px)
+      c.fillRect(0, tr.y, 32, 5);
+      c.fillStyle = mixHex(cp.stepHi, cp.stepMid, 0.42);
+      c.fillRect(0, tr.y + 5, 32, Math.max(2, tr.h - 7));
+      // Espelho vertical bem fino (2px) em sombra
       c.fillStyle = cp.stepSh;
       c.fillRect(0, tr.y + tr.h - 2, 32, 1);
-      c.fillStyle = 'rgba(18, 12, 20, 0.42)';
+      c.fillStyle = 'rgba(18, 12, 20, 0.46)';
       c.fillRect(0, tr.y + tr.h - 1, 32, 1);
-      // Juntas naturais sutis de lajes de pedra (sem divisórias pesadas!)
-      const jx1 = 7 + ((s * 9 + v * 5) % 9);
-      const jx2 = 21 + ((s * 7 + v * 3) % 7);
-      c.fillStyle = 'rgba(20, 14, 22, 0.18)';
+      // Juntas naturais sutis de lajes de pedra contínuas
+      const jx1 = 6 + ((s * 9 + v * 5) % 9);
+      const jx2 = 20 + ((s * 7 + v * 3) % 8);
+      c.fillStyle = 'rgba(20, 14, 22, 0.22)';
       c.fillRect(jx1, tr.y + 1, 1, tr.h - 3);
       c.fillRect(jx2, tr.y + 2, 1, tr.h - 4);
-      c.fillStyle = 'rgba(255, 250, 232, 0.16)';
+      c.fillStyle = 'rgba(255, 250, 232, 0.18)';
       c.fillRect(jx1 + 1, tr.y + 1, 1, tr.h - 4);
     }
 
-    // Leve sombreamento inclinado de profundidade (topo levemente mais claro, base integrando ao solo)
+    // Sombreamento suave de inclinação (topo mais claro → base encaixada no solo)
     const rGrad = c.createLinearGradient(0, 0, 0, 32);
-    rGrad.addColorStop(0, 'rgba(255, 250, 230, 0.10)');
+    rGrad.addColorStop(0, 'rgba(255, 250, 230, 0.12)');
     rGrad.addColorStop(0.75, 'rgba(16, 12, 20, 0.04)');
-    rGrad.addColorStop(1, 'rgba(14, 10, 18, 0.14)');
+    rGrad.addColorStop(1, 'rgba(14, 10, 18, 0.15)');
     c.fillStyle = rGrad;
     c.fillRect(0, 0, 32, 32);
 
-    // 2. Corrimãos/taludes laterais inclinados + sombra suave embutindo a escada no penhasco (apenas nas extremidades left e right!)
+    // 2. Muretas/corrimãos laterais naturais de pedra inclinados + sombra suave embutindo a escada no penhasco
     if (eKey === 'left') {
-      // Talude inclinado de pedra/terra afinando de cima (6px) para baixo (3px), reforçando perspectiva de rampa!
       for (let y = 0; y < 32; y += 2) {
-        const slopeW = Math.max(3, Math.round(6 - (y / 32) * 3));
-        c.fillStyle = cp.rockMid;
+        const slopeW = Math.max(3, Math.round(6 - (y / 32) * 2.5));
+        c.fillStyle = cp.stepMid;
         c.fillRect(0, y, slopeW, 2);
-        c.fillStyle = cp.rockHi;
-        c.fillRect(0, y, Math.max(1, slopeW - 2), 2);
-        c.fillStyle = cp.rockSh;
+        c.fillStyle = cp.stepHi;
+        c.fillRect(0, y, Math.max(2, slopeW - 2), 2);
+        c.fillStyle = cp.crack;
         c.fillRect(slopeW - 1, y, 1, 2);
-        // Sombra suave da parede lateral caindo sobre os degraus (efeito embutido!)
-        c.fillStyle = 'rgba(14, 10, 18, 0.28)';
+        c.fillStyle = 'rgba(14, 10, 18, 0.30)';
         c.fillRect(slopeW, y, 3, 2);
-        c.fillStyle = 'rgba(14, 10, 18, 0.12)';
+        c.fillStyle = 'rgba(14, 10, 18, 0.13)';
         c.fillRect(slopeW + 3, y, 3, 2);
       }
-      if (part === 'single' || part === 'top2') {
-        c.fillStyle = cp.topEdge; c.fillRect(0, 0, 6, 5);
-        c.fillStyle = cp.topHi;   c.fillRect(0, 0, 5, 3);
-        c.fillStyle = cp.topSh;   c.fillRect(0, 5, 5, 2);
+      if (isTop) {
+        c.fillStyle = cp.topEdge; c.fillRect(0, 0, 6, 4);
+        c.fillStyle = cp.topHi;   c.fillRect(0, 0, 5, 2);
+        c.fillStyle = cp.topSh;   c.fillRect(0, 4, 5, 2);
       }
     } else if (eKey === 'right') {
       for (let y = 0; y < 32; y += 2) {
-        const slopeW = Math.max(3, Math.round(6 - (y / 32) * 3));
+        const slopeW = Math.max(3, Math.round(6 - (y / 32) * 2.5));
         const rx = 32 - slopeW;
-        c.fillStyle = cp.rockSh;
+        c.fillStyle = cp.stepSh;
         c.fillRect(rx, y, slopeW, 2);
-        c.fillStyle = cp.rockMid;
-        c.fillRect(rx + 1, y, Math.max(1, slopeW - 2), 2);
+        c.fillStyle = cp.stepMid;
+        c.fillRect(rx + 1, y, Math.max(2, slopeW - 2), 2);
         c.fillStyle = cp.crack;
         c.fillRect(rx, y, 1, 2);
-        // Sombra suave embutida no lado direito
-        c.fillStyle = 'rgba(14, 10, 18, 0.26)';
+        c.fillStyle = 'rgba(14, 10, 18, 0.28)';
         c.fillRect(rx - 3, y, 3, 2);
-        c.fillStyle = 'rgba(14, 10, 18, 0.11)';
+        c.fillStyle = 'rgba(14, 10, 18, 0.12)';
         c.fillRect(rx - 6, y, 3, 2);
       }
-      if (part === 'single' || part === 'top2') {
-        c.fillStyle = cp.topEdge; c.fillRect(26, 0, 6, 5);
-        c.fillStyle = cp.topHi;   c.fillRect(27, 0, 5, 3);
-        c.fillStyle = cp.topSh;   c.fillRect(27, 5, 5, 2);
+      if (isTop) {
+        c.fillStyle = cp.topEdge; c.fillRect(26, 0, 6, 4);
+        c.fillStyle = cp.topHi;   c.fillRect(27, 0, 5, 2);
+        c.fillStyle = cp.topSh;   c.fillRect(27, 4, 5, 2);
       }
     }
 
-    // Neve ou musgo sutil nas bordas da rampa conforme o bioma
     if (cp.overhangStyle === 'snow') {
       c.fillStyle = 'rgba(246, 252, 255, 0.65)';
       if (eKey === 'left') { c.fillRect(5, 2, 5, 2); c.fillRect(4, 13, 4, 2); }
@@ -5347,200 +5377,806 @@
       return cv;
     }
 
-    // Cabana Rústica de Expedição 16-bit (116×108 px — troncos, telhado com musgo e lona verde-oliva, varanda e lanterna!)
+    // Cabana Principal do Explorador 16-bit (136×118 px — troncos, chaminé de pedra, lona verde sobre lenha, varanda com 2 lampiões e trepadeira)
     if (kind === 'camp_cabin') {
-      const p = createPainter(116, 108, { cx: 58, gy: 102, seed: 701, grain: false });
-      p.defFam('log', '#7C4E2B', { hi: '#B48052', sh: '#3F2411' });
-      p.defFam('plank', '#9B6A3E', { hi: '#D4A470', sh: '#57361B' });
-      p.defFam('roof', '#5E3A20', { hi: '#8E5C36', sh: '#2F1B0E' });
-      p.defFam('tarp', '#3B6432', { hi: '#6C9A56', sh: '#1D3818' });
-      p.defFam('moss', '#4B8234', { hi: '#AEE068', sh: '#1E4016' });
-      p.defFam('stone', '#7D7B72', { hi: '#B8B5A6', sh: '#41403A' });
-      p.defFam('gold', '#F5A623', { hi: '#FFF3A8', sh: '#9C580A' });
-      p.defFam('rope', '#D8C090', { hi: '#F4E4BC', sh: '#8C7448' });
-      // Chaminé de pedra rústica à direita
-      p.rect(82, 10, 12, 26, 'stone');
-      p.rect(80, 8, 16, 4, 'stone');
-      // Varanda estreita de tábuas na frente (base)
-      p.rect(14, 88, 88, 12, 'plank');
-      for (let x = 16; x < 100; x += 8) p.rect(x, 88, 1, 12, '#4A2C15');
-      // Paredes de troncos horizontais com cantos encaixados
-      p.rect(18, 52, 80, 38, 'log');
-      for (let y = 55; y <= 85; y += 6) {
-        p.rect(15, y, 86, 1, '#361E0D');
-        p.rect(17, y - 2, 82, 1, '#BE8B5A');
-      }
-      // Porta de madeira central + moldura + maçaneta dourada + janela acolhedora à esquerda e direita
-      p.rect(48, 60, 20, 30, '#2B180C');
-      p.rect(50, 62, 16, 28, 'plank');
-      p.rect(54, 62, 1, 28, '#543318');
-      p.rect(61, 62, 1, 28, '#543318');
-      p.rect(63, 75, 2, 3, 'gold');
-      // Janelas com luz quente e venezianas
-      [[25, 62], [75, 62]].forEach(([wx, wy]) => {
-        p.rect(wx - 1, wy - 1, 16, 14, '#2B180C');
-        p.rect(wx, wy, 14, 12, '#FFE08A');
-        p.rect(wx + 1, wy + 1, 12, 4, '#FFF8D4');
-        p.rect(wx + 6, wy, 2, 12, '#5E381C');
-        p.rect(wx, wy + 5, 14, 2, '#5E381C');
-      });
-      // Pilares da varanda + lanterna pendurada à direita da porta
-      p.rect(16, 54, 5, 44, 'log');
-      p.rect(95, 54, 5, 44, 'log');
-      p.rect(42, 54, 4, 38, 'log');
-      p.rect(70, 54, 4, 38, 'log');
-      p.rect(68, 60, 3, 2, '#2B180C');
-      p.rect(67, 62, 5, 7, 'gold');
-      p.rect(68, 63, 3, 4, '#FFFBE0');
-      // Telhado inclinado rústico em duas águas (com sobreposição larga)
-      p.poly([[6, 56], [20, 22], [96, 22], [110, 56]], 'roof');
-      p.poly([[16, 24], [58, 12], [100, 24]], 'roof');
-      for (let y = 26; y <= 50; y += 6) {
-        p.rect(12 + Math.max(0, (50 - y) * 0.35), y, 92 - Math.max(0, (50 - y) * 0.7), 1, '#261409');
-      }
-      // Reforço de lona verde-oliva esticada sobre a ala esquerda do telhado + cordas
-      p.poly([[10, 54], [22, 23], [52, 23], [46, 54]], 'tarp');
-      p.rect(24, 24, 24, 2, '#86B86C');
-      p.capsule(12, 54, 0.8, 16, 62, 0.7, 'rope');
-      // Manchas de musgo vivo sobre o telhado
-      p.ellipse(66, 30, 8, 3.5, 'moss');
-      p.ellipse(84, 42, 9, 4.0, 'moss');
-      p.ellipse(52, 47, 6, 3.0, 'moss');
-      // Cumeeira superior e placa de madeira acima da varanda
-      p.rect(19, 20, 78, 4, 'log');
-      p.outline(ci('#1D1108'));
-      const cv = p.toCanvas();
-      const cc = cv.getContext('2d');
-      cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(12, 18, 10, 0.36)';
-      cc.beginPath(); cc.ellipse(58, 101, 52, 8.5, 0, 0, Math.PI * 2); cc.fill();
-      cc.globalCompositeOperation = 'source-over';
-      tileCache.set(key, cv);
-      return cv;
-    }
+      const p = createPainter(136, 118, { cx: 68, gy: 112, seed: 701, grain: false, cleanShading: true, outlineHex: '#23140A' });
+      p.defFam('log', '#7D4E2B', { hi: '#B88250', sh: '#432612', edge: '#23140A' });
+      p.defFam('plank', '#9E6C3E', { hi: '#D6A672', sh: '#5B391C', edge: '#23140A' });
+      p.defFam('roof', '#694022', { hi: '#9C683D', sh: '#382010', edge: '#23140A' });
+      p.defFam('tarp', '#49733C', { hi: '#78A862', sh: '#26441E', edge: '#182A14' });
+      p.defFam('moss', '#558B38', { hi: '#9ED25E', sh: '#264818', edge: '#182E10' });
+      p.defFam('stone', '#7E7A72', { hi: '#B8B3A6', sh: '#46433E', edge: '#242220' });
+      p.defFam('gold', '#F4B436', { hi: '#FFF7B8', sh: '#A86210', edge: '#361E08' });
+      p.defFam('cut', '#DFC08B', { hi: '#F6E3BC', sh: '#9E7644', edge: '#2A180A' });
 
-    // Barraca de Lona Auxiliar 16-bit (64×52 px — montada ao lado da cabana)
-    if (kind === 'camp_tent') {
-      const p = createPainter(64, 52, { cx: 32, gy: 47, seed: 709, grain: false });
-      p.defFam('canvas', '#46743A', { hi: '#7CAE66', sh: '#21401B' });
-      p.defFam('flap', '#C8B484', { hi: '#EFE2BC', sh: '#8A764C' });
-      p.defFam('wood', '#7A4E2A', { hi: '#B07C4E', sh: '#3D2310' });
-      p.defFam('inside', '#1E261C', { hi: '#303C2C', sh: '#101610' });
-      p.defFam('sleepbag', '#C24632', { hi: '#E8725A', sh: '#7A2418' });
-      p.defFam('rope', '#DFC896', { hi: '#F7E9C4', sh: '#8E784C' });
-      // Corpo triangular da barraca de lona verde-oliva com aba bege
-      p.poly([[8, 42], [26, 12], [54, 14], [58, 42]], 'canvas');
-      p.poly([[8, 42], [26, 12], [38, 42]], 'flap');
-      // Abertura escura da barraca + saco de dormir interno
-      p.poly([[17, 42], [26, 22], [33, 42]], 'inside');
-      p.ellipse(25, 39, 5, 2.2, 'sleepbag');
-      // Mastros e estacas com cordas tensionadas
-      p.rect(25, 9, 2, 6, 'wood');
-      p.capsule(9, 41, 0.8, 4, 45, 0.7, 'rope');
-      p.capsule(56, 41, 0.8, 60, 45, 0.7, 'rope');
-      p.rect(3, 44, 2, 3, 'wood');
-      p.rect(59, 44, 2, 3, 'wood');
-      p.outline(ci('#182414'));
+      // Lona verde lateral à esquerda apoiada em estaca sobre pilha de lenha
+      p.rect(8, 60, 3, 40, 'log');
+      p.poly([[7, 60], [26, 48], [30, 72], [11, 74]], 'tarp');
+      p.rect(10, 58, 18, 2, '#86B86C');
+      // Pilha de lenha empilhada sob a lona esquerda + lenha extra à direita
+      const stackLogs = [[14, 94], [19, 94], [24, 94], [16, 89], [21, 89], [18, 84], [23, 84], [20, 79]];
+      for (const [lx, ly] of stackLogs) {
+        p.capsule(lx, ly, 2.5, lx + 8, ly - 1, 2.5, 'log');
+        p.ellipse(lx, ly, 2.2, 2.4, 'cut');
+      }
+      for (let i = 0; i < 4; i++) {
+        p.ellipse(116 + (i % 2) * 5, 92 - Math.floor(i / 2) * 4, 2.4, 2.2, 'cut');
+      }
+
+      // Chaminé de pedra à direita
+      p.rect(94, 10, 12, 28, 'stone');
+      p.rect(92, 8, 16, 5, 'stone');
+      for (let cy = 14; cy < 34; cy += 5) p.rect(94, cy, 12, 1, '#3A3732');
+
+      // Varanda de tábuas + degraus frontais
+      p.rect(28, 94, 80, 14, 'plank');
+      for (let x = 32; x < 106; x += 7) p.rect(x, 94, 1, 14, '#4E2E16');
+      p.rect(56, 104, 24, 8, 'plank');
+      p.rect(56, 107, 24, 1, '#4E2E16');
+
+      // Paredes de troncos horizontais
+      p.rect(30, 52, 76, 44, 'log');
+      for (let y = 55; y <= 91; y += 6) {
+        p.rect(28, y, 80, 1, '#3A210F');
+        p.rect(30, y - 2, 76, 1, '#C48F5C');
+        p.ellipse(29, y - 1, 2.2, 2.5, 'cut');
+        p.ellipse(107, y - 1, 2.2, 2.5, 'cut');
+      }
+
+      // Porta rústica com dobradiças de ferro + 2 janelas quentes iluminadas + janela do sótão
+      p.rect(58, 66, 20, 30, '#2B180C');
+      p.rect(60, 68, 16, 28, 'plank');
+      p.rect(64, 68, 1, 28, '#543318');
+      p.rect(71, 68, 1, 28, '#543318');
+      p.rect(60, 74, 6, 2, '#343A40');
+      p.rect(60, 86, 6, 2, '#343A40');
+      p.rect(73, 81, 2, 3, 'gold');
+
+      [[36, 69, 14, 13], [86, 69, 14, 13], [61, 44, 14, 11]].forEach(([wx, wy, ww, wh]) => {
+        p.rect(wx - 1, wy - 1, ww + 2, wh + 2, '#2B180C');
+        p.rect(wx, wy, ww, wh, '#FFD978');
+        p.rect(wx + 1, wy + 1, ww - 2, Math.max(3, Math.floor(wh * 0.4)), '#FFF7CC');
+        p.rect(wx + Math.floor(ww / 2) - 1, wy, 2, wh, '#5E381C');
+        p.rect(wx, wy + Math.floor(wh / 2), ww, 2, '#5E381C');
+      });
+
+      // 2 Lampiões acesos ladeando a porta
+      [[52, 71], [80, 71]].forEach(([lx, ly]) => {
+        p.rect(lx, ly - 1, 5, 2, '#2B180C');
+        p.rect(lx, ly + 1, 5, 7, 'gold');
+        p.rect(lx + 1, ly + 2, 3, 4, '#FFFBE2');
+        p.rect(lx, ly + 8, 5, 2, '#3A281A');
+      });
+
+      // Balaustrada da varanda (esquerda e direita dos degraus)
+      p.rect(28, 92, 28, 3, 'plank');
+      p.rect(80, 92, 28, 3, 'plank');
+      for (const rx of [30, 37, 44, 51, 83, 90, 97, 104]) p.rect(rx, 94, 3, 12, 'log');
+
+      // Telhado inclinado duas águas com telhas de madeira e musgo
+      p.poly([[20, 58], [68, 12], [116, 58], [111, 62], [68, 20], [25, 62]], 'roof');
+      p.poly([[26, 58], [68, 17], [110, 58]], 'roof');
+      // Sótão triangular frontal de madeira
+      p.poly([[42, 56], [68, 30], [94, 56]], 'log');
+      p.rect(61, 44, 14, 11, '#FFD978');
+      p.rect(62, 45, 12, 4, '#FFF7CC');
+      p.rect(67, 44, 2, 11, '#5E381C');
+      p.rect(61, 49, 14, 2, '#5E381C');
+      // Beirais grossos + telhas
+      p.capsule(22, 58, 2.2, 68, 14, 2.2, 'plank');
+      p.capsule(114, 58, 2.2, 68, 14, 2.2, 'plank');
+      // Musgo orgânico no telhado + trepadeira verde subindo no lado direito da cabana
+      p.ellipse(42, 44, 9, 3.6, 'moss');
+      p.ellipse(94, 46, 10, 3.8, 'moss');
+      p.ellipse(54, 32, 6, 2.6, 'moss');
+      [[102, 88], [100, 80], [98, 72], [103, 66], [92, 62], [84, 60]].forEach(([vx, vy]) => {
+        p.ellipse(vx, vy, 3.6, 2.6, 'moss');
+      });
+
+      p.outline(ci('#23140A'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
       cc.fillStyle = 'rgba(12, 18, 10, 0.34)';
-      cc.beginPath(); cc.ellipse(33, 45, 27, 6.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.beginPath(); cc.ellipse(68, 111, 56, 9, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Mesa de Campo com Mapa e Lupa (36×32 px)
-    if (kind === 'camp_table') {
-      const p = createPainter(36, 32, { cx: 18, gy: 28, seed: 713, grain: false });
-      p.defFam('wood', '#8B5C34', { hi: '#C28D5A', sh: '#4A2C14' });
-      p.defFam('map', '#F2E5C4', { hi: '#FFFBF0', sh: '#BBA980' });
-      p.defFam('gold', '#F5A623', { hi: '#FFF3A8', sh: '#9C580A' });
-      p.defFam('glass', '#B8EEFF', { hi: '#FFFFFF', sh: '#68B4CE' });
-      p.rect(6, 16, 4, 12, 'wood');
-      p.rect(26, 16, 4, 12, 'wood');
-      p.rect(4, 10, 28, 9, 'wood');
-      p.rect(8, 11, 18, 7, 'map');
-      p.rect(11, 13, 5, 2, '#4A9652');
-      p.rect(17, 14, 6, 2, '#4A92B0');
-      // Lupa dourada pousada sobre o mapa
-      p.ellipse(25, 13, 3, 3, 'gold');
-      p.ellipse(25, 13, 1.5, 1.5, 'glass');
-      p.capsule(27, 15, 0.9, 30, 18, 0.8, 'wood');
-      p.outline(ci('#1F1208'));
+    // Clínica / Enfermaria 16-bit (124×110 px — madeira clara, base de pedra, placa com cruz vermelha, toldo verde/branco e caixas médicas)
+    if (kind === 'camp_clinic') {
+      const p = createPainter(124, 110, { cx: 60, gy: 104, seed: 702, grain: false, cleanShading: true, outlineHex: '#24180E' });
+      p.defFam('cream', '#DDD0B4', { hi: '#F6EEDB', sh: '#9F9072', edge: '#24180E' });
+      p.defFam('wood', '#8B5B32', { hi: '#C28D5A', sh: '#4E2F16', edge: '#24180E' });
+      p.defFam('roof', '#7A5430', { hi: '#B08252', sh: '#462D16', edge: '#24180E' });
+      p.defFam('moss', '#588C38', { hi: '#A0D460', sh: '#284A1A', edge: '#182E10' });
+      p.defFam('stone', '#8A867C', { hi: '#C2BEB2', sh: '#504D46', edge: '#262422' });
+      p.defFam('green', '#3A8F58', { hi: '#6AC484', sh: '#1E5432', edge: '#143220' });
+      p.defFam('white', '#F4F1E8', { hi: '#FFFFFF', sh: '#BFC4BC', edge: '#3A3E3A' });
+      p.defFam('red', '#D64236', { hi: '#F47668', sh: '#8C221A', edge: '#36100E' });
+
+      // Varanda de madeira + degraus frontais
+      p.rect(18, 88, 82, 12, 'wood');
+      for (let x = 22; x < 98; x += 8) p.rect(x, 88, 1, 12, '#4A2C15');
+      p.rect(47, 98, 24, 8, 'wood');
+      p.rect(47, 101, 24, 1, '#4A2C15');
+
+      // Fachada de madeira clara + rodapé de pedras arredondadas + vigas de enxaimel
+      p.rect(22, 48, 74, 42, 'cream');
+      p.rect(22, 76, 74, 14, 'stone');
+      for (let sx = 24; sx < 94; sx += 10) p.ellipse(sx + 4, 83, 4.4, 4.2, 'stone');
+      p.rect(22, 48, 4, 42, 'wood');
+      p.rect(92, 48, 4, 42, 'wood');
+      p.rect(46, 48, 3, 42, 'wood');
+      p.rect(69, 48, 3, 42, 'wood');
+
+      // Frontão triangular claro com placa de Cruz Vermelha discreta
+      p.poly([[22, 50], [59, 20], [96, 50]], 'cream');
+      p.rect(47, 34, 24, 13, 'white');
+      p.rect(57, 36, 4, 9, 'red');
+      p.rect(54, 39, 10, 3, 'red');
+
+      // Porta central + 2 janelas quentes iluminadas
+      p.rect(50, 62, 18, 28, '#2C1A0E');
+      p.rect(52, 64, 14, 26, 'wood');
+      p.rect(54, 67, 10, 7, '#FFE08A');
+      p.rect(63, 78, 2, 2, '#F4C44E');
+      [[29, 64], [75, 64]].forEach(([wx, wy]) => {
+        p.rect(wx - 1, wy - 1, 15, 14, '#2C1A0E');
+        p.rect(wx, wy, 13, 12, '#FFE08A');
+        p.rect(wx + 1, wy + 1, 11, 4, '#FFF8D4');
+        p.rect(wx + 6, wy, 1, 12, '#5E381C');
+        p.rect(wx, wy + 6, 13, 1, '#5E381C');
+      });
+
+      // Toldo listrado verde e branco sobre a porta (assinatura visual da Clínica!)
+      for (let i = 0; i < 6; i++) {
+        p.rect(44 + i * 5, 51, 5, 12, i % 2 === 0 ? 'green' : 'white');
+        p.ellipse(46.5 + i * 5, 63, 2.6, 2.0, i % 2 === 0 ? 'green' : 'white');
+      }
+      // Pilares finos do toldo
+      p.rect(44, 62, 2, 28, 'wood');
+      p.rect(72, 62, 2, 28, 'wood');
+
+      // Telhado duas águas com musgo
+      p.poly([[12, 54], [59, 12], [106, 54], [100, 57], [59, 21], [18, 57]], 'roof');
+      p.capsule(14, 54, 2.2, 59, 14, 2.2, 'wood');
+      p.capsule(104, 54, 2.2, 59, 14, 2.2, 'wood');
+      p.ellipse(34, 42, 9, 3.2, 'moss');
+      p.ellipse(84, 40, 8, 3.2, 'moss');
+
+      // Caixote esquerdo, vaso de planta à direita e caixas médicas empilhadas na lateral direita
+      p.rect(22, 82, 11, 10, 'wood');
+      p.rect(81, 86, 9, 8, '#B85D34');
+      p.ellipse(85, 81, 6, 5, 'moss');
+      // Caixas médicas externas com cruz vermelha
+      p.rect(98, 78, 16, 14, 'wood');
+      p.rect(98, 66, 14, 12, 'white');
+      p.rect(104, 69, 2, 6, 'red');
+      p.rect(102, 71, 6, 2, 'red');
+
+      p.outline(ci('#24180E'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
-      cc.beginPath(); cc.ellipse(18, 28, 14, 4, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(12, 18, 10, 0.34)';
+      cc.beginPath(); cc.ellipse(62, 103, 52, 8.5, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Caixotes de Suprimentos (34×32 px)
-    if (kind === 'camp_crates') {
-      const p = createPainter(34, 32, { cx: 17, gy: 29, seed: 719, grain: false });
-      p.defFam('crate', '#9C6B3B', { hi: '#D4A26B', sh: '#543418' });
-      p.defFam('iron', '#58646C', { hi: '#94A4AE', sh: '#283036' });
-      p.rect(4, 14, 15, 14, 'crate');
-      p.rect(4, 19, 15, 2, 'iron');
-      p.rect(16, 16, 14, 12, 'crate');
-      p.rect(16, 21, 14, 2, 'iron');
-      p.rect(9, 5, 12, 11, 'crate');
-      p.rect(9, 9, 12, 2, 'iron');
-      p.outline(ci('#1D120A'));
+    // Laboratório / Centro DinoDex 16-bit (132×118 px — pedra + enxaimel, telhado azul, antena + parabólica + painel solar e terminal verde externo)
+    if (kind === 'camp_lab') {
+      const p = createPainter(132, 118, { cx: 64, gy: 112, seed: 703, grain: false, cleanShading: true, outlineHex: '#1D222B' });
+      p.defFam('stone', '#8E8A82', { hi: '#C6C2B8', sh: '#524F4A', edge: '#1D222B' });
+      p.defFam('plaster', '#C9BFA8', { hi: '#EFE7D4', sh: '#8C826E', edge: '#1D222B' });
+      p.defFam('wood', '#7D512C', { hi: '#B48252', sh: '#462A14', edge: '#1D222B' });
+      p.defFam('roofB', '#4B6984', { hi: '#7B9CB8', sh: '#283C52', edge: '#172230' });
+      p.defFam('metal', '#7D8B98', { hi: '#C2D0DC', sh: '#424E5A', edge: '#1A222A' });
+      p.defFam('solar', '#2B5382', { hi: '#6AA2DC', sh: '#162C4A', edge: '#101E34' });
+      p.defFam('glass', '#6AE0A8', { hi: '#D4FFF0', sh: '#1C7852', edge: '#10241C' });
+
+      // Varanda de madeira + degraus à esquerda
+      p.rect(14, 92, 84, 12, 'wood');
+      p.rect(24, 101, 24, 8, 'wood');
+
+      // Corpo esquerdo de pedra + corpo direito de enxaimel
+      p.rect(18, 54, 40, 40, 'stone');
+      for (let sy = 58; sy < 90; sy += 8) {
+        for (let sx = 20; sx < 54; sx += 11) p.ellipse(sx + ((sy % 16) ? 3 : 0), sy, 4.6, 3.6, 'stone');
+      }
+      p.rect(58, 56, 38, 38, 'plaster');
+      p.rect(18, 54, 4, 40, 'wood');
+      p.rect(55, 54, 4, 40, 'wood');
+      p.rect(93, 56, 4, 38, 'wood');
+
+      // Porta esquerda de madeira + janela quente à direita
+      p.rect(28, 66, 18, 28, '#23160C');
+      p.rect(30, 68, 14, 26, 'wood');
+      p.rect(34, 72, 6, 5, '#FFE08A');
+      p.rect(68, 65, 18, 15, '#23160C');
+      p.rect(70, 67, 14, 11, '#FFE08A');
+      p.rect(71, 68, 12, 4, '#FFF8D4');
+      p.rect(76, 67, 2, 11, '#5E381C');
+      p.rect(70, 72, 14, 2, '#5E381C');
+
+      // Frontão de enxaimel esquerdo
+      p.poly([[18, 56], [38, 34], [58, 56]], 'plaster');
+      p.capsule(22, 54, 1.4, 38, 36, 1.4, 'wood');
+      p.capsule(54, 54, 1.4, 38, 36, 1.4, 'wood');
+      p.rect(36, 37, 3, 18, 'wood');
+
+      // Telhado azul em duas alas (esquerda triangular + direita inclinada)
+      p.poly([[10, 58], [38, 22], [62, 56], [56, 59], [38, 30], [16, 60]], 'roofB');
+      p.poly([[44, 34], [96, 34], [102, 58], [56, 58]], 'roofB');
+      for (let ry = 40; ry <= 54; ry += 5) p.rect(48, ry, 50, 1, '#223446');
+
+      // Antena de rádio + Antena parabólica no telhado + Painel Solar lateral
+      p.rect(68, 12, 2, 24, 'metal');
+      p.rect(62, 16, 14, 2, 'metal');
+      p.rect(64, 21, 10, 2, 'metal');
+      p.rect(82, 24, 3, 12, 'metal');
+      p.ellipse(84, 18, 7, 5, 'metal');
+      p.capsule(84, 18, 1.1, 89, 13, 1.0, 'metal');
+      // Painel Solar inclinado à direita
+      p.poly([[98, 42], [112, 46], [112, 60], [98, 56]], 'solar');
+      p.rect(104, 44, 1, 14, '#A8D6FF');
+      p.rect(99, 50, 12, 1, '#A8D6FF');
+
+      // Terminal / Monitor externo cinza com tela verde ondulada à direita (icônico da Ref. 2!)
+      p.rect(98, 66, 20, 34, 'metal');
+      p.rect(101, 70, 14, 10, '#132820');
+      p.rect(102, 71, 12, 8, 'glass');
+      p.rect(103, 75, 3, 1, '#123828');
+      p.rect(106, 73, 2, 3, '#123828');
+      p.rect(109, 75, 4, 1, '#123828');
+      p.rect(101, 83, 14, 4, '#3A4652');
+      p.dot(103, 89, '#52E890');
+      p.dot(107, 89, '#F4C44E');
+      p.dot(111, 89, '#E85444');
+
+      // Caixa de ferramentas + frascos de amostras na varanda
+      p.rect(52, 84, 15, 11, 'wood');
+      p.rect(55, 80, 2, 5, 'metal');
+      p.rect(60, 79, 2, 6, 'metal');
+      p.rect(74, 85, 6, 9, '#C8E4EC');
+      p.rect(82, 85, 6, 9, '#D8C894');
+
+      p.outline(ci('#1D222B'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
-      cc.beginPath(); cc.ellipse(17, 29, 14, 3.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(12, 18, 10, 0.34)';
+      cc.beginPath(); cc.ellipse(65, 111, 56, 9, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Estante de Amostras & Fósseis (36×38 px)
-    if (kind === 'camp_rack') {
-      const p = createPainter(36, 38, { cx: 18, gy: 34, seed: 727, grain: false });
-      p.defFam('wood', '#7C4E2B', { hi: '#B48052', sh: '#3F2411' });
-      p.defFam('bone', '#F4ECD6', { hi: '#FFFFFF', sh: '#B4A682' });
-      p.defFam('amber', '#F5A623', { hi: '#FFF5B0', sh: '#A8540C' });
-      p.rect(5, 6, 4, 28, 'wood');
-      p.rect(27, 6, 4, 28, 'wood');
-      p.rect(5, 8, 26, 4, 'wood');
-      p.rect(5, 18, 26, 3, 'wood');
-      p.rect(5, 28, 26, 3, 'wood');
-      // Amostras: osso fóssil, frasco verde e cristal de âmbar
-      p.capsule(10, 15, 1.8, 17, 15, 1.8, 'bone');
-      p.ellipse(23, 14, 3, 3.5, 'amber');
-      p.rect(10, 22, 5, 6, '#58B68A');
-      p.ellipse(22, 25, 4, 2.5, 'bone');
-      p.outline(ci('#1D120A'));
+    // Loja / Mercadinho 16-bit (136×108 px — quiosque amplo, placa bolsa de moedas, toldo listrado amarelo/laranja-vermelho, prateleiras, barris e 2 banquinhos)
+    if (kind === 'camp_shop') {
+      const p = createPainter(136, 108, { cx: 68, gy: 102, seed: 704, grain: false, cleanShading: true, outlineHex: '#25150B' });
+      p.defFam('wood', '#8C5B32', { hi: '#C6905A', sh: '#4E2E14', edge: '#25150B' });
+      p.defFam('plank', '#A67240', { hi: '#DCA970', sh: '#623B1B', edge: '#25150B' });
+      p.defFam('darkIn', '#3A2315', { hi: '#593924', sh: '#1E1109', edge: '#180D06' });
+      p.defFam('stripeY', '#F2C648', { hi: '#FFF0A0', sh: '#B4821C', edge: '#362208' });
+      p.defFam('stripeR', '#D85432', { hi: '#F5845E', sh: '#8C2A14', edge: '#361208' });
+      p.defFam('barrel', '#7A4D2A', { hi: '#B07B4C', sh: '#402410', edge: '#221208' });
+      p.defFam('iron', '#5B6770', { hi: '#9AA8B2', sh: '#2B3238', edge: '#181D20' });
+      p.defFam('gold', '#F5B83C', { hi: '#FFF8B8', sh: '#A66212', edge: '#341D06' });
+
+      // Teto plano de tábuas do quiosque + testeira frontal
+      p.rect(28, 16, 84, 18, 'plank');
+      for (let ty = 20; ty < 34; ty += 5) p.rect(28, ty, 84, 1, '#583518');
+      p.rect(26, 32, 88, 10, 'wood');
+
+      // Placa central de madeira com ícone de bolsa de moedas
+      p.rect(52, 26, 36, 14, '#E8D2A4');
+      p.rect(54, 28, 32, 10, '#D4B680');
+      p.ellipse(70, 34, 4.2, 3.6, 'wood');
+      p.rect(68, 29, 4, 2, 'gold');
+
+      // Ala lateral esquerda coberta + interior escuro com prateleiras cheias de suprimentos
+      p.rect(12, 54, 20, 36, 'wood');
+      p.rect(32, 54, 78, 34, 'darkIn');
+      // Prateleiras internas + poções, bolsas e lanternas à venda
+      p.rect(36, 65, 70, 3, 'wood');
+      p.rect(36, 76, 70, 3, 'wood');
+      [[42, 60, '#4CA86A'], [49, 60, '#D85432'], [56, 61, '#E6B23C'], [82, 59, '#F5B83C'], [91, 60, '#58A8C8'], [98, 60, '#D48A46'],
+       [43, 71, '#B46A34'], [52, 71, '#4C8E58'], [86, 71, '#E6C27A'], [96, 71, '#C45A42']].forEach(([ix, iy, col]) => {
+        p.rect(ix, iy, 5, 5, col);
+        p.dot(ix + 1, iy + 1, '#FFF8D8');
+      });
+
+      // Balcão frontal amplo + itens sobre o balcão
+      p.rect(30, 82, 82, 18, 'wood');
+      p.rect(28, 80, 86, 4, 'plank');
+      for (let bx = 36; bx < 108; bx += 9) p.rect(bx, 84, 1, 15, '#4A2B14');
+
+      // Toldo listrado amarelo e vermelho-laranja (aba lateral esquerda + frente larga)
+      for (let i = 0; i < 4; i++) {
+        p.poly([[8 + i * 5, 56], [26 + i * 2, 34], [28 + i * 2, 34], [13 + i * 5, 56]], i % 2 === 0 ? 'stripeY' : 'stripeR');
+      }
+      for (let i = 0; i < 12; i++) {
+        const sx = 28 + i * 7;
+        p.rect(sx, 41, 7, 16, i % 2 === 0 ? 'stripeR' : 'stripeY');
+        p.ellipse(sx + 3.5, 57, 3.6, 2.4, i % 2 === 0 ? 'stripeR' : 'stripeY');
+      }
+
+      // Barris à esquerda + 2 banquinhos na frente do balcão + caixote e lampião pendurado à direita
+      p.ellipse(26, 94, 7, 10, 'barrel');
+      p.rect(20, 89, 12, 2, 'iron');
+      p.rect(20, 97, 12, 2, 'iron');
+      p.ellipse(40, 96, 5.5, 7, 'barrel');
+      // 2 banquinhos rústicos
+      [[78, 94], [93, 94]].forEach(([sx, sy]) => {
+        p.rect(sx - 3, sy + 2, 2, 8, 'wood');
+        p.rect(sx + 2, sy + 2, 2, 8, 'wood');
+        p.ellipse(sx, sy + 1, 5.5, 2.6, 'plank');
+      });
+      // Braço com lampião aceso à direita + caixa de suprimentos
+      p.rect(112, 46, 12, 3, 'wood');
+      p.rect(118, 49, 2, 4, 'iron');
+      p.rect(116, 53, 6, 8, 'gold');
+      p.rect(117, 54, 4, 5, '#FFFCE2');
+      p.rect(112, 82, 13, 14, 'plank');
+
+      p.outline(ci('#25150B'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
-      cc.beginPath(); cc.ellipse(18, 34, 14, 3.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(12, 18, 10, 0.34)';
+      cc.beginPath(); cc.ellipse(68, 101, 58, 9, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Tronco para Sentar perto da Fogueira (34×22 px)
-    if (kind === 'camp_bench') {
-      const p = createPainter(34, 22, { cx: 17, gy: 18, seed: 733, grain: false });
-      p.defFam('bark', '#784E2C', { hi: '#B48252', sh: '#3D2411' });
-      p.defFam('cut', '#DEC08A', { hi: '#F6E2B8', sh: '#A67C46' });
-      p.capsule(7, 12, 4.6, 27, 12, 4.6, 'bark');
-      p.ellipse(27, 12, 3.0, 4.4, 'cut');
-      p.outline(ci('#1D120A'));
+    // Barraca de Lona de Expedição 16-bit (68×56 px — Área de Descanso)
+    if (kind === 'camp_tent') {
+      const p = createPainter(68, 56, { cx: 34, gy: 51, seed: 709, grain: false, cleanShading: true, outlineHex: '#1D2918' });
+      p.defFam('canvas', '#4B7A3F', { hi: '#82B66A', sh: '#24421C', edge: '#1D2918' });
+      p.defFam('flap', '#D2BE8E', { hi: '#F4E6C2', sh: '#8F7B4F', edge: '#2A2214' });
+      p.defFam('wood', '#7D502B', { hi: '#B48052', sh: '#402410', edge: '#22140A' });
+      p.defFam('inside', '#1E271C', { hi: '#303E2C', sh: '#101610', edge: '#101610' });
+      p.defFam('sleepbag', '#C85038', { hi: '#EE7E64', sh: '#7E281A', edge: '#2A100A' });
+      p.defFam('rope', '#E2CC9A', { hi: '#F8ECC8', sh: '#927B4E', edge: '#342A18' });
+      p.poly([[9, 46], [28, 13], [57, 15], [61, 46]], 'canvas');
+      p.poly([[9, 46], [28, 13], [40, 46]], 'flap');
+      p.poly([[18, 46], [28, 24], [35, 46]], 'inside');
+      p.ellipse(27, 43, 5.5, 2.4, 'sleepbag');
+      p.rect(27, 10, 2, 6, 'wood');
+      p.capsule(10, 45, 0.8, 4, 49, 0.7, 'rope');
+      p.capsule(59, 45, 0.8, 63, 49, 0.7, 'rope');
+      p.rect(3, 48, 2, 3, 'wood');
+      p.rect(62, 48, 2, 3, 'wood');
+      p.outline(ci('#1D2918'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.34)';
+      cc.beginPath(); cc.ellipse(35, 49, 28, 6.4, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Fogueira Acesa 16-bit (38×38 px — anel de pedras redondas + lenha cruzada + chamas vivas em 3 tons)
+    if (kind === 'camp_fire_lit') {
+      const p = createPainter(38, 38, { cx: 19, gy: 32, seed: 711, grain: false, cleanShading: true, outlineHex: '#251D1A' });
+      p.defFam('stone', '#84868A', { hi: '#C2C6CC', sh: '#4A4D52', edge: '#251D1A' });
+      p.defFam('wood', '#7E4C24', { hi: '#B87840', sh: '#42220E', edge: '#25140A' });
+      p.defFam('fireO', '#E85A1C', { hi: '#FF8C36', sh: '#A6280E', edge: '#4A1208' });
+      p.defFam('fireY', '#FFC83C', { hi: '#FFF8B8', sh: '#E8821C', edge: '#5A2408' });
+      p.defFam('ash', '#4E382A', { hi: '#785840', sh: '#2A1D16', edge: '#1C1410' });
+      p.defFam('core', '#FFF8C8', { hi: '#FFFFFF', sh: '#FFE278', edge: '#E89220' });
+      // Fundo de cinzas quentes
+      p.ellipse(19, 26, 12, 5.4, 'ash');
+      // Anel de pedras traseiras
+      [[9, 23], [14, 21], [19, 20], [24, 21], [29, 23]].forEach(([sx, sy]) => p.ellipse(sx, sy, 3.2, 2.3, 'stone'));
+      // Lenha cruzada acesa
+      p.capsule(12, 27, 1.8, 26, 22, 1.8, 'wood');
+      p.capsule(26, 27, 1.8, 12, 22, 1.8, 'wood');
+      // Chamas em camadas limpas
+      p.poly([[12, 24], [15, 13], [19, 6], [23, 13], [26, 24]], 'fireO');
+      p.poly([[15, 24], [17, 15], [19, 10], [22, 16], [23, 24]], 'fireY');
+      p.ellipse(19, 21, 3.0, 4.2, 'core');
+      // Anel de pedras frontais
+      [[8, 27], [13, 30], [19, 31], [25, 30], [30, 27]].forEach(([sx, sy]) => p.ellipse(sx, sy, 3.4, 2.4, 'stone'));
+      p.outline(ci('#251D1A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(255, 154, 48, 0.24)';
+      cc.beginPath(); cc.ellipse(19, 27, 17, 7.5, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Fogueira Apagada 16-bit (38×30 px — anel de pedras + cinzas + troncos carbonizados)
+    if (kind === 'camp_fire_out') {
+      const p = createPainter(38, 30, { cx: 19, gy: 24, seed: 712, grain: false, cleanShading: true, outlineHex: '#222428' });
+      p.defFam('stone', '#84888E', { hi: '#C0C5CC', sh: '#4A4E54', edge: '#222428' });
+      p.defFam('char', '#3D3736', { hi: '#6C6460', sh: '#1E1A1A', edge: '#161414' });
+      p.defFam('ash', '#5A5550', { hi: '#827C74', sh: '#34302E', edge: '#201E1C' });
+      p.ellipse(19, 17, 12, 5.6, 'ash');
+      [[9, 14], [14, 12], [19, 11], [24, 12], [29, 14]].forEach(([sx, sy]) => p.ellipse(sx, sy, 3.2, 2.3, 'stone'));
+      p.capsule(12, 18, 1.6, 26, 14, 1.6, 'char');
+      p.capsule(26, 18, 1.6, 12, 14, 1.6, 'char');
+      [[8, 18], [13, 21], [19, 22], [25, 21], [30, 18]].forEach(([sx, sy]) => p.ellipse(sx, sy, 3.4, 2.4, 'stone'));
+      p.outline(ci('#222428'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
       cc.fillStyle = 'rgba(12, 18, 10, 0.28)';
-      cc.beginPath(); cc.ellipse(17, 17, 14, 3.6, 0, 0, Math.PI * 2); cc.fill();
+      cc.beginPath(); cc.ellipse(19, 22, 15, 5, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Caldeirão em Tripé 16-bit (38×44 px — tripé aberto vazado de ferro + corrente + caldeirão com ensopado sobre fogueira)
+    if (kind === 'camp_cauldron') {
+      const p = createPainter(38, 44, { cx: 19, gy: 39, seed: 714, grain: false, cleanShading: true, outlineHex: '#1C1D22' });
+      p.defFam('iron', '#4B525A', { hi: '#8A949E', sh: '#24292E', edge: '#16181C' });
+      p.defFam('stone', '#84868A', { hi: '#C2C6CC', sh: '#4A4D52', edge: '#222428' });
+      p.defFam('soup', '#8A8468', { hi: '#C6BF9C', sh: '#54503C', edge: '#26241C' });
+      p.defFam('ash', '#4A3424', { hi: '#74543B', sh: '#281B12', edge: '#1C130C' });
+      p.defFam('fireO', '#F07824', { hi: '#FFA648', sh: '#A83210', edge: '#461408' });
+      p.defFam('fireY', '#FFE278', { hi: '#FFFBE0', sh: '#F0A42C', edge: '#5A2A08' });
+      // Base de pedras e foguinho baixo
+      p.ellipse(19, 37, 10, 3.8, 'ash');
+      [[11, 37], [15, 39], [19, 40], [23, 39], [27, 37]].forEach(([sx, sy]) => p.ellipse(sx, sy, 2.5, 1.8, 'stone'));
+      p.poly([[15, 37], [19, 31], [23, 37]], 'fireO');
+      p.poly([[17, 37], [19, 33], [21, 37]], 'fireY');
+      // Tripé bem aberto com hastes finas e vazadas + corrente central + caldeirão
+      p.capsule(19, 5, 0.75, 4, 39, 0.85, 'iron');
+      p.capsule(19, 5, 0.75, 34, 39, 0.85, 'iron');
+      p.rect(18, 6, 2, 13, '#30363C');
+      p.ellipse(19, 26, 7.2, 5.8, 'iron');
+      p.ellipse(19, 21, 6.2, 2.2, 'soup');
+      p.dot(17, 21, '#FFF4C4');
+      p.dot(21, 20, '#E6DCA8');
+      p.outline(ci('#1C1D22'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(19, 39, 15, 4.5, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Banco Rústico de Madeira com Encosto 16-bit (46×32 px)
+    if (kind === 'camp_bench') {
+      const p = createPainter(46, 32, { cx: 23, gy: 28, seed: 733, grain: false, cleanShading: true, outlineHex: '#24150B' });
+      p.defFam('wood', '#8E5F34', { hi: '#C8955E', sh: '#4E3016', edge: '#24150B' });
+      p.defFam('plank', '#AA7644', { hi: '#E2B27A', sh: '#663E1E', edge: '#24150B' });
+      p.defFam('cut', '#E2C490', { hi: '#F8E6BE', sh: '#A67E4A', edge: '#24150B' });
+      // Pés de troncos arredondados
+      p.capsule(11, 21, 3.0, 11, 26, 3.0, 'wood');
+      p.capsule(35, 21, 3.0, 35, 26, 3.0, 'wood');
+      p.ellipse(11, 26, 2.8, 2.2, 'cut');
+      p.ellipse(35, 26, 2.8, 2.2, 'cut');
+      // Encosto de tábuas
+      p.rect(11, 7, 3, 12, 'wood');
+      p.rect(32, 7, 3, 12, 'wood');
+      p.rect(6, 7, 34, 6, 'plank');
+      // Assento largo
+      p.rect(5, 16, 36, 7, 'plank');
+      p.rect(5, 21, 36, 2, 'wood');
+      p.outline(ci('#24150B'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.28)';
+      cc.beginPath(); cc.ellipse(23, 27, 19, 4.4, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Tronco Caído do Acampamento 16-bit (42×26 px — madeira quente com anéis cortados)
+    if (kind === 'camp_log') {
+      const p = createPainter(42, 26, { cx: 21, gy: 22, seed: 734, grain: false, cleanShading: true, outlineHex: '#24150B' });
+      p.defFam('bark', '#7D502C', { hi: '#B88454', sh: '#422612', edge: '#24150B' });
+      p.defFam('cut', '#E2C38E', { hi: '#F8E6C0', sh: '#A27B46', edge: '#24150B' });
+      p.capsule(9, 15, 5.2, 33, 13, 4.8, 'bark');
+      p.ellipse(9, 15, 3.6, 4.8, 'cut');
+      p.ellipse(9, 15, 1.8, 2.4, 'bark');
+      p.capsule(16, 11, 1.4, 19, 8, 1.2, 'bark');
+      p.outline(ci('#24150B'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.28)';
+      cc.beginPath(); cc.ellipse(21, 21, 17, 4.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Toco de Árvore com Raízes e Musgo 16-bit (36×34 px)
+    if (kind === 'camp_stump') {
+      const p = createPainter(36, 34, { cx: 18, gy: 29, seed: 735, grain: false, cleanShading: true, outlineHex: '#24150B' });
+      p.defFam('bark', '#7A4E2B', { hi: '#B48050', sh: '#3F2411', edge: '#24150B' });
+      p.defFam('cut', '#E2C48E', { hi: '#F8E8C2', sh: '#A47D48', edge: '#24150B' });
+      p.defFam('moss', '#558B38', { hi: '#9ED25E', sh: '#264818', edge: '#182E10' });
+      p.capsule(12, 16, 4.5, 8, 27, 4.2, 'bark');
+      p.capsule(24, 16, 4.5, 28, 27, 4.2, 'bark');
+      p.rect(10, 12, 16, 15, 'bark');
+      p.ellipse(18, 12, 8.6, 4.2, 'cut');
+      p.ellipse(18, 12, 5.2, 2.4, 'bark');
+      p.ellipse(18, 12, 3.2, 1.4, 'cut');
+      p.ellipse(10, 26, 3.6, 2.2, 'moss');
+      p.ellipse(26, 26, 3.6, 2.2, 'moss');
+      p.outline(ci('#24150B'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.28)';
+      cc.beginPath(); cc.ellipse(18, 29, 13, 3.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Barris de Madeira 16-bit (v=0: em pé; v=1: deitado; v=2: pilha de 3 barris)
+    if (kind === 'camp_barrels') {
+      const p = createPainter(42, 38, { cx: 21, gy: 34, seed: 736 + v * 11, grain: false, cleanShading: true, outlineHex: '#23140A' });
+      p.defFam('wood', '#84542E', { hi: '#BE8854', sh: '#462812', edge: '#23140A' });
+      p.defFam('iron', '#5C6770', { hi: '#9AA8B4', sh: '#2C3238', edge: '#181C20' });
+      p.defFam('top', '#B48250', { hi: '#DEC092', sh: '#704824', edge: '#23140A' });
+      const drawStanding = (cx, cy) => {
+        p.ellipse(cx, cy, 8.2, 11.2, 'wood');
+        p.ellipse(cx, cy - 8, 6.8, 2.8, 'top');
+        p.rect(cx - 8, cy - 5, 16, 2, 'iron');
+        p.rect(cx - 8, cy + 4, 16, 2, 'iron');
+      };
+      const drawLying = (cx, cy) => {
+        p.capsule(cx - 7, cy, 6.5, cx + 6, cy - 1, 6.5, 'wood');
+        p.ellipse(cx - 7, cy, 4.2, 6.4, 'top');
+        p.rect(cx - 2, cy - 6, 2, 12, 'iron');
+        p.rect(cx + 4, cy - 6, 2, 12, 'iron');
+      };
+      if (v === 1) drawLying(21, 24);
+      else if (v === 2) {
+        drawLying(14, 25);
+        drawLying(27, 26);
+        drawLying(21, 14);
+      } else drawStanding(21, 22);
+      p.outline(ci('#23140A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(21, 33, v === 2 ? 17 : 12, 4.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Caixotes de Suprimentos 16-bit (v=0: simples em X; v=1: pilha de 3 com pano; v=2: aberto com ferramentas)
+    if (kind === 'camp_crates') {
+      const p = createPainter(40, 38, { cx: 20, gy: 34, seed: 719 + v * 13, grain: false, cleanShading: true, outlineHex: '#23140A' });
+      p.defFam('crate', '#9C6B3B', { hi: '#D4A26B', sh: '#56361A', edge: '#23140A' });
+      p.defFam('frame', '#7D502A', { hi: '#B48252', sh: '#422612', edge: '#23140A' });
+      p.defFam('cloth', '#DFC9A0', { hi: '#F7EAD0', sh: '#9C8660', edge: '#342A1C' });
+      p.defFam('metal', '#7D8B96', { hi: '#C6D4DE', sh: '#3E4850', edge: '#181E22' });
+      const drawCrate = (x, y, sz) => {
+        p.rect(x, y, sz, sz, 'frame');
+        p.rect(x + 2, y + 2, sz - 4, sz - 4, 'crate');
+        p.capsule(x + 2, y + 2, 0.9, x + sz - 3, y + sz - 3, 0.9, 'frame');
+        p.capsule(x + sz - 3, y + 2, 0.9, x + 2, y + sz - 3, 0.9, 'frame');
+      };
+      if (v === 1) {
+        drawCrate(4, 18, 16);
+        drawCrate(20, 18, 16);
+        drawCrate(12, 6, 16);
+        p.poly([[11, 7], [27, 7], [28, 14], [22, 12], [17, 15], [11, 12]], 'cloth');
+      } else if (v === 2) {
+        // Caixa aberta cheia de ferramentas, pá, rolo de mapa e frascos
+        p.rect(7, 16, 26, 17, 'crate');
+        p.rect(7, 15, 26, 3, 'frame');
+        p.rect(9, 17, 22, 5, '#3E2412');
+        p.capsule(12, 18, 1.4, 9, 8, 1.4, 'metal'); // pá
+        p.rect(15, 11, 5, 8, '#D64A38');           // frasco
+        p.rect(21, 9, 4, 10, 'cloth');             // mapa enrolado
+        p.capsule(27, 18, 1.2, 30, 10, 1.2, 'frame');
+      } else {
+        drawCrate(10, 13, 20);
+      }
+      p.outline(ci('#23140A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(20, 33, v === 1 ? 17 : 13, 4.0, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Placas de Madeira 16-bit (v=0: direcional WELCOME; v=1: mural de avisos com bilhetes; v=2: placa exclamação !)
+    if (kind === 'camp_sign') {
+      const p = createPainter(38, 40, { cx: 19, gy: 36, seed: 737 + v * 7, grain: false, cleanShading: true, outlineHex: '#23140A' });
+      p.defFam('wood', '#8B5B32', { hi: '#C48F5A', sh: '#4A2B14', edge: '#23140A' });
+      p.defFam('plank', '#AE7A46', { hi: '#E4B47C', sh: '#68401E', edge: '#23140A' });
+      p.defFam('paper', '#F4EAD0', { hi: '#FFFFFF', sh: '#BDAE8A', edge: '#463C2C' });
+      p.defFam('grass', '#4F8436', { hi: '#92C858', sh: '#244218', edge: '#162810' });
+      if (v === 1) {
+        // Mural de avisos com 2 postes e bilhetes pregados
+        p.rect(6, 8, 4, 28, 'wood');
+        p.rect(28, 8, 4, 28, 'wood');
+        p.rect(4, 10, 30, 19, 'wood');
+        p.rect(7, 13, 24, 13, 'plank');
+        p.rect(9, 15, 6, 7, 'paper');
+        p.rect(17, 17, 5, 6, 'paper');
+        p.rect(23, 14, 6, 7, 'paper');
+        p.dot(12, 15, '#D84232');
+        p.dot(25, 14, '#D84232');
+        p.ellipse(8, 34, 4, 2, 'grass');
+        p.ellipse(30, 34, 4, 2, 'grass');
+      } else if (v === 2) {
+        // Placa de atenção com exclamação !
+        p.rect(17, 16, 4, 20, 'wood');
+        p.rect(7, 8, 24, 15, 'plank');
+        p.rect(18, 11, 3, 6, '#3A210F');
+        p.rect(18, 18, 3, 3, '#3A210F');
+        p.ellipse(19, 34, 5, 2, 'grass');
+      } else {
+        // Placa direcional dupla (estilo WELCOME)
+        p.rect(17, 6, 4, 30, 'wood');
+        p.poly([[7, 9], [28, 9], [33, 13], [28, 17], [7, 17]], 'plank');
+        p.poly([[30, 20], [10, 20], [5, 24], [10, 28], [30, 28]], 'plank');
+        p.rect(11, 12, 15, 2, '#4A2B14');
+        p.rect(13, 23, 13, 2, '#4A2B14');
+        p.ellipse(19, 34, 5, 2, 'grass');
+      }
+      p.outline(ci('#23140A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.28)';
+      cc.beginPath(); cc.ellipse(19, 35, 12, 3.4, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Estante de Pesquisa com Mapas, Frascos, Mochila e Corda 16-bit (42×46 px)
+    if (kind === 'camp_rack') {
+      const p = createPainter(42, 46, { cx: 21, gy: 42, seed: 727, grain: false, cleanShading: true, outlineHex: '#23140A' });
+      p.defFam('wood', '#84542E', { hi: '#BC8854', sh: '#462812', edge: '#23140A' });
+      p.defFam('map', '#F4E6C4', { hi: '#FFFBF0', sh: '#BCA880', edge: '#3A3020' });
+      p.defFam('bag', '#9B6436', { hi: '#D2965C', sh: '#563218', edge: '#24140A' });
+      p.defFam('rope', '#DEC48E', { hi: '#F8E8BC', sh: '#8E7444', edge: '#342814' });
+      p.rect(6, 8, 4, 34, 'wood');
+      p.rect(30, 8, 4, 34, 'wood');
+      p.rect(6, 12, 28, 4, 'wood');
+      p.rect(6, 24, 28, 3, 'wood');
+      p.rect(6, 35, 28, 3, 'wood');
+      // Mapa desenrolado no topo + frascos + mochila + baú + rolo de corda pendurado
+      p.rect(9, 7, 20, 6, 'map');
+      p.rect(13, 9, 8, 2, '#5E9852');
+      p.rect(10, 17, 4, 7, '#7EC6D4');
+      p.rect(15, 18, 4, 6, '#D8A24A');
+      p.rect(22, 16, 7, 8, 'bag');
+      p.rect(10, 28, 9, 7, '#7A725A');
+      p.rect(21, 29, 8, 6, 'bag');
+      p.ellipse(35, 19, 3.2, 5.2, 'rope');
+      p.outline(ci('#23140A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(21, 41, 15, 4.0, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Mesa de Campo com Mapa e Lupa 16-bit (38×34 px)
+    if (kind === 'camp_table') {
+      const p = createPainter(38, 34, { cx: 19, gy: 30, seed: 713, grain: false, cleanShading: true, outlineHex: '#23140A' });
+      p.defFam('wood', '#8B5C34', { hi: '#C28D5A', sh: '#4A2C14', edge: '#23140A' });
+      p.defFam('map', '#F4E7C6', { hi: '#FFFBF0', sh: '#BBA980', edge: '#3A3020' });
+      p.defFam('gold', '#F5A623', { hi: '#FFF3A8', sh: '#9C580A', edge: '#361E08' });
+      p.defFam('glass', '#B8EEFF', { hi: '#FFFFFF', sh: '#68B4CE', edge: '#204252' });
+      p.rect(6, 17, 4, 13, 'wood');
+      p.rect(28, 17, 4, 13, 'wood');
+      p.rect(4, 10, 30, 10, 'wood');
+      p.rect(8, 11, 20, 8, 'map');
+      p.rect(11, 13, 6, 2, '#4A9652');
+      p.rect(18, 15, 6, 2, '#4A92B0');
+      p.ellipse(27, 14, 3, 3, 'gold');
+      p.ellipse(27, 14, 1.5, 1.5, 'glass');
+      p.capsule(29, 16, 0.9, 32, 19, 0.8, 'wood');
+      p.outline(ci('#23140A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.30)';
+      cc.beginPath(); cc.ellipse(19, 29, 15, 4, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Sacos de Dormir Enrolados & Kit de Expedição 16-bit (v=0: saco enrolado na lona; v=1: mochila + caixote + saco + toco com cantil)
+    if (kind === 'camp_bedroll') {
+      const p = createPainter(44, 36, { cx: 22, gy: 32, seed: 738 + v * 9, grain: false, cleanShading: true, outlineHex: '#251D14' });
+      p.defFam('roll', '#CBB98E', { hi: '#F2E6C4', sh: '#8B7B56', edge: '#251D14' });
+      p.defFam('strap', '#6C4422', { hi: '#A26E40', sh: '#38200E', edge: '#1E1008' });
+      p.defFam('bag', '#9B6C3E', { hi: '#D4A26A', sh: '#58381A', edge: '#24150A' });
+      p.defFam('crate', '#8E5F34', { hi: '#C4905A', sh: '#4E3016', edge: '#24150A' });
+      p.defFam('cut', '#DFC08B', { hi: '#F6E4BC', sh: '#9C7644', edge: '#24150A' });
+      p.defFam('rollSh', '#A4926B', { hi: '#CBB98E', sh: '#685B40', edge: '#251D14' });
+      if (v === 1) {
+        p.rect(15, 12, 16, 16, 'crate');
+        p.capsule(18, 10, 3.0, 28, 10, 3.0, 'roll');
+        p.rect(20, 7, 2, 6, 'strap');
+        p.rect(26, 7, 2, 6, 'strap');
+        p.ellipse(12, 23, 6.2, 7.6, 'bag'); // mochila encostada
+        p.rect(9, 19, 6, 3, 'strap');
+        p.rect(28, 21, 9, 10, 'crate');    // toco com cantil
+        p.ellipse(32, 21, 5.2, 2.2, 'cut');
+        p.rect(30, 14, 5, 7, '#58744A');    // cantil verde
+      } else {
+        p.poly([[8, 24], [22, 18], [37, 24], [24, 31]], 'roll');
+        p.capsule(13, 18, 4.6, 29, 16, 4.4, 'roll');
+        p.ellipse(13, 18, 3.0, 4.4, 'rollSh');
+        p.rect(17, 13, 2, 10, 'strap');
+        p.rect(25, 12, 2, 9, 'strap');
+      }
+      p.outline(ci('#251D14'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(12, 18, 10, 0.28)';
+      cc.beginPath(); cc.ellipse(22, 31, 17, 4.4, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Poste de Lampião / Lanterna do Acampamento 16-bit (v=0: poste alto com lampião pendurado; v=1: lampião sobre caixote)
+    if (kind === 'camp_lamp') {
+      const p = createPainter(34, 52, { cx: 17, gy: 48, seed: 739 + v * 5, grain: false, cleanShading: true, outlineHex: '#23140A' });
+      p.defFam('wood', '#84542E', { hi: '#BE8854', sh: '#462812', edge: '#23140A' });
+      p.defFam('iron', '#4B545C', { hi: '#8C9AA6', sh: '#24292E', edge: '#161A1E' });
+      p.defFam('glow', '#F6C042', { hi: '#FFFAD0', sh: '#B46E12', edge: '#382008' });
+      p.defFam('grass', '#4F8436', { hi: '#92C858', sh: '#244218', edge: '#162810' });
+      if (v === 1) {
+        p.rect(9, 30, 16, 16, 'wood');
+        p.rect(11, 32, 12, 12, '#A2703E');
+        p.rect(13, 22, 8, 9, 'glow');
+        p.rect(14, 23, 6, 6, '#FFFCE0');
+        p.rect(12, 20, 10, 2, 'iron');
+        p.rect(12, 30, 10, 2, 'iron');
+      } else {
+        // Poste rústico com braço lateral e lampião aceso pendurado
+        p.rect(10, 10, 4, 37, 'wood');
+        p.rect(8, 14, 18, 4, 'wood');
+        p.rect(22, 18, 2, 4, 'iron');
+        p.rect(19, 22, 8, 2, 'iron');
+        p.rect(20, 24, 6, 8, 'glow');
+        p.rect(21, 25, 4, 5, '#FFFCE2');
+        p.rect(19, 32, 8, 2, 'iron');
+        p.ellipse(12, 46, 5, 2.2, 'grass');
+      }
+      p.outline(ci('#23140A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(255, 214, 112, 0.24)';
+      cc.beginPath(); cc.arc(v === 1 ? 17 : 23, v === 1 ? 26 : 28, 12, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(12, 18, 10, 0.28)';
+      cc.beginPath(); cc.ellipse(15, 47, 10, 3.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -6070,39 +6706,98 @@
     volcano: { id: 'volcano', name: 'Terras Vulcânicas',       theme: 'volcano', battleTheme: 'volcano' }
   };
 
-  // Estruturas fixas e interativas do Acampamento Base centrado em (0, 0) com Cabana de Expedição e Barraca auxiliar
+  // Estruturas fixas e interativas da Vila do Acampamento Base (0, 0): 1 construção individual por serviço, bem espaçadas e ligadas por trilhas
   const CAMP_STRUCTURES = [
-    // Cabana de Expedição (base sólida 3×2: x=-1..1, y=-4..-3; sprite monumental ancorado em (0,-3) com Y-sorting no telhado!)
-    { x: -1, y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana de Expedição' },
-    { x: 0,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana de Expedição' },
-    { x: 1,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana de Expedição' },
-    { x: -1, y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana de Expedição' },
-    { x: 0,  y: -3, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana de Expedição' },
-    { x: 1,  y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana de Expedição' },
-    // Barraca de Lona Auxiliar ao lado da Cabana (base sólida 2×1: x=2..3, y=-3)
-    { x: 2,  y: -3, propKind: 'camp_tent',    action: 'cabin', label: 'E: ⛺ Barraca / Equipamentos', name: 'Barraca Auxiliar' },
-    { x: 3,  y: -3, propKind: 'camp_blocker', action: 'cabin', label: 'E: ⛺ Barraca / Equipamentos', name: 'Barraca Auxiliar' },
-    // Serviços de campo ao redor
-    { x: -4, y: -3, tile: 7,  action: 'heal',     label: 'E: Curar',      name: 'Centro de Cura' },
-    { x: -2, y: -3, tile: 18, action: 'lab',      label: 'E: Fósseis',    name: 'Bancada de Reviver Fósseis' },
-    { x: 4,  y: -3, tile: 9,  action: 'shop',     label: 'E: Loja',       name: 'Loja de Suprimentos' },
-    // Fogueira Central Permanente + Troncos para sentar + Detalhes ambientais
-    { x: 0,  y: 0,  tile: 17, action: 'campfire', label: 'E: 🔥 Fogueira', name: 'Fogueira Central' },
-    { x: -1, y: 0,  propKind: 'camp_bench',  action: 'campfire', label: 'E: 🔥 Descansar', name: 'Tronco da Fogueira' },
-    { x: 1,  y: 0,  propKind: 'camp_bench',  action: 'campfire', label: 'E: 🔥 Descansar', name: 'Tronco da Fogueira' },
-    { x: -2, y: -1, propKind: 'camp_rack',   action: 'lab',      label: 'E: Amostras',     name: 'Estante de Amostras' },
-    { x: -3, y: -1, propKind: 'camp_crates', action: null,       label: '',                name: 'Caixotes de Suprimentos' },
-    { x: 4,  y: 0,  propKind: 'camp_crates', action: null,       label: '',                name: 'Caixotes de Suprimentos' },
-    { x: 3,  y: 1,  propKind: 'camp_table',  action: 'map',      label: 'E: 🗺 Mapa',      name: 'Mesa de Campo' },
-    { x: -4, y: 1,  tile: 8,  action: 'storage',  label: 'E: Cercado',    name: 'Terminal do Cercado' },
-    { x: 4,  y: 1,  tile: 10, action: 'sign',     label: 'E: Placa',      name: 'Placa do Acampamento' }
+    // 1. Cabana Principal do Explorador (Centro-Norte: base sólida 3×2 em x=-1..1, y=-5..-4, 100% visível do pátio!)
+    { x: -1, y: -5, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana Principal' },
+    { x: 0,  y: -5, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana Principal' },
+    { x: 1,  y: -5, propKind: 'camp_blocker', action: null, label: '', name: 'Cabana Principal' },
+    { x: -1, y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+    { x: 0,  y: -4, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+    { x: 1,  y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+    { x: -3, y: -4, propKind: 'camp_stump',   v: 0, action: null, label: '', name: 'Toco de Lenha' },
+    { x: 2,  y: -4, propKind: 'camp_crates',  v: 0, action: null, label: '', name: 'Caixote de Suprimentos' },
+    { x: -3, y: -3, propKind: 'camp_lamp',    v: 1, action: null, label: '', name: 'Lampião da Cabana' },
+
+    // 2. Laboratório / Centro DinoDex (Noroeste: base sólida 3×2 em x=-8..-6, y=-4..-3)
+    { x: -8, y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Laboratório DinoDex' },
+    { x: -7, y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Laboratório DinoDex' },
+    { x: -6, y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Laboratório DinoDex' },
+    { x: -8, y: -3, propKind: 'camp_blocker', action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+    { x: -7, y: -3, propKind: 'camp_lab',     action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+    { x: -6, y: -3, propKind: 'camp_blocker', action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+    { x: -5, y: -3, propKind: 'camp_rack',    v: 0, action: 'lab', label: 'E: 🔬 Estante de Amostras', name: 'Estante do Laboratório' },
+    { x: -9, y: -3, propKind: 'camp_crates',  v: 2, action: null,  label: '', name: 'Caixa de Ferramentas' },
+
+    // 3. Clínica / Enfermaria (Oeste: base sólida 3×2 em x=-8..-6, y=2..3)
+    { x: -8, y: 2,  propKind: 'camp_blocker', action: null, label: '', name: 'Clínica / Enfermaria' },
+    { x: -7, y: 2,  propKind: 'camp_blocker', action: null, label: '', name: 'Clínica / Enfermaria' },
+    { x: -6, y: 2,  propKind: 'camp_blocker', action: null, label: '', name: 'Clínica / Enfermaria' },
+    { x: -8, y: 3,  propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+    { x: -7, y: 3,  propKind: 'camp_clinic',  action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+    { x: -6, y: 3,  propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+    { x: -5, y: 3,  propKind: 'camp_bench',   v: 0, action: 'heal', label: 'E: 💚 Descansar na Clínica', name: 'Banco da Clínica' },
+    { x: -9, y: 3,  propKind: 'camp_sign',    v: 2, action: 'sign', label: 'E: Placa de Aviso', name: 'Placa de Aviso' },
+
+    // 4. Loja / Mercadinho (Leste: base sólida 3×2 em x=6..8, y=-4..-3)
+    { x: 6,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Loja de Suprimentos' },
+    { x: 7,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Loja de Suprimentos' },
+    { x: 8,  y: -4, propKind: 'camp_blocker', action: null, label: '', name: 'Loja de Suprimentos' },
+    { x: 6,  y: -3, propKind: 'camp_blocker', action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+    { x: 7,  y: -3, propKind: 'camp_shop',    action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+    { x: 8,  y: -3, propKind: 'camp_blocker', action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+    { x: 5,  y: -3, propKind: 'camp_barrels', v: 2, action: null, label: '', name: 'Barris Empilhados' },
+    { x: 5,  y: -2, propKind: 'camp_barrels', v: 0, action: null, label: '', name: 'Barril da Loja' },
+    { x: 9,  y: -3, propKind: 'camp_crates',  v: 1, action: null, label: '', name: 'Pilha de Caixotes' },
+
+    // 5. Área de Descanso & Pesquisa (Sudeste: bem separada da Loja)
+    { x: 7,  y: 2,  propKind: 'camp_tent',     v: 0, action: 'cabin',    label: 'E: ⛺ Barraca / Descanso', name: 'Barraca de Expedição' },
+    { x: 8,  y: 2,  propKind: 'camp_blocker',  v: 0, action: 'cabin',    label: 'E: ⛺ Barraca / Descanso', name: 'Barraca de Expedição' },
+    { x: 6,  y: 2,  propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Lampião do Acampamento' },
+    { x: 5,  y: 3,  propKind: 'camp_rack',     v: 0, action: 'lab',      label: 'E: 🔬 Estante de Pesquisa', name: 'Estante de Pesquisa' },
+    { x: 5,  y: 4,  propKind: 'camp_table',    v: 0, action: 'map',      label: 'E: 🗺 Mesa de Mapas', name: 'Mesa de Mapas' },
+    { x: 6,  y: 3,  propKind: 'camp_bedroll',  v: 0, action: 'campfire', label: 'E: 🏕 Descansar', name: 'Saco de Dormir' },
+    { x: 7,  y: 4,  propKind: 'camp_fire_out', v: 0, action: 'campfire', label: 'E: 🔥 Acender / Descansar', name: 'Fogueira de Campo' },
+    { x: 8,  y: 4,  propKind: 'camp_bedroll',  v: 1, action: 'cabin',    label: 'E: 🎒 Kit de Expedição', name: 'Kit de Expedição' },
+    { x: 9,  y: 3,  propKind: 'camp_barrels',  v: 1, action: null,       label: '', name: 'Barril de Água' },
+
+    // 6. Pátio Central Aberto (0, 0) — Fogueira acesa, caldeirão, banco, tronco, placas e postes de lampião
+    { x: 0,  y: 0,  propKind: 'camp_fire_lit', v: 0, action: 'campfire', label: 'E: 🔥 Fogueira Central', name: 'Fogueira Central' },
+    { x: 1,  y: -1, propKind: 'camp_cauldron', v: 0, action: 'campfire', label: 'E: 🍲 Caldeirão / Descansar', name: 'Caldeirão de Campo' },
+    { x: -2, y: 0,  propKind: 'camp_bench',    v: 0, action: 'campfire', label: 'E: 🔥 Descansar no Banco', name: 'Banco de Madeira' },
+    { x: 2,  y: 0,  propKind: 'camp_log',      v: 0, action: 'campfire', label: 'E: 🔥 Descansar no Tronco', name: 'Tronco da Fogueira' },
+    { x: -2, y: -2, propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Poste de Lampião' },
+    { x: 2,  y: -2, propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Poste de Lampião' },
+    { x: -4, y: 2,  propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Poste de Lampião' },
+    { x: 4,  y: 2,  propKind: 'camp_lamp',     v: 0, action: null,       label: '', name: 'Poste de Lampião' },
+    { x: -2, y: 2,  propKind: 'camp_sign',     v: 0, action: 'sign',     label: 'E: Placa de Boas-Vindas', name: 'Placa de Boas-Vindas' },
+    { x: 3,  y: -2, propKind: 'camp_sign',     v: 1, action: 'sign',     label: 'E: Mural de Avisos', name: 'Mural de Avisos' },
+
+    // 7. Terminal do Cercado Natural (ao lado esquerdo do cercado sul)
+    { x: -4, y: 4,  tile: 8, action: 'storage', label: 'E: Cercado', name: 'Terminal do Cercado' }
   ];
 
-  // Equipe de apoio do Acampamento Base (Dra. Helena, Centro de Cura e Loja de Expedição)
+  // Fontes fixas de luz noturna da Vila (fogueira, caldeirão, postes de lampião e janelas das 4 construções)
+  const CAMP_NIGHT_LIGHTS = [
+    { x: 0.5,  y: 0.4,  r: 148, str: 0.96, glowR: 88,  rgb: [255, 168, 66],  alpha: 0.36, flicker: true },  // Fogueira Central
+    { x: 1.5,  y: -0.6, r: 86,  str: 0.84, glowR: 48,  rgb: [255, 174, 72],  alpha: 0.28, flicker: true },  // Caldeirão
+    { x: -1.8, y: -2.2, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Lampião NW
+    { x: 2.2,  y: -2.2, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Lampião NE
+    { x: -3.8, y: 1.8,  r: 110, str: 0.88, glowR: 62,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Lampião SW
+    { x: 4.2,  y: 1.8,  r: 110, str: 0.88, glowR: 62,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Lampião SE
+    { x: 6.2,  y: 1.8,  r: 108, str: 0.86, glowR: 60,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Lampião Descanso
+    { x: -2.5, y: -3.2, r: 92,  str: 0.84, glowR: 54,  rgb: [255, 214, 118], alpha: 0.24, flicker: false }, // Lampião Cabana
+    { x: 0.5,  y: -4.2, r: 126, str: 0.90, glowR: 76,  rgb: [255, 216, 122], alpha: 0.28, flicker: true },  // Janelas/Lampiões Cabana
+    { x: -6.5, y: -3.1, r: 116, str: 0.88, glowR: 68,  rgb: [194, 244, 214], alpha: 0.24, flicker: false }, // Laboratório + Terminal
+    { x: -6.5, y: 2.9,  r: 116, str: 0.88, glowR: 68,  rgb: [255, 224, 140], alpha: 0.26, flicker: false }, // Clínica
+    { x: 7.5,  y: -3.1, r: 122, str: 0.90, glowR: 72,  rgb: [255, 212, 116], alpha: 0.28, flicker: false }  // Loja + Lampião
+  ];
+
+  // Equipe de apoio do Acampamento Base posicionada na frente de sua própria construção
   const CAMP_NPCS = [
-    { id: 'camp_nurse',    name: 'Centro de Cura',      x: -4, y: -2, dir: 'down', style: 'nurse',    action: 'heal', label: 'E: Curar' },
-    { id: 'camp_fossil',   name: 'Dra. Helena',         x: -2, y: -2, dir: 'down', style: 'helena',   action: 'lab',  label: 'E: Dra. Helena' },
-    { id: 'camp_merchant', name: 'Loja de Expedição',   x: 4,  y: -2, dir: 'down', style: 'merchant', action: 'shop', label: 'E: Loja' }
+    { id: 'camp_nurse',    name: 'Centro de Cura',      x: -7, y: 4,  dir: 'down', style: 'nurse',    action: 'heal', label: 'E: Curar' },
+    { id: 'camp_fossil',   name: 'Dra. Helena',         x: -7, y: -2, dir: 'down', style: 'helena',   action: 'lab',  label: 'E: Dra. Helena' },
+    { id: 'camp_merchant', name: 'Loja de Expedição',   x: 7,  y: -2, dir: 'down', style: 'merchant', action: 'shop', label: 'E: Loja' }
   ];
 
   const CAMP_STRUCT_MAP = new Map(CAMP_STRUCTURES.map((s) => [`${s.x},${s.y}`, s]));
@@ -6144,18 +6839,18 @@
   }
 
   function isInCampBounds(tx, ty) {
-    return Math.abs(tx) <= 6 && Math.abs(ty) <= 5;
+    return Math.abs(tx) <= 11 && Math.abs(ty) <= 8;
   }
 
-  // Cercado Principal Expandido (Área Natural dos Dinossauros) na clareira à direita/abaixo da Cabana e Barraca em (0, 0)
-  // Interior caminhável: x ∈ [2..7] (6 tiles = 192px) × y ∈ [3..6] (4 tiles = 128px) -> 24 tiles de área interna
-  // Portão aberto largo na borda Norte: x = 3 e x = 4 (2 tiles = 64px) entre y = 2 e y = 3
+  // Cercado Principal Expandido (Área Natural dos Dinossauros) na parte sul da Vila, totalmente livre das construções
+  // Interior caminhável: x ∈ [-3..2] (6 tiles = 192px) × y ∈ [4..6] (3 tiles = 96px) -> 18 tiles abertos
+  // Portão aberto largo na borda Norte: x = -1 e x = 0 (2 tiles = 64px) voltado ao Pátio Central
   const CAMP_PEN = {
-    minTileX: 2,
-    maxTileX: 7,
-    minTileY: 3,
+    minTileX: -3,
+    maxTileX: 2,
+    minTileY: 4,
     maxTileY: 6,
-    gateTilesX: [3, 4]
+    gateTilesX: [-1, 0]
   };
 
   function isInCampPen(tx, ty) {
@@ -6211,7 +6906,7 @@
   function sampleWaterMask(tx, ty, seed) {
     if (isInCampBounds(tx, ty) || isInCampPenClearance(tx, ty)) return { water: false, river: false, lake: false, frozen: false };
     const dist = Math.hypot(tx, ty);
-    if (dist < 9.5) return { water: false, river: false, lake: false, frozen: false };
+    if (dist < 14.5) return { water: false, river: false, lake: false, frozen: false };
     const biome = getBiomeAt(tx, ty);
     if (biome === 'volcano') return { water: false, river: false, lake: false, frozen: false };
     const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
@@ -6261,9 +6956,9 @@
     return span >= 2 && span <= 6;
   }
 
-  /* ---- Profundidade 2.5D: Elevações, Platôs Transitáveis, Penhascos (1–2 tiles) e Escadas Naturais ---- */
+  /* ---- Profundidade 2.5D: Montanhas Multi-Nível (1, 2 e 3 tiles), Patamares Arredondados e Escadas Largas (2–3 tiles) ---- */
   function isFlatProtectedForPlateau(tx, ty, seed) {
-    if (Math.hypot(tx, ty) < 15.5) return true; // Nunca bloqueia Acampamento Base (0,0) nem o Cercado
+    if (Math.hypot(tx, ty) < 20.5) return true; // Protege toda a Vila do Acampamento Base (0,0), estradas e Cercado
     const biome = getBiomeAt(tx, ty);
     if (biome === 'camp' || biome === 'swamp') return true;
     if (biome === 'volcano') {
@@ -6272,14 +6967,14 @@
     } else {
       const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
       const riverBand = Math.abs(riverField - 0.5) * 2;
-      if (riverBand < 0.185) return true; // Protege rios, margens e pontes
+      if (riverBand < 0.19) return true; // Protege rios, margens e pontes
       if (biome !== 'canyon') {
         const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
-        if (lakeNoise > 0.695) return true; // Protege lagos e margens
+        if (lakeNoise > 0.69) return true; // Protege lagos e margens
       }
       if (biome === 'meadow') {
         const trailField = fbm2D(tx * 0.032, ty * 0.032, seed + 1237, 2);
-        if (Math.abs(trailField - 0.5) < 0.046) return true; // Protege trilhas principais
+        if (Math.abs(trailField - 0.5) < 0.048) return true; // Protege trilhas principais
       }
     }
     return false;
@@ -6288,70 +6983,119 @@
   function getRawPlateauHeight(tx, ty, seed) {
     if (isFlatProtectedForPlateau(tx, ty, seed)) return 0;
     const biome = getBiomeAt(tx, ty);
-    // Ruído suave de 2 oitavas em escala larga (cria platôs e pequenas montanhas orgânicas de ~5–14 tiles de largura em todos os biomas terrestres)
-    const elevN = fbm2D(tx * 0.048, ty * 0.048, seed + 619, 2);
-    const t1 = (biome === 'canyon' || biome === 'volcano') ? 0.595 : biome === 'snow' ? 0.605 : 0.618;
+    // Ruído suave em escala larga gerando platôs baixos (1), médios (2) e montanhas/cumes de 3 níveis (3)!
+    const elevN = fbm2D(tx * 0.044, ty * 0.044, seed + 619, 3);
+    const t1 = (biome === 'canyon' || biome === 'volcano') ? 0.566 : biome === 'snow' ? 0.578 : 0.588;
     if (elevN <= t1) return 0;
-    const t2 = t1 + 0.085;
-    return elevN > t2 ? 2 : 1;
+    const t2 = t1 + 0.068;
+    const t3 = t2 + 0.062;
+    if (elevN > t3) return 3;
+    if (elevN > t2) return 2;
+    return 1;
   }
 
-  // Altura efetiva do platô (0 = base, 1 = parede de 1 tile, 2 = parede de 2 tiles), eliminando pilares isolados ou faces sobre água
+  // Altura efetiva do terreno em 4 níveis (0 = base, 1 = patamar 1, 2 = patamar 2, 3 = cume), eliminando pilares de 1 tile
   function getPlateauHeightAt(tx, ty, seed) {
     let h = getRawPlateauHeight(tx, ty, seed);
     if (h === 0) return 0;
-    // Evita pilares minúsculos de 1 tile: exige pelo menos 2 vizinhos cardeais também elevados
-    let nCount = 0;
-    if (getRawPlateauHeight(tx - 1, ty, seed) > 0) nCount++;
-    if (getRawPlateauHeight(tx + 1, ty, seed) > 0) nCount++;
-    if (getRawPlateauHeight(tx, ty - 1, seed) > 0) nCount++;
-    if (getRawPlateauHeight(tx, ty + 1, seed) > 0) nCount++;
-    if (nCount < 2) return 0;
-    // Se a face sul cair diretamente em área protegida (rio/camp/lava), recua o platô em 1 tile
+    // Garante massa orgânica arredondada em cada andar (exige >= 2 vizinhos cardeais no mesmo andar ou superior)
+    for (let lvl = h; lvl >= 1; lvl--) {
+      let nCount = 0;
+      if (getRawPlateauHeight(tx - 1, ty, seed) >= lvl) nCount++;
+      if (getRawPlateauHeight(tx + 1, ty, seed) >= lvl) nCount++;
+      if (getRawPlateauHeight(tx, ty - 1, seed) >= lvl) nCount++;
+      if (getRawPlateauHeight(tx, ty + 1, seed) >= lvl) nCount++;
+      if (nCount >= 2) {
+        h = lvl;
+        break;
+      }
+      h = lvl - 1;
+    }
+    if (h === 0) return 0;
+    // Em faces sul íngremes, promove falésias dramáticas de 2 e 3 tiles de altura direta; fora delas mantém terraços escalonados arredondados (1–3 níveis)!
+    const steepZone = valueNoise2D(tx * 0.046, ty * 0.046, seed + 1409) > 0.53;
+    if (steepZone && h < 3) {
+      const hN1 = getRawPlateauHeight(tx, ty - 1, seed);
+      const hN2 = getRawPlateauHeight(tx, ty - 2, seed);
+      const hN3 = getRawPlateauHeight(tx, ty - 3, seed);
+      if (hN1 === 3 || hN2 === 3 || hN3 === 3) return 0; // Cria falésias verticais imponentes de 3 tiles!
+      if (h === 1 && (hN1 === 2 || hN2 === 2)) return 0; // Cria falésias verticais de 2 tiles!
+    }
+    // Nunca deixa uma queda de penhasco invadir rio/estrada/vila imediatamente ao sul
     if (getRawPlateauHeight(tx, ty + 1, seed) === 0 && isFlatProtectedForPlateau(tx, ty + 1, seed)) return 0;
-    if (h === 2 && getRawPlateauHeight(tx, ty + 1, seed) === 0 && isFlatProtectedForPlateau(tx, ty + 2, seed)) h = 1;
+    if (h >= 2 && getRawPlateauHeight(tx, ty + 1, seed) < h && isFlatProtectedForPlateau(tx, ty + 2, seed)) h = Math.min(h, 1);
     return h;
   }
 
-  // Determina escadas/rampas naturais de pedra com SEMPRE 2 ou 3 tiles consecutivos de largura (nunca apenas 1 tile!)
-  function getPlateauStairInfo(tx, topY, wallRows, seed) {
+  // Calcula o vão vertical de parede gerado imediatamente abaixo de (tx, topY), retornando 1, 2 ou 3 tiles de altura
+  function getCliffWallSpanAt(tx, topY, seed) {
+    const topElev = getPlateauHeightAt(tx, topY, seed);
+    if (topElev <= 0) return null;
+    const south1Elev = getPlateauHeightAt(tx, topY + 1, seed);
+    if (south1Elev >= topElev || isFlatProtectedForPlateau(tx, topY + 1, seed)) return null;
+
+    // Altura desejada da parede: diferença de níveis (1, 2 ou 3); em platôs de 2–3 níveis que caem para 0, usa parede de 2 ou 3 tiles!
+    const desiredDrop = Math.min(3, topElev - south1Elev);
+    let wallRows = 1;
+    let baseElev = south1Elev;
+
+    if (desiredDrop >= 2) {
+      const e2 = getPlateauHeightAt(tx, topY + 2, seed);
+      if (!isFlatProtectedForPlateau(tx, topY + 2, seed) && e2 <= south1Elev) {
+        wallRows = 2;
+        baseElev = e2;
+        if (desiredDrop >= 3) {
+          const e3 = getPlateauHeightAt(tx, topY + 3, seed);
+          if (!isFlatProtectedForPlateau(tx, topY + 3, seed) && e3 <= e2) {
+            wallRows = 3;
+            baseElev = e3;
+          }
+        }
+      }
+    }
+    // Verifica se a saída imediatamente abaixo da parede (topY + wallRows + 1) não está dentro de outro nível maior
+    const exitElev = getPlateauHeightAt(tx, topY + wallRows + 1, seed);
+    if (exitElev > baseElev && wallRows > 1) {
+      wallRows -= 1;
+      baseElev = getPlateauHeightAt(tx, topY + wallRows, seed);
+    }
+    return { topY, topElev, baseElev, wallRows };
+  }
+
+  // Determina escadas/rampas naturais de pedra com SEMPRE 2 ou 3 tiles consecutivos de largura (NUNCA apenas 1 tile!), em qualquer nível 1–3!
+  function getPlateauStairInfo(tx, topY, topElev, baseElev, wallRows, seed) {
     const exitY = topY + wallRows + 1;
-    const isWallFace = (x) => {
-      const h = getPlateauHeightAt(x, topY, seed);
-      if (wallRows === 2 ? h !== 2 : h !== 1) return false;
-      if (getPlateauHeightAt(x, topY + 1, seed) !== 0 || isFlatProtectedForPlateau(x, topY + 1, seed)) return false;
-      if (wallRows === 2 && (getPlateauHeightAt(x, topY + 2, seed) !== 0 || isFlatProtectedForPlateau(x, topY + 2, seed))) return false;
-      return true;
+    const isMatchingWall = (x) => {
+      const sp = getCliffWallSpanAt(x, topY, seed);
+      return Boolean(sp && sp.topElev === topElev && sp.baseElev === baseElev && sp.wallRows === wallRows);
     };
     const isFreeStairSlot = (x) =>
-      isWallFace(x) &&
+      isMatchingWall(x) &&
       !isFlatProtectedForPlateau(x, exitY, seed) &&
-      getPlateauHeightAt(x, exitY, seed) === 0;
+      getPlateauHeightAt(x, exitY, seed) === baseElev;
 
     if (!isFreeStairSlot(tx)) return null;
 
-    // Encontra todo o trecho reto da face sul contíguo a tx
+    // Encontra todo o trecho reto contíguo com a mesma transição de altitude e altura de parede
     let leftX = tx;
-    while (tx - leftX < 18 && isWallFace(leftX - 1)) leftX--;
+    while (tx - leftX < 18 && isMatchingWall(leftX - 1)) leftX--;
     let rightX = tx;
-    while (rightX - tx < 18 && isWallFace(rightX + 1)) rightX++;
+    while (rightX - tx < 18 && isMatchingWall(rightX + 1)) rightX++;
 
-    // Reserva 1 tile de parede de cada lado para emoldurar a rampa (exige pelo menos 2 tiles livres no meio!)
+    // Reserva 1 tile de parede em cada lado para emoldurar a escada (exige >= 2 tiles livres no meio!)
     const innerL = leftX + 1;
     const innerR = rightX - 1;
     const avail = innerR - innerL + 1;
     if (avail < 2) return null;
 
-    // Encontra a melhor janela válida de 2 ou 3 tiles consecutivos dentro de um intervalo [winL, winR]
     const pickWindowIn = (winL, winR) => {
       const len = winR - winL + 1;
       if (len < 2) return null;
-      const prefer3 = len >= 4 && hashInt2(winL, topY, seed + 739) < 0.62;
+      const prefer3 = len >= 4 && hashInt2(winL, topY, seed + 739 + topElev * 31) < 0.62;
       const tryWidths = prefer3 ? [3, 2] : [2, 3];
       for (const w of tryWidths) {
         if (w > len) continue;
         const centerStart = winL + Math.floor((len - w) / 2);
-        // Testa começando pelo centro e deslocando se algum tile da saída estiver bloqueado
         for (let off = 0; off <= len - w; off++) {
           const candidates = off === 0 ? [centerStart] : [centerStart - off, centerStart + off];
           for (const sx of candidates) {
@@ -6371,7 +7115,6 @@
     if (avail <= 12) {
       chosen = pickWindowIn(innerL, innerR);
     } else {
-      // Em paredões extensos, distribui rampas de 2–3 tiles a cada ~11 tiles sem nunca truncar para 1 tile
       const blockSize = 11;
       const bIdx = Math.floor((tx - innerL) / blockSize);
       const bL = innerL + bIdx * blockSize;
@@ -6387,56 +7130,75 @@
 
   function getCliffCellRole(tx, ty, seed) {
     const hSelf = getPlateauHeightAt(tx, ty, seed);
-    if (hSelf > 0) {
-      return { elev: 1, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null, stairEdge: null, stairWidth: 0 };
+    if (!isFlatProtectedForPlateau(tx, ty, seed)) {
+      // Verifica se (tx, ty) faz parte de uma parede vertical ou escada (de 1, 2 ou 3 tiles) descendo de um patamar acima!
+      for (let d = 1; d <= 3; d++) {
+        const topY = ty - d;
+        const span = getCliffWallSpanAt(tx, topY, seed);
+        if (!span || d > span.wallRows) continue;
+        // Garante que nenhuma célula intermediária bloqueie essa coluna de parede com elevação superior à base
+        if (hSelf > span.baseElev) continue;
+        let blockedAbove = false;
+        for (let k = 1; k < d; k++) {
+          if (getPlateauHeightAt(tx, topY + k, seed) > span.baseElev || isFlatProtectedForPlateau(tx, topY + k, seed)) {
+            blockedAbove = true;
+            break;
+          }
+        }
+        if (blockedAbove) continue;
+        const part = span.wallRows === 1
+          ? 'single'
+          : span.wallRows === 2
+            ? (d === 1 ? 'top2' : 'bot2')
+            : (d === 1 ? 'top3' : d === 2 ? 'mid3' : 'bot3');
+        const stairInfo = getPlateauStairInfo(tx, topY, span.topElev, span.baseElev, span.wallRows, seed);
+        return {
+          elev: span.baseElev,
+          cliffWall: !stairInfo,
+          cliffStairs: Boolean(stairInfo),
+          cliffPart: part,
+          wallRows: span.wallRows,
+          cliffTopElev: span.topElev,
+          cliffBaseElev: span.baseElev,
+          cliffBiome: getBiomeAt(tx, topY),
+          stairEdge: stairInfo ? stairInfo.edge : null,
+          stairWidth: stairInfo ? stairInfo.width : 0
+        };
+      }
     }
-    if (isFlatProtectedForPlateau(tx, ty, seed)) {
-      return { elev: 0, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null, stairEdge: null, stairWidth: 0 };
-    }
-    const hN1 = getPlateauHeightAt(tx, ty - 1, seed);
-    if (hN1 > 0) {
-      const topY = ty - 1;
-      const isTall = hN1 === 2 && !isFlatProtectedForPlateau(tx, ty + 1, seed) && getPlateauHeightAt(tx, ty + 1, seed) === 0;
-      const wallRows = isTall ? 2 : 1;
-      const stairInfo = getPlateauStairInfo(tx, topY, wallRows, seed);
-      return {
-        elev: 0,
-        cliffWall: !stairInfo,
-        cliffStairs: Boolean(stairInfo),
-        cliffPart: isTall ? 'top2' : 'single',
-        cliffBiome: getBiomeAt(tx, topY),
-        stairEdge: stairInfo ? stairInfo.edge : null,
-        stairWidth: stairInfo ? stairInfo.width : 0
-      };
-    }
-    const hN2 = getPlateauHeightAt(tx, ty - 2, seed);
-    if (hN2 === 2 && !isFlatProtectedForPlateau(tx, ty - 1, seed) && getPlateauHeightAt(tx, ty - 1, seed) === 0) {
-      const topY = ty - 2;
-      const stairInfo = getPlateauStairInfo(tx, topY, 2, seed);
-      return {
-        elev: 0,
-        cliffWall: !stairInfo,
-        cliffStairs: Boolean(stairInfo),
-        cliffPart: 'bot2',
-        cliffBiome: getBiomeAt(tx, topY),
-        stairEdge: stairInfo ? stairInfo.edge : null,
-        stairWidth: stairInfo ? stairInfo.width : 0
-      };
-    }
-    return { elev: 0, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null, stairEdge: null, stairWidth: 0 };
+    return {
+      elev: hSelf,
+      cliffWall: false,
+      cliffStairs: false,
+      cliffPart: null,
+      wallRows: 0,
+      cliffTopElev: hSelf,
+      cliffBaseElev: hSelf,
+      cliffBiome: null,
+      stairEdge: null,
+      stairWidth: 0
+    };
   }
 
   function isStairLandingClear(tx, ty, seed) {
     const sSouth = getCliffCellRole(tx, ty + 1, seed);
-    if (sSouth.cliffStairs && (sSouth.cliffPart === 'single' || sSouth.cliffPart === 'top2')) return true;
+    if (sSouth.cliffStairs && (sSouth.cliffPart === 'single' || sSouth.cliffPart === 'top2' || sSouth.cliffPart === 'top3')) return true;
     const sNorth = getCliffCellRole(tx, ty - 1, seed);
-    if (sNorth.cliffStairs && (sNorth.cliffPart === 'single' || sNorth.cliffPart === 'bot2')) return true;
+    if (sNorth.cliffStairs && (sNorth.cliffPart === 'single' || sNorth.cliffPart === 'bot2' || sNorth.cliffPart === 'bot3')) return true;
     return false;
   }
 
   function isElevationTransitionBlocked(fromCell, toCell) {
     if (!fromCell || !toCell) return false;
-    if (fromCell.cliffStairs || toCell.cliffStairs) return false;
+    if (fromCell.cliffStairs && toCell.cliffStairs) return false;
+    if (fromCell.cliffStairs && !toCell.cliffStairs) {
+      const te = toCell.elev || 0;
+      return te !== (fromCell.cliffTopElev ?? 1) && te !== (fromCell.cliffBaseElev ?? 0);
+    }
+    if (!fromCell.cliffStairs && toCell.cliffStairs) {
+      const fe = fromCell.elev || 0;
+      return fe !== (toCell.cliffTopElev ?? 1) && fe !== (toCell.cliffBaseElev ?? 0);
+    }
     return (fromCell.elev || 0) !== (toCell.elev || 0);
   }
 
@@ -6451,43 +7213,51 @@
       return { ground: 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
     }
 
-    // 1. Acampamento Base seguro centrado em (0, 0)
+    // 1. Vila do Acampamento Base expandida centrada em (0, 0), conectada por trilhas largas e pátio central aberto
     if (isInCampBounds(tx, ty)) {
       const struct = CAMP_STRUCT_MAP.get(`${tx},${ty}`);
-      const onPath = Math.abs(tx) <= 1 || Math.abs(ty - 2) <= 0 || (Math.abs(tx) <= 4 && ty === -1);
-      const isBorder = Math.abs(tx) === 6 || Math.abs(ty) === 5;
-      const gateOpen = Math.abs(tx) <= 1 || Math.abs(ty - 2) <= 1;
+      const onCentralPlaza = Math.abs(tx) <= 2 && Math.abs(ty) <= 2;
+      const onNSRoad = Math.abs(tx) <= 1 && ty >= -4 && ty <= 8;
+      const onEWRoad = Math.abs(ty) <= 1 && tx >= -11 && tx <= 11;
+      const onLabSpur = (tx >= -8 && tx <= -2 && ty === -2) || (tx >= -8 && tx <= -6 && ty === -3);
+      const onShopSpur = (tx >= 2 && tx <= 8 && ty === -2) || (tx >= 6 && tx <= 8 && ty === -3);
+      const onClinicSpur = (tx >= -8 && tx <= -4 && ty === 4) || (tx >= -8 && tx <= -6 && ty === 1);
+      const onRestSpur = (tx >= 4 && tx <= 7 && ty === 1) || (tx >= 4 && tx <= 5 && ty >= 2 && ty <= 4);
+      const onPath = onCentralPlaza || onNSRoad || onEWRoad || onLabSpur || onShopSpur || onClinicSpur || onRestSpur;
+      const isBorder = Math.abs(tx) === 11 || Math.abs(ty) === 8;
+      const gateOpen = Math.abs(tx) <= 1 || Math.abs(ty) <= 1;
       if (struct) {
         if (struct.propKind) {
-          return { ground: 2, biome: 'camp', solid: true, prop: { kind: struct.propKind, tx, ty, v: 0, theme: 'valley', action: struct.action }, water: false, shallow: false };
+          return {
+            ground: onPath ? 2 : 0, biome: 'camp', solid: true,
+            prop: { kind: struct.propKind, tx, ty, v: struct.v || 0, theme: 'valley', action: struct.action },
+            water: false, shallow: false
+          };
         }
         return { ground: 2, biome: 'camp', solid: true, prop: { kind: 'struct', tile: struct.tile, tx, ty, action: struct.action }, water: false, shallow: false };
       }
       if (isBorder && !gateOpen) {
-        // Mantém a área do cercado expandido e seu entorno livre de árvores altas
-        const nearPenBorder = (ty === 5 && tx >= 1) || (tx === 6 && ty >= 2);
-        if (!nearPenBorder && (tx + ty) % 2 === 0) {
-          const treeKind = (Math.abs(tx + ty) % 4 === 0) ? 'tree_pine' : 'tree_leaf';
+        // Anel arborizado amplo em volta da vila, sem bloquear as 4 entradas nem o cercado
+        const nearPenSouth = ty === 8 && tx >= -4 && tx <= 3;
+        if (!nearPenSouth && ((Math.abs(tx + ty) % 3) === 0)) {
+          const treeKind = (Math.abs(tx * 2 + ty) % 4 === 0) ? 'tree_pine' : 'tree_leaf';
           return { ground: 0, biome: 'camp', solid: true, prop: { kind: treeKind, tx, ty, v: Math.abs(tx * 3 + ty) % 3, theme: 'valley' }, water: false, shallow: false };
         }
-        return { ground: 0, biome: 'camp', solid: false, prop: { kind: ((tx + ty) & 1) === 0 ? 'fern_ground' : 'grass_tuft', tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' }, water: false, shallow: false };
+        if (((tx + ty) & 1) === 0) {
+          return { ground: 0, biome: 'camp', solid: false, prop: { kind: ((tx * 3 + ty) & 1) === 0 ? 'fern_ground' : 'grass_tuft', tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' }, water: false, shallow: false };
+        }
       }
       return { ground: onPath ? 2 : 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
     }
 
-    // Faixa de proteção ao redor do Cercado Expandido (impede árvores, rochas ou objetos bloqueando o portão ou as cercas)
-    if (isInCampPenClearance(tx, ty)) {
-      const onEastTrail = ty === 2 && tx >= 6;
-      const farEnoughFromFence = ty >= CAMP_PEN.maxTileY + 2 || tx >= CAMP_PEN.maxTileX + 1;
-      const deco = (!onEastTrail && farEnoughFromFence && ((tx + ty) % 3 === 0))
-        ? { kind: ((tx & 1) === 0 ? 'grass_tuft' : 'fern_ground'), tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' }
-        : null;
-      return { ground: onEastTrail ? 2 : 0, biome: 'meadow', solid: false, prop: deco, water: false, shallow: false };
+    // Faixa de transição segura imediatamente ao redor da Vila (sem rios nem obstáculos bloqueando as 4 saídas)
+    if (dist < 13.8 && (Math.abs(tx) <= 1 || Math.abs(ty) <= 1)) {
+      return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
-    // Faixa de transição segura imediatamente ao redor do acampamento (sem rios nem obstáculos bloqueando as saídas)
-    if (dist < 8.8 && (Math.abs(tx) <= 1 || Math.abs(ty - 2) <= 1)) {
-      return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false };
+    // Faixa de proteção ao redor do Cercado Expandido (impede árvores ou obstáculos colados na cerca)
+    if (isInCampPenClearance(tx, ty)) {
+      return { ground: 0, biome: 'meadow', solid: false, prop: null, water: false, shallow: false };
     }
 
     const theme = BIOME_DEFS[biome].theme;
@@ -6503,8 +7273,8 @@
       }
     }
 
-    // 2b. Rios contínuos e lagos orgânicos (fora das Terras Vulcânicas) com margens garantidas de água rasa (1–2 tiles) e pontes estreitas
-    if (dist >= 9.5 && biome !== 'volcano') {
+    // 2b. Rios contínuos e lagos orgânicos (fora das Terras Vulcânicas e da Vila expandida) com margens garantidas de água rasa (1–2 tiles) e pontes estreitas
+    if (dist >= 14.5 && biome !== 'volcano') {
       const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
       const riverBand = Math.abs(riverField - 0.5) * 2;
       const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
@@ -6636,28 +7406,32 @@
     else if (biome === 'volcano') ground = 13;
 
     // Caminhos naturais sinuosos de terra batida atravessando os Campos Abertos (meadow)
-    if (biome === 'meadow' && dist >= 8.5) {
+    if (biome === 'meadow' && dist >= 13.5) {
       const trailField = fbm2D(tx * 0.032, ty * 0.032, seed + 1237, 2);
       if (Math.abs(trailField - 0.5) < 0.024) {
         return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false };
       }
     }
 
-    // 4. Elevações 2.5D: platôs transitáveis, paredes verticais de penhasco (1–2 tiles ao sul) e escadas/rampas naturais de pedra
+    // 4. Elevações 2.5D multi-nível (1–3 tiles): platôs transitáveis, paredes verticais de penhasco e escadas/rampas largas (2–3 tiles)
     const cliffRole = getCliffCellRole(tx, ty, seed);
     const elev = cliffRole.elev;
     if (cliffRole.cliffWall) {
       return {
         ground, biome, solid: true, prop: null, water: false, shallow: false,
-        elev: 0, cliffWall: true, cliffStairs: false,
-        cliffPart: cliffRole.cliffPart, cliffBiome: cliffRole.cliffBiome || biome
+        elev: cliffRole.cliffBaseElev || 0, cliffWall: true, cliffStairs: false,
+        cliffPart: cliffRole.cliffPart, cliffBiome: cliffRole.cliffBiome || biome,
+        cliffTopElev: cliffRole.cliffTopElev, cliffBaseElev: cliffRole.cliffBaseElev,
+        wallRows: cliffRole.wallRows
       };
     }
     if (cliffRole.cliffStairs) {
       return {
         ground, biome, solid: false, prop: null, water: false, shallow: false,
-        elev: 0, cliffWall: false, cliffStairs: true,
+        elev: cliffRole.cliffBaseElev || 0, cliffWall: false, cliffStairs: true,
         cliffPart: cliffRole.cliffPart, cliffBiome: cliffRole.cliffBiome || biome,
+        cliffTopElev: cliffRole.cliffTopElev, cliffBaseElev: cliffRole.cliffBaseElev,
+        wallRows: cliffRole.wallRows,
         stairEdge: cliffRole.stairEdge || 'mid',
         stairWidth: cliffRole.stairWidth || 2
       };
@@ -7850,7 +8624,10 @@
   const SOLID_OBJECT_PROPS = new Set([
     'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'nest', 'struct', 'river_rock',
     'ancient_ruins', 'giant_skeleton', 'meteor_crater',
-    'camp_cabin', 'camp_tent', 'camp_blocker', 'camp_table', 'camp_crates', 'camp_rack', 'camp_bench'
+    'camp_cabin', 'camp_clinic', 'camp_lab', 'camp_shop', 'camp_tent', 'camp_blocker',
+    'camp_table', 'camp_crates', 'camp_rack', 'camp_bench',
+    'camp_fire_lit', 'camp_fire_out', 'camp_cauldron', 'camp_log', 'camp_stump',
+    'camp_barrels', 'camp_sign', 'camp_bedroll', 'camp_lamp'
   ]);
   const WALKABLE_LOW_FLORA = new Set([
     'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'stump', 'footprints', 'dig_spot', 'fish_spot',
@@ -8175,11 +8952,12 @@
             if (nDL.ground === 34 && nD.ground !== 34 && nL.ground !== 34) drawFloatingIceCorner(0, 1);
             if (nDR.ground === 34 && nD.ground !== 34 && nR.ground !== 34) drawFloatingIceCorner(1, 1);
 
-            // Transição orgânica suave em 2 camadas + cantos externos e internos arredondados onde água profunda encontra água rasa
+            // Transição orgânica suave em 3 camadas + cantos convexos e côncavos amplos (R=18) onde água profunda encontra água rasa
             if (!cell.shallow) {
               const shallowFill = isSwamp ? '#448B76' : '#5EB5C5';
-              const turqStrong = isSwamp ? 'rgba(66, 146, 122, 0.56)' : 'rgba(92, 188, 206, 0.54)';
-              const turqSoft = isSwamp ? 'rgba(66, 146, 122, 0.28)' : 'rgba(92, 188, 206, 0.26)';
+              const turqStrong = isSwamp ? 'rgba(66, 146, 122, 0.60)' : 'rgba(92, 188, 206, 0.58)';
+              const turqMid = isSwamp ? 'rgba(66, 146, 122, 0.36)' : 'rgba(92, 188, 206, 0.34)';
+              const turqSoft = isSwamp ? 'rgba(66, 146, 122, 0.16)' : 'rgba(92, 188, 206, 0.16)';
               const shU = Boolean(nU && nU.water && nU.shallow);
               const shD = Boolean(nD && nD.water && nD.shallow);
               const shL = Boolean(nL && nL.water && nL.shallow);
@@ -8191,9 +8969,15 @@
               const drawShallowGrad = (side) => {
                 for (let i = 0; i < 32; i += 2) {
                   const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-                  const w1 = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.15) * 2.2));
+                  const w1 = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.13) * 2.4 + Math.cos(gCoord * 0.27) * 1.1));
                   const w2 = w1 + 5;
+                  const w3 = w2 + 5;
                   c.fillStyle = turqSoft;
+                  if (side === 'u') c.fillRect(px + i, py, 2, w3);
+                  if (side === 'd') c.fillRect(px + i, py + 32 - w3, 2, w3);
+                  if (side === 'l') c.fillRect(px, py + i, w3, 2);
+                  if (side === 'r') c.fillRect(px + 32 - w3, py + i, w3, 2);
+                  c.fillStyle = turqMid;
                   if (side === 'u') c.fillRect(px + i, py, 2, w2);
                   if (side === 'd') c.fillRect(px + i, py + 32 - w2, 2, w2);
                   if (side === 'l') c.fillRect(px, py + i, w2, 2);
@@ -8206,27 +8990,28 @@
                 }
               };
               const roundDeepCorner = (cxOff, cyOff) => {
-                const R = 16;
+                const R = 18;
                 for (let dy = 0; dy < R; dy += 2) {
                   for (let dx = 0; dx < R; dx += 2) {
-                    const dist = Math.hypot(R - dx, R - dy);
-                    if (dist < R - 6) continue;
+                    const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.22 + dy * 0.22) * 0.7;
+                    const dist = Math.hypot(R - dx, R - dy) + wob;
+                    if (dist < R - 8.5) continue;
                     const rx = cxOff === 0 ? px + dx : px + 30 - dx;
                     const ry = cyOff === 0 ? py + dy : py + 30 - dy;
-                    c.fillStyle = dist > R - 0.6 ? shallowFill : dist > R - 3.2 ? turqStrong : turqSoft;
+                    c.fillStyle = dist > R - 0.5 ? shallowFill : dist > R - 3.2 ? turqStrong : dist > R - 6.0 ? turqMid : turqSoft;
                     c.fillRect(rx, ry, 2, 2);
                   }
                 }
               };
               const roundDeepInnerCorner = (cxOff, cyOff) => {
-                const R = 12;
+                const R = 14;
                 for (let dy = 0; dy < R; dy += 2) {
                   for (let dx = 0; dx < R; dx += 2) {
                     const dist = Math.hypot(dx, dy);
                     if (dist > R) continue;
                     const rx = cxOff === 0 ? px + dx : px + 30 - dx;
                     const ry = cyOff === 0 ? py + dy : py + 30 - dy;
-                    c.fillStyle = dist < R - 5.5 ? turqStrong : turqSoft;
+                    c.fillStyle = dist < R - 8.0 ? turqStrong : dist < R - 4.0 ? turqMid : turqSoft;
                     c.fillRect(rx, ry, 2, 2);
                   }
                 }
@@ -8374,26 +9159,29 @@
                 continue;
               }
               if (side === 'u') {
-                // Transição terra → água ao norte: barranco fino de terra escura + espuma branca sutil + reflexo/sombra em 3 camadas
-                const bankCol = isSwamp ? '#2E4432' : (nb && nb.biome === 'canyon' ? '#8C5B34' : '#735331');
-                const bankDark = isSwamp ? '#1B2D22' : (nb && nb.biome === 'canyon' ? '#58341B' : '#432D19');
-                const bankH = Math.max(1, d - 4);
+                // Transição terra → água ao norte (2.5D Ref. 3): borda orgânica de grama/solo + barranco de terra escura + espuma branca limpa + reflexo gradual
+                const bankCol = isSwamp ? '#334C38' : (nb && nb.biome === 'canyon' ? '#925F36' : '#7D5835');
+                const bankDark = isSwamp ? '#1B2E22' : (nb && nb.biome === 'canyon' ? '#58341B' : '#462D1A');
+                const bankH = Math.max(2, d - 4);
                 c.fillStyle = outerCol;  c.fillRect(px + i, py, 2, bankH);
-                c.fillStyle = bankCol;   c.fillRect(px + i, py + bankH, 2, 2);
-                c.fillStyle = bankDark;  c.fillRect(px + i, py + bankH + 2, 2, 2);
-                c.fillStyle = shoreLineCol; c.fillRect(px + i, py + bankH + 4, 2, 1);
+                // Pontinha de grama/borda superior caindo 1px sobre o barranco de terra
+                c.fillStyle = isSwamp ? '#27442E' : (nb && nb.biome === 'canyon' ? '#B28454' : '#4E722C');
+                c.fillRect(px + i, py + bankH, 2, 1);
+                c.fillStyle = bankCol;   c.fillRect(px + i, py + bankH + 1, 2, 2);
+                c.fillStyle = bankDark;  c.fillRect(px + i, py + bankH + 3, 2, 2);
+                c.fillStyle = shoreLineCol; c.fillRect(px + i, py + bankH + 5, 2, 1);
                 // Sombreado/reflexo escuro gradual da parede norte logo abaixo da linha d'água
-                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.40)' : 'rgba(8, 28, 44, 0.36)';
-                c.fillRect(px + i, py + bankH + 5, 2, 3);
-                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.22)' : 'rgba(8, 28, 44, 0.20)';
-                c.fillRect(px + i, py + bankH + 8, 2, 3);
-                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.10)' : 'rgba(8, 28, 44, 0.09)';
-                c.fillRect(px + i, py + bankH + 11, 2, 3);
+                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.44)' : 'rgba(8, 28, 44, 0.40)';
+                c.fillRect(px + i, py + bankH + 6, 2, 3);
+                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.24)' : 'rgba(8, 28, 44, 0.22)';
+                c.fillRect(px + i, py + bankH + 9, 2, 3);
+                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.11)' : 'rgba(8, 28, 44, 0.10)';
+                c.fillRect(px + i, py + bankH + 12, 2, 3);
                 // Linha sutil de espuma branca onde a água encosta na parede (recorte orgânico animado)
                 const foamOn = (((tx + (i >> 1) + frame) % 3) !== 0);
                 if (foamOn) {
-                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.56)' : 'rgba(244, 253, 255, 0.72)';
-                  c.fillRect(px + i, py + bankH + 5, 2, 1);
+                  c.fillStyle = isSwamp ? 'rgba(196, 238, 220, 0.58)' : 'rgba(246, 253, 255, 0.76)';
+                  c.fillRect(px + i, py + bankH + 6, 2, 1);
                 }
               } else if (side === 'd') {
                 c.fillStyle = outerCol;     c.fillRect(px + i, py + 32 - Math.max(1, d - 3), 2, Math.max(1, d - 3));
@@ -8517,8 +9305,8 @@
               c.strokeStyle = frame ? 'rgba(224, 250, 255, 0.56)' : 'rgba(224, 250, 255, 0.36)';
               c.lineWidth = 1;
               c.beginPath(); c.ellipse(rx, ry + 1, frame ? 7.5 : 6, frame ? 3.0 : 2.4, 0, 0, Math.PI * 2); c.stroke();
-            } else if (waterDecor >= 0.025 && waterDecor < (isSwamp ? 0.088 : 0.058)) {
-              // Vitória-régia ocasional (~3.3% em rios/lagos, ~6.3% no pântano)
+            } else if ((isSwamp || cell.shallow) && waterDecor >= 0.025 && waterDecor < (isSwamp ? 0.088 : 0.045)) {
+              // Vitória-régia ocasional apenas no pântano ou bem perto da margem rasa (água profunda 100% limpa!)
               const lx = px + 16;
               const ly = py + 15;
               c.fillStyle = 'rgba(14, 48, 62, 0.32)';
@@ -8597,25 +9385,45 @@
           if (openD && openL) roundLavaCorner(0, 1);
           if (openD && openR) roundLavaCorner(1, 1);
         } else if (cell.cliffWall || cell.cliffStairs) {
-          // Parede vertical de penhasco 2.5D (1–2 tiles de altura) ou Rampa/Escada natural deitada de 2–3 tiles pré-renderizada no tileCache
+          // Parede vertical de penhasco 2.5D multi-nível (1–3 tiles) ou Rampa/Escada natural deitada (2–3 tiles) pré-renderizada no tileCache
           const cBiome = cell.cliffBiome || cell.biome;
           const cPart = cell.cliffPart || 'single';
           const cSpr = cell.cliffStairs
             ? getCliffStairsTile(cBiome, cPart, cell.stairEdge || 'mid', v)
             : getCliffWallTile(cBiome, cPart, v);
           c.drawImage(cSpr, px, py);
-          // Acabamento orgânico nas bordas da parede e encaixe sombreado onde a escada é embutida no penhasco
+          // Acabamento orgânico ARREDONDADO nas bordas laterais da parede (zero cantos 90°!) + sombra de encaixe da escada
           if (cell.cliffWall) {
             const cp = getCliffPalette(cBiome);
-            const leftOpen = !(nL && (nL.cliffWall || nL.cliffStairs || (nL.elev || 0) > 0));
-            const rightOpen = !(nR && (nR.cliffWall || nR.cliffStairs || (nR.elev || 0) > 0));
+            const wallTop = cell.cliffTopElev || 1;
+            const sameWallOrHigher = (nb) => Boolean(nb && (nb.cliffWall || nb.cliffStairs || (nb.elev || 0) >= wallTop));
+            const leftOpen = !sameWallOrHigher(nL);
+            const rightOpen = !sameWallOrHigher(nR);
+            const isWallTop = cPart === 'single' || cPart === 'top2' || cPart === 'top3';
+            const isWallBot = cPart === 'single' || cPart === 'bot2' || cPart === 'bot3';
+            const lowerSoilCol = cell.ground === 24 ? '#3B6330' : cell.ground === 19 ? '#3A5E47' : cell.ground === 11 ? '#B28454' : cell.ground === 13 ? '#38343B' : cell.ground === 33 ? '#DAEBF5' : '#6A8B3C';
+
             if (leftOpen) {
-              c.fillStyle = cp.crack; c.fillRect(px, py, 1, 32);
-              c.fillStyle = cp.rockHi; c.fillRect(px + 1, py + 4, 1, 24);
+              // Recorte suave inclinado/arredondado na lateral esquerda do paredão
+              for (let y = 0; y < 32; y += 2) {
+                const topCurve = isWallTop && y < 10 ? Math.round(((10 - y) / 10) * 6) : 0;
+                const botCurve = isWallBot && y > 20 ? Math.round(((y - 20) / 12) * 5) : 0;
+                const rec = 2 + Math.max(topCurve, botCurve);
+                c.fillStyle = lowerSoilCol; c.fillRect(px, py + y, rec, 2);
+                c.fillStyle = cp.crack;     c.fillRect(px + rec, py + y, 1, 2);
+                c.fillStyle = cp.rockHi;    c.fillRect(px + rec + 1, py + y, 2, 2);
+              }
             }
             if (rightOpen) {
-              c.fillStyle = cp.rockSh; c.fillRect(px + 30, py + 2, 1, 28);
-              c.fillStyle = cp.crack; c.fillRect(px + 31, py, 1, 32);
+              // Recorte suave inclinado/arredondado na lateral direita do paredão
+              for (let y = 0; y < 32; y += 2) {
+                const topCurve = isWallTop && y < 10 ? Math.round(((10 - y) / 10) * 6) : 0;
+                const botCurve = isWallBot && y > 20 ? Math.round(((y - 20) / 12) * 5) : 0;
+                const rec = 2 + Math.max(topCurve, botCurve);
+                c.fillStyle = lowerSoilCol; c.fillRect(px + 32 - rec, py + y, rec, 2);
+                c.fillStyle = cp.crack;     c.fillRect(px + 31 - rec, py + y, 1, 2);
+                c.fillStyle = cp.rockSh;    c.fillRect(px + 29 - rec, py + y, 2, 2);
+              }
             }
             if (nR && nR.cliffStairs) {
               c.fillStyle = 'rgba(14, 10, 18, 0.26)';
@@ -8788,14 +9596,15 @@
             }
           }
 
-          // Saia/avanço inclinado na saída da rampa (nU.cliffStairs) e sombra projetada 2.5D em 3 níveis na base das paredes (nU.cliffWall)
-          if (nU && nU.cliffStairs && !(cell.elev > 0)) {
+          // Saia/avanço inclinado na saída da rampa (nU.cliffStairs) e sombra projetada 2.5D em 3 níveis na base das paredes (qualquer andar!)
+          const myElev = cell.elev || 0;
+          if (nU && nU.cliffStairs && (nU.cliffBaseElev || 0) === myElev) {
             const cp = getCliffPalette(nU.cliffBiome || cell.biome);
             const stEdge = nU.stairEdge || 'mid';
             const xL = stEdge === 'left' ? 3 : 0;
             const xR = stEdge === 'right' ? 29 : 32;
             const wApron = xR - xL;
-            // Degrau final "deitado" avançando 5px sobre o chão inferior
+            // Degrau final "deitado" avançando 5px sobre o chão/patamar inferior
             c.fillStyle = cp.stepHi;
             c.fillRect(px + xL, py, wApron, 3);
             c.fillStyle = cp.stepMid;
@@ -8804,11 +9613,11 @@
             c.fillRect(px + xL, py + 5, wApron, 2);
             c.fillStyle = 'rgba(14, 10, 18, 0.12)';
             c.fillRect(px + xL, py + 7, wApron, 2);
-          } else if (nU && (nU.cliffWall || nU.ground === 5 || nU.ground === 32 || nU.ground === 35) && !(cell.elev > 0)) {
+          } else if (nU && ((nU.cliffWall && (nU.cliffBaseElev || 0) === myElev) || ((nU.ground === 5 || nU.ground === 32 || nU.ground === 35) && myElev === 0))) {
             for (let i = 0; i < 32; i += 2) {
               const gCoord = tx * 32 + i;
               const sh = Math.max(8, 11 + Math.round(Math.sin(gCoord * 0.14) * 2));
-              c.fillStyle = 'rgba(14, 10, 18, 0.40)';
+              c.fillStyle = 'rgba(14, 10, 18, 0.42)';
               c.fillRect(px + i, py, 2, 4);
               c.fillStyle = 'rgba(14, 10, 18, 0.22)';
               c.fillRect(px + i, py + 4, 2, Math.max(2, sh - 7));
@@ -8816,56 +9625,102 @@
               c.fillRect(px + i, py + Math.max(6, sh - 3), 2, 4);
             }
           }
-          // Sombra lateral suave projetada à direita de um platô elevado ou parede de penhasco
-          if (nL && ((nL.elev || 0) > 0 || nL.cliffWall) && !(cell.elev > 0)) {
-            c.fillStyle = 'rgba(16, 12, 18, 0.22)';
+          // Sombra lateral suave projetada à direita de um patamar mais alto ou parede de penhasco
+          if (nL && (((nL.elev || 0) > myElev) || (nL.cliffWall && (nL.cliffTopElev || 1) > myElev))) {
+            c.fillStyle = 'rgba(16, 12, 18, 0.24)';
             c.fillRect(px, py, 3, 32);
             c.fillStyle = 'rgba(16, 12, 18, 0.10)';
             c.fillRect(px + 3, py, 2, 32);
           }
 
-          // Bordas orgânicas de platôs elevados (topo transitável elev === 1) para leitura 2.5D clara em todos os lados
-          if ((cell.elev || 0) > 0) {
+          // Bordas ARREDONDADAS e orgânicas de platôs/montanhas em TODOS os níveis (1, 2 e 3 — zero quinas 90°!)
+          if (myElev > 0) {
             const cp = getCliffPalette(cell.biome);
-            // Leve realce solar no topo do platô
-            c.fillStyle = 'rgba(255, 250, 224, 0.065)';
+            // Realce solar progressivo por andar (1 = +5%, 2 = +9%, 3 = +13% de luminosidade de altitude!)
+            const elevBoost = myElev >= 3 ? 0.125 : myElev === 2 ? 0.088 : 0.052;
+            c.fillStyle = `rgba(255, 250, 224, ${elevBoost})`;
             c.fillRect(px, py, 32, 32);
-            const dropU = !(nU && (nU.elev || 0) > 0);
-            const dropL = !(nL && (nL.elev || 0) > 0);
-            const dropR = !(nR && (nR.elev || 0) > 0);
-            const dropD = Boolean(nD && (nD.cliffWall || nD.cliffStairs));
+
+            const isSameOrAbove = (nb) => Boolean(nb && !nb.cliffWall && !nb.cliffStairs && (nb.elev || 0) >= myElev);
+            const dropU = !isSameOrAbove(nU);
+            const dropL = !isSameOrAbove(nL);
+            const dropR = !isSameOrAbove(nR);
+            const dropD = Boolean(nD && (nD.cliffWall || nD.cliffStairs || (nD.elev || 0) < myElev));
+            const lowerBg = cell.ground === 24 ? '#3B6330' : cell.ground === 19 ? '#3A5E47' : cell.ground === 11 ? '#B28454' : cell.ground === 13 ? '#38343B' : cell.ground === 33 ? '#DAEBF5' : '#6A8B3C';
+
             if (dropU) {
               for (let i = 0; i < 32; i += 2) {
-                const wob = Math.round(Math.sin((tx * 32 + i) * 0.18) * 1.2);
-                const rY = Math.max(1, 2 + wob);
-                c.fillStyle = cp.crack;  c.fillRect(px + i, py, 2, rY);
+                const wob = Math.round(Math.sin((tx * 32 + i) * 0.17) * 1.4);
+                const rY = Math.max(2, 3 + wob);
+                c.fillStyle = lowerBg;   c.fillRect(px + i, py, 2, Math.max(1, rY - 1));
+                c.fillStyle = cp.crack;  c.fillRect(px + i, py + rY - 1, 2, 1);
                 c.fillStyle = cp.rockSh; c.fillRect(px + i, py + rY, 2, 2);
                 c.fillStyle = cp.topHi;  c.fillRect(px + i, py + rY + 2, 2, 2);
               }
             }
             if (dropL) {
               for (let i = 0; i < 32; i += 2) {
-                const wob = Math.round(Math.sin((ty * 32 + i) * 0.18) * 1.0);
-                const rX = Math.max(1, 2 + wob);
-                c.fillStyle = cp.crack;   c.fillRect(px, py + i, 1, 2);
-                c.fillStyle = cp.rockMid; c.fillRect(px + 1, py + i, rX, 2);
-                c.fillStyle = cp.topHi;   c.fillRect(px + 1 + rX, py + i, 2, 2);
+                const wob = Math.round(Math.sin((ty * 32 + i) * 0.17) * 1.3);
+                const rX = Math.max(2, 3 + wob);
+                c.fillStyle = lowerBg;    c.fillRect(px, py + i, Math.max(1, rX - 1), 2);
+                c.fillStyle = cp.crack;   c.fillRect(px + rX - 1, py + i, 1, 2);
+                c.fillStyle = cp.rockMid; c.fillRect(px + rX, py + i, 2, 2);
+                c.fillStyle = cp.topHi;   c.fillRect(px + rX + 2, py + i, 2, 2);
               }
             }
             if (dropR) {
               for (let i = 0; i < 32; i += 2) {
-                const wob = Math.round(Math.sin((ty * 32 + i) * 0.18 + 1.1) * 1.0);
-                const rX = Math.max(1, 2 + wob);
-                c.fillStyle = cp.crack;  c.fillRect(px + 31, py + i, 1, 2);
-                c.fillStyle = cp.rockSh; c.fillRect(px + 31 - rX, py + i, rX, 2);
-                c.fillStyle = cp.topSh;  c.fillRect(px + 29 - rX, py + i, 2, 2);
+                const wob = Math.round(Math.sin((ty * 32 + i) * 0.17 + 1.1) * 1.3);
+                const rX = Math.max(2, 3 + wob);
+                c.fillStyle = lowerBg;   c.fillRect(px + 33 - rX, py + i, Math.max(1, rX - 1), 2);
+                c.fillStyle = cp.crack;  c.fillRect(px + 32 - rX, py + i, 1, 2);
+                c.fillStyle = cp.rockSh; c.fillRect(px + 30 - rX, py + i, 2, 2);
+                c.fillStyle = cp.topSh;  c.fillRect(px + 28 - rX, py + i, 2, 2);
               }
             }
-            if (dropD && nD.cliffWall) {
-              // Realce suave de luz na quina frontal superior do platô antes de a vegetação cair sobre a rocha
+            if (dropD && nD && nD.cliffWall) {
               c.fillStyle = cp.topHi;
               c.fillRect(px, py + 30, 32, 2);
             }
+
+            // Cantos EXTERNOS CONVEXOS arredondados (R=14 — remove 100% os ângulos retos de 90° em todos os níveis!)
+            const roundPlateauOuter = (cxOff, cyOff, isFrontCorner) => {
+              const R = 14;
+              for (let dy = 0; dy < R; dy++) {
+                for (let dx = 0; dx < R; dx++) {
+                  const wob = Math.sin(tx * 5 + ty * 7 + dx * 0.26 + dy * 0.26) * 0.6;
+                  const dist = Math.hypot(R - dx, R - dy) + wob;
+                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                  if (dist > R + 0.2) { c.fillStyle = lowerBg; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 1.1) { c.fillStyle = cp.crack; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 3.0) { c.fillStyle = isFrontCorner ? cp.topSh : (cxOff === 0 ? cp.rockMid : cp.rockSh); c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 5.0) { c.fillStyle = cp.topHi; c.fillRect(rx, ry, 1, 1); }
+                }
+              }
+            };
+            // Cantos INTERNOS CÔNCAVOS arredondados (r=10 — curvas suaves em "L" entre platôs!)
+            const roundPlateauInner = (cxOff, cyOff) => {
+              const r = 10;
+              for (let dy = 0; dy < r; dy++) {
+                for (let dx = 0; dx < r; dx++) {
+                  const d = Math.hypot(dx, dy);
+                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
+                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                  if (d < r - 4.8) { c.fillStyle = lowerBg; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 3.6) { c.fillStyle = cp.crack; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 1.6) { c.fillStyle = cyOff === 1 ? cp.rockSh : cp.topHi; c.fillRect(rx, ry, 1, 1); }
+                }
+              }
+            };
+            if (dropU && dropL) roundPlateauOuter(0, 0, false);
+            if (dropU && dropR) roundPlateauOuter(1, 0, false);
+            if (dropD && dropL) roundPlateauOuter(0, 1, true);
+            if (dropD && dropR) roundPlateauOuter(1, 1, true);
+            if (!dropU && !dropL && !isSameOrAbove(nUL)) roundPlateauInner(0, 0);
+            if (!dropU && !dropR && !isSameOrAbove(nUR)) roundPlateauInner(1, 0);
+            if (!dropD && !dropL && !isSameOrAbove(nDL)) roundPlateauInner(0, 1);
+            if (!dropD && !dropR && !isSameOrAbove(nDR)) roundPlateauInner(1, 1);
           }
 
           // Suaviza transições orgânicas entre TODOS os biomas (grama, bosque, pântano, areia, cânion, neve, gelo e basalto — zero grade!)
@@ -9715,7 +10570,7 @@
 
     const pCenterX = playerX + 0.5;
     const pCenterY = playerY + 0.5;
-    const playerOutsideCamp = Math.hypot(pCenterX, pCenterY) > 7.8;
+    const playerOutsideCamp = !isInCampBounds(Math.floor(playerX), Math.floor(playerY)) && Math.hypot(pCenterX, pCenterY) > 13.0;
     const isStealth = explorerState.isStealth();
     const inStealthCover = isStealth && isPlayerInCover();
     const detectMult = getStealthDetectMult();
@@ -9731,9 +10586,11 @@
       ? SPECIES_MAP[activeLeadComp.speciesId].speciesKey
       : null;
 
-    // 1. Mapeia manadas herbívoras, elege exatamente 1 adulto de vigia noturno por manada e agenda migração periódica para água rasa
+    // 1. Mapeia manadas herbívoras, elege exatamente 1 adulto de vigia noturno por manada e registra posição pré-frame (para zerar andar de ré e deslizamento!)
     const herdMembers = new Map();
     for (const d of allActive) {
+      d._prevX = d.x;
+      d._prevY = d.y;
       d.isNightWatch = false;
       d.affinityCalm = false;
       if (d.roarCooldown > 0) d.roarCooldown = Math.max(0, d.roarCooldown - dt);
@@ -10106,6 +10963,8 @@
       } else if (!isNight && (d.aiState === 'sleep' || d.aiState === 'rest' || d.aiState === 'watch')) {
         d.aiState = 'idle';
         d.aiTimer = 1.2 + Math.random() * 1.5;
+        d.vx = 0;
+        d.vy = 0;
       }
 
       // B2c. Filhotes seguem adultos da mesma espécie a 1–2 tiles de distância
@@ -10252,6 +11111,7 @@
       }
 
       if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'watch' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water') {
+        if (Math.abs(d.vx) > 0.01) d.faceRight = d.vx > 0;
         const curTile = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
         const wadeSlow = (!isFlyer && !isAqua && !isSemi && isShallowWaterCell(curTile)) ? 0.78 : 1.0;
         const stepDx = d.vx * dt * wadeSlow;
@@ -10259,7 +11119,7 @@
         const nx = d.x + stepDx;
         const ny = d.y + stepDy;
         const distCamp = Math.hypot(nx, ny);
-        const blockedByCamp = distCamp < 8.2;
+        const blockedByCamp = distCamp < 13.5 || isInCampBounds(Math.floor(nx), Math.floor(ny));
         const nextTileD = getWorldTileData(Math.floor(nx), Math.floor(ny));
         const blockedByElev = !isFlyer && !isAqua && isElevationTransitionBlocked(curTile, nextTileD);
         const blockedByTerrain = blockedByElev || !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
@@ -10280,21 +11140,23 @@
             const tileY = getWorldTileData(Math.floor(d.x), Math.floor(d.y + stepDy));
             const canX = (!isFlyer && !isAqua && isElevationTransitionBlocked(curTile, tileX)) ? false : canDinoStandAt(sp.speciesKey, d.x + stepDx, d.y, d.footRadius);
             const canY = (!isFlyer && !isAqua && isElevationTransitionBlocked(curTile, tileY)) ? false : canDinoStandAt(sp.speciesKey, d.x, d.y + stepDy, d.footRadius);
-            if (canX && Math.hypot(d.x + stepDx, d.y) >= 8.2) {
+            if (canX && Math.hypot(d.x + stepDx, d.y) >= 13.5 && !isInCampBounds(Math.floor(d.x + stepDx), Math.floor(d.y))) {
               d.x += stepDx;
               recordWildTrackStep(Math.abs(stepDx));
-            } else if (canY && Math.hypot(d.x, d.y + stepDy) >= 8.2) {
+            } else if (canY && Math.hypot(d.x, d.y + stepDy) >= 13.5 && !isInCampBounds(Math.floor(d.x), Math.floor(d.y + stepDy))) {
               d.y += stepDy;
               recordWildTrackStep(Math.abs(stepDy));
             } else if (d.aiState === 'flee' || d.aiState === 'hunt_prey' || d.aiState === 'migrate_water') {
               d.fleeTimer = 0;
               d.preyTargetId = null;
               d.aiState = 'idle';
+              d.vx = 0;
+              d.vy = 0;
             }
           } else {
             d.vx = -d.vx;
             d.vy = -d.vy;
-            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            if (Math.abs(d.vx) > 0.01) d.faceRight = d.vx > 0;
             d.aiTimer = Math.min(d.aiTimer, 0.5);
           }
         } else {
@@ -10334,7 +11196,7 @@
         const pushStep = Math.min(0.26, (minComfortSep - distPlayerNow) * Math.min(1, dt * 8.0) + 0.025);
         const rx = d.x + Math.cos(pushAng) * pushStep;
         const ry = d.y + Math.sin(pushAng) * pushStep;
-        if (Math.hypot(rx, ry) >= 8.2 && canDinoStandAt(sp.speciesKey, rx, ry, d.footRadius)) {
+        if (Math.hypot(rx, ry) >= 13.5 && !isInCampBounds(Math.floor(rx), Math.floor(ry)) && canDinoStandAt(sp.speciesKey, rx, ry, d.footRadius)) {
           d.x = rx;
           d.y = ry;
         }
@@ -10343,7 +11205,7 @@
 
     // D. Separação/repulsão reforçada entre dinossauros (impede sobreposição especialmente em criaturas grandes e nunca empurra terrestres para a água)
     const canOccupy = (dino, tx, ty) => {
-      if (Math.hypot(tx, ty) < 8.2) return false;
+      if (Math.hypot(tx, ty) < 13.5 || isInCampBounds(Math.floor(tx), Math.floor(ty))) return false;
       const sk = SPECIES_MAP[dino.speciesId].speciesKey;
       return canDinoStandAt(sk, tx, ty, dino.footRadius);
     };
@@ -10366,6 +11228,7 @@
 
           const ang = dist > 0.001 ? Math.atan2(dy, dx) : (a.phase + j * 1.7);
           const overlap = minSep - dist;
+          if (overlap < 0.04) continue;
           const push = Math.min(0.42, overlap * Math.min(1, dt * 11.0) + 0.045);
           const ox = Math.cos(ang) * push * 0.5;
           const oy = Math.sin(ang) * push * 0.5;
@@ -10387,6 +11250,36 @@
             a.y -= oy * 0.8;
           }
         }
+      }
+    }
+
+    // E. Sincronização FINAL de orientação (faceRight) e animação de caminhada pelo deslocamento REAL no frame:
+    //    garante 100% que NENHUM dinossauro anda de ré nem desliza travado no frame idle!
+    const safeDt = Math.max(0.001, dt);
+    for (const d of allActive) {
+      const realDx = d.x - (d._prevX ?? d.x);
+      const realDy = d.y - (d._prevY ?? d.y);
+      const realDist = Math.hypot(realDx, realDy);
+      const realSpeed = realDist / safeDt;
+
+      // Orientação horizontal sempre alinhada ao movimento real (nunca anda de ré!)
+      if (Math.abs(realDx) > 0.0012) {
+        d.faceRight = realDx > 0;
+      } else if (Math.abs(d.vx || 0) > 0.015 && (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'watch' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water')) {
+        d.faceRight = d.vx > 0;
+      }
+
+      // Animação contínua de passadas sincronizada à distância percorrida (trava em idle ao parar mantendo a última direção!)
+      if (realSpeed > 0.045) {
+        d._isActuallyMoving = true;
+        d._moveHoldT = 0.08;
+        d._lastMoveSpeed = realSpeed;
+        d.walkAnimPhase = (d.walkAnimPhase || 0) + Math.max(dt * 4.8, realDist * 4.2);
+      } else {
+        d._moveHoldT = Math.max(0, (d._moveHoldT || 0) - dt);
+        const wantsMove = Math.hypot(d.vx || 0, d.vy || 0) > 0.04;
+        d._isActuallyMoving = d._moveHoldT > 0 && wantsMove;
+        if (!d._isActuallyMoving) d._lastMoveSpeed = 0;
       }
     }
   }
@@ -12030,15 +12923,15 @@
     }
   ];
 
-  // Pré-renderização em offscreen canvas do Cercado Expandido (3 camadas: piso/laterais, cerca Norte e cerca Sul com Y-sorting)
+  // Pré-renderização em offscreen canvas do Cercado Expandido 16-bit (cercas rústicas de troncos com musgo e grama na base)
   function getCampPenSprites() {
-    const key = 'camp_pen_sprites_v3';
+    const key = 'camp_pen_sprites_v4';
     if (tileCache.has(key)) return tileCache.get(key);
 
-    const zx = CAMP_PEN.minTileX * TILE_SIZE; // 64
-    const zy = CAMP_PEN.minTileY * TILE_SIZE; // 96
-    const zw = (CAMP_PEN.maxTileX - CAMP_PEN.minTileX + 1) * TILE_SIZE; // 192
-    const zh = (CAMP_PEN.maxTileY - CAMP_PEN.minTileY + 1) * TILE_SIZE; // 128
+    const zx = CAMP_PEN.minTileX * TILE_SIZE;
+    const zy = CAMP_PEN.minTileY * TILE_SIZE;
+    const zw = (CAMP_PEN.maxTileX - CAMP_PEN.minTileX + 1) * TILE_SIZE;
+    const zh = (CAMP_PEN.maxTileY - CAMP_PEN.minTileY + 1) * TILE_SIZE;
     const padX = 16;
     const padTop = 24;
     const padBot = 16;
@@ -12047,7 +12940,7 @@
     const ox = padX;
     const oy = padTop;
 
-    const gateX1 = ox + (CAMP_PEN.gateTilesX[0] - CAMP_PEN.minTileX) * TILE_SIZE; // abertura exata nos tiles x=3..4
+    const gateX1 = ox + (CAMP_PEN.gateTilesX[0] - CAMP_PEN.minTileX) * TILE_SIZE;
     const gateX2 = ox + (CAMP_PEN.gateTilesX[CAMP_PEN.gateTilesX.length - 1] - CAMP_PEN.minTileX + 1) * TILE_SIZE;
 
     const drawHSegment = (c, x1, x2, fy) => {
@@ -12055,27 +12948,41 @@
       if (w <= 2) return;
       c.fillStyle = 'rgba(20, 30, 18, 0.24)';
       c.fillRect(x1, fy + 1, w, 3);
-      c.fillStyle = '#3A2312';
-      c.fillRect(x1, fy - 11, w, 4);
-      c.fillRect(x1, fy - 6, w, 4);
-      c.fillStyle = '#8B5932';
-      c.fillRect(x1, fy - 10, w, 2);
-      c.fillRect(x1, fy - 5, w, 2);
-      c.fillStyle = '#B47D4B';
-      c.fillRect(x1, fy - 10, w, 1);
+      // Duas travessas rústicas de madeira com sombreamento em 3 tons e toque sutil de musgo
+      for (const railY of [fy - 11, fy - 5]) {
+        c.fillStyle = '#2A180B';
+        c.fillRect(x1, railY, w, 4);
+        c.fillStyle = '#8C5B32';
+        c.fillRect(x1, railY + 1, w, 2);
+        c.fillStyle = '#C4905B';
+        c.fillRect(x1, railY + 1, w, 1);
+      }
+      // Pontos discretos de musgo nas travessas
+      for (let mx = x1 + 10; mx < x2 - 8; mx += 22) {
+        c.fillStyle = '#538638';
+        c.fillRect(mx, fy - 11, 5, 2);
+        c.fillStyle = '#8FC254';
+        c.fillRect(mx + 1, fy - 11, 3, 1);
+      }
     };
     const drawPost = (c, pxPos, pyPos, isGatePost) => {
-      const pw = isGatePost ? 6 : 4;
-      const ph = isGatePost ? 17 : 14;
+      const pw = isGatePost ? 6 : 5;
+      const ph = isGatePost ? 18 : 15;
       const lx = Math.round(pxPos - pw / 2);
       c.fillStyle = 'rgba(20, 30, 18, 0.28)';
       c.fillRect(lx, pyPos, pw + 1, 3);
-      c.fillStyle = '#3A2312';
+      c.fillStyle = '#2A180B';
       c.fillRect(lx, pyPos - ph, pw, ph + 1);
-      c.fillStyle = '#784A26';
+      c.fillStyle = '#7E4F2A';
       c.fillRect(lx + 1, pyPos - ph + 1, pw - 2, ph - 1);
-      c.fillStyle = '#B9854E';
+      c.fillStyle = '#C89660';
       c.fillRect(lx + 1, pyPos - ph + 1, pw - 2, 2);
+      // Tufinho de grama orgânica na base do mourão
+      c.fillStyle = '#3E702A';
+      c.fillRect(lx - 1, pyPos - 2, 2, 3);
+      c.fillRect(lx + pw - 1, pyPos - 2, 2, 3);
+      c.fillStyle = '#88BE52';
+      c.fillRect(lx - 1, pyPos - 2, 1, 2);
       if (isGatePost) {
         c.fillStyle = '#9BA8AE';
         c.fillRect(lx + 1, pyPos - 10, pw - 2, 2);
@@ -12183,7 +13090,7 @@
   }
 
   function isOnCabinPorch(tx, ty) {
-    return ty === -2 && tx >= -1 && tx <= 3;
+    return ty === -3 && tx >= -1 && tx <= 1;
   }
 
   const campDinoMap = new Map(); // uid -> entidade visual volátil no acampamento (nunca salva em dinodex_save_v2)
@@ -12280,12 +13187,14 @@
     const z = CAMP_NATURAL_ZONES[0];
 
     for (const d of list) {
+      d._prevX = d.x;
+      d._prevY = d.y;
       if (d.reactTimer > 0) d.reactTimer = Math.max(0, d.reactTimer - dt);
       const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
 
-      // Reação amigável ao Explorador se aproximar
+      // Reação amigável ao Explorador se aproximar (só vira para olhar se estiver parado!)
       if (distP < 2.65) {
-        if (Math.abs(pCenterX - d.x) > 0.12) d.faceRight = pCenterX > d.x;
+        if (d.aiState !== 'walk' && Math.abs(pCenterX - d.x) > 0.12) d.faceRight = pCenterX > d.x;
         if (d.reactTimer <= 0.15) d.reactTimer = 1.8;
         if (d.aiState === 'sleep' && distP < 1.85) {
           d.aiState = 'idle';
@@ -12375,11 +13284,33 @@
       }
     }
 
+    // Sincronização final de orientação e animação de caminhada pelo deslocamento real no Cercado (zero andar de ré ou deslizar!)
+    const safeDt = Math.max(0.001, dt);
+    for (const d of list) {
+      const realDx = d.x - (d._prevX ?? d.x);
+      const realDy = d.y - (d._prevY ?? d.y);
+      const realDist = Math.hypot(realDx, realDy);
+      const realSpeed = realDist / safeDt;
+      if (Math.abs(realDx) > 0.0012) {
+        d.faceRight = realDx > 0;
+      } else if (d.aiState === 'walk' && Math.abs(d.vx || 0) > 0.015) {
+        d.faceRight = d.vx > 0;
+      }
+      if (realSpeed > 0.045) {
+        d._isActuallyMoving = true;
+        d._moveHoldT = 0.08;
+        d.walkAnimPhase = (d.walkAnimPhase || 0) + Math.max(dt * 4.5, realDist * 4.2);
+      } else {
+        d._moveHoldT = Math.max(0, (d._moveHoldT || 0) - dt);
+        d._isActuallyMoving = d._moveHoldT > 0 && d.aiState === 'walk';
+      }
+    }
+
     return list;
   }
 
   function findNearbyCampDino(px, py, fx, fy) {
-    if (Math.hypot(px, py) > 10) return null;
+    if (Math.hypot(px, py) > 14) return null;
     const list = Array.from(campDinoMap.values());
     let best = null;
     let bestDist = 1.95;
@@ -14794,7 +15725,7 @@
   }
 
   // Desenha um dinossauro animado (4 quadros) no overworld com postura ecológica (sono deitado, beber água inclinado, rugido), voo aéreo e brilho ✦
-  function drawWorldDino(speciesId, variant, footPxX, footPxY, faceRight, scale, phase, walking, speedMult = 1, pose = null) {
+  function drawWorldDino(speciesId, variant, footPxX, footPxY, faceRight, scale, phase, walking, speedMult = 1, pose = null, walkPhase = null) {
     const sp = SPECIES_MAP[speciesId];
     const flyer = FLYING.has(sp.speciesKey);
     const aquatic = AQUATIC.has(sp.speciesKey);
@@ -14802,22 +15733,28 @@
     const isSleepPose = pose === 'sleep';
     const isDrinkPose = pose === 'drink';
     const isRoarPose = pose === 'roar';
+    // Ciclo contínuo de passadas sincronizado ao deslocamento real: [1, 0, 3, 2] inicia já com passada aberta (zero deslize em idle!)
+    const WALK_CYCLE = [1, 0, 3, 2];
+    const walkStepIdx = walkPhase !== null
+      ? (Math.floor(walkPhase) & 3)
+      : (Math.floor(animTick * stepRate + phase * 2) & 3);
     const walkFrame = (flyer || aquatic)
       ? (Math.floor(animTick * (flyer ? 7.2 : 4.2) * speedMult + phase * 2) & 3)
-      : (walking ? (Math.floor(animTick * stepRate + phase * 2) & 3) : 0);
+      : (walking ? WALK_CYCLE[walkStepIdx] : 0);
     const sprite = getDinoMapSprite(speciesId, variant, walkFrame);
     const drawSize = Math.round(48 * scale);
     const drawW = Math.round(drawSize * (sprite._scaleW || 1));
     const drawH = Math.round(drawSize * (sprite._scaleH || 1));
     const anchorX = Math.round(drawW * (sprite._footX || 0.5));
     const anchorY = Math.round(drawH * (sprite._footY || 0.89));
+    const stepSin = walkPhase !== null ? Math.sin(walkPhase * (Math.PI * 0.5)) : Math.sin(animTick * stepRate + phase);
     const bob = flyer
       ? Math.round(Math.sin(animTick * 4.5 + phase) * 3.5) - Math.round(22 * scale)
       : aquatic
         ? Math.round(Math.sin(animTick * 3.2 + phase) * 1.6)
         : isSleepPose
           ? 3
-          : (walking ? Math.round(Math.abs(Math.sin(animTick * stepRate + phase)) * -2) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.8));
+          : (walking ? Math.round(Math.abs(stepSin) * -2.2) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.6));
 
     const dy = Math.round(footPxY - anchorY + bob);
     const isAlfa = sp.stage === 'alfa';
@@ -15063,7 +16000,7 @@
       for (const p of ch.props) {
         const sx = p.tx * TILE_SIZE;
         const sy = p.ty * TILE_SIZE;
-        if (sx < camX - 110 || sx > camX + viewW + 110 || sy < camY - 140 || sy > camY + viewH + 140) continue;
+        if (sx < camX - 150 || sx > camX + viewW + 150 || sy < camY - 160 || sy > camY + viewH + 160) continue;
 
         if (p.kind === 'camp_blocker') continue;
         if (p.kind === 'footprints') {
@@ -15191,14 +16128,56 @@
                 ctx.fillStyle = '#E6A832';
                 ctx.fillRect(bx, by, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
               }
-            } else if (p.kind === 'camp_cabin') {
-              const spr = getNaturePropSprite('camp_cabin', 0, 'valley');
+            } else if (p.kind === 'camp_cabin' || p.kind === 'camp_clinic' || p.kind === 'camp_lab' || p.kind === 'camp_shop') {
+              const spr = getNaturePropSprite(p.kind, 0, 'valley');
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 6;
+              const oy = TILE_SIZE - spr.height + 8;
               ctx.drawImage(spr, sx + ox, sy + oy);
+              // Fumaça animada suave saindo da chaminé da Cabana Principal
+              if (p.kind === 'camp_cabin') {
+                for (let si = 0; si < 3; si++) {
+                  const sp = (animTick * 0.42 + si * 0.33) % 1;
+                  const smx = Math.round(sx + ox + 100 + Math.sin(animTick * 1.4 + si * 2.1) * 4 + sp * 10);
+                  const smy = Math.round(sy + oy + 8 - sp * 18);
+                  const rad = 3 + sp * 4;
+                  ctx.fillStyle = `rgba(232, 236, 240, ${(0.45 * (1 - sp)).toFixed(2)})`;
+                  ctx.beginPath();
+                  ctx.arc(smx, smy, rad, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+              }
             } else if (p.kind === 'camp_tent') {
               const spr = getNaturePropSprite('camp_tent', 0, 'valley');
               ctx.drawImage(spr, sx, sy + TILE_SIZE - spr.height + 6);
+            } else if (p.kind === 'camp_fire_lit') {
+              const pulse = 0.24 + 0.10 * Math.sin(animTick * 8);
+              pixelEllipse(ctx, sx + 16, sy + 24, 18, 6.5, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
+              const spr = getNaturePropSprite('camp_fire_lit', 0, 'valley');
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + 4;
+              ctx.drawImage(spr, sx + ox, sy + oy);
+              // Ponta de chama animada + brasinha subindo
+              const flShift = Math.round(Math.sin(animTick * 11) * 1.4);
+              ctx.fillStyle = frame ? '#FFE488' : '#FFA636';
+              ctx.fillRect(sx + 15 + flShift, sy + oy + 6 - (frame ? 2 : 0), 3, 4);
+              const eY = sy + 6 - Math.round((animTick * 16) % 16);
+              ctx.fillStyle = '#FFE488';
+              ctx.fillRect(sx + 15 + Math.round(Math.sin(animTick * 6) * 3), eY, 2, 2);
+            } else if (p.kind === 'camp_cauldron') {
+              const spr = getNaturePropSprite('camp_cauldron', 0, 'valley');
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + 4;
+              ctx.drawImage(spr, sx + ox, sy + oy);
+              const sp = (animTick * 0.75) % 1;
+              ctx.fillStyle = `rgba(235, 244, 240, ${(0.50 * (1 - sp)).toFixed(2)})`;
+              ctx.fillRect(Math.round(sx + 14 + Math.sin(animTick * 3) * 2), Math.round(sy + 4 - sp * 10), 3, 3);
+            } else if (p.kind === 'camp_lamp') {
+              const spr = getNaturePropSprite('camp_lamp', p.v || 0, 'valley');
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + 4;
+              ctx.drawImage(spr, sx + ox, sy + oy);
+              const lPulse = 0.22 + 0.08 * Math.sin(animTick * 6 + p.tx);
+              pixelEllipse(ctx, sx + (p.v === 1 ? 16 : 21), sy + (p.v === 1 ? 10 : 12), 11, 11, `rgba(255, 224, 130, ${lPulse.toFixed(2)})`);
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const mineRec = BREAKABLE_RESOURCE_PROPS.has(p.kind) ? mineProgressMap.get(`${p.tx},${p.ty}`) : null;
@@ -15379,12 +16358,12 @@
         const cdSp = SPECIES_MAP[cd.speciesId];
         const cdWide = cdSp && cdSp.speciesKey === 'braquiossauro' ? 1.24 : 1;
         const cdSleeping = cd.aiState === 'sleep';
-        const cdMoving = cd.aiState === 'walk';
+        const cdMoving = Boolean(cd._isActuallyMoving);
         actors.push({
           y: cfy,
           shadow: [cfx, cfy, Math.round(15 * cd.scale * cdWide), Math.max(3, Math.round(5 * cd.scale))],
           draw: () => {
-            drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null);
+            drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null, cd.walkAnimPhase ?? 0);
             if (cdSleeping) {
               const zProg = (animTick * 0.65 + cd.phase) % 1;
               const topY = cfy - Math.round(30 * cd.scale) - Math.round(zProg * 12);
@@ -15426,7 +16405,7 @@
         const wildWide = spWild.speciesKey === 'braquiossauro' ? 1.25 : 1;
         const shRx = Math.round((isFlyer ? 16 : 17) * d.scale * wildWide);
         const shRy = Math.max(3, Math.round((isFlyer ? 5 : 5.5) * d.scale));
-        const isMoving = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water' || (d.aiState === 'watch' && Math.hypot(d.vx || 0, d.vy || 0) > 0.15);
+        const isMoving = Boolean(d._isActuallyMoving);
         const isSleeping = d.aiState === 'sleep' || d.aiState === 'rest';
         const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
         actors.push({
@@ -15438,7 +16417,7 @@
               : d.aiState === 'graze'
                 ? Math.round(Math.abs(Math.sin(animTick * 3.8 + d.phase)) * 2.2)
                 : 0;
-            drawWorldDino(d.speciesId, d.variant, fx, fy + drinkDip, d.faceRight, d.scale, d.phase, isMoving, 1, dinoPose);
+            drawWorldDino(d.speciesId, d.variant, fx, fy + drinkDip, d.faceRight, d.scale, d.phase, isMoving, 1, dinoPose, d.walkAnimPhase ?? 0);
             if (wildInWater) {
               drawWaterRipples(fx, fy + 1, Math.max(0.8, d.scale * 0.88), isMoving);
             }
@@ -15691,6 +16670,9 @@
 
       if (retractFactor > 0.08) {
         const compSprinting = explorerState.isSprinting() && companion.moving;
+        if (companion.moving) {
+          companion.walkAnimPhase = (companion.walkAnimPhase || 0) + dt * (compSprinting ? 11.2 : 7.6);
+        }
         actors.push({
           y: footY - 1,
           shadow: (compInShallow || isAquaComp) ? null : [footX, footY, Math.round((isFlyer ? 9 : 14) * compScale), Math.max(3, Math.round((isFlyer ? 3 : 4.5) * compScale))],
@@ -15700,7 +16682,7 @@
               pixelEllipse(ctx, footX, footY, Math.round(16 * compScale), Math.round(5.5 * compScale), 'rgba(64, 168, 206, 0.56)');
               pixelEllipse(ctx, footX, footY - 1, Math.round(12 * compScale), Math.round(3.8 * compScale), 'rgba(164, 232, 248, 0.44)');
             }
-            drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving, compSprinting ? 1.48 : 1);
+            drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving, compSprinting ? 1.48 : 1, null, companion.walkAnimPhase ?? 0);
             if (compInShallow) drawWaterRipples(footX, footY + 1, Math.max(0.85, compScale * (compSprinting ? 1.1 : 0.9)), companion.moving);
             if (companion.reaction && companion.reaction.timer > 0) {
               const r = companion.reaction;
@@ -15958,16 +16940,18 @@
       };
 
       const firePulse = 0.90 + 0.10 * Math.sin(animTick * 7.5);
-      const fireX = 16 - camX;
-      const fireY = 14 - camY;
-      const cabinLanternX = 28 - camX;
-      const cabinLanternY = (-3 * TILE_SIZE - 4) - camY;
 
-      // Iluminação acolhedora do Acampamento Base (0,0), Fogueira Central e Cabana de Expedição
-      cutRadial(fireX, fireY, 134 * firePulse, 0.96);
-      cutRadial(cabinLanternX, cabinLanternY, 118 * firePulse, 0.92);
-      cutRadial(-8 - camX, (-3 * TILE_SIZE - 2) - camY, 68 * firePulse, 0.78);
-      cutRadial(16 - camX, 64 - camY, 112, 0.64); // Iluminação ambiente suave no pátio/cercado do Acampamento
+      // Iluminação acolhedora da Vila do Acampamento Base (0,0): fogueira central, caldeirão, postes de lampião e janelas das 4 construções
+      if (Math.hypot(px, py) < 28) {
+        for (const cl of CAMP_NIGHT_LIGHTS) {
+          const lx = cl.x * TILE_SIZE - camX;
+          const ly = cl.y * TILE_SIZE - camY;
+          const mult = cl.flicker ? firePulse : (0.96 + 0.04 * Math.sin(animTick * 5.2 + cl.x));
+          cutRadial(lx, ly, cl.r * mult, cl.str);
+        }
+        // Halo ambiente suave no cercado sul para legibilidade dos dinos recrutados à noite
+        cutRadial((-0.5) * TILE_SIZE - camX, 5.2 * TILE_SIZE - camY, 116, 0.56);
+      }
 
       if (state.activeCampfire) {
         const pFireX = state.activeCampfire.x * TILE_SIZE + 16 - camX;
@@ -16063,8 +17047,14 @@
         ctx.fillRect(Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
       };
 
-      drawSoftGlow(fireX, fireY, 82 * firePulse, 255, 168, 66, 0.34);
-      drawSoftGlow(cabinLanternX, cabinLanternY, 70 * firePulse, 255, 214, 118, 0.30);
+      if (Math.hypot(px, py) < 28) {
+        for (const cl of CAMP_NIGHT_LIGHTS) {
+          const lx = cl.x * TILE_SIZE - camX;
+          const ly = cl.y * TILE_SIZE - camY;
+          const mult = cl.flicker ? firePulse : (0.96 + 0.04 * Math.sin(animTick * 5.2 + cl.x));
+          drawSoftGlow(lx, ly, cl.glowR * mult, cl.rgb[0], cl.rgb[1], cl.rgb[2], cl.alpha);
+        }
+      }
       if (state.activeCampfire) {
         const pFireX = state.activeCampfire.x * TILE_SIZE + 16 - camX;
         const pFireY = state.activeCampfire.y * TILE_SIZE + 14 - camY;
@@ -18626,24 +19616,26 @@
         const rec = mineProgressMap.get(`${tx},${ty}`);
         return rec ? { hits: rec.hits, maxHits: rec.maxHits, shakeT: Number(rec.shakeT.toFixed(3)), flashT: Number(rec.flashT.toFixed(3)), kind: rec.kind } : null;
       },
-      findPlateauWithStairs: (targetBiome = null, maxRadius = 150) => {
-        // Varre em anéis quadrados completos para achar um platô 2.5D com rampa/escada de 2–3 tiles no bioma solicitado
+      findPlateauWithStairs: (targetBiome = null, maxRadius = 170, minWallRows = 1) => {
+        // Varre em anéis quadrados completos para achar um relevo 2.5D (1, 2 ou 3 níveis) com rampa/escada de 2–3 tiles
         const seed = getWorldSeed();
         const tryCoord = (tx, ty) => {
           const role = getCliffCellRole(tx, ty, seed);
-          if (!role.cliffStairs || role.cliffPart === 'top2' || role.stairEdge !== 'left') return null;
+          const isBotPart = role.cliffPart === 'single' || role.cliffPart === 'bot2' || role.cliffPart === 'bot3';
+          if (!role.cliffStairs || !isBotPart || role.stairEdge !== 'left') return null;
+          const wallRows = role.wallRows || (role.cliffPart === 'bot3' ? 3 : role.cliffPart === 'bot2' ? 2 : 1);
+          if (wallRows < minWallRows) return null;
           const cBiome = role.cliffBiome || getBiomeAt(tx, ty);
           if (targetBiome && cBiome !== targetBiome) return null;
           const exitY = ty + 1;
-          const wallRows = role.cliffPart === 'bot2' ? 2 : 1;
           const topY = ty - wallRows;
           const exitCell = sampleWorldTile(tx, exitY);
           const leftBaseCell = sampleWorldTile(tx - 1, exitY);
           const topCell = sampleWorldTile(tx, topY);
           const wallLeft = sampleWorldTile(tx - 1, ty);
-          if (!exitCell || exitCell.solid || exitCell.water || exitCell.lava || (exitCell.elev || 0) !== 0) return null;
-          if (!leftBaseCell || leftBaseCell.solid || leftBaseCell.water || leftBaseCell.lava || (leftBaseCell.elev || 0) !== 0) return null;
-          if (!topCell || topCell.solid || (topCell.elev || 0) !== 1) return null;
+          if (!exitCell || exitCell.solid || exitCell.water || exitCell.lava) return null;
+          if (!leftBaseCell || leftBaseCell.solid || leftBaseCell.water || leftBaseCell.lava) return null;
+          if (!topCell || topCell.solid || (topCell.elev || 0) <= (exitCell.elev || 0)) return null;
           if (!wallLeft || !wallLeft.cliffWall) return null;
           state.player.x = tx;
           state.player.y = exitY;
@@ -18656,6 +19648,8 @@
           return {
             biome: cBiome,
             wallRows,
+            topElev: topCell.elev || 1,
+            baseElev: exitCell.elev || 0,
             stairWidth: role.stairWidth,
             stairEdge: role.stairEdge,
             stairX: tx,
@@ -18666,7 +19660,7 @@
             wallLeftY: ty
           };
         };
-        const minR = targetBiome === 'snow' || targetBiome === 'volcano' ? 72 : 16;
+        const minR = targetBiome === 'snow' || targetBiome === 'volcano' ? 72 : 21;
         for (let r = minR; r <= maxRadius; r++) {
           for (let x = -r; x <= r; x++) {
             const res1 = tryCoord(x, -r);
@@ -18683,16 +19677,71 @@
         }
         return null;
       },
-      auditStairWidths: (radius = 110) => {
-        // Audita todas as escadas geradas num raio amplo para comprovar que NENHUMA tem largura 1 (apenas 2 ou 3 tiles!)
+      findMultiTierMountain: (maxRadius = 180) => {
+        // Encontra uma montanha arredondada com 2 ou 3 níveis empilhados (elev >= 2 ou 3) e escada visível no enquadramento
         const seed = getWorldSeed();
-        const counts = { width1: 0, width2: 0, width3: 0, other: 0 };
+        for (let r = 22; r <= maxRadius; r += 2) {
+          for (let x = -r; x <= r; x += 2) {
+            for (const ty of [-r, r]) {
+              const role = getCliffCellRole(x, ty, seed);
+              if (!role.cliffStairs || role.stairEdge !== 'left') continue;
+              const isBotPart = role.cliffPart === 'single' || role.cliffPart === 'bot2' || role.cliffPart === 'bot3';
+              if (!isBotPart) continue;
+              // Verifica se há elevação 2 ou 3 logo ao norte (nos próximos 12 tiles)
+              let maxElevNear = role.cliffTopElev || 1;
+              for (let dy = -12; dy <= 0; dy++) {
+                for (let dx = -6; dx <= 6; dx++) {
+                  const h = getPlateauHeightAt(x + dx, ty + dy, seed);
+                  if (h > maxElevNear) maxElevNear = h;
+                }
+              }
+              if (maxElevNear < 2) continue;
+              const exitY = ty + 1;
+              const exitCell = sampleWorldTile(x, exitY);
+              if (!exitCell || exitCell.solid || exitCell.water) continue;
+              state.player.x = x;
+              state.player.y = exitY;
+              state.player.dir = 'up';
+              moveState.moving = false;
+              companion.reset('world', x, exitY);
+              camera.snap = true;
+              const { cx, cy } = worldToChunk(x, exitY);
+              ensureActiveChunks(cx, cy);
+              return {
+                x, y: exitY,
+                biome: role.cliffBiome || getBiomeAt(x, ty),
+                maxElevNear,
+                wallRows: role.wallRows || 1,
+                stairWidth: role.stairWidth,
+                topElev: role.cliffTopElev,
+                baseElev: role.cliffBaseElev
+              };
+            }
+          }
+        }
+        return null;
+      },
+      auditStairWidths: (radius = 120) => {
+        // Audita todas as escadas geradas num raio amplo para comprovar que NENHUMA tem largura 1 (apenas 2 ou 3 tiles!) e conta alturas 1/2/3
+        const seed = getWorldSeed();
+        const counts = { width1: 0, width2: 0, width3: 0, other: 0, elev1: 0, elev2: 0, elev3: 0, wall1: 0, wall2: 0, wall3: 0 };
         for (let ty = -radius; ty <= radius; ty++) {
           let run = 0;
           for (let tx = -radius; tx <= radius + 1; tx++) {
             const r = tx <= radius ? getCliffCellRole(tx, ty, seed) : null;
-            const isSt = Boolean(r && r.cliffStairs && r.cliffPart !== 'top2');
-            if (isSt) {
+            if (r) {
+              if (!r.cliffWall && !r.cliffStairs) {
+                if (r.elev === 1) counts.elev1++;
+                else if (r.elev === 2) counts.elev2++;
+                else if (r.elev === 3) counts.elev3++;
+              } else if (r.cliffWall) {
+                if (r.wallRows === 1) counts.wall1++;
+                else if (r.wallRows === 2) counts.wall2++;
+                else if (r.wallRows === 3) counts.wall3++;
+              }
+            }
+            const isBotStair = Boolean(r && r.cliffStairs && (r.cliffPart === 'single' || r.cliffPart === 'bot2' || r.cliffPart === 'bot3'));
+            if (isBotStair) {
               run++;
             } else if (run > 0) {
               if (run === 1) counts.width1++;
@@ -18704,6 +19753,77 @@
           }
         }
         return counts;
+      },
+      setupDinoWalkDirectionTest: () => {
+        // Encontra uma clareira plana fora da vila e cria 4 dinos caminhando para a ESQUERDA, DIREITA e PARADO para validar faceRight e animação!
+        for (let r = 16; r <= 48; r += 2) {
+          for (let a = 0; a < 36; a++) {
+            const ang = (a / 36) * Math.PI * 2;
+            const tx = Math.round(Math.cos(ang) * r);
+            const ty = Math.round(Math.sin(ang) * r);
+            let ok = true;
+            for (let dy = -3; dy <= 3 && ok; dy++) {
+              for (let dx = -5; dx <= 5; dx++) {
+                const c = sampleWorldTile(tx + dx, ty + dy);
+                if (!c || c.solid || c.water || c.lava || (c.elev || 0) !== 0 || isInCampBounds(tx + dx, ty + dy)) { ok = false; break; }
+              }
+            }
+            if (!ok) continue;
+            state.player.x = tx;
+            state.player.y = ty + 4;
+            state.player.dir = 'up';
+            moveState.moving = false;
+            companion.reset('world', tx, ty + 4);
+            camera.snap = true;
+            const { cx, cy } = worldToChunk(tx, ty);
+            ensureActiveChunks(cx, cy);
+            const ch = getChunk(cx, cy);
+            ch.dinos = ch.dinos.filter((d) => !String(d.id).startsWith('v38_dir_'));
+            // Inicializa intencionalmente faceRight ERRADO nos dois que andam para provar que a correção vira imediatamente para o sentido real!
+            const specs = [
+              { id: 'v38_dir_right', sid: 22, dx: -3.2, dy:  0.4, vx: 1.5,  vy: 0.02, initFace: false, state: 'walk' }, // T-Rex andando p/ direita (faceRight deve virar true!)
+              { id: 'v38_dir_left',  sid: 11, dx:  3.2, dy:  1.8, vx: -1.5, vy: 0.02, initFace: true,  state: 'walk' }, // Estegossauro andando p/ esquerda (faceRight deve virar false!)
+              { id: 'v38_dir_idleL', sid: 13, dx: -3.2, dy:  3.2, vx: 0,    vy: 0,    initFace: false, state: 'idle' }, // Anquilossauro parado olhando p/ esquerda
+              { id: 'v38_dir_idleR', sid: 32, dx:  3.2, dy:  3.2, vx: 0,    vy: 0,    initFace: true,  state: 'idle' }  // Parassaurolofo parado olhando p/ direita
+            ];
+            for (const s of specs) {
+              ch.dinos.push({
+                id: s.id,
+                speciesId: s.sid,
+                variant: null,
+                x: tx + s.dx,
+                y: ty + s.dy,
+                vx: s.vx,
+                vy: s.vy,
+                homeX: tx + s.dx,
+                homeY: ty + s.dy,
+                faceRight: s.initFace,
+                aiState: s.state,
+                aiTimer: 12,
+                phase: 0.2,
+                scale: getDinoVisualScale(s.sid),
+                footRadius: getDinoFootRadius(s.sid),
+                alertTimer: 0,
+                trackStepDist: 0,
+                walkAnimPhase: 0
+              });
+            }
+            return { tx, ty, count: specs.length };
+          }
+        }
+        return null;
+      },
+      inspectDinoWalkDirectionTest: () => {
+        const list = getActiveWildDinos().filter((d) => String(d.id).startsWith('v38_dir_'));
+        return list.map((d) => ({
+          id: d.id,
+          x: Number(d.x.toFixed(3)),
+          vx: Number((d.vx || 0).toFixed(3)),
+          faceRight: Boolean(d.faceRight),
+          isActuallyMoving: Boolean(d._isActuallyMoving),
+          walkAnimPhase: Number((d.walkAnimPhase || 0).toFixed(2)),
+          aiState: d.aiState
+        }));
       },
       getNightAndLanternInfo: () => {
         const ti = getTimeOfDayInfo();
