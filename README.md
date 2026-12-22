@@ -22,10 +22,11 @@ Jogo **sandbox de exploração livre em mundo aberto infinito** em pixel art 16-
   - **Terras Vulcânicas (raro e distante `>= 72m`):** *T-Rex*, *Carnotauro* e *Giganotossauro*.
 - **DinoDex Ecológica:** exibe `Habitat: ???` até a espécie ser avistada, revelando o habitat natural, porte e crescimento biológico ao catalogar.
 - **Estruturas/POIs Procedurais, Ninhos Interativos e Pequenos Eventos de Mundo:** longe do Acampamento Base `(0, 0)`, o gerador determinístico cria **Ruínas Antigas** (tesouros de CR/âmbar/fósseis), **Esqueletos Gigantes Enterrados** (escaváveis com Picareta `E` para múltiplos fósseis), **Fontes Termais** fumegantes transitáveis na Tundra e no Vulcão (recuperam energia rapidamente sem gastar madeira) e **Crateras de Âmbar** no Cânion — todos registrados no minimapa (`M`) ao serem descobertos; **Ninhos (`E`)** permitem **Escanear** (bônus na DinoDex e CR sem enfurecer adultos em Modo Furtivo) ou **Coletar Ovo** (alerta adultos próximos) para chocar filhotes na **Incubadora da Cabana `(0, 0)`** após 1 ciclo dia/noite; e eventos de mundo incluem **manadas em deslocamento**, **meteoros noturnos** com cratera temporária rica em âmbar/fóssil e **sombras rápidas de bandos de pterossauros** sobrevoando o chão.
+- **Culinária Simples na Fogueira (`F` / Cabana), Reflexo Ocular na Lanterna Noturna e Missões de Campo Rápidas (`J`):** asse **Frutas Assadas** (`+45` Energia) e **Cogumelos Grelhados** (`+65` Energia + alívio de HP no companheiro) na Fogueira ou Cabana e consuma rapidamente em campo pelo botão sob o retrato ou atalho **`Q`**; durante a noite, quando o cone de luz da lanterna atinge dinossauros ocultos na mata ou na borda da visão, seus olhos brilham e refletem a luz com alerta sonoro sutil (respeitando `Som: ON/OFF`); e o painel **Missões de Campo (`J`)** acompanha 5 objetivos opcionais não lineares (*Escanear 3 espécies à noite*, *Encontrar um dinossauro bebendo água*, *Sobreviver a uma nevasca na Tundra*, *Chocar 1 ovo no Acampamento* e *Assar 3 alimentos na fogueira*) com notificações e recompensas instantâneas.
 - **Save Automático & Backup:** persistência em `localStorage` (`dinodex_save_v2`, removendo automaticamente o legado `dinodex_save_v1` para regenerar o mundo limpo), com **Exportar/Importar `.json`** e **Novo Jogo**.
 
 ## Controles
-- **Desktop:** `Setas`/`WASD` mover · `Shift` correr (`1.5×`) · `C`/`Ctrl` Modo Furtivo · `E`/`Espaço`/`Enter`/`Z` Cabana/Picareta/Machado/Escanear/Interagir (`A`) · `F` Fogueira Portátil · `M` Mapa Expandido · `Esc`/`X` voltar (`B`) · `H` Acampamento `(0,0)` · `T` Equipe · `P` DinoDex · `F11` / `Alt + Enter` Tela Cheia (também pelo botão na barra superior).
+- **Desktop:** `Setas`/`WASD` mover · `Shift` correr (`1.5×`) · `C`/`Ctrl` Modo Furtivo · `E`/`Espaço`/`Enter`/`Z` Cabana/Picareta/Machado/Escanear/Interagir (`A`) · `F` Fogueira Portátil · `Q` Comer alimento assado · `J` Missões de Campo · `M` Mapa Expandido · `Esc`/`X` voltar (`B`) · `H` Acampamento `(0,0)` · `T` Equipe · `P` DinoDex · `F11` / `Alt + Enter` Tela Cheia (também pelo botão na barra superior).
 - **Celular / Touch:** D-Pad direcional, atalhos `CORRER`, `FURTIVO`, `FOGUEIRA`, `EQUIPE`, `DEX` e `MAPA` e botões grandes `A` e `B` (`>= 48px`), exibidos automaticamente em telas touch ou alternáveis pelo botão **Gamepad**.
 
 ## Estrutura do Save (`dinodex_save_v2`)
@@ -34,10 +35,10 @@ Salvo automaticamente no `localStorage` sob a chave `dinodex_save_v2` (`version:
 - `player` (`x`, `y`, `dir` em coordenadas livres)
 - `credits`, `fragments`, `fossils`, `wood`, `dayCycles`, `upgrades` (`lantern`, `boots`, `tools`, `backpack`), `choppedTrees` (regeneração natural após ciclos), `activeCampfire`, `minedAmber`, `dugSpots`, `foragedSpots`, `exploredChunks`, `poiMarkers`, `discoveredPois`, `lootedPois`, `scannedNests`, `incubatingEggs`, `worldEvents` (`meteorCrater`), `steps` e `weather` (`current`, `changeTimer`, `biome`)
 - `party` (até 6 dinos biológicos com `speciesId`, `growth`, `hp`, `maxHp`, `atk`, `def`, `spd`, `variant`, `moves` — sem `level`/`xp`) e `storage` (Cercado)
-- `bag` (`amber`, `amberGold`, `potion`, `superPotion`, `berries`, `fish`)
-- `dexSeen`, `dexCaught` (IDs `1–46`) e `dexVariants`
+- `bag` (`amber`, `amberGold`, `potion`, `superPotion`, `berries`, `fish`, `mushrooms`, `roastedBerry`, `grilledMushroom`)
+- `dexSeen`, `dexCaught` (IDs `1–46`), `dexVariants` e `missions` (progresso e conclusão das 5 Missões de Campo)
 
 ## Como Executar Localmente e Publicar no GitHub Pages
 1. **Localmente:** execute `python -m http.server 8080` na raiz e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). Todos os caminhos de `manifest.webmanifest` e `sw.js` são relativos (`./`).
-   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v28`).
+   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v29`).

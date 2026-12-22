@@ -132,6 +132,33 @@
       heal: 16,
       price: 0,
       desc: 'Alimento natural coletado perto de rios e margens. Acelera o crescimento biológico (bônus para carnívoros e aquáticos).'
+    },
+    mushrooms: {
+      id: 'mushrooms',
+      name: 'Cogumelo Silvestre',
+      short: 'Cogumelo',
+      kind: 'ingredient',
+      price: 0,
+      desc: 'Cogumelo colhido em florestas e pântanos. Pode ser grelhado na Fogueira (F) ou Cabana (0,0).'
+    },
+    roastedBerry: {
+      id: 'roastedBerry',
+      name: 'Fruta Assada',
+      short: 'Fruta Assada',
+      kind: 'cooked',
+      energy: 45,
+      price: 0,
+      desc: 'Fruta assada na brasa. Restaura +45 de Energia do Explorador (atalho Q).'
+    },
+    grilledMushroom: {
+      id: 'grilledMushroom',
+      name: 'Cogumelo Grelhado',
+      short: 'Cog. Grelhado',
+      kind: 'cooked',
+      energy: 65,
+      heal: 10,
+      price: 0,
+      desc: 'Cogumelo grelhado aromático. Restaura +65 de Energia e +10 HP ao companheiro (atalho Q).'
     }
   };
 
@@ -4989,6 +5016,18 @@
           tone(830, 0.08, 'sine', 0.065, 0.065);
         }
       },
+      lanternGlint: (kind = 'wild') => {
+        if (muted) return;
+        if (kind === 'predator') {
+          tone(148, 0.14, 'sawtooth', 0.06, 0);
+          tone(112, 0.18, 'triangle', 0.055, 0.09);
+        } else if (kind === 'rare') {
+          tone(988, 0.08, 'sine', 0.06, 0);
+          tone(1480, 0.12, 'sine', 0.065, 0.08);
+        } else {
+          tone(520, 0.05, 'sine', 0.032, 0);
+        }
+      },
       stepGrass: () => {
         tone(175, 0.04, 'triangle', 0.045, 0);
         tone(225, 0.03, 'triangle', 0.035, 0.03);
@@ -5982,6 +6021,16 @@
         weatherState.lightningFlash = 0.24;
         Sound.thunder();
       }
+    }
+
+    // Rastreia sobrevivência em Nevasca na Tundra para Missão de Campo
+    if (state.started && mode === 'EXPLORE' && weatherState.blizzardIntensity > 0.55 && resolvedBiome === 'snow') {
+      weatherState.blizzardSurviveSec = (weatherState.blizzardSurviveSec || 0) + dt;
+      if (weatherState.blizzardSurviveSec >= 4.0) {
+        progressMission('survive_blizzard', 1);
+      }
+    } else if (weatherState.blizzardIntensity < 0.2) {
+      weatherState.blizzardSurviveSec = 0;
     }
 
     updateHudWeatherIndicator();
@@ -8855,6 +8904,85 @@
     return (Math.floor(Math.random() * 2147483000) + 1000) >>> 0;
   }
 
+  /* ---- Missões de Campo Rápidas (Opcionais, Não Lineares, Persistidas em dinodex_save_v2) ---- */
+  const FIELD_MISSIONS = [
+    {
+      id: 'scan_night_3',
+      title: 'Escanear 3 espécies à noite',
+      target: 3,
+      rewardText: '+120 CR · +2 Crescimento',
+      applyReward: () => {
+        state.credits = (state.credits || 0) + 120;
+        grantCompanionExploreGrowth(2, 'missão noturna');
+      }
+    },
+    {
+      id: 'spot_drinking',
+      title: 'Encontrar um dinossauro bebendo água',
+      target: 1,
+      rewardText: '+80 CR · +2 Frutas',
+      applyReward: () => {
+        state.credits = (state.credits || 0) + 80;
+        addCappedResource('berries', 2);
+      }
+    },
+    {
+      id: 'survive_blizzard',
+      title: 'Sobreviver a uma nevasca na Tundra',
+      target: 1,
+      rewardText: '+150 CR · +2 Âmbar ✦',
+      applyReward: () => {
+        state.credits = (state.credits || 0) + 150;
+        addCappedResource('fragments', 2);
+      }
+    },
+    {
+      id: 'hatch_egg_1',
+      title: 'Chocar 1 ovo no Acampamento',
+      target: 1,
+      rewardText: '+140 CR · +1 Fóssil 🦴',
+      applyReward: () => {
+        state.credits = (state.credits || 0) + 140;
+        addCappedResource('fossils', 1);
+      }
+    },
+    {
+      id: 'cook_food_3',
+      title: 'Assar 3 alimentos na fogueira',
+      target: 3,
+      rewardText: '+90 CR · +4 Madeira 🪵',
+      applyReward: () => {
+        state.credits = (state.credits || 0) + 90;
+        addCappedResource('wood', 4);
+      }
+    }
+  ];
+
+  function createDefaultMissionsState() {
+    const out = {};
+    for (const m of FIELD_MISSIONS) {
+      out[m.id] = { progress: 0, completed: false, keys: [] };
+    }
+    return out;
+  }
+
+  function sanitizeMissionsState(raw) {
+    const out = createDefaultMissionsState();
+    if (!raw || typeof raw !== 'object') return out;
+    for (const m of FIELD_MISSIONS) {
+      const entry = raw[m.id];
+      if (!entry || typeof entry !== 'object') continue;
+      const prog = Math.max(0, Math.min(m.target, Math.floor(Number(entry.progress) || 0)));
+      const done = Boolean(entry.completed) || prog >= m.target;
+      out[m.id] = {
+        progress: done ? m.target : prog,
+        completed: done,
+        keys: Array.isArray(entry.keys) ? entry.keys.slice(0, 12).map(String) : []
+      };
+    }
+    return out;
+  }
+
   function createFreshState() {
     return {
       version: 5,
@@ -8889,11 +9017,15 @@
         potion: 5,
         superPotion: 1,
         berries: 2,
-        fish: 2
+        fish: 2,
+        mushrooms: 2,
+        roastedBerry: 0,
+        grilledMushroom: 0
       },
       dexSeen: [],
       dexCaught: [],
       dexVariants: {},
+      missions: createDefaultMissionsState(),
       weather: {
         current: 'clear',
         changeTimer: 36,
@@ -9038,6 +9170,7 @@
       dexSeen: Array.isArray(parsed.dexSeen) ? parsed.dexSeen : [],
       dexCaught: Array.isArray(parsed.dexCaught) ? parsed.dexCaught : [],
       dexVariants: parsed.dexVariants || {},
+      missions: sanitizeMissionsState(parsed.missions),
       weather: {
         current: normalizeWeatherId(parsed.weather && parsed.weather.current),
         changeTimer: (parsed.weather && typeof parsed.weather.changeTimer === 'number' && Number.isFinite(parsed.weather.changeTimer))
@@ -9332,6 +9465,81 @@
     timeEl.classList.add(tInfo.cls);
   }
 
+  function getCompletedMissionsCount() {
+    if (!state.missions) state.missions = createDefaultMissionsState();
+    let c = 0;
+    for (const m of FIELD_MISSIONS) {
+      if (state.missions[m.id] && state.missions[m.id].completed) c++;
+    }
+    return c;
+  }
+
+  function progressMission(missionId, delta = 1, uniqueKey = null) {
+    if (!state.started) return false;
+    const def = FIELD_MISSIONS.find((m) => m.id === missionId);
+    if (!def) return false;
+    if (!state.missions) state.missions = createDefaultMissionsState();
+    if (!state.missions[missionId]) state.missions[missionId] = { progress: 0, completed: false, keys: [] };
+    const st = state.missions[missionId];
+    if (st.completed) return false;
+
+    if (uniqueKey) {
+      if (!Array.isArray(st.keys)) st.keys = [];
+      if (st.keys.includes(uniqueKey)) return false;
+      st.keys.push(uniqueKey);
+    }
+
+    st.progress = Math.min(def.target, (st.progress || 0) + delta);
+    if (st.progress >= def.target) {
+      st.completed = true;
+      def.applyReward();
+      Sound.evolve();
+      explorerState.triggerMood('happy', 3.0);
+      showToast(`🏆 Missão concluída: ${def.title}! Recompensa: ${def.rewardText}`);
+    }
+    updateTopHud();
+    const dlg = document.getElementById('modal-missions');
+    if (dlg && dlg.open) renderMissionsModal();
+    saveGame(true);
+    return true;
+  }
+
+  function renderMissionsModal() {
+    const body = document.getElementById('missions-body');
+    const sub = document.getElementById('missions-subtitle');
+    if (!body) return;
+    if (!state.missions) state.missions = createDefaultMissionsState();
+    const doneCount = getCompletedMissionsCount();
+    if (sub) sub.textContent = `${doneCount}/${FIELD_MISSIONS.length} concluídas · Objetivos opcionais e não lineares`;
+    body.innerHTML = '';
+
+    for (const def of FIELD_MISSIONS) {
+      const st = state.missions[def.id] || { progress: 0, completed: false };
+      const pct = Math.min(100, Math.round((st.progress / def.target) * 100));
+      const card = document.createElement('div');
+      card.className = `mission-card${st.completed ? ' done' : ''}`;
+      card.dataset.missionId = def.id;
+      card.innerHTML = `
+        <div class="mission-head">
+          <span>${st.completed ? '✅ ' : '📋 '}${def.title}</span>
+          <span>${st.progress}/${def.target}</span>
+        </div>
+        <div class="mission-bar-track"><div class="mission-bar-fill" style="width:${pct}%"></div></div>
+        <div class="mission-reward">Recompensa: ${def.rewardText}${st.completed ? ' · Recebida!' : ''}</div>
+      `;
+      body.appendChild(card);
+    }
+  }
+
+  function openMissionsModal() {
+    renderMissionsModal();
+    const dlg = document.getElementById('modal-missions');
+    if (dlg && !dlg.open) {
+      Sound.ui();
+      dlg.showModal();
+    }
+  }
+
   function updateTopHud() {
     const biomeDef = getBiomeDefAt(state.player.x, state.player.y);
     const creditsEl = document.getElementById('hud-credits');
@@ -9356,6 +9564,20 @@
       if (woodEl.parentElement) woodEl.parentElement.title = `Madeira: ${state.wood || 0}/${caps.wood} 🪵 (melhore a Mochila na Cabana)`;
     }
     if (dexEl) dexEl.textContent = `DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length}`;
+    const missionsBtn = document.getElementById('btn-missions');
+    if (missionsBtn) missionsBtn.textContent = `Missões ${getCompletedMissionsCount()}/${FIELD_MISSIONS.length}`;
+    const snackBtn = document.getElementById('btn-quick-snack');
+    if (snackBtn) {
+      const rB = (state.bag && state.bag.roastedBerry) || 0;
+      const gM = (state.bag && state.bag.grilledMushroom) || 0;
+      const totalCooked = rB + gM;
+      if (state.started && totalCooked > 0) {
+        snackBtn.textContent = `${gM > 0 ? '🍄' : '🍎'} ${totalCooked} (Q)`;
+        snackBtn.classList.remove('hidden');
+      } else {
+        snackBtn.classList.add('hidden');
+      }
+    }
     if (hintsEl) hintsEl.classList.toggle('hidden', !state.started || mode !== 'EXPLORE');
     updateHudTimeIndicator();
   }
@@ -9523,6 +9745,121 @@
     renderCampfireModal();
   }
 
+  /* ---- Culinária Simples na Fogueira (F) e Cabana (0, 0) ---- */
+  const COOK_RECIPES = [
+    {
+      id: 'roastedBerry',
+      inputKey: 'berries',
+      inputLabel: 'Fruta',
+      label: '🍎 Fruta Assada',
+      energy: 45,
+      heal: 0
+    },
+    {
+      id: 'grilledMushroom',
+      inputKey: 'mushrooms',
+      inputLabel: 'Cogumelo',
+      label: '🍄 Cogumelo Grelhado',
+      energy: 65,
+      heal: 10
+    }
+  ];
+
+  function cookFoodRecipe(recipeId) {
+    const rec = COOK_RECIPES.find((r) => r.id === recipeId);
+    if (!rec) return false;
+    const have = (state.bag && state.bag[rec.inputKey]) || 0;
+    if (have <= 0) {
+      Sound.back();
+      showToast(`Sem ${rec.inputLabel} na mochila! Colete arbustos de frutas/cogumelos no campo.`);
+      return false;
+    }
+    const gained = addCappedResource(rec.id, 1);
+    if (gained <= 0) {
+      Sound.back();
+      showToast('Mochila cheia deste alimento assado! Melhore a Mochila na Cabana (0,0).');
+      return false;
+    }
+    state.bag[rec.inputKey] = have - 1;
+    Sound.campfire();
+    explorerState.triggerMood('happy', 2.0);
+    progressMission('cook_food_3', 1);
+    updateTopHud();
+    showToast(`🍳 ${rec.label} preparada! Use com Q ou clique no ícone sob o retrato (+${rec.energy} Energia).`);
+    saveGame(true);
+    return true;
+  }
+
+  function consumeCookedFood(preferredId = null) {
+    if (!state.started || !state.bag) return false;
+    const order = preferredId
+      ? [preferredId, ...COOK_RECIPES.map((r) => r.id).filter((id) => id !== preferredId)]
+      : ['grilledMushroom', 'roastedBerry'];
+    const chosenId = order.find((id) => (state.bag[id] || 0) > 0);
+    if (!chosenId) {
+      Sound.back();
+      showToast('Sem alimentos assados! Acenda uma Fogueira (F) ou use a Cabana (0,0) para cozinhar.');
+      return false;
+    }
+    const rec = COOK_RECIPES.find((r) => r.id === chosenId);
+    state.bag[chosenId] = Math.max(0, (state.bag[chosenId] || 0) - 1);
+    const beforeE = explorerState.energy;
+    explorerState.energy = Math.min(100, explorerState.energy + rec.energy);
+    if (explorerState.energy >= 20) explorerState.exhausted = false;
+    explorerState.syncEnergyBar(false);
+    let healNote = '';
+    if (rec.heal > 0) {
+      const lead = getActiveLeadCompanion();
+      if (lead && lead.hp > 0 && lead.hp < lead.maxHp) {
+        lead.hp = Math.min(lead.maxHp, lead.hp + rec.heal);
+        healNote = ` e +${rec.heal} HP no companheiro`;
+      }
+    }
+    Sound.eat();
+    explorerState.triggerMood('happy', 1.8);
+    updateTopHud();
+    showToast(`🍽 Comeu ${rec.label}! Energia ${Math.round(beforeE)}% → ${Math.round(explorerState.energy)}%${healNote}.`);
+    saveGame(true);
+    return true;
+  }
+
+  function appendCookingSection(parentEl, onRefresh) {
+    const secCook = document.createElement('section');
+    secCook.className = 'campfire-section';
+    const rB = (state.bag && state.bag.roastedBerry) || 0;
+    const gM = (state.bag && state.bag.grilledMushroom) || 0;
+    secCook.innerHTML = `<h3>🍳 Cozinhar na Brasa (Assados: 🍎 ${rB} · 🍄 ${gM})</h3><div class="campfire-grid"></div>`;
+    const grid = secCook.querySelector('.campfire-grid');
+
+    COOK_RECIPES.forEach((rec) => {
+      const ingQty = (state.bag && state.bag[rec.inputKey]) || 0;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.cookRecipe = rec.id;
+      btn.className = `retro-btn ${ingQty > 0 ? 'retro-btn-amber' : 'retro-btn-neutral'}`;
+      btn.textContent = `Assar ${rec.label} (${ingQty} ${rec.inputLabel})`;
+      btn.disabled = ingQty <= 0;
+      btn.addEventListener('click', () => {
+        if (cookFoodRecipe(rec.id)) onRefresh();
+      });
+      grid.appendChild(btn);
+    });
+
+    if (rB > 0 || gM > 0) {
+      const eatBtn = document.createElement('button');
+      eatBtn.type = 'button';
+      eatBtn.dataset.consumeCooked = '1';
+      eatBtn.className = 'retro-btn retro-btn-primary';
+      eatBtn.textContent = `🍽 Comer Agora (Q) · +Energia`;
+      eatBtn.addEventListener('click', () => {
+        if (consumeCookedFood()) onRefresh();
+      });
+      grid.appendChild(eatBtn);
+    }
+
+    parentEl.appendChild(secCook);
+  }
+
   function renderCampfireModal() {
     const sub = document.getElementById('campfire-subtitle');
     const body = document.getElementById('campfire-body');
@@ -9577,6 +9914,9 @@
     });
     gRest.appendChild(btnDex);
     body.appendChild(secRest);
+
+    // 1b. Culinária Simples na Fogueira (Fruta Assada e Cogumelo Grelhado)
+    appendCookingSection(body, renderCampfireModal);
 
     // 2. Companheiro Ativo & Alimentação
     const secComp = document.createElement('section');
@@ -9778,7 +10118,7 @@
       state.fossils = next;
       return next - cur;
     }
-    if (kind === 'berries' || kind === 'fish') {
+    if (kind === 'berries' || kind === 'fish' || kind === 'mushrooms' || kind === 'roastedBerry' || kind === 'grilledMushroom') {
       const cur = (state.bag && state.bag[kind]) || 0;
       const max = Math.max(cur, caps.food);
       const next = Math.min(max, cur + amount);
@@ -9927,6 +10267,9 @@
       });
       gRest.appendChild(btnRestNight);
       body.appendChild(secRest);
+
+      // 1a. Culinária Simples na Cabana (0, 0)
+      appendCookingSection(body, () => renderCabinModal('base'));
 
       // 1b. Incubadora de Ovos Coletados de Ninhos (chocam após 1 ciclo dia/noite)
       const eggs = Array.isArray(state.incubatingEggs) ? state.incubatingEggs : [];
@@ -10605,6 +10948,9 @@
     if (wasNew) {
       grantCompanionExploreGrowth(1, 'observação furtiva');
     }
+    if (getTimeOfDayInfo().phase === 'night') {
+      progressMission('scan_night_3', 1, sp.speciesKey);
+    }
     const varTxt = wild.variant && VARIANT_META[wild.variant] ? ` ✦ ${VARIANT_META[wild.variant].label}` : '';
     showToast(`🔍 Escaneamento furtivo: ${sp.speciesName} [${sp.stageLabel}]${varTxt} — ${sp.habitat}`);
     updateTopHud();
@@ -10620,10 +10966,15 @@
         ? `Pesca/Caça coletada! +${gained} Peixes/Caça (${state.bag.fish}/${caps.food} na mochila)`
         : `Mochila cheia de Peixes (${state.bag.fish}/${caps.food})! Melhore a Mochila na Cabana (0,0).`);
     } else {
-      const gained = addCappedResource('berries', 2);
-      showToast(gained > 0
-        ? `Colheita natural! +${gained} Frutas/Samambaias (${state.bag.berries}/${caps.food} na mochila)`
-        : `Mochila cheia de Frutas (${state.bag.berries}/${caps.food})! Melhore a Mochila na Cabana (0,0).`);
+      const bId = getBiomeDefAt(tx, ty).id;
+      const gainedB = addCappedResource('berries', 2);
+      const gainedM = (bId === 'forest' || bId === 'swamp' || Math.random() < 0.45) ? addCappedResource('mushrooms', 1) : 0;
+      if (gainedB > 0 || gainedM > 0) {
+        const mushTxt = gainedM > 0 ? ` +${gainedM} Cogumelo 🍄` : '';
+        showToast(`Colheita natural! +${gainedB} Frutas 🌿${mushTxt} (asse na Fogueira F!)`);
+      } else {
+        showToast(`Mochila cheia de Alimentos (${state.bag.berries}/${caps.food})! Melhore a Mochila na Cabana (0,0).`);
+      }
     }
     Sound.forage();
     updateTopHud();
@@ -11005,6 +11356,9 @@
       showToast(alreadyScanned
         ? `🔍 Ninho de ${sp.speciesName} catalogado na DinoDex.`
         : `🔍 Ninho de ${sp.speciesName} escaneado${isStealth ? ' em sigilo' : ''}! +35 CR e registro na DinoDex.`);
+      if (getTimeOfDayInfo().phase === 'night') {
+        progressMission('scan_night_3', 1, sp.speciesKey);
+      }
       saveGame(true);
       dlg.close();
     });
@@ -11075,6 +11429,7 @@
     explorerState.triggerMood('happy', 3.4);
     updateTopHud();
     showToast(`🐣 Um ${formatDinoDisplayName(dino)} chocou e entrou para ${where}!`);
+    progressMission('hatch_egg_1', 1);
     saveGame(true);
     return dino;
   }
@@ -12622,6 +12977,8 @@
     }
   }
 
+  const lanternGlintCooldowns = new Map();
+
   function renderOverworld(dt = 0) {
     const frame = Math.floor(animTick * 2.5) % 2;
 
@@ -12981,6 +13338,9 @@
     let predatorAlertActive = false;
     for (const ch of activeChunks) {
       for (const d of ch.dinos) {
+        if (d.aiState === 'drink' && state.started && Math.hypot(d.x - px, d.y - py) < 11) {
+          progressMission('spot_drinking', 1);
+        }
         if (d.alertTimer > 0 || d.aiState === 'chase' || d.aiState === 'roar' || d.aiState === 'protect') predatorAlertActive = true;
         const fx = d.x * TILE_SIZE;
         const fy = d.y * TILE_SIZE + 12;
@@ -13536,6 +13896,7 @@
       }
 
       // Lanterna de mão automática do Explorador à noite (alcance e abertura ampliados pelos níveis da Cabana)
+      let activeLanternCone = null;
       if (state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE')) {
         const lStats = getLanternStats();
         const dirAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
@@ -13546,6 +13907,7 @@
         const lPulse = 0.94 + 0.06 * Math.sin(animTick * 9.5);
         const coneLen = lStats.coneLen * lPulse;
         const halfSpread = lStats.halfSpread;
+        activeLanternCone = { ox: lOriginX, oy: lOriginY, ang: lAng, spread: halfSpread, len: coneLen };
 
         // Halo quente ao redor da mão e do Explorador
         drawSoftGlow(lOriginX, lOriginY, lStats.haloRadius * lPulse, 255, 224, 148, 0.44 + lStats.level * 0.05);
@@ -13591,29 +13953,66 @@
           const spN = SPECIES_MAP[d.speciesId];
           const dxS = d.x * TILE_SIZE - camX;
           const dyS = d.y * TILE_SIZE - Math.round(14 * d.scale) - camY;
+          if (d.lanternGlintTimer > 0) d.lanternGlintTimer = Math.max(0, d.lanternGlintTimer - dt);
+
+          // Reação da Lanterna à Noite: olhos refletem a luz brevemente quando o cone atinge dinossauros ocultos ou na borda da visão
+          if (activeLanternCone && d.aiState !== 'sleep' && d.aiState !== 'rest') {
+            const vxL = dxS - activeLanternCone.ox;
+            const vyL = dyS - activeLanternCone.oy;
+            const distPx = Math.hypot(vxL, vyL);
+            if (distPx >= 34 && distPx <= activeLanternCone.len * 1.32) {
+              let aDiff = Math.atan2(vyL, vxL) - activeLanternCone.ang;
+              while (aDiff > Math.PI) aDiff -= Math.PI * 2;
+              while (aDiff < -Math.PI) aDiff += Math.PI * 2;
+              if (Math.abs(aDiff) <= activeLanternCone.spread + 0.16) {
+                const dTile = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
+                const inFoliage = Boolean(dTile && (dTile.biome === 'forest' || (dTile.prop && WALKABLE_LOW_FLORA.has(dTile.prop.kind))));
+                if (inFoliage || distPx >= 72) {
+                  const gKind = (d.variant || spN.stage === 'alfa') ? 'rare' : d.isPredator ? 'predator' : 'wild';
+                  d.lanternGlintTimer = 1.35;
+                  d.lanternGlintKind = gKind;
+                  const lastCue = lanternGlintCooldowns.get(d.id) || -99;
+                  if (animTick - lastCue > 12) {
+                    lanternGlintCooldowns.set(d.id, animTick);
+                    if (lanternGlintCooldowns.size > 60) {
+                      const oldest = lanternGlintCooldowns.keys().next().value;
+                      lanternGlintCooldowns.delete(oldest);
+                    }
+                    Sound.lanternGlint(gKind);
+                    if (gKind === 'predator') {
+                      showToast(`🔦 Olhos brilhando no escuro! Um ${spN.speciesName} espreita adiante.`);
+                    } else if (gKind === 'rare') {
+                      showToast(`🔦 Reflexo raro ✦ na lanterna: ${spN.speciesName} avistado na escuridão!`);
+                    }
+                  }
+                }
+              }
+            }
+          }
+
           if (d.variant) {
             const r = Math.round(30 * d.scale);
             if (d.variant === 'albino') drawSoftGlow(dxS, dyS, r, 238, 250, 255, 0.42);
             else drawSoftGlow(dxS, dyS, r, 255, 210, 92, 0.44);
           }
-          // Olhos brilhantes no escuro para predadores noturnos/crepusculares (Velociraptor, Dilofossauro, Carnotauro)
-          if (NOCTURNAL_EYE_KEYS.has(spN.speciesKey) && d.aiState !== 'sleep' && d.aiState !== 'rest') {
+          // Olhos brilhantes (predadores noturnos OU qualquer dinossauro refletindo a luz da lanterna!)
+          const hasLanternGlint = (d.lanternGlintTimer || 0) > 0;
+          if ((NOCTURNAL_EYE_KEYS.has(spN.speciesKey) || hasLanternGlint) && d.aiState !== 'sleep' && d.aiState !== 'rest') {
             const ex = dxS + (d.faceRight ? Math.round(10 * d.scale) : -Math.round(10 * d.scale));
             const ey = dyS - Math.round(6 * d.scale);
             if (ex >= -16 && ex <= viewW + 16 && ey >= -16 && ey <= viewH + 16) {
-              const eCol = spN.speciesKey === 'dilofossauro'
-                ? [120, 255, 110]
-                : spN.speciesKey === 'carnotauro'
-                  ? [255, 110, 54]
-                  : [255, 214, 70];
-              drawSoftGlow(ex, ey, Math.max(7, Math.round(9 * d.scale)), eCol[0], eCol[1], eCol[2], 0.68);
-              ctx.fillStyle = spN.speciesKey === 'dilofossauro'
-                ? '#B8FF9E'
-                : spN.speciesKey === 'carnotauro'
-                  ? '#FFB27A'
-                  : '#FFF39A';
-              ctx.fillRect(Math.round(ex - 2), Math.round(ey), 2, 2);
-              ctx.fillRect(Math.round(ex + 1), Math.round(ey), 2, 2);
+              const glintBoost = hasLanternGlint ? (0.45 + 0.55 * Math.min(1, d.lanternGlintTimer / 0.7)) : 0;
+              const eCol = hasLanternGlint && d.lanternGlintKind === 'rare'
+                ? [132, 248, 255]
+                : (hasLanternGlint && d.lanternGlintKind === 'predator') || spN.speciesKey === 'carnotauro'
+                  ? [255, 96, 56]
+                  : spN.speciesKey === 'dilofossauro'
+                    ? [120, 255, 110]
+                    : [255, 224, 92];
+              drawSoftGlow(ex, ey, Math.max(8, Math.round((10 + glintBoost * 6) * d.scale)), eCol[0], eCol[1], eCol[2], Math.min(0.95, 0.68 + glintBoost * 0.28));
+              ctx.fillStyle = hasLanternGlint ? '#FFFFFF' : (spN.speciesKey === 'dilofossauro' ? '#B8FF9E' : '#FFF39A');
+              ctx.fillRect(Math.round(ex - 3), Math.round(ey), 2, 2);
+              ctx.fillRect(Math.round(ex + 2), Math.round(ey), 2, 2);
             }
           }
         }
@@ -15194,6 +15593,11 @@
       if (e.code === 'KeyH') returnToCamp();
       if (e.code === 'KeyT') openPartyModal('party');
       if (e.code === 'KeyP') openDinoDexModal();
+      if (e.code === 'KeyJ') openMissionsModal();
+      if (e.code === 'KeyQ') {
+        e.preventDefault();
+        consumeCookedFood();
+      }
     }
   });
 
@@ -15273,6 +15677,10 @@
     if (padCampfireBtn) padCampfireBtn.addEventListener('click', placeOrOpenCampfire);
     document.getElementById('btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('btn-dex').addEventListener('click', openDinoDexModal);
+    const missionsBtn = document.getElementById('btn-missions');
+    if (missionsBtn) missionsBtn.addEventListener('click', openMissionsModal);
+    const snackBtn = document.getElementById('btn-quick-snack');
+    if (snackBtn) snackBtn.addEventListener('click', () => consumeCookedFood());
     document.getElementById('pad-btn-party').addEventListener('click', () => openPartyModal('party'));
     document.getElementById('pad-btn-dex').addEventListener('click', openDinoDexModal);
     const padMapBtn = document.getElementById('pad-btn-map');
@@ -15734,6 +16142,43 @@
             x: Number(d.x.toFixed(2)),
             y: Number(d.y.toFixed(2))
           }))
+        };
+      }
+    };
+
+    // API leve para validação de Culinária, Reflexo da Lanterna à Noite e Missões de Campo
+    window.__dinodexField = {
+      openCampfireNow: () => openCampfireModal(false),
+      openMissionsNow: () => openMissionsModal(),
+      cook: (id) => cookFoodRecipe(id),
+      consume: (id) => consumeCookedFood(id),
+      setExplorerEnergy: (val) => {
+        explorerState.energy = Math.max(0, Math.min(100, Number(val) || 0));
+        explorerState.exhausted = explorerState.energy <= 0;
+        explorerState.syncEnergyBar(false);
+      },
+      triggerMissionProgress: (id, delta = 1, key = null) => progressMission(id, delta, key),
+      getState: () => {
+        const activeDinos = getActiveWildDinos();
+        const glinting = activeDinos.filter((d) => (d.lanternGlintTimer || 0) > 0).map((d) => ({
+          id: d.id,
+          speciesKey: SPECIES_MAP[d.speciesId].speciesKey,
+          kind: d.lanternGlintKind || 'wild',
+          timer: Number((d.lanternGlintTimer || 0).toFixed(2))
+        }));
+        return {
+          bag: {
+            berries: state.bag.berries || 0,
+            mushrooms: state.bag.mushrooms || 0,
+            roastedBerry: state.bag.roastedBerry || 0,
+            grilledMushroom: state.bag.grilledMushroom || 0
+          },
+          explorerEnergy: Number(explorerState.energy.toFixed(1)),
+          credits: state.credits,
+          wood: state.wood || 0,
+          missions: sanitizeMissionsState(state.missions),
+          completedCount: getCompletedMissionsCount(),
+          glintingDinos: glinting
         };
       }
     };

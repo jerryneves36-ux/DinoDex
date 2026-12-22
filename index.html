@@ -41,6 +41,7 @@
         <button id="btn-campfire" class="hud-btn hud-btn-fire" type="button" title="Acender Fogueira Portátil (F) — custa 2 Madeiras">Fogueira</button>
         <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (T)">Equipe</button>
         <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (P)">DinoDex</button>
+        <button id="btn-missions" class="hud-btn hud-btn-missions" type="button" title="Missões de Campo Rápidas (J)">Missões 0/5</button>
         <button id="btn-return-camp" class="hud-btn hud-btn-camp" type="button" title="Voltar ao Acampamento Base (0, 0) [H]">Acampamento (0,0)</button>
         <button id="btn-save" class="hud-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">Save</button>
         <button id="btn-toggle-pad" class="hud-btn" type="button" aria-pressed="false" title="Mostrar ou ocultar controles na tela">Gamepad</button>
@@ -70,6 +71,7 @@
             <div id="hud-energy-bar" class="hud-energy-track" title="Energia do Explorador (drena ao correr com Shift; mais rápido em Nevasca ou Tempestade de Areia)">
               <div id="hud-energy-fill" class="hud-energy-fill" style="width: 100%"></div>
             </div>
+            <button id="btn-quick-snack" class="hud-quick-snack hidden" type="button" title="Comer alimento assado para recuperar energia (Q)">🍎 0 (Q)</button>
           </div>
 
           <!-- Minimapa discreto no canto (clique ou tecla M para expandir) -->
@@ -389,6 +391,18 @@
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Ninho">✕</button>
     </div>
     <div id="nest-body" class="dialog-body nest-body"></div>
+  </dialog>
+
+  <!-- Modal Missões de Campo Rápidas (J) -->
+  <dialog id="modal-missions" class="retro-dialog campfire-dialog" aria-labelledby="missions-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="missions-title">📋 Missões de Campo Rápidas</h2>
+        <p id="missions-subtitle" class="dialog-subtitle">Objetivos opcionais não lineares com recompensas instantâneas</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Missões">✕</button>
+    </div>
+    <div id="missions-body" class="dialog-body missions-list"></div>
   </dialog>
 
   <!-- Modal Save & Backup -->
