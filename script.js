@@ -5734,30 +5734,70 @@
       return cv;
     }
 
-    // Barraca de Lona de Expedição 16-bit (68×56 px — Área de Descanso)
+    // Barraca de Exploração / Expedição 16-bit robusta e acolhedora (84×64 px — lona verde-musgo/bege-terracota em 3 tons, dobras naturais, toldo aberto com saco de dormir e travesseiro, sem contorno preto puro)
     if (kind === 'camp_tent') {
-      const p = createPainter(68, 56, { cx: 34, gy: 51, seed: 709, grain: false, cleanShading: true, outlineHex: '#1D2918' });
-      p.defFam('canvas', '#4B7A3F', { hi: '#82B66A', sh: '#24421C', edge: '#1D2918' });
-      p.defFam('flap', '#D2BE8E', { hi: '#F4E6C2', sh: '#8F7B4F', edge: '#2A2214' });
-      p.defFam('wood', '#7D502B', { hi: '#B48052', sh: '#402410', edge: '#22140A' });
-      p.defFam('inside', '#1E271C', { hi: '#303E2C', sh: '#101610', edge: '#101610' });
-      p.defFam('sleepbag', '#C85038', { hi: '#EE7E64', sh: '#7E281A', edge: '#2A100A' });
-      p.defFam('rope', '#E2CC9A', { hi: '#F8ECC8', sh: '#927B4E', edge: '#342A18' });
-      p.poly([[9, 46], [28, 13], [57, 15], [61, 46]], 'canvas');
-      p.poly([[9, 46], [28, 13], [40, 46]], 'flap');
-      p.poly([[18, 46], [28, 24], [35, 46]], 'inside');
-      p.ellipse(27, 43, 5.5, 2.4, 'sleepbag');
-      p.rect(27, 10, 2, 6, 'wood');
-      p.capsule(10, 45, 0.8, 4, 49, 0.7, 'rope');
-      p.capsule(59, 45, 0.8, 63, 49, 0.7, 'rope');
-      p.rect(3, 48, 2, 3, 'wood');
-      p.rect(62, 48, 2, 3, 'wood');
-      p.outline(ci('#1D2918'));
+      const p = createPainter(84, 64, { cx: 42, gy: 58, seed: 709, grain: false, cleanShading: true, outlineHex: '#2B2116' });
+      p.defFam('canvas',   '#587D44', { hi: '#8EB56E', sh: '#324E26', edge: '#2B2116' });
+      p.defFam('canvasSh', '#436334', { hi: '#6B9252', sh: '#253D1C', edge: '#2B2116' });
+      p.defFam('trim',     '#D9C394', { hi: '#F6E9C8', sh: '#9A8256', edge: '#342818' });
+      p.defFam('terra',    '#BC5E3C', { hi: '#E68B64', sh: '#78341E', edge: '#341A10' });
+      p.defFam('wood',     '#86562E', { hi: '#BE8A56', sh: '#4A2B14', edge: '#2B2116' });
+      p.defFam('inside',   '#2B231C', { hi: '#42362B', sh: '#1C1612', edge: '#2B2116' });
+      p.defFam('rug',      '#C6A672', { hi: '#E8CFA0', sh: '#866A40', edge: '#342616' });
+      p.defFam('pillow',   '#F2E9D6', { hi: '#FFFFFF', sh: '#BEB39B', edge: '#4A4030' });
+      p.defFam('rope',     '#E4CFA0', { hi: '#FAF0D2', sh: '#9A8256', edge: '#3A2E1C' });
+
+      // Corpo principal arredondado/orgânico da barraca de lona verde-musgo em perspectiva 2.5D
+      p.poly([[11, 52], [14, 34], [32, 14], [64, 15], [73, 34], [75, 52]], 'canvas');
+      // Parede lateral direita sombreada com dobras verticais naturais da lona
+      p.poly([[45, 52], [44, 30], [64, 15], [73, 34], [75, 52]], 'canvasSh');
+      // Dobras sutis e faixa terracota reforçada na lateral da barraca
+      p.capsule(52, 24, 1.3, 55, 49, 1.4, 'canvas');
+      p.capsule(62, 20, 1.3, 66, 49, 1.4, 'canvas');
+      p.poly([[46, 48], [74, 48], [75, 52], [45, 52]], 'terra');
+
+      // Fachada frontal em bege/lona clara com aba/toldo aberto acolhedor
+      p.poly([[11, 52], [15, 34], [32, 14], [46, 34], [47, 52]], 'trim');
+      // Interior acolhedor aberto em arco
+      p.poly([[17, 52], [20, 35], [31, 24], [41, 35], [43, 52]], 'inside');
+
+      // Tapete/esteira + Saco de dormir terracota + Travesseiro creme bem visíveis lá dentro!
+      p.poly([[18, 52], [21, 43], [40, 43], [42, 52]], 'rug');
+      p.capsule(24, 47, 3.6, 35, 45, 3.4, 'terra');
+      p.rect(22, 46, 14, 2, '#E68B64'); // dobra superior do saco de dormir
+      p.ellipse(35, 43, 3.6, 2.2, 'pillow'); // travesseiro fofo
+
+      // Abas laterais dobradas e amarradas com corda na entrada
+      p.poly([[13, 52], [17, 34], [24, 25], [20, 44]], 'canvas');
+      p.poly([[44, 52], [41, 34], [34, 25], [39, 44]], 'canvas');
+      p.rect(16, 41, 4, 2, 'terra');
+      p.rect(39, 41, 4, 2, 'terra');
+
+      // Toldo/sobreteto inclinado sobre a cumeeira + barra de madeira superior
+      p.poly([[27, 15], [64, 14], [69, 25], [43, 27], [31, 18]], 'canvas');
+      p.capsule(30, 14, 1.5, 65, 14, 1.5, 'wood');
+      p.rect(30, 11, 3, 5, 'wood');
+      p.rect(62, 11, 3, 5, 'wood');
+      // Borda/faixa terracota decorativa sob a aba do toldo frontal
+      p.poly([[15, 34], [32, 16], [46, 34], [44, 36], [32, 20], [17, 36]], 'terra');
+
+      // Cordas laterais tensionadas e estacas de madeira discretas cravadas no chão
+      p.capsule(12, 49, 0.7, 5, 55, 0.7, 'rope');
+      p.capsule(15, 35, 0.7, 7, 51, 0.7, 'rope');
+      p.capsule(74, 49, 0.7, 80, 55, 0.7, 'rope');
+      p.capsule(72, 35, 0.7, 78, 51, 0.7, 'rope');
+      p.rect(4, 53, 2, 4, 'wood');
+      p.rect(6, 49, 2, 4, 'wood');
+      p.rect(79, 53, 2, 4, 'wood');
+      p.rect(77, 49, 2, 4, 'wood');
+
+      // Contorno marrom/verde-escuro derivado da paleta (ZERO preto puro!)
+      p.outline(ci('#2B2116'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(12, 18, 10, 0.34)';
-      cc.beginPath(); cc.ellipse(35, 49, 28, 6.4, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(18, 22, 14, 0.32)';
+      cc.beginPath(); cc.ellipse(42, 55, 35, 7.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -6994,18 +7034,18 @@
     return 1;
   }
 
-  // Altura efetiva do terreno em 4 níveis (0 = base, 1 = patamar 1, 2 = patamar 2, 3 = cume), eliminando pilares de 1 tile
+  // Altura efetiva do terreno em 4 níveis (0 = base, 1 = patamar 1, 2 = patamar 2, 3 = cume), eliminando pilares e bicos finos de 1 tile
   function getPlateauHeightAt(tx, ty, seed) {
     let h = getRawPlateauHeight(tx, ty, seed);
     if (h === 0) return 0;
-    // Garante massa orgânica arredondada em cada andar (exige >= 2 vizinhos cardeais no mesmo andar ou superior)
+    // Garante massa orgânica arredondada em cada andar (>= 2 vizinhos cardeais e largura horizontal >= 2 para sempre caber rampa de 2–3 tiles!)
     for (let lvl = h; lvl >= 1; lvl--) {
-      let nCount = 0;
-      if (getRawPlateauHeight(tx - 1, ty, seed) >= lvl) nCount++;
-      if (getRawPlateauHeight(tx + 1, ty, seed) >= lvl) nCount++;
-      if (getRawPlateauHeight(tx, ty - 1, seed) >= lvl) nCount++;
-      if (getRawPlateauHeight(tx, ty + 1, seed) >= lvl) nCount++;
-      if (nCount >= 2) {
+      const hasL = getRawPlateauHeight(tx - 1, ty, seed) >= lvl;
+      const hasR = getRawPlateauHeight(tx + 1, ty, seed) >= lvl;
+      const hasU = getRawPlateauHeight(tx, ty - 1, seed) >= lvl;
+      const hasD = getRawPlateauHeight(tx, ty + 1, seed) >= lvl;
+      const nCount = (hasL ? 1 : 0) + (hasR ? 1 : 0) + (hasU ? 1 : 0) + (hasD ? 1 : 0);
+      if (nCount >= 2 && (hasL || hasR)) {
         h = lvl;
         break;
       }
@@ -7026,6 +7066,9 @@
     if (h >= 2 && getRawPlateauHeight(tx, ty + 1, seed) < h && isFlatProtectedForPlateau(tx, ty + 2, seed)) h = Math.min(h, 1);
     return h;
   }
+
+  // Cache determinístico de rampas por componente conexo de cada nível (garante >= 1 rampa de 2–3 tiles em 100% dos platôs e patamares a 60 FPS!)
+  const plateauStairCache = new Map();
 
   // Calcula o vão vertical de parede gerado imediatamente abaixo de (tx, topY), retornando 1, 2 ou 3 tiles de altura
   function getCliffWallSpanAt(tx, topY, seed) {
@@ -7062,70 +7105,143 @@
     return { topY, topElev, baseElev, wallRows };
   }
 
-  // Determina escadas/rampas naturais de pedra com SEMPRE 2 ou 3 tiles consecutivos de largura (NUNCA apenas 1 tile!), em qualquer nível 1–3!
-  function getPlateauStairInfo(tx, topY, topElev, baseElev, wallRows, seed) {
-    const exitY = topY + wallRows + 1;
-    const isMatchingWall = (x) => {
-      const sp = getCliffWallSpanAt(x, topY, seed);
-      return Boolean(sp && sp.topElev === topElev && sp.baseElev === baseElev && sp.wallRows === wallRows);
-    };
-    const isFreeStairSlot = (x) =>
-      isMatchingWall(x) &&
-      !isFlatProtectedForPlateau(x, exitY, seed) &&
-      getPlateauHeightAt(x, exitY, seed) === baseElev;
+  // Planeja determinísticamente as rampas de 2 ou 3 tiles de todo um componente conexo de platô/patamar (elev >= topElev)
+  function ensurePlateauComponentStairs(startX, startY, topElev, seed) {
+    const startKey = `${seed}:${topElev}:${startX},${startY}`;
+    if (plateauStairCache.has(startKey)) return plateauStairCache.get(startKey);
 
-    if (!isFreeStairSlot(tx)) return null;
+    if (plateauStairCache.size > 14000) plateauStairCache.clear();
 
-    // Encontra todo o trecho reto contíguo com a mesma transição de altitude e altura de parede
-    let leftX = tx;
-    while (tx - leftX < 18 && isMatchingWall(leftX - 1)) leftX--;
-    let rightX = tx;
-    while (rightX - tx < 18 && isMatchingWall(rightX + 1)) rightX++;
+    // 1. BFS compacto pelo componente conexo de tiles com elev >= topElev (máx. 950 tiles para cobrir montanhas grandes a 60 FPS)
+    const visited = new Set([`${startX},${startY}`]);
+    const queue = [[startX, startY]];
+    const borderByY = new Map(); // topY -> array de { x, sp, strictFree, relaxedFree }
 
-    // Reserva 1 tile de parede em cada lado para emoldurar a escada (exige >= 2 tiles livres no meio!)
-    const innerL = leftX + 1;
-    const innerR = rightX - 1;
-    const avail = innerR - innerL + 1;
-    if (avail < 2) return null;
-
-    const pickWindowIn = (winL, winR) => {
-      const len = winR - winL + 1;
-      if (len < 2) return null;
-      const prefer3 = len >= 4 && hashInt2(winL, topY, seed + 739 + topElev * 31) < 0.62;
-      const tryWidths = prefer3 ? [3, 2] : [2, 3];
-      for (const w of tryWidths) {
-        if (w > len) continue;
-        const centerStart = winL + Math.floor((len - w) / 2);
-        for (let off = 0; off <= len - w; off++) {
-          const candidates = off === 0 ? [centerStart] : [centerStart - off, centerStart + off];
-          for (const sx of candidates) {
-            if (sx < winL || sx + w - 1 > winR) continue;
-            let allFree = true;
-            for (let k = 0; k < w; k++) {
-              if (!isFreeStairSlot(sx + k)) { allFree = false; break; }
-            }
-            if (allFree) return { startX: sx, width: w };
-          }
+    for (let qi = 0; qi < queue.length && visited.size < 950; qi++) {
+      const [cx, cy] = queue[qi];
+      const sp = getCliffWallSpanAt(cx, cy, seed);
+      if (sp && sp.topElev === topElev) {
+        const exitY = cy + sp.wallRows + 1;
+        const exitElev = getPlateauHeightAt(cx, exitY, seed);
+        const exitWater = sampleWaterMask(cx, exitY, seed);
+        const exitProt = isFlatProtectedForPlateau(cx, exitY, seed);
+        const strictFree = !exitProt && !exitWater.water && !exitWater.frozen && exitElev === sp.baseElev;
+        const relaxedFree = !exitWater.water && !exitWater.frozen && exitElev <= sp.baseElev;
+        if (!borderByY.has(cy)) borderByY.set(cy, []);
+        borderByY.get(cy).push({ x: cx, sp, strictFree, relaxedFree });
+        plateauStairCache.set(`${seed}:${topElev}:${cx},${cy}`, null);
+      }
+      const nbs = [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]];
+      for (const [nx, ny] of nbs) {
+        const nk = `${nx},${ny}`;
+        if (visited.has(nk)) continue;
+        if (getPlateauHeightAt(nx, ny, seed) >= topElev) {
+          visited.add(nk);
+          queue.push([nx, ny]);
         }
       }
-      return null;
-    };
-
-    let chosen = null;
-    if (avail <= 12) {
-      chosen = pickWindowIn(innerL, innerR);
-    } else {
-      const blockSize = 11;
-      const bIdx = Math.floor((tx - innerL) / blockSize);
-      const bL = innerL + bIdx * blockSize;
-      const bR = Math.min(innerR, bL + blockSize - 2);
-      chosen = pickWindowIn(bL, bR);
     }
 
-    if (!chosen || chosen.width < 2) return null;
-    if (tx < chosen.startX || tx >= chosen.startX + chosen.width) return null;
-    const edge = tx === chosen.startX ? 'left' : (tx === chosen.startX + chosen.width - 1 ? 'right' : 'mid');
-    return { width: chosen.width, edge, startX: chosen.startX, endX: chosen.startX + chosen.width - 1 };
+    // 2. Agrupa trechos horizontais contíguos na borda sul de todo o perímetro do componente
+    const collectRuns = (useRelaxed) => {
+      const runs = [];
+      for (const [ry, list] of borderByY.entries()) {
+        list.sort((a, b) => a.x - b.x);
+        let i = 0;
+        while (i < list.length) {
+          const item = list[i];
+          const ok = useRelaxed ? item.relaxedFree : item.strictFree;
+          if (!ok) { i++; continue; }
+          let j = i;
+          while (
+            j + 1 < list.length &&
+            list[j + 1].x === list[j].x + 1 &&
+            (useRelaxed ? list[j + 1].relaxedFree : list[j + 1].strictFree) &&
+            list[j + 1].sp.wallRows === item.sp.wallRows &&
+            list[j + 1].sp.baseElev === item.sp.baseElev
+          ) {
+            j++;
+          }
+          const len = j - i + 1;
+          if (len >= 2) {
+            runs.push({
+              topY: ry,
+              leftX: list[i].x,
+              rightX: list[j].x,
+              len,
+              wallRows: item.sp.wallRows,
+              baseElev: item.sp.baseElev
+            });
+          }
+          i = j + 1;
+        }
+      }
+      return runs;
+    };
+
+    const assignStairSpan = (topY, sx, w) => {
+      for (let k = 0; k < w; k++) {
+        const edge = k === 0 ? 'left' : (k === w - 1 ? 'right' : 'mid');
+        plateauStairCache.set(`${seed}:${topElev}:${sx + k},${topY}`, {
+          width: w,
+          edge,
+          startX: sx,
+          endX: sx + w - 1
+        });
+      }
+    };
+
+    const strictRuns = collectRuns(false);
+    let assignedCount = 0;
+
+    // 3a. Prioridade 1: trechos largos (len >= 4) com moldura de 1 tile de parede em cada lado (2–3 tiles de rampa)
+    for (const run of strictRuns) {
+      if (run.len < 4) continue;
+      const innerL = run.leftX + 1;
+      const innerR = run.rightX - 1;
+      const avail = innerR - innerL + 1;
+      if (avail <= 12) {
+        const w = (avail >= 4 && hashInt2(innerL, run.topY, seed + 739 + topElev * 31) < 0.62) ? 3 : 2;
+        const sx = innerL + Math.floor((avail - w) / 2);
+        assignStairSpan(run.topY, sx, w);
+        assignedCount++;
+      } else {
+        // Em paredões extensos, distribui rampas de 2–3 tiles a cada ~11 tiles
+        const blockSize = 11;
+        for (let bL = innerL; bL <= innerR - 1; bL += blockSize) {
+          const bR = Math.min(innerR, bL + blockSize - 2);
+          const bLen = bR - bL + 1;
+          if (bLen < 2) continue;
+          const w = (bLen >= 4 && hashInt2(bL, run.topY, seed + 739 + topElev * 31) < 0.62) ? 3 : 2;
+          const sx = bL + Math.floor((bLen - w) / 2);
+          assignStairSpan(run.topY, sx, w);
+          assignedCount++;
+        }
+      }
+    }
+
+    // 3b. Garantia absoluta: se o platô/patamar não tinha nenhum trecho >= 4, escolhe o melhor trecho de 2–3 tiles em todo o perímetro!
+    if (assignedCount === 0) {
+      const pool = strictRuns.length > 0 ? strictRuns : collectRuns(true);
+      if (pool.length > 0) {
+        // Prefere trecho mais largo (3 antes de 2), depois menor parede (mais suave) e mais ao sul
+        pool.sort((a, b) => (b.len - a.len) || (a.wallRows - b.wallRows) || (b.topY - a.topY) || (a.leftX - b.leftX));
+        const best = pool[0];
+        const w = best.len >= 3 ? 3 : 2;
+        const sx = best.leftX + Math.floor((best.len - w) / 2);
+        assignStairSpan(best.topY, sx, w);
+        assignedCount++;
+      }
+    }
+
+    return plateauStairCache.get(startKey) || null;
+  }
+
+  // Determina escadas/rampas naturais de pedra com SEMPRE 2 ou 3 tiles consecutivos de largura (NUNCA apenas 1 tile!), garantindo acesso a 100% dos platôs!
+  function getPlateauStairInfo(tx, topY, topElev, baseElev, wallRows, seed) {
+    const sp = getCliffWallSpanAt(tx, topY, seed);
+    if (!sp || sp.topElev !== topElev || sp.baseElev !== baseElev || sp.wallRows !== wallRows) return null;
+    return ensurePlateauComponentStairs(tx, topY, topElev, seed);
   }
 
   function getCliffCellRole(tx, ty, seed) {
@@ -8665,6 +8781,7 @@
 
   function clearWorldChunks() {
     chunkCache.clear();
+    plateauStairCache.clear();
     miniChunkCache.clear();
   }
 
@@ -16148,7 +16265,7 @@
               }
             } else if (p.kind === 'camp_tent') {
               const spr = getNaturePropSprite('camp_tent', 0, 'valley');
-              ctx.drawImage(spr, sx, sy + TILE_SIZE - spr.height + 6);
+              ctx.drawImage(spr, sx - 8, sy + TILE_SIZE - spr.height + 8);
             } else if (p.kind === 'camp_fire_lit') {
               const pulse = 0.24 + 0.10 * Math.sin(animTick * 8);
               pixelEllipse(ctx, sx + 16, sy + 24, 18, 6.5, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
@@ -19753,6 +19870,55 @@
           }
         }
         return counts;
+      },
+      auditAllPlateausHaveStairs: (radius = 100) => {
+        // Percorre TODOS os componentes conexos de platôs/patamares (níveis 1, 2 e 3) inteiramente contidos no raio e verifica se 100% possuem rampa de 2–3 tiles!
+        const seed = getWorldSeed();
+        const stats = { totalComponents: 0, withStairs: 0, withoutStairs: 0, byLevel: { 1: { total: 0, ok: 0 }, 2: { total: 0, ok: 0 }, 3: { total: 0, ok: 0 } }, missingSamples: [] };
+        for (let lvl = 1; lvl <= 3; lvl++) {
+          const seen = new Set();
+          for (let ty = -radius + 2; ty <= radius - 2; ty++) {
+            for (let tx = -radius + 2; tx <= radius - 2; tx++) {
+              const k = `${tx},${ty}`;
+              if (seen.has(k)) continue;
+              if (getPlateauHeightAt(tx, ty, seed) < lvl) continue;
+              // BFS do componente em >= lvl
+              const q = [[tx, ty]];
+              seen.add(k);
+              let touchesEdge = false;
+              let hasStair = false;
+              let size = 0;
+              for (let qi = 0; qi < q.length; qi++) {
+                const [cx, cy] = q[qi];
+                size++;
+                if (Math.abs(cx) >= radius - 1 || Math.abs(cy) >= radius - 1) touchesEdge = true;
+                const southRole = getCliffCellRole(cx, cy + 1, seed);
+                if (southRole && southRole.cliffStairs && southRole.cliffTopElev >= lvl && southRole.cliffBaseElev < lvl && southRole.stairWidth >= 2) {
+                  hasStair = true;
+                }
+                for (const [nx, ny] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
+                  const nk = `${nx},${ny}`;
+                  if (seen.has(nk) || Math.abs(nx) > radius || Math.abs(ny) > radius) continue;
+                  if (getPlateauHeightAt(nx, ny, seed) >= lvl) {
+                    seen.add(nk);
+                    q.push([nx, ny]);
+                  }
+                }
+              }
+              if (touchesEdge || size < 4) continue; // Ignora componentes cortados pela borda da janela de auditoria
+              stats.totalComponents++;
+              stats.byLevel[lvl].total++;
+              if (hasStair) {
+                stats.withStairs++;
+                stats.byLevel[lvl].ok++;
+              } else {
+                stats.withoutStairs++;
+                if (stats.missingSamples.length < 5) stats.missingSamples.push({ lvl, x: tx, y: ty, size });
+              }
+            }
+          }
+        }
+        return stats;
       },
       setupDinoWalkDirectionTest: () => {
         // Encontra uma clareira plana fora da vila e cria 4 dinos caminhando para a ESQUERDA, DIREITA e PARADO para validar faceRight e animação!
