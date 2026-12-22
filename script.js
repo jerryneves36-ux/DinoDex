@@ -3545,223 +3545,299 @@
     const sc = giant ? 1.22 : 1.0;
     const p = createPainter(W, H, { cx, gy, seed: 44 + v * 17 + (giant ? 31 : 0), grain: true });
 
-    // Variação natural e calorosa de copas (estilo REF6ED4004.jpg: verdes profundos + luz solar dourada quente)
+    // Paleta natural pré-histórica harmoniosa (menos saturada, sombreamento quente e contorno escuro orgânico)
     if (theme === 'swamp') {
-      const mCols = ['#295E4A', '#326A52', '#225444'];
-      const lCols = ['#5D9C6C', '#6EAA74', '#508F64'];
-      p.defFam('bark', '#4E3B2B', { hi: '#826348', sh: '#241B14' });
-      p.defFam('moss', '#3B7852', { hi: '#A8DC84', sh: '#183C2B' });
-      p.defFam('leafD', '#133329', { hi: '#245242', sh: '#091C16' });
-      p.defFam('leafM', mCols[v % 3], { hi: '#52946C', sh: '#153A2E' });
-      p.defFam('leafL', lCols[v % 3], { hi: '#D8F29C', sh: '#2F6E50' });
+      const mCols = ['#2D5C4B', '#356654', '#275345'];
+      const lCols = ['#5C8E68', '#6B9A6E', '#518362'];
+      p.defFam('bark', '#523E2E', { hi: '#82644B', sh: '#281E17' });
+      p.defFam('moss', '#46744C', { hi: '#A4C87C', sh: '#1E3C28' });
+      p.defFam('leafD', '#18362C', { hi: '#295244', sh: '#0E211B' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#548966', sh: '#1B3D31' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#C8DF90', sh: '#35684D' });
     } else if (theme === 'forest') {
-      const mCols = ['#275C28', '#30692D', '#215226'];
-      const lCols = ['#6CA640', '#7CB448', '#5D983C'];
-      p.defFam('bark', '#54351C', { hi: '#8E5F38', sh: '#24150A' });
-      p.defFam('moss', '#3F7D34', { hi: '#BBE66E', sh: '#1A4018' });
-      p.defFam('leafD', '#113015', { hi: '#225224', sh: '#081A0A' });
-      p.defFam('leafM', mCols[v % 3], { hi: '#52913E', sh: '#133817' });
-      p.defFam('leafL', lCols[v % 3], { hi: '#EAF488', sh: '#326E2B' });
+      const mCols = ['#2E5C2E', '#376733', '#28522C'];
+      const lCols = ['#689645', '#76A14D', '#5B8941'];
+      p.defFam('bark', '#5E3E24', { hi: '#926742', sh: '#2D1C0F' });
+      p.defFam('moss', '#4B7A3B', { hi: '#B4D16E', sh: '#21401B' });
+      p.defFam('leafD', '#19351C', { hi: '#2B532B', sh: '#0F2212' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#568843', sh: '#1B3B1D' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#D7E286', sh: '#3A6B32' });
     } else {
-      const mCols = ['#3A752E', '#468232', '#336C2E'];
-      const lCols = ['#84B644', '#96C24C', '#74A842'];
-      p.defFam('bark', '#684426', { hi: '#A67346', sh: '#2E1B0D' });
-      p.defFam('moss', '#4B8636', { hi: '#CEE876', sh: '#1E461A' });
-      p.defFam('leafD', '#183E1B', { hi: '#2F662B', sh: '#0B210D' });
-      p.defFam('leafM', mCols[v % 3], { hi: '#72A842', sh: '#1E4A1E' });
-      p.defFam('leafL', lCols[v % 3], { hi: '#F8F396', sh: '#4A8230' });
+      const mCols = ['#3D6D34', '#487838', '#366432'];
+      const lCols = ['#7CA34A', '#8AAF52', '#6E9645'];
+      p.defFam('bark', '#6D4A2C', { hi: '#A3744A', sh: '#342112' });
+      p.defFam('moss', '#55803D', { hi: '#C2D874', sh: '#25441D' });
+      p.defFam('leafD', '#1F4021', { hi: '#346131', sh: '#122614' });
+      p.defFam('leafM', mCols[v % 3], { hi: '#6F9A48', sh: '#244A24' });
+      p.defFam('leafL', lCols[v % 3], { hi: '#E2E48C', sh: '#4C7A36' });
     }
 
-    // Tronco maciço retorcido com raízes espraiadas que se misturam ao solo e galhos fortes
+    // Tronco robusto com casca texturizada, raízes visíveis se abrindo na base e galhos fortes
     const baseY = gy - 2;
     const topTrunkY = baseY - 36 * sc;
-    p.capsule(cx, baseY, 9.0 * sc, cx, topTrunkY, 6.4 * sc, 'bark');
-    p.capsule(cx - 4 * sc, baseY - 2, 5.4 * sc, cx - 17 * sc, baseY + 2, 2.6 * sc, 'bark');
-    p.capsule(cx + 4 * sc, baseY - 2, 5.4 * sc, cx + 17 * sc, baseY + 2, 2.6 * sc, 'bark');
-    p.capsule(cx - 1 * sc, baseY - 1, 4.6 * sc, cx - 9 * sc, baseY + 3, 2.2 * sc, 'bark');
-    p.capsule(cx + 1 * sc, baseY - 1, 4.6 * sc, cx + 9 * sc, baseY + 3, 2.2 * sc, 'bark');
-    p.capsule(cx - 2 * sc, topTrunkY + 6 * sc, 4.2 * sc, cx - 17 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
-    p.capsule(cx + 2 * sc, topTrunkY + 6 * sc, 4.2 * sc, cx + 17 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
+    p.capsule(cx, baseY, 9.6 * sc, cx, topTrunkY, 6.5 * sc, 'bark');
+    p.capsule(cx - 4.2 * sc, baseY - 2, 5.6 * sc, cx - 18.5 * sc, baseY + 2.5, 2.5 * sc, 'bark');
+    p.capsule(cx + 4.2 * sc, baseY - 2, 5.6 * sc, cx + 18.5 * sc, baseY + 2.5, 2.5 * sc, 'bark');
+    p.capsule(cx - 1.5 * sc, baseY - 1, 4.8 * sc, cx - 9.5 * sc, baseY + 3.5, 2.2 * sc, 'bark');
+    p.capsule(cx + 1.5 * sc, baseY - 1, 4.8 * sc, cx + 9.5 * sc, baseY + 3.5, 2.2 * sc, 'bark');
+    p.capsule(cx - 2 * sc, topTrunkY + 7 * sc, 4.4 * sc, cx - 18 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
+    p.capsule(cx + 2 * sc, topTrunkY + 7 * sc, 4.4 * sc, cx + 18 * sc, topTrunkY - 10 * sc, 2.6 * sc, 'bark');
 
-    // Textura vertical detalhada na casca + musgo e samambaias na base
+    // Textura detalhada de casca (sulcos verticais quentes e nós) + musgo na base das raízes
     for (let y = Math.round(topTrunkY + 2); y <= Math.round(baseY - 1); y += 2) {
-      p.dot(cx - 3.8 * sc, y, '#29170B');
-      p.dot(cx - 1.2 * sc, y + 1, '#AD784A');
-      p.dot(cx + 2.4 * sc, y, '#301C0E');
-      p.dot(cx + 4.4 * sc, y + 1, '#221309');
+      p.dot(cx - 4.4 * sc, y, '#2E1C0F');
+      p.dot(cx - 2.0 * sc, y + 1, '#AB7D52');
+      p.dot(cx + 0.6 * sc, y, '#4A2F1B');
+      p.dot(cx + 2.6 * sc, y + 1, '#342012');
+      p.dot(cx + 4.8 * sc, y, '#26170C');
     }
-    p.ellipse(cx - 8 * sc, baseY, 5.0 * sc, 2.6 * sc, 'moss');
-    p.ellipse(cx + 9 * sc, baseY, 4.4 * sc, 2.2 * sc, 'moss');
+    p.rect(cx - 1 * sc, baseY - 16 * sc, 2, 3, '#2D1A0E');
+    p.ellipse(cx - 8.5 * sc, baseY, 5.2 * sc, 2.5 * sc, 'moss');
+    p.ellipse(cx + 9.2 * sc, baseY, 4.6 * sc, 2.2 * sc, 'moss');
 
-    // Cipós e folhagens pendentes sob a copa (detalhe característico de REF6ED4004.jpg)
+    // Cipós e folhagens pendentes sob a copa
     const cyMid = topTrunkY - 14 * sc;
     const vineXs = [cx - 17 * sc, cx - 9 * sc, cx + 11 * sc, cx + 19 * sc];
     vineXs.forEach((vx, idx) => {
-      const vLen = (11 + (idx % 2) * 7) * sc;
-      p.capsule(vx, cyMid + 14 * sc, 1.4, vx + (idx % 2 ? 1.5 : -1.5), cyMid + 14 * sc + vLen, 0.9, 'leafD');
-      p.dot(vx, cyMid + 16 * sc + vLen * 0.5, '#76AC44');
+      const vLen = (10 + (idx % 2) * 7) * sc;
+      p.capsule(vx, cyMid + 14 * sc, 1.3, vx + (idx % 2 ? 1.5 : -1.5), cyMid + 14 * sc + vLen, 0.85, 'leafD');
+      p.dot(vx, cyMid + 16 * sc + vLen * 0.5, '#769B4A');
     });
 
-    // Helper de tufo folhoso artesanal recortado (quebra o aspecto geométrico de elipse lisa!)
+    // Helper de tufo folhoso artesanal recortado em 7 lóbulos assimétricos (zero aparência geométrica!)
     const paintLeafCluster = (lx, ly, rx, ry, fam, seedK) => {
-      p.ellipse(lx, ly, rx, ry, fam);
-      const bumps = 6;
+      p.ellipse(lx, ly, rx * 0.92, ry * 0.90, fam);
+      const bumps = 7;
       for (let b = 0; b < bumps; b++) {
-        const ang = (b / bumps) * Math.PI * 2 + seedK * 0.7;
-        const bx = lx + Math.cos(ang) * (rx * 0.72);
-        const by = ly + Math.sin(ang) * (ry * 0.68);
-        p.ellipse(bx, by, rx * 0.42, ry * 0.40, fam);
+        const ang = (b / bumps) * Math.PI * 2 + seedK * 0.83;
+        const j = 0.86 + ((b * 3 + seedK) % 3) * 0.14;
+        const bx = lx + Math.cos(ang) * (rx * 0.68 * j);
+        const by = ly + Math.sin(ang) * (ry * 0.64 * j);
+        p.ellipse(bx, by, rx * 0.42 * j, ry * 0.40 * j, fam);
       }
     };
 
-    // Camada 1: sombra profunda inferior da copa larga (tufos recortados)
-    paintLeafCluster(cx - 19 * sc, cyMid + 14 * sc, 15 * sc, 11 * sc, 'leafD', 1);
-    paintLeafCluster(cx + 19 * sc, cyMid + 14 * sc, 15 * sc, 11 * sc, 'leafD', 2);
-    paintLeafCluster(cx, cyMid + 16 * sc, 21 * sc, 12 * sc, 'leafD', 3);
+    // Camada 1: verde-musgo profundo sombreado na base inferior da copa
+    paintLeafCluster(cx - 19 * sc, cyMid + 14 * sc, 15.5 * sc, 11.5 * sc, 'leafD', 1);
+    paintLeafCluster(cx + 19 * sc, cyMid + 14 * sc, 15.5 * sc, 11.5 * sc, 'leafD', 2);
+    paintLeafCluster(cx, cyMid + 16 * sc, 22 * sc, 12.5 * sc, 'leafD', 3);
 
-    // Camada 2: massa central volumosa em aglomerados irregulares
-    paintLeafCluster(cx - 21 * sc, cyMid + 3 * sc, 14 * sc, 12 * sc, 'leafM', 4);
-    paintLeafCluster(cx + 21 * sc, cyMid + 4 * sc, 14 * sc, 12 * sc, 'leafM', 5);
-    paintLeafCluster(cx - 8 * sc, cyMid + 5 * sc, 16 * sc, 13 * sc, 'leafM', 6);
-    paintLeafCluster(cx + 9 * sc, cyMid + 6 * sc, 15 * sc, 12 * sc, 'leafM', 7);
+    // Camada 2: massa intermediária em tufos sobrepostos irregulares
+    paintLeafCluster(cx - 22 * sc, cyMid + 3 * sc, 14.5 * sc, 12 * sc, 'leafM', 4);
+    paintLeafCluster(cx + 22 * sc, cyMid + 4 * sc, 14.5 * sc, 12 * sc, 'leafM', 5);
+    paintLeafCluster(cx - 8 * sc, cyMid + 5 * sc, 16.5 * sc, 13 * sc, 'leafM', 6);
+    paintLeafCluster(cx + 9 * sc, cyMid + 6 * sc, 15.5 * sc, 12.5 * sc, 'leafM', 7);
 
-    // Camada 3: copas superiores banhadas por luz solar dourada quente (4 tons)
-    paintLeafCluster(cx - 14 * sc, cyMid - 9 * sc, 13 * sc, 10.5 * sc, 'leafL', 8);
-    paintLeafCluster(cx + 12 * sc, cyMid - 8 * sc, 12.5 * sc, 10 * sc, 'leafM', 9);
-    paintLeafCluster(cx - 2 * sc, cyMid - 16 * sc, 15 * sc, 11 * sc, 'leafL', 10);
-    paintLeafCluster(cx - 6 * sc, cyMid - 21 * sc, 10 * sc, 7.5 * sc, 'leafL', 11);
+    // Camada 3: tufos superiores verde-oliva/amarelado banhados por luz solar quente
+    paintLeafCluster(cx - 14 * sc, cyMid - 9 * sc, 13.5 * sc, 10.5 * sc, 'leafL', 8);
+    paintLeafCluster(cx + 12 * sc, cyMid - 8 * sc, 13 * sc, 10 * sc, 'leafM', 9);
+    paintLeafCluster(cx - 2 * sc, cyMid - 16 * sc, 15.5 * sc, 11.5 * sc, 'leafL', 10);
+    paintLeafCluster(cx - 6 * sc, cyMid - 21 * sc, 10.5 * sc, 7.8 * sc, 'leafL', 11);
     if (giant) {
-      paintLeafCluster(cx + 7 * sc, cyMid - 20 * sc, 9.5 * sc, 7 * sc, 'leafL', 12);
+      paintLeafCluster(cx + 8 * sc, cyMid - 20 * sc, 10 * sc, 7.2 * sc, 'leafL', 12);
     }
 
-    // Folhinhas pixeladas individuais (brilho solar dourado no topo e fendas escuras nas dobras inferiores)
-    const sunCol = theme === 'swamp' ? '#D6F4B4' : '#FFF49E';
-    const shCol = theme === 'swamp' ? '#0A201A' : '#0E2912';
-    for (let i = 0; i < (giant ? 42 : 30); i++) {
+    // Folhinhas pixeladas individuais (brilho solar suave no topo + fendas escuras nas dobras inferiores)
+    const sunCol = theme === 'swamp' ? '#CBE4A8' : '#EBE89B';
+    const shCol = theme === 'swamp' ? '#122A22' : '#163019';
+    for (let i = 0; i < (giant ? 44 : 32); i++) {
       const sx = cx - 22 * sc + ((i * 11 + v * 5) % Math.round(42 * sc));
       const sy = cyMid - 25 * sc + ((i * 7) % Math.round(18 * sc));
       p.rect(sx, sy, 2, 1, sunCol);
       p.rect(cx - 24 * sc + ((i * 13 + v * 3) % Math.round(48 * sc)), cyMid + 8 * sc + ((i * 5) % Math.round(15 * sc)), 2, 1, shCol);
     }
 
-    p.outline(ci('#0F2412'));
+    // Contorno escuro orgânico suave (verde-floresta profundo em vez de preto puro)
+    p.outline(ci('#18291A'));
     const cv = p.toCanvas();
     const cc = cv.getContext('2d');
     cc.globalCompositeOperation = 'destination-over';
-    // Sombra longa e direcional projetada no solo (para baixo-direita)
-    cc.fillStyle = 'rgba(12, 22, 12, 0.36)';
-    cc.beginPath(); cc.ellipse(cx + 8 * sc, gy + 1, 34 * sc, 10.2 * sc, 0, 0, Math.PI * 2); cc.fill();
-    cc.fillStyle = 'rgba(10, 20, 10, 0.24)';
-    cc.beginPath(); cc.ellipse(cx + 3 * sc, gy + 1, 22 * sc, 6.8 * sc, 0, 0, Math.PI * 2); cc.fill();
+    // Sombra oval de contato na base + sombra projetada suave no chão
+    cc.fillStyle = 'rgba(18, 28, 16, 0.32)';
+    cc.beginPath(); cc.ellipse(cx + 7 * sc, gy + 1, 33 * sc, 10 * sc, 0, 0, Math.PI * 2); cc.fill();
+    cc.fillStyle = 'rgba(16, 24, 14, 0.28)';
+    cc.beginPath(); cc.ellipse(cx + 1 * sc, gy + 1, 18 * sc, 5.8 * sc, 0, 0, Math.PI * 2); cc.fill();
     cc.globalCompositeOperation = 'source-over';
     tileCache.set(key, cv);
     return cv;
   }
 
-  // Sprites 16-bit HD-2D de flora, árvores imponentes, capim em leque orgânico, rochas facetadas e juncos
+  // Sprites 16-bit HD-2D de flora, árvores imponentes, samambaias radiais, capim em leque orgânico e juncos
   function getNaturePropSprite(kind, v = 0, theme = 'valley') {
-    const key = `nat_hd_${kind}_${theme}_${v}`;
+    const key = `nat_hd2_${kind}_${theme}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
 
     if (kind === 'tree_leaf') return getTreeSprite(v, theme, false);
     if (kind === 'tree_giant') return getTreeSprite(v, theme, true);
 
-    // Tufos de capim orgânicos em forma de leque (40x28 — transborda levemente para quebrar a grade!)
+    // Helper compartilhado de tufo folhoso orgânico para arbustos e copas
+    const paintOrganicCluster = (p, lx, ly, rx, ry, fam, seedK) => {
+      p.ellipse(lx, ly, rx * 0.9, ry * 0.88, fam);
+      for (let b = 0; b < 6; b++) {
+        const ang = (b / 6) * Math.PI * 2 + seedK * 0.77;
+        const j = 0.88 + ((b + seedK) % 3) * 0.11;
+        p.ellipse(lx + Math.cos(ang) * rx * 0.64 * j, ly + Math.sin(ang) * ry * 0.60 * j, rx * 0.42 * j, ry * 0.40 * j, fam);
+      }
+    };
+
+    // Mato Alto / Gramíneas Pré-Históricas (44×30 — lâminas densas variadas em verde-grama e sálvia + microflores ocasionais)
     if (kind === 'grass_tuft') {
-      const cv = makeOffscreen(40, 28);
+      const cv = makeOffscreen(44, 30);
       const c = cv.getContext('2d');
-      const rng = mulberry32(3100 + v * 131 + (theme === 'swamp' ? 9 : theme === 'forest' ? 23 : theme === 'canyon' ? 41 : theme === 'volcano' ? 67 : 0));
+      const rng = mulberry32(3107 + v * 131 + (theme === 'swamp' ? 9 : theme === 'forest' ? 23 : theme === 'canyon' ? 41 : theme === 'volcano' ? 67 : 0));
       const pal = theme === 'snow'
-        ? { sh: '#4A6678', base: '#7B9AB0', mid: '#B6D2E4', tip: '#FFFFFF' }
+        ? { sh: '#4E6676', base: '#7B94A6', sage: '#99B2C2', mid: '#BDD2DF', tip: '#EEF6FA' }
         : theme === 'swamp'
-        ? { sh: '#133027', base: '#255947', mid: '#3D8268', tip: '#9BE0A8' }
+        ? { sh: '#1B362D', base: '#2D594A', sage: '#43735E', mid: '#5F9374', tip: '#A9CFA0' }
         : theme === 'forest'
-          ? { sh: '#0E2E17', base: '#1E572A', mid: '#3B8A44', tip: '#B4E67A' }
+          ? { sh: '#1A341E', base: '#2B5630', sage: '#437345', mid: '#5D8F4D', tip: '#B4CF7E' }
           : theme === 'canyon'
-            ? { sh: '#5C3B1C', base: '#966A36', mid: '#C99852', tip: '#F6DE92' }
+            ? { sh: '#5C4024', base: '#8B6539', sage: '#A6804D', mid: '#C19A5F', tip: '#E4CD8F' }
             : theme === 'volcano'
-              ? { sh: '#261D1C', base: '#4E3934', mid: '#80523B', tip: '#E88A48' }
-              : { sh: '#184422', base: '#2B6E34', mid: '#56AD4A', tip: '#D9F07A' };
+              ? { sh: '#2B2220', base: '#4F3C36', sage: '#6B4E40', mid: '#895E46', tip: '#CF8654' }
+              : { sh: '#203F23', base: '#346434', sage: '#507D4A', mid: '#6E9B4F', tip: '#C7D97E' };
 
-      // Sombra macia na base do tufo
-      c.fillStyle = 'rgba(10, 20, 12, 0.28)';
-      c.beginPath(); c.ellipse(20, 24, 14, 3.6, 0, 0, Math.PI * 2); c.fill();
+      // Sombra de contato macia na base do mato
+      c.fillStyle = 'rgba(18, 28, 16, 0.28)';
+      c.beginPath(); c.ellipse(22, 26, 16, 4.0, 0, 0, Math.PI * 2); c.fill();
 
-      // 3 sub-tufos em leque irregular com hastes curvadas para fora e pontas banhadas pelo sol
-      const clusters = [[12, 23], [21, 25], [29, 23]];
-      for (const [bx, by] of clusters) {
+      // 4 sub-tufos densos de lâminas com alturas variadas e pontas arqueadas
+      const clusters = [[11, 25], [18, 27], [26, 26], [33, 25]];
+      clusters.forEach(([bx, by], ciIdx) => {
         const blades = 5 + ((rng() * 3) | 0);
+        const useSage = (ciIdx + v) % 2 === 1;
         for (let i = 0; i < blades; i++) {
-          const spread = ((i / (blades - 1)) - 0.5) * 14 + (rng() - 0.5) * 2;
-          const h = 8 + ((rng() * 9) | 0);
-          const steps = h;
-          for (let s = 0; s < steps; s++) {
-            const t = s / steps;
-            const px = Math.round(bx + spread * t * t);
-            const py = Math.round(by - s);
-            c.fillStyle = t < 0.28 ? pal.sh : t < 0.65 ? pal.base : t < 0.88 ? pal.mid : pal.tip;
+          const spread = ((i / (blades - 1)) - 0.5) * 16 + (rng() - 0.5) * 2.4;
+          const h = 8 + ((rng() * 11) | 0);
+          for (let s = 0; s < h; s++) {
+            const t = s / h;
+            const curve = spread * t * t;
+            const px = Math.round(bx + curve);
+            const py = Math.round(by - s + (t > 0.82 ? 1 : 0)); // ponta arqueada suave
+            c.fillStyle = t < 0.26 ? pal.sh : t < 0.58 ? (useSage ? pal.sage : pal.base) : t < 0.86 ? pal.mid : pal.tip;
             c.fillRect(px, py, s < 3 ? 2 : 1, 2);
           }
         }
-      }
-      // Florzinha quente ocasional na pradaria
-      if (theme === 'valley' && v === 0) {
-        c.fillStyle = '#FFE478';
-        c.fillRect(18, 15, 2, 2);
-        c.fillStyle = '#FFF9D6';
-        c.fillRect(18, 15, 1, 1);
+      });
+
+      // Microdetalhes ocasionais no gramado (pequenas flores brancas ou amarelas quentes)
+      if ((theme === 'valley' || theme === 'forest') && v !== 2) {
+        const fx = v === 0 ? 15 : 27;
+        const fy = v === 0 ? 16 : 18;
+        c.fillStyle = v === 0 ? '#F7DF7C' : '#F4F3E6';
+        c.fillRect(fx, fy, 2, 2);
+        c.fillStyle = v === 0 ? '#FFF9DA' : '#E8C55A';
+        c.fillRect(fx, fy, 1, 1);
+        if (v === 0) {
+          c.fillStyle = '#F4F3E6';
+          c.fillRect(29, 19, 2, 2);
+        }
       }
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Pinheiro Jurássico Artesanal (78×116 px — galhos pendentes serrilhados em 4 tons + luz dourada ou neve acumulada!)
+    // Samambaia Pré-Histórica Rasteira (46×32 px — folhas abertas em leque radial com nervuras claras e sombra escura abaixo; solid=false)
+    if (kind === 'fern_ground') {
+      const p = createPainter(46, 32, { cx: 23, gy: 28, seed: 355 + v * 17, grain: false });
+      const isSwamp = theme === 'swamp';
+      const isSnow = theme === 'snow';
+      p.defFam('fernD', isSnow ? '#3A5864' : isSwamp ? '#1B4638' : '#1F4926', { hi: isSnow ? '#5B7E8C' : isSwamp ? '#316C57' : '#356E38', sh: '#102614' });
+      p.defFam('fernM', isSnow ? '#5E8290' : isSwamp ? '#326E58' : '#3A743B', { hi: isSnow ? '#95B8C4' : isSwamp ? '#5CA07B' : '#6AA351', sh: '#193C1E' });
+      p.defFam('fernL', isSnow ? '#8EB2BF' : isSwamp ? '#589A75' : '#659A4B', { hi: isSnow ? '#DCEEF4' : '#BFE08A', sh: '#2D6031' });
+      const veinCol = isSnow ? '#DCEEF4' : isSwamp ? '#A6D6A2' : '#C6DE82';
+
+      // Helper para desenhar 1 fronde radial recortada com folíolos laterais e nervura central clara
+      const drawRadialFrond = (tx, ty, fam, withVein) => {
+        const cx0 = 23;
+        const cy0 = 22;
+        const dx = tx - cx0;
+        const dy = ty - cy0;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        p.capsule(cx0, cy0, 2.2, tx, ty, 0.9, fam);
+        for (let k = 1; k <= 4; k++) {
+          const u = k / 5.2;
+          const fx = cx0 + dx * u;
+          const fy = cy0 + dy * u;
+          const w = (1 - u * 0.55) * 4.6;
+          p.capsule(fx, fy, 1.35, fx + nx * w + dx * 0.08, fy + ny * w + dy * 0.08, 0.65, fam);
+          p.capsule(fx, fy, 1.35, fx - nx * w + dx * 0.08, fy - ny * w + dy * 0.08, 0.65, fam);
+          if (withVein && k <= 3) p.dot(Math.round(fx), Math.round(fy), veinCol);
+        }
+      };
+
+      // Leque radial em 2 camadas (inferiores sombreadas + superiores iluminadas com nervuras)
+      const tilt = (v - 1) * 1.5;
+      drawRadialFrond(4, 24 + tilt * 0.5, 'fernD', false);
+      drawRadialFrond(42, 24 - tilt * 0.5, 'fernD', false);
+      drawRadialFrond(11, 28, 'fernD', false);
+      drawRadialFrond(35, 28, 'fernD', false);
+      drawRadialFrond(7, 13 + tilt, 'fernM', true);
+      drawRadialFrond(39, 13 - tilt, 'fernM', true);
+      drawRadialFrond(16, 6, 'fernL', true);
+      drawRadialFrond(30, 6, 'fernL', true);
+      drawRadialFrond(23 + tilt * 0.5, 4, 'fernL', true);
+      p.ellipse(23, 22, 4.2, 2.8, 'fernD');
+      p.dot(23, 21, veinCol);
+
+      p.outline(ci('#172B1A'));
+      const cv = p.toCanvas();
+      const cc = cv.getContext('2d');
+      cc.globalCompositeOperation = 'destination-over';
+      cc.fillStyle = 'rgba(14, 24, 14, 0.36)';
+      cc.beginPath(); cc.ellipse(23, 26, 18, 5.0, 0, 0, Math.PI * 2); cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+      tileCache.set(key, cv);
+      return cv;
+    }
+
+    // Pinheiro Jurássico Artesanal (78×116 px — tronco com casca + raízes, camadas serrilhadas orgânicas em 4 tons)
     if (kind === 'tree_pine') {
       const p = createPainter(78, 116, { cx: 39, gy: 110, seed: 84 + v * 13, grain: false });
       const isSnow = theme === 'snow';
-      p.defFam('bark', isSnow ? '#4A3832' : '#5E3A20', { hi: isSnow ? '#80685E' : '#9C683E', sh: '#24150E' });
-      const tone1 = isSnow ? '#163442' : theme === 'swamp' ? '#0F3029' : '#123322';
-      const tone2 = isSnow ? '#285262' : theme === 'swamp' ? '#1E5245' : '#215435';
-      const tone3 = isSnow ? '#4A7C8C' : theme === 'swamp' ? '#367A66' : '#3C7F44';
-      const tone4 = isSnow ? '#D8EEF8' : theme === 'swamp' ? '#62AE8E' : '#76B652';
-      p.defFam('pineD', tone1, { hi: tone2, sh: '#071A11' });
+      p.defFam('bark', isSnow ? '#523F38' : '#644127', { hi: isSnow ? '#856E63' : '#9C6D44', sh: '#2B1B10' });
+      const tone1 = isSnow ? '#1C3947' : theme === 'swamp' ? '#16362F' : '#193927';
+      const tone2 = isSnow ? '#2F5768' : theme === 'swamp' ? '#25564A' : '#29583B';
+      const tone3 = isSnow ? '#507F8F' : theme === 'swamp' ? '#3E7A66' : '#447D4A';
+      const tone4 = isSnow ? '#D5EBF6' : theme === 'swamp' ? '#65A486' : '#79AA58';
+      p.defFam('pineD', tone1, { hi: tone2, sh: '#0E2218' });
       p.defFam('pineM', tone2, { hi: tone3, sh: tone1 });
       p.defFam('pineL', tone3, { hi: tone4, sh: tone2 });
-      p.defFam('pineTop', tone4, { hi: isSnow ? '#FFFFFF' : '#EBF592', sh: isSnow ? '#9BC2D6' : tone3 });
+      p.defFam('pineTop', tone4, { hi: isSnow ? '#FFFFFF' : '#DCE48E', sh: isSnow ? '#9BC2D6' : tone3 });
       if (isSnow) p.defFam('snowCap', '#EEF7FC', { hi: '#FFFFFF', sh: '#B4D2E4' });
 
-      // Tronco robusto com casca rachada e 4 raízes espraiadas no solo
-      p.capsule(39, 108, 7.0, 39, 74, 5.0, 'bark');
-      p.capsule(35, 106, 3.8, 24, 110, 1.8, 'bark');
-      p.capsule(43, 106, 3.8, 54, 110, 1.8, 'bark');
-      p.capsule(37, 107, 3.0, 32, 111, 1.5, 'bark');
-      p.capsule(41, 107, 3.0, 46, 111, 1.5, 'bark');
-      for (let y = 76; y <= 106; y += 2) {
-        p.dot(36, y, '#28160A');
-        p.dot(39, y + 1, '#A67246');
-        p.dot(42, y, '#2B180B');
+      // Tronco robusto com casca texturizada e 4 raízes abertas no solo
+      p.capsule(39, 108, 7.6, 39, 73, 5.2, 'bark');
+      p.capsule(35, 106, 4.0, 23, 110, 1.8, 'bark');
+      p.capsule(43, 106, 4.0, 55, 110, 1.8, 'bark');
+      p.capsule(37, 107, 3.2, 31, 111, 1.6, 'bark');
+      p.capsule(41, 107, 3.2, 47, 111, 1.6, 'bark');
+      for (let y = 75; y <= 106; y += 2) {
+        p.dot(36, y, '#2B1A0E');
+        p.dot(39, y + 1, '#A4754B');
+        p.dot(42, y, '#321F11');
       }
 
-      // Helper de camada de pinheiro com franjas de galhos pendentes serrilhados (zero triângulo liso!)
-      const paintPineTier = (topY, botY, halfW, lobes, famDark, famLit) => {
-        // Base sombreada interna da camada
+      // Helper de camada de pinheiro com ramos pendentes assimétricos e orgânicos
+      const paintPineTier = (topY, botY, halfW, lobes, famDark, famLit, seedT) => {
         p.poly([[39, topY], [39 + halfW * 0.92, botY - 2], [39, botY + 3], [39 - halfW * 0.92, botY - 2]], famDark);
-        // Ramos pendentes individuais em leque (esquerda, centro, direita)
         for (let i = 0; i < lobes; i++) {
-          const t = lobes === 1 ? 0 : (i / (lobes - 1)) * 2 - 1; // -1..+1
-          const tipX = 39 + t * halfW;
-          const tipY = botY + (1 - Math.abs(t)) * 5 + ((i % 2) * 2);
+          const t = lobes === 1 ? 0 : (i / (lobes - 1)) * 2 - 1;
+          const asym = ((i + v + seedT) % 3 - 1) * 1.3;
+          const tipX = 39 + t * halfW + asym;
+          const tipY = botY + (1 - Math.abs(t)) * 5.2 + ((i + seedT) % 2) * 2.2;
           const rootX = 39 + t * halfW * 0.35;
           const rootY = topY + 3 + Math.abs(t) * 4;
           p.poly([
-            [rootX - 3.2, rootY],
-            [rootX + 3.2, rootY],
-            [tipX + (t >= 0 ? 3.0 : 1.5), tipY],
-            [tipX, tipY + 3.2],
-            [tipX - (t <= 0 ? 3.0 : 1.5), tipY]
+            [rootX - 3.3, rootY],
+            [rootX + 3.3, rootY],
+            [tipX + (t >= 0 ? 3.2 : 1.6), tipY],
+            [tipX, tipY + 3.4],
+            [tipX - (t <= 0 ? 3.2 : 1.6), tipY]
           ], i === 0 || i === lobes - 1 ? famDark : famLit);
         }
-        // Destaque iluminado nas cristas dos galhos (ou capa espessa de neve na Tundra!)
         for (let i = 0; i < Math.max(2, lobes - 1); i++) {
           const t = (i / Math.max(1, lobes - 1)) * 1.4 - 0.85;
           const hx = 39 + t * halfW * 0.72;
@@ -3769,134 +3845,179 @@
           if (isSnow) {
             p.ellipse(hx, hy + 1, 4.6, 2.2, 'snowCap');
           } else {
-            p.rect(hx, hy, 2, 1, '#CAE476');
+            p.rect(hx, hy, 2, 1, '#C4DA7C');
           }
         }
       };
 
-      paintPineTier(58, 86, 33, 7, 'pineD', 'pineM');
-      paintPineTier(44, 72, 28, 7, 'pineD', 'pineM');
-      paintPineTier(30, 56, 23, 5, 'pineM', 'pineL');
-      paintPineTier(17, 40, 17, 5, 'pineM', 'pineL');
-      paintPineTier(5,  26, 11, 3, 'pineL', 'pineTop');
-      // Ponteira solar ou nevasca no topo
+      paintPineTier(58, 86, 33, 7, 'pineD', 'pineM', 1);
+      paintPineTier(44, 72, 28, 7, 'pineD', 'pineM', 2);
+      paintPineTier(30, 56, 23, 5, 'pineM', 'pineL', 3);
+      paintPineTier(17, 40, 17, 5, 'pineM', 'pineL', 4);
+      paintPineTier(5,  26, 11, 3, 'pineL', 'pineTop', 5);
       p.poly([[39, 2], [43, 12], [35, 12]], isSnow ? 'snowCap' : 'pineTop');
-      p.dot(38, 6, isSnow ? '#FFFFFF' : '#F8FA9E');
-      p.dot(37, 10, isSnow ? '#E6F5FC' : '#EBF592');
+      p.dot(38, 6, isSnow ? '#FFFFFF' : '#EAEB98');
+      p.dot(37, 10, isSnow ? '#E6F5FC' : '#D6DF8A');
 
-      p.outline(ci('#0B1E12'));
+      p.outline(ci('#15261A'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(10, 20, 12, 0.36)';
-      cc.beginPath(); cc.ellipse(42, 110, 31, 8.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 24, 16, 0.34)';
+      cc.beginPath(); cc.ellipse(41, 110, 30, 8.6, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(12, 22, 14, 0.24)';
+      cc.beginPath(); cc.ellipse(39, 110, 16, 4.8, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Palmeira / Cicadácea Jurássica Exuberante com folíolos recortados (78×104 px — estilo REF6ED4004.jpg)
+    // Palmeira / Cicadácea Pré-Histórica (82×106 px — caule reto ou curvo com anéis horizontais e frondes arqueadas recortadas)
     if (kind === 'tree_palm') {
-      const p = createPainter(78, 104, { cx: 39, gy: 98, seed: 124 + v * 11, grain: true });
-      p.defFam('trunk', '#845934', { hi: '#C28F5E', sh: '#422814' });
-      p.defFam('frondD', theme === 'canyon' ? '#365E24' : '#255B27', { hi: '#4A8234', sh: '#133315' });
-      p.defFam('frond', theme === 'canyon' ? '#5E8E3A' : '#4C8F36', { hi: '#E2EE7A', sh: '#24521E' });
-      p.defFam('coco', '#5C3A1E', { hi: '#8C5C34', sh: '#2E1A0B' });
-      const bend = v % 2 === 0 ? 7.5 : -7.5;
-      p.capsule(39, 96, 6.8, 39 + bend, 66, 5.0, 'trunk');
-      p.capsule(39 + bend, 66, 5.0, 39, 34, 3.8, 'trunk');
-      // Raízes na base e anéis detalhados da casca
-      p.capsule(36, 95, 3.4, 27, 98, 1.8, 'trunk');
-      p.capsule(42, 95, 3.4, 51, 98, 1.8, 'trunk');
-      for (let y = 38; y <= 90; y += 5) {
-        p.rect(35 + (y > 54 ? bend * 0.48 : bend * 0.25), y, 7, 1, '#3E2512');
+      const p = createPainter(82, 106, { cx: 41, gy: 100, seed: 124 + v * 11, grain: true });
+      p.defFam('trunk', '#845B38', { hi: '#BC8E60', sh: '#472D18' });
+      p.defFam('frondD', theme === 'canyon' ? '#3A5E2A' : '#29572C', { hi: '#4E7D3B', sh: '#163319' });
+      p.defFam('frondM', theme === 'canyon' ? '#567E3B' : '#447B3B', { hi: '#7FA852', sh: '#244A23' });
+      p.defFam('frondL', theme === 'canyon' ? '#799E4C' : '#6A9C48', { hi: '#DAE084', sh: '#3A6B30' });
+      p.defFam('crown', '#4D321B', { hi: '#7D5432', sh: '#29190C' });
+
+      // Caule curvo (v=0,1) ou reto (v=2) com base robusta e anéis horizontais de casca texturizada
+      const bend = v === 2 ? 0 : (v === 0 ? 7.5 : -7.5);
+      const midX = 41 + bend;
+      const crownX = 41 + bend * 0.2;
+      const crownY = 34;
+      p.capsule(41, 98, 7.2, midX, 66, 5.2, 'trunk');
+      p.capsule(midX, 66, 5.2, crownX, crownY, 3.8, 'trunk');
+      // Raízes abertas na base
+      p.capsule(37, 97, 3.6, 27, 100, 1.8, 'trunk');
+      p.capsule(45, 97, 3.6, 55, 100, 1.8, 'trunk');
+      p.capsule(40, 98, 2.8, 35, 101, 1.5, 'trunk');
+      // Anéis horizontais texturizados ao longo do caule
+      for (let y = 39; y <= 93; y += 5) {
+        const u = (y - crownY) / (98 - crownY);
+        const segX = u < 0.5 ? (crownX + (midX - crownX) * (u * 2)) : (midX + (41 - midX) * ((u - 0.5) * 2));
+        const ringW = Math.round(6 + u * 4);
+        p.rect(Math.round(segX - ringW / 2), y, ringW, 1, '#3E2614');
+        p.rect(Math.round(segX - ringW / 2 + 1), y + 1, Math.max(3, ringW - 2), 1, '#C5986A');
       }
-      // Frondes arqueadas com folíolos recortados (pentes laterais)
-      const drawPalmFrond = (tx, ty, fam) => {
-        p.capsule(39, 34, 3.2, tx, ty, 1.4, fam);
-        for (let k = 1; k <= 5; k++) {
-          const u = k / 6;
-          const fx = 39 + (tx - 39) * u;
-          const fy = 34 + (ty - 34) * u;
-          const side = tx < 39 ? -1 : 1;
-          p.capsule(fx, fy, 1.6, fx + side * 2.5, fy + 6.5 * (1 - u * 0.4), 0.7, fam);
+
+      // Frondes longas e arqueadas em leque com recorte individual de folíolos pendentes e nervura clara
+      const drawPalmFrond = (tx, ty, archY, fam, lit) => {
+        const mx = (crownX + tx) * 0.5;
+        const my = (crownY + ty) * 0.5 - archY;
+        p.capsule(crownX, crownY, 3.0, mx, my, 2.2, fam);
+        p.capsule(mx, my, 2.2, tx, ty, 1.0, fam);
+        const side = tx < crownX ? -1 : 1;
+        for (let k = 1; k <= 6; k++) {
+          const u = k / 7;
+          const inv = 1 - u;
+          const fx = inv * inv * crownX + 2 * inv * u * mx + u * u * tx;
+          const fy = inv * inv * crownY + 2 * inv * u * my + u * u * ty;
+          const drop = 5.5 + (1 - Math.abs(u - 0.5) * 1.4) * 5.2;
+          p.capsule(fx, fy, 1.45, fx + side * (2.6 + u * 2.2), fy + drop, 0.55, fam);
+          if (lit && k <= 4) p.dot(Math.round(fx), Math.round(fy - 1), '#D6DE86');
         }
       };
-      drawPalmFrond(6, 52, 'frondD');
-      drawPalmFrond(72, 52, 'frondD');
-      drawPalmFrond(8, 31, 'frond');
-      drawPalmFrond(70, 31, 'frond');
-      drawPalmFrond(17, 13, 'frond');
-      drawPalmFrond(61, 13, 'frond');
-      drawPalmFrond(31, 6, 'frond');
-      drawPalmFrond(48, 6, 'frond');
-      p.ellipse(36, 36, 3.2, 3.2, 'coco');
-      p.ellipse(42, 36, 3.2, 3.2, 'coco');
-      p.outline(ci('#122612'));
+
+      // Camada inferior sombreada da coroa
+      drawPalmFrond(6, 56, 8, 'frondD', false);
+      drawPalmFrond(76, 56, 8, 'frondD', false);
+      drawPalmFrond(13, 62, 5, 'frondD', false);
+      drawPalmFrond(69, 62, 5, 'frondD', false);
+      // Camada média e superior arqueada
+      drawPalmFrond(7, 34, 11, 'frondM', true);
+      drawPalmFrond(75, 34, 11, 'frondM', true);
+      drawPalmFrond(16, 14, 9, 'frondL', true);
+      drawPalmFrond(66, 14, 9, 'frondL', true);
+      drawPalmFrond(31, 6, 6, 'frondL', true);
+      drawPalmFrond(51, 6, 6, 'frondL', true);
+      // Sombreamento interno na coroa + frutos/brotos centrais
+      p.ellipse(crownX, crownY + 1, 5.2, 3.8, 'frondD');
+      p.ellipse(crownX - 3, crownY + 3, 2.8, 2.8, 'crown');
+      p.ellipse(crownX + 3, crownY + 3, 2.8, 2.8, 'crown');
+
+      p.outline(ci('#18291A'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(10, 20, 12, 0.34)';
-      cc.beginPath(); cc.ellipse(44, 98, 28, 7.6, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(16, 26, 16, 0.32)';
+      cc.beginPath(); cc.ellipse(44, 100, 27, 7.4, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 22, 14, 0.22)';
+      cc.beginPath(); cc.ellipse(41, 100, 14, 4.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Samambaia Gigante Pré-Histórica (54×56 px)
+    // Samambaia Pré-Histórica Média (56×56 px — frondes radiais recortadas com nervuras claras)
     if (kind === 'tree_fern') {
-      const p = createPainter(54, 56, { cx: 27, gy: 53, seed: 164 + v * 9, grain: true });
-      p.defFam('stem', '#4E3622', { hi: '#7A5838', sh: '#26190F' });
-      p.defFam('fernD', '#185028', { hi: '#328244', sh: '#0D2C16' });
-      p.defFam('fernL', '#4EA84E', { hi: '#E4F484', sh: '#256A31' });
-      p.capsule(27, 52, 4.8, 27, 32, 3.6, 'stem');
-      p.capsule(27, 32, 3.8, 5, 31, 1.8, 'fernD');
-      p.capsule(27, 32, 3.8, 49, 31, 1.8, 'fernD');
-      p.capsule(27, 30, 3.8, 8, 15, 2.1, 'fernL');
-      p.capsule(27, 30, 3.8, 46, 15, 2.1, 'fernL');
-      p.capsule(27, 27, 3.6, 27, 6, 2.0, 'fernL');
-      p.ellipse(27, 28, 7.2, 5.2, 'fernL');
-      p.outline(ci('#0E2B14'));
+      const p = createPainter(56, 56, { cx: 28, gy: 52, seed: 164 + v * 9, grain: true });
+      p.defFam('stem', '#543A26', { hi: '#825E40', sh: '#2A1C12' });
+      p.defFam('fernD', '#1E4C2A', { hi: '#347440', sh: '#112B17' });
+      p.defFam('fernM', '#3B783D', { hi: '#68A352', sh: '#1D4422' });
+      p.defFam('fernL', '#659C4B', { hi: '#D4E082', sh: '#326634' });
+      p.capsule(28, 51, 4.6, 28, 32, 3.4, 'stem');
+      p.capsule(25, 50, 2.4, 20, 52, 1.3, 'stem');
+      p.capsule(31, 50, 2.4, 36, 52, 1.3, 'stem');
+      for (let y = 35; y <= 49; y += 4) p.rect(26, y, 4, 1, '#2B1C11');
+      const drawTreeFernFrond = (tx, ty, fam, vein) => {
+        p.capsule(28, 31, 2.8, tx, ty, 1.2, fam);
+        for (let k = 1; k <= 4; k++) {
+          const u = k / 5;
+          const fx = 28 + (tx - 28) * u;
+          const fy = 31 + (ty - 31) * u;
+          p.capsule(fx, fy, 1.5, fx + (tx < 28 ? -2 : 2), fy + 4.8 * (1 - u * 0.35), 0.65, fam);
+          if (vein) p.dot(Math.round(fx), Math.round(fy), '#C6DE82');
+        }
+      };
+      drawTreeFernFrond(5, 35, 'fernD', false);
+      drawTreeFernFrond(51, 35, 'fernD', false);
+      drawTreeFernFrond(7, 17, 'fernM', true);
+      drawTreeFernFrond(49, 17, 'fernM', true);
+      drawTreeFernFrond(17, 8, 'fernL', true);
+      drawTreeFernFrond(39, 8, 'fernL', true);
+      drawTreeFernFrond(28, 5, 'fernL', true);
+      p.ellipse(28, 30, 5.8, 3.8, 'fernD');
+      p.outline(ci('#172B1A'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 16, 12, 0.28)';
-      cc.beginPath(); cc.ellipse(28, 53, 20, 5.4, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 24, 14, 0.30)';
+      cc.beginPath(); cc.ellipse(29, 52, 20, 5.4, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Tronco Caído Oco 16-bit Artesanal (58×36 px — cavidade escura na ponta, casca rachada em 4 tons, musgo e sombra)
+    // Tronco Caído Oco 16-bit Artesanal com musgo e micro-brotos (58×36 px)
     if (kind === 'fallen_log') {
       const p = createPainter(58, 36, { cx: 29, gy: 32, seed: 192 + v * 17, grain: false });
-      p.defFam('bark', '#784E2C', { hi: '#B48252', sh: '#3D2411' });
-      p.defFam('wood', '#CFA26C', { hi: '#EDD09E', sh: '#8A5F34' });
-      p.defFam('hollow', '#1D120A', { hi: '#3A2414', sh: '#0E0804' });
-      p.defFam('moss', '#468436', { hi: '#C2E46E', sh: '#1D4418' });
+      p.defFam('bark', '#785130', { hi: '#AE8054', sh: '#3F2714' });
+      p.defFam('wood', '#C9A06E', { hi: '#E6CB9D', sh: '#845D36' });
+      p.defFam('hollow', '#22160D', { hi: '#3C2717', sh: '#120B06' });
+      p.defFam('moss', '#4C7E3B', { hi: '#B7D46E', sh: '#22441D' });
       const flip = v % 2 === 1;
       const x1 = flip ? 12 : 46;
       const y1 = flip ? 15 : 14;
       const x2 = flip ? 46 : 12;
       const y2 = flip ? 23 : 24;
-      // Corpo inclinado do tronco caído + toco de galho quebrado
       p.capsule(x1, y1, 7.4, x2, y2, 8.2, 'bark');
       p.capsule((x1 + x2) / 2 + 4, (y1 + y2) / 2 - 4, 2.8, (x1 + x2) / 2 + 9, (y1 + y2) / 2 - 10, 1.5, 'bark');
-      // Fissuras e nós da casca
       for (let i = 0; i < 6; i++) {
         const u = 0.16 + i * 0.13;
         const bx = x1 + (x2 - x1) * u;
         const by = y1 + (y2 - y1) * u;
-        p.rect(bx - 2, by - 2 + (i % 2) * 3, 5, 1, '#3B2210');
-        p.rect(bx - 1, by - 4, 3, 1, '#C2905E');
+        p.rect(bx - 2, by - 2 + (i % 2) * 3, 5, 1, '#3E2614');
+        p.rect(bx - 1, by - 4, 3, 1, '#BC8D60');
       }
-      // Extremidade oca com anel de madeira clara e cavidade elíptica profunda!
       p.ellipse(x2, y2, 4.6, 7.4, 'wood');
       p.ellipse(x2, y2, 3.0, 5.2, 'hollow');
-      // Musgo verde-dourado brotando em cima do tronco
-      p.ellipse((x1 + x2) / 2 - 5, (y1 + y2) / 2 - 5, 5.2, 2.5, 'moss');
-      p.ellipse((x1 + x2) / 2 + 7, (y1 + y2) / 2 - 2, 4.0, 2.0, 'moss');
-      p.outline(ci('#1D120A'));
+      // Musgo orgânico em tufos + micro-cogumelos e broto verde
+      paintOrganicCluster(p, (x1 + x2) / 2 - 5, (y1 + y2) / 2 - 5, 5.5, 2.6, 'moss', 1);
+      paintOrganicCluster(p, (x1 + x2) / 2 + 7, (y1 + y2) / 2 - 2, 4.2, 2.1, 'moss', 2);
+      p.rect((x1 + x2) / 2 + 1, (y1 + y2) / 2 - 7, 2, 2, '#E6D6B0');
+      p.dot((x1 + x2) / 2 + 1, (y1 + y2) / 2 - 8, '#C98A54');
+      p.outline(ci('#221810'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
@@ -3949,151 +4070,169 @@
       return cv;
     }
 
-    // Carvalho Antigo com raízes aparentes e copa muito larga (Pradarias e Bosques: 88×116 px)
+    // Carvalho Antigo com raízes aparentes e copa em tufos orgânicos recortados (88×116 px)
     if (kind === 'tree_oak') {
       const p = createPainter(88, 116, { cx: 44, gy: 110, seed: 288 + v * 23, grain: true });
-      const midTones = ['#2F7C34', '#3E8738', '#2A7039'];
-      const topTones = ['#6EC04C', '#86C954', '#5DB34E'];
-      p.defFam('bark', '#5E3A1E', { hi: '#946238', sh: '#2B180B' });
-      p.defFam('moss', '#3B8A3E', { hi: '#C2F07C', sh: '#1A4B20' });
-      p.defFam('leafD', '#154420', { hi: '#276A32', sh: '#0A2411' });
-      p.defFam('leafM', midTones[v % 3], { hi: '#5CAE4E', sh: '#174B20' });
-      p.defFam('leafL', topTones[v % 3], { hi: '#F6F48A', sh: '#348339' });
-      // Tronco largo antigo com 4 raízes retorcidas aparentes
-      p.capsule(44, 106, 11.2, 44, 68, 8.2, 'bark');
-      p.capsule(38, 102, 5.6, 22, 109, 2.8, 'bark');
-      p.capsule(50, 102, 5.6, 66, 109, 2.8, 'bark');
-      p.capsule(41, 104, 4.6, 33, 111, 2.4, 'bark');
-      p.capsule(47, 104, 4.6, 56, 111, 2.4, 'bark');
-      p.capsule(40, 72, 4.8, 22, 56, 3.0, 'bark');
-      p.capsule(48, 72, 4.8, 66, 56, 3.0, 'bark');
+      const midTones = ['#396B35', '#447639', '#326137'];
+      const topTones = ['#739C4A', '#83A952', '#649048'];
+      p.defFam('bark', '#634124', { hi: '#986B43', sh: '#301E10' });
+      p.defFam('moss', '#4B7B3D', { hi: '#B8D474', sh: '#20421E' });
+      p.defFam('leafD', '#1C3E22', { hi: '#305F34', sh: '#102414' });
+      p.defFam('leafM', midTones[v % 3], { hi: '#62934B', sh: '#204823' });
+      p.defFam('leafL', topTones[v % 3], { hi: '#E2E48C', sh: '#417439' });
+      // Tronco largo antigo com casca texturizada e 4 raízes espraiadas
+      p.capsule(44, 106, 11.4, 44, 67, 8.2, 'bark');
+      p.capsule(38, 102, 5.8, 21, 109, 2.6, 'bark');
+      p.capsule(50, 102, 5.8, 67, 109, 2.6, 'bark');
+      p.capsule(41, 104, 4.8, 32, 111, 2.3, 'bark');
+      p.capsule(47, 104, 4.8, 57, 111, 2.3, 'bark');
+      p.capsule(40, 72, 4.8, 21, 56, 3.0, 'bark');
+      p.capsule(48, 72, 4.8, 67, 56, 3.0, 'bark');
       for (let y = 70; y <= 104; y += 2) {
-        p.dot(40, y, '#28160A');
-        p.dot(44, y + 1, '#9E6C40');
-        p.dot(48, y, '#2B180B');
+        p.dot(39, y, '#2D1B0E');
+        p.dot(43, y + 1, '#A4754B');
+        p.dot(47, y, '#321E10');
+        p.dot(50, y + 1, '#26160B');
       }
       p.ellipse(34, 106, 5.4, 2.6, 'moss');
       p.ellipse(54, 106, 4.6, 2.2, 'moss');
-      // Copa larga em camadas ricas
-      p.ellipse(22, 58, 19, 13, 'leafD');
-      p.ellipse(66, 58, 19, 13, 'leafD');
-      p.ellipse(44, 62, 26, 14, 'leafD');
-      p.ellipse(19, 44, 17, 15, 'leafM');
-      p.ellipse(69, 44, 17, 15, 'leafM');
-      p.ellipse(35, 44, 20, 16, 'leafM');
-      p.ellipse(54, 45, 19, 15, 'leafM');
-      p.ellipse(27, 29, 16, 13, 'leafL');
-      p.ellipse(58, 30, 15, 12, 'leafM');
-      p.ellipse(43, 21, 19, 14, 'leafL');
-      p.ellipse(38, 14, 12, 8.5, 'leafL');
-      for (let i = 0; i < 26; i++) {
-        p.dot(18 + ((i * 11 + v * 7) % 50), 10 + ((i * 5) % 20), '#FFF59C');
+      // Copa larga em tufos orgânicos sobrepostos (3-4 tons naturais)
+      paintOrganicCluster(p, 22, 58, 18, 12.5, 'leafD', 1);
+      paintOrganicCluster(p, 66, 58, 18, 12.5, 'leafD', 2);
+      paintOrganicCluster(p, 44, 62, 24, 13.5, 'leafD', 3);
+      paintOrganicCluster(p, 19, 44, 16, 14, 'leafM', 4);
+      paintOrganicCluster(p, 69, 44, 16, 14, 'leafM', 5);
+      paintOrganicCluster(p, 35, 44, 19, 15, 'leafM', 6);
+      paintOrganicCluster(p, 54, 45, 18, 14.5, 'leafM', 7);
+      paintOrganicCluster(p, 27, 29, 15.5, 12.5, 'leafL', 8);
+      paintOrganicCluster(p, 58, 30, 14.5, 11.5, 'leafM', 9);
+      paintOrganicCluster(p, 43, 21, 18, 13, 'leafL', 10);
+      paintOrganicCluster(p, 38, 14, 11.5, 8.2, 'leafL', 11);
+      for (let i = 0; i < 28; i++) {
+        p.rect(18 + ((i * 11 + v * 7) % 50), 10 + ((i * 5) % 20), 2, 1, '#EAE89A');
       }
-      p.outline(ci('#0E2413'));
+      p.outline(ci('#18291A'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 16, 12, 0.36)';
-      cc.beginPath(); cc.ellipse(47, 110, 36, 10.5, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 24, 14, 0.34)';
+      cc.beginPath(); cc.ellipse(46, 110, 35, 10.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 22, 14, 0.24)';
+      cc.beginPath(); cc.ellipse(44, 110, 20, 6.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Arbusto Florido vibrante (Pradarias e Bosques: 42×36 px)
+    // Arbusto Florido Orgânico (Pradarias e Bosques: 44×36 px — atravessável, tufos recortados e microflores suaves)
     if (kind === 'flower_bush') {
-      const p = createPainter(42, 36, { cx: 21, gy: 33, seed: 312 + v * 17, grain: true });
-      p.defFam('leafD', '#194C25', { hi: '#2C7438', sh: '#0E2D15' });
-      p.defFam('leafM', '#35883D', { hi: '#6AC456', sh: '#1C5726' });
-      p.defFam('leafL', '#68BE52', { hi: '#E8F588', sh: '#388C3F' });
-      p.ellipse(13, 24, 9.5, 7.5, 'leafD');
-      p.ellipse(29, 24, 9.5, 7.5, 'leafD');
-      p.ellipse(21, 25, 11.5, 8.2, 'leafM');
-      p.ellipse(15, 17, 8.2, 6.8, 'leafM');
-      p.ellipse(27, 18, 7.8, 6.4, 'leafM');
-      p.ellipse(21, 14, 9.2, 6.8, 'leafL');
-      // Flores coloridas em destaque
-      const fCols = v === 0 ? ['#FFE46B', '#FFF9D6', '#F28AA8'] : v === 1 ? ['#F592B0', '#FFE46B', '#FFFFFF'] : ['#9AD6FF', '#FFFFFF', '#FFE46B'];
-      const pts = [[11, 18], [16, 13], [22, 11], [28, 15], [25, 22], [15, 24], [31, 21]];
+      const p = createPainter(44, 36, { cx: 22, gy: 32, seed: 312 + v * 17, grain: true });
+      p.defFam('leafD', '#1F4725', { hi: '#346C3A', sh: '#122B16' });
+      p.defFam('leafM', '#3B753D', { hi: '#6BA153', sh: '#224E27' });
+      p.defFam('leafL', '#6A9D4E', { hi: '#D4E086', sh: '#3D743E' });
+      paintOrganicCluster(p, 13, 24, 9.0, 7.0, 'leafD', 1);
+      paintOrganicCluster(p, 31, 24, 9.0, 7.0, 'leafD', 2);
+      paintOrganicCluster(p, 22, 25, 11.0, 7.8, 'leafM', 3);
+      paintOrganicCluster(p, 15, 17, 7.8, 6.4, 'leafM', 4);
+      paintOrganicCluster(p, 29, 18, 7.4, 6.0, 'leafM', 5);
+      paintOrganicCluster(p, 22, 14, 8.8, 6.4, 'leafL', 6);
+      // Pequenas flores naturais (brancas, amarelas quentes ou rosadas suaves)
+      const fCols = v === 0 ? ['#F5DF78', '#F8F6E8', '#E498A8'] : v === 1 ? ['#F8F6E8', '#F5DF78', '#E6A0B0'] : ['#B6D6EE', '#F8F6E8', '#F5DF78'];
+      const pts = [[12, 18], [17, 13], [23, 11], [29, 15], [26, 22], [16, 24], [32, 21]];
       pts.forEach(([fx, fy], idx) => {
         p.rect(fx, fy, 2, 2, fCols[idx % fCols.length]);
-        p.dot(fx, fy, '#FFFFFF');
+        p.dot(fx, fy, '#FFFDF2');
       });
-      p.outline(ci('#102A15'));
+      p.outline(ci('#182B1B'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 16, 12, 0.28)';
-      cc.beginPath(); cc.ellipse(22, 33, 16, 4.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 24, 14, 0.28)';
+      cc.beginPath(); cc.ellipse(22, 32, 16, 4.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Samambaia Arbórea Gigante Jurássica (Floresta Densa: 68×92 px)
+    // Samambaia Arbórea Gigante Jurássica (Floresta Densa: 72×94 px — frondes recortadas com nervuras claras)
     if (kind === 'tree_fern_giant') {
-      const p = createPainter(68, 92, { cx: 34, gy: 87, seed: 344 + v * 19, grain: true });
-      p.defFam('stem', '#543822', { hi: '#855D3B', sh: '#28190E' });
-      p.defFam('fernD', '#134724', { hi: '#277038', sh: '#092412' });
-      p.defFam('fernM', '#2B7D3B', { hi: '#5BB654', sh: '#144922' });
-      p.defFam('fernL', '#58B650', { hi: '#E6F588', sh: '#2C7C36' });
-      const curve = v % 2 === 0 ? 3.5 : -3.5;
-      p.capsule(34, 86, 5.4, 34 + curve, 58, 4.4, 'stem');
-      p.capsule(34 + curve, 58, 4.4, 34, 36, 3.6, 'stem');
-      for (let y = 40; y <= 82; y += 5) p.rect(32, y, 4, 1, '#28190E');
-      // 8 frondes gigantes radiantes estilo jurássico
-      p.capsule(34, 37, 4.0, 5, 48, 1.8, 'fernD');
-      p.capsule(34, 37, 4.0, 63, 48, 1.8, 'fernD');
-      p.capsule(34, 35, 4.2, 6, 30, 2.0, 'fernM');
-      p.capsule(34, 35, 4.2, 62, 30, 2.0, 'fernM');
-      p.capsule(34, 33, 4.0, 14, 15, 2.1, 'fernL');
-      p.capsule(34, 33, 4.0, 54, 15, 2.1, 'fernL');
-      p.capsule(34, 31, 3.8, 28, 7, 1.8, 'fernL');
-      p.capsule(34, 31, 3.8, 42, 8, 1.8, 'fernL');
-      p.ellipse(34, 34, 8.2, 5.6, 'fernL');
-      p.outline(ci('#0C2612'));
+      const p = createPainter(72, 94, { cx: 36, gy: 89, seed: 344 + v * 19, grain: true });
+      p.defFam('stem', '#5B3E26', { hi: '#8A6443', sh: '#2C1D11' });
+      p.defFam('fernD', '#1A4526', { hi: '#2F6A3B', sh: '#0E2615' });
+      p.defFam('fernM', '#33703C', { hi: '#609D52', sh: '#1C4423' });
+      p.defFam('fernL', '#5F9A4D', { hi: '#D6E284', sh: '#346E36' });
+      const curve = v % 2 === 0 ? 4.0 : -4.0;
+      p.capsule(36, 88, 5.8, 36 + curve, 58, 4.5, 'stem');
+      p.capsule(36 + curve, 58, 4.5, 36, 36, 3.6, 'stem');
+      p.capsule(33, 87, 3.0, 26, 90, 1.5, 'stem');
+      p.capsule(39, 87, 3.0, 46, 90, 1.5, 'stem');
+      for (let y = 40; y <= 84; y += 5) {
+        p.rect(34, y, 5, 1, '#2D1D11');
+        p.rect(34, y + 1, 4, 1, '#946C49');
+      }
+      const drawGiantFrond = (tx, ty, fam, vein) => {
+        p.capsule(36, 36, 3.2, tx, ty, 1.3, fam);
+        for (let k = 1; k <= 5; k++) {
+          const u = k / 6;
+          const fx = 36 + (tx - 36) * u;
+          const fy = 36 + (ty - 36) * u;
+          p.capsule(fx, fy, 1.6, fx + (tx < 36 ? -2.2 : 2.2), fy + 6.2 * (1 - u * 0.35), 0.7, fam);
+          if (vein) p.dot(Math.round(fx), Math.round(fy), '#C6DE84');
+        }
+      };
+      drawGiantFrond(5, 50, 'fernD', false);
+      drawGiantFrond(67, 50, 'fernD', false);
+      drawGiantFrond(6, 31, 'fernM', true);
+      drawGiantFrond(66, 31, 'fernM', true);
+      drawGiantFrond(14, 15, 'fernL', true);
+      drawGiantFrond(58, 15, 'fernL', true);
+      drawGiantFrond(29, 7, 'fernL', true);
+      drawGiantFrond(44, 8, 'fernL', true);
+      p.ellipse(36, 35, 7.2, 4.6, 'fernD');
+      p.outline(ci('#162919'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 16, 12, 0.32)';
-      cc.beginPath(); cc.ellipse(36, 87, 25, 6.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 24, 14, 0.32)';
+      cc.beginPath(); cc.ellipse(37, 89, 25, 6.8, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Salgueiro com Folhagem Pendente (Margens de Rios e Pântanos: 84×112 px)
+    // Salgueiro com Folhagem Pendente e Copa em Tufos Orgânicos (Margens de Rios e Pântanos: 84×112 px)
     if (kind === 'tree_willow') {
       const p = createPainter(84, 112, { cx: 42, gy: 106, seed: 378 + v * 29, grain: true });
-      p.defFam('bark', '#4E3B2E', { hi: '#7E634D', sh: '#261C15' });
-      p.defFam('leafD', '#154438', { hi: '#276E5A', sh: '#0A241E' });
-      p.defFam('leafM', v === 1 ? '#327D62' : '#287259', { hi: '#58AC88', sh: '#154739' });
-      p.defFam('leafL', v === 2 ? '#68BA8C' : '#58AE82', { hi: '#C9F2BE', sh: '#2B755A' });
-      // Tronco inclinado característico de salgueiro
+      p.defFam('bark', '#564234', { hi: '#856A53', sh: '#2B2018' });
+      p.defFam('leafD', '#1B4439', { hi: '#2F6857', sh: '#102821' });
+      p.defFam('leafM', v === 1 ? '#3A745E' : '#316A56', { hi: '#5F9A7E', sh: '#1B4638' });
+      p.defFam('leafL', v === 2 ? '#6DA684' : '#609B7A', { hi: '#C6E2B2', sh: '#346E57' });
       const lean = v % 2 === 0 ? 4 : -4;
-      p.capsule(42, 104, 8.6, 42 + lean, 66, 6.2, 'bark');
-      p.capsule(38, 102, 4.4, 27, 106, 2.2, 'bark');
-      p.capsule(46, 102, 4.4, 57, 106, 2.2, 'bark');
-      // Ramos longos caídos com cortinas de folhagem pendente
+      p.capsule(42, 104, 8.8, 42 + lean, 66, 6.2, 'bark');
+      p.capsule(38, 102, 4.6, 26, 106, 2.2, 'bark');
+      p.capsule(46, 102, 4.6, 58, 106, 2.2, 'bark');
+      for (let y = 68; y <= 102; y += 2) {
+        p.dot(40, y, '#2B2018');
+        p.dot(43, y + 1, '#8D725B');
+      }
       const drapes = [14, 21, 28, 36, 46, 54, 62, 69];
       drapes.forEach((dx, idx) => {
         const bottom = 78 + ((idx * 7 + v * 5) % 19);
         const top = 32 + Math.abs(dx - 42) * 0.35;
         p.capsule(dx, top, 3.6, dx + (dx < 42 ? -2 : 2), bottom, 2.0, idx % 2 ? 'leafM' : 'leafD');
-        p.capsule(dx, top + 2, 2.4, dx + (dx < 42 ? -1 : 1), bottom - 4, 1.3, 'leafL');
+        p.capsule(dx, top + 2, 2.3, dx + (dx < 42 ? -1 : 1), bottom - 4, 1.2, 'leafL');
       });
-      // Copa superior arredondada iluminada
-      p.ellipse(26, 36, 16, 13, 'leafM');
-      p.ellipse(58, 36, 16, 13, 'leafM');
-      p.ellipse(42, 28, 22, 15, 'leafM');
-      p.ellipse(36, 20, 16, 11, 'leafL');
-      p.ellipse(48, 22, 14, 10, 'leafL');
-      for (let i = 0; i < 18; i++) p.dot(20 + ((i * 9) % 44), 12 + ((i * 5) % 16), '#D8F6C8');
-      p.outline(ci('#0C241D'));
+      paintOrganicCluster(p, 26, 36, 15.5, 12.5, 'leafM', 1);
+      paintOrganicCluster(p, 58, 36, 15.5, 12.5, 'leafM', 2);
+      paintOrganicCluster(p, 42, 28, 21, 14.5, 'leafM', 3);
+      paintOrganicCluster(p, 36, 20, 15.5, 10.5, 'leafL', 4);
+      paintOrganicCluster(p, 48, 22, 14, 9.5, 'leafL', 5);
+      for (let i = 0; i < 18; i++) p.rect(20 + ((i * 9) % 44), 12 + ((i * 5) % 16), 2, 1, '#CFE6B8');
+      p.outline(ci('#152922'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 16, 14, 0.32)';
+      cc.fillStyle = 'rgba(12, 22, 18, 0.32)';
       cc.beginPath(); cc.ellipse(44, 106, 33, 9.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
@@ -4363,30 +4502,30 @@
       return cv;
     }
 
-    // Ponto de coleta: Frutas & Brotos de Samambaia (Pradarias e Florestas: 38×34 px)
+    // Ponto de coleta: Frutas & Brotos de Samambaia (tufos orgânicos recortados: 40×34 px)
     if (kind === 'berry_bush') {
-      const p = createPainter(38, 34, { cx: 19, gy: 30, seed: 544 + v * 19, grain: true });
-      p.defFam('leafD', '#184A24', { hi: '#2E763B', sh: '#0B2812' });
-      p.defFam('leafM', '#2F823B', { hi: '#68C456', sh: '#174F22' });
-      p.defFam('leafL', '#5EB84E', { hi: '#DDF682', sh: '#2F7D38' });
-      p.ellipse(12, 22, 8.5, 6.8, 'leafD');
-      p.ellipse(26, 22, 8.5, 6.8, 'leafD');
-      p.ellipse(19, 23, 10.5, 7.6, 'leafM');
-      p.ellipse(14, 15, 7.2, 6.0, 'leafM');
-      p.ellipse(24, 16, 7.2, 5.8, 'leafM');
-      p.ellipse(19, 12, 8.4, 6.2, 'leafL');
-      // Frutinhas silvestres vibrantes (vermelhas/douradas)
-      const bCols = v === 0 ? ['#E8443A', '#FF7862', '#FFD966'] : ['#F29E38', '#FFD966', '#E8443A'];
-      [[10, 18], [15, 12], [20, 15], [25, 13], [27, 20], [16, 22], [22, 23]].forEach(([bx, by], i) => {
+      const p = createPainter(40, 34, { cx: 20, gy: 30, seed: 544 + v * 19, grain: true });
+      p.defFam('leafD', '#1D4624', { hi: '#336C3B', sh: '#112915' });
+      p.defFam('leafM', '#35743B', { hi: '#669F52', sh: '#1F4B25' });
+      p.defFam('leafL', '#60984B', { hi: '#CFE080', sh: '#366F39' });
+      paintOrganicCluster(p, 12, 22, 8.2, 6.4, 'leafD', 1);
+      paintOrganicCluster(p, 28, 22, 8.2, 6.4, 'leafD', 2);
+      paintOrganicCluster(p, 20, 23, 10.2, 7.2, 'leafM', 3);
+      paintOrganicCluster(p, 14, 15, 7.0, 5.8, 'leafM', 4);
+      paintOrganicCluster(p, 26, 16, 7.0, 5.6, 'leafM', 5);
+      paintOrganicCluster(p, 20, 12, 8.0, 6.0, 'leafL', 6);
+      // Frutinhas silvestres quentes em destaque
+      const bCols = v === 0 ? ['#D94A3E', '#EE7B62', '#EBC95E'] : ['#E6983C', '#EBC95E', '#D94A3E'];
+      [[11, 18], [16, 12], [21, 15], [26, 13], [28, 20], [17, 22], [23, 23]].forEach(([bx, by], i) => {
         p.rect(bx, by, 3, 3, bCols[i % bCols.length]);
-        p.dot(bx, by, '#FFF8D6');
+        p.dot(bx, by, '#FFF6D4');
       });
-      p.outline(ci('#102614'));
+      p.outline(ci('#172A1A'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 16, 12, 0.30)';
-      cc.beginPath(); cc.ellipse(19, 30, 15, 4.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 24, 14, 0.30)';
+      cc.beginPath(); cc.ellipse(20, 30, 15, 4.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -4677,23 +4816,37 @@
       return cv;
     }
 
-    // Juncos e taboas de margem com pontas iluminadas
-    const cv = makeOffscreen(34, 38);
+    // Juncos e taboas finas arqueadas na beira da água rasa (38×40 px — atravessáveis com sombra suave)
+    const cv = makeOffscreen(38, 40);
     const c = cv.getContext('2d');
-    const stalks = [6, 11, 16, 21, 26];
-    stalks.forEach((sx, idx) => {
-      const h = 15 + ((idx * 5 + v * 3) % 11);
-      c.fillStyle = '#153A2B';
-      c.fillRect(sx, 36 - h, 2, h);
-      c.fillStyle = '#52A374';
-      c.fillRect(sx, 36 - h, 1, h - 2);
-      c.fillStyle = '#B8E888';
-      c.fillRect(sx, 36 - h, 1, 3);
-      if (idx % 2 === 0) {
-        c.fillStyle = '#6E3E1C';
-        c.fillRect(sx - 1, 33 - h, 4, 6);
-        c.fillStyle = '#B87B44';
-        c.fillRect(sx, 33 - h, 1, 4);
+    c.fillStyle = 'rgba(14, 28, 22, 0.28)';
+    c.beginPath(); c.ellipse(19, 37, 14, 3.4, 0, 0, Math.PI * 2); c.fill();
+    const stalks = [
+      { x: 7, h: 17, lean: -3, cat: false },
+      { x: 11, h: 24, lean: -1, cat: true },
+      { x: 16, h: 20, lean: -2, cat: false },
+      { x: 20, h: 27, lean: 1, cat: true },
+      { x: 25, h: 21, lean: 2, cat: false },
+      { x: 29, h: 23, lean: 3, cat: v !== 2 }
+    ];
+    stalks.forEach((st, idx) => {
+      const h = st.h + ((idx * 3 + v * 2) % 5) - 2;
+      for (let s = 0; s < h; s++) {
+        const t = s / h;
+        const rx = Math.round(st.x + st.lean * t * t);
+        const ry = 37 - s;
+        c.fillStyle = t < 0.3 ? '#1C3F30' : t < 0.72 ? '#3F7656' : t < 0.9 ? '#6BA165' : '#BED482';
+        c.fillRect(rx, ry, s < 4 ? 2 : 1, 2);
+      }
+      if (st.cat) {
+        const tipX = Math.round(st.x + st.lean * 0.72);
+        const tipY = 37 - h + 2;
+        c.fillStyle = '#3D2210';
+        c.fillRect(tipX - 1, tipY - 1, 4, 8);
+        c.fillStyle = '#7C4924';
+        c.fillRect(tipX, tipY, 2, 6);
+        c.fillStyle = '#B87E4A';
+        c.fillRect(tipX, tipY + 1, 1, 4);
       }
     });
     tileCache.set(key, cv);
@@ -5190,6 +5343,36 @@
     return Math.abs(tx) <= 6 && Math.abs(ty) <= 5;
   }
 
+  // Cercado Principal Expandido (Área Natural dos Dinossauros) na clareira à direita/abaixo da Cabana e Barraca em (0, 0)
+  // Interior caminhável: x ∈ [2..7] (6 tiles = 192px) × y ∈ [3..6] (4 tiles = 128px) -> 24 tiles de área interna
+  // Portão aberto largo na borda Norte: x = 3 e x = 4 (2 tiles = 64px) entre y = 2 e y = 3
+  const CAMP_PEN = {
+    minTileX: 2,
+    maxTileX: 7,
+    minTileY: 3,
+    maxTileY: 6,
+    gateTilesX: [3, 4]
+  };
+
+  function isInCampPen(tx, ty) {
+    return tx >= CAMP_PEN.minTileX && tx <= CAMP_PEN.maxTileX && ty >= CAMP_PEN.minTileY && ty <= CAMP_PEN.maxTileY;
+  }
+
+  function isInCampPenClearance(tx, ty) {
+    return tx >= CAMP_PEN.minTileX - 1 && tx <= CAMP_PEN.maxTileX + 1 && ty >= CAMP_PEN.minTileY - 1 && ty <= CAMP_PEN.maxTileY + 2;
+  }
+
+  // Colisão exata alinhada às linhas visuais da cerca de madeira (permite entrar/sair apenas pelo vão largo do portão Norte)
+  function isCampFenceEdgeBlocked(fx, fy, nx, ny) {
+    const fromIn = isInCampPen(fx, fy);
+    const toIn = isInCampPen(nx, ny);
+    if (fromIn === toIn) return false;
+    const crossingNorthGate = ((fy === CAMP_PEN.minTileY - 1 && ny === CAMP_PEN.minTileY) || (fy === CAMP_PEN.minTileY && ny === CAMP_PEN.minTileY - 1))
+      && fx === nx
+      && CAMP_PEN.gateTilesX.includes(fx);
+    return !crossingNorthGate;
+  }
+
   function getWorldSeed() {
     return (state && typeof state.worldSeed === 'number') ? state.worldSeed : 133742;
   }
@@ -5222,7 +5405,7 @@
 
   // Amostra pura (sem recursão) para saber se (tx, ty) faz parte do campo de água (rio ou lago)
   function sampleWaterMask(tx, ty, seed) {
-    if (isInCampBounds(tx, ty)) return { water: false, river: false, lake: false, frozen: false };
+    if (isInCampBounds(tx, ty) || isInCampPenClearance(tx, ty)) return { water: false, river: false, lake: false, frozen: false };
     const dist = Math.hypot(tx, ty);
     if (dist < 9.5) return { water: false, river: false, lake: false, frozen: false };
     const biome = getBiomeAt(tx, ty);
@@ -5280,6 +5463,11 @@
     const biome = getBiomeAt(tx, ty);
     const dist = Math.hypot(tx, ty);
 
+    // 0. Interior do Cercado Expandido (Área Natural dos Dinossauros): sempre limpo e transitável
+    if (isInCampPen(tx, ty)) {
+      return { ground: 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
+    }
+
     // 1. Acampamento Base seguro centrado em (0, 0)
     if (isInCampBounds(tx, ty)) {
       const struct = CAMP_STRUCT_MAP.get(`${tx},${ty}`);
@@ -5293,20 +5481,25 @@
         return { ground: 2, biome: 'camp', solid: true, prop: { kind: 'struct', tile: struct.tile, tx, ty, action: struct.action }, water: false, shallow: false };
       }
       if (isBorder && !gateOpen) {
-        // Mantém a frente sul das Áreas Naturais (ty === 5) livre de árvores altas para não tampar o cercado nem os dinossauros
-        const isSouthFenceFront = ty === 5 && Math.abs(tx) >= 2 && Math.abs(tx) <= 5;
-        if (!isSouthFenceFront && (tx + ty) % 2 === 0) {
+        // Mantém a área do cercado expandido e seu entorno livre de árvores altas
+        const nearPenBorder = (ty === 5 && tx >= 1) || (tx === 6 && ty >= 2);
+        if (!nearPenBorder && (tx + ty) % 2 === 0) {
           const treeKind = (Math.abs(tx + ty) % 4 === 0) ? 'tree_pine' : 'tree_leaf';
           return { ground: 0, biome: 'camp', solid: true, prop: { kind: treeKind, tx, ty, v: Math.abs(tx * 3 + ty) % 3, theme: 'valley' }, water: false, shallow: false };
         }
-        return { ground: 0, biome: 'camp', solid: false, prop: { kind: 'grass_tuft', tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' }, water: false, shallow: false };
+        return { ground: 0, biome: 'camp', solid: false, prop: { kind: ((tx + ty) & 1) === 0 ? 'fern_ground' : 'grass_tuft', tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' }, water: false, shallow: false };
       }
       return { ground: onPath ? 2 : 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
     }
 
-    // Faixa visual livre logo ao sul dos cercados do acampamento (evita copas de árvores cobrindo a cerca frontal)
-    if ((ty === 6 || ty === 7) && Math.abs(tx) >= 2 && Math.abs(tx) <= 5) {
-      return { ground: 0, biome, solid: false, prop: ((tx + ty) % 2 === 0) ? { kind: 'grass_tuft', tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' } : null, water: false, shallow: false };
+    // Faixa de proteção ao redor do Cercado Expandido (impede árvores, rochas ou objetos bloqueando o portão ou as cercas)
+    if (isInCampPenClearance(tx, ty)) {
+      const onEastTrail = ty === 2 && tx >= 6;
+      const farEnoughFromFence = ty >= CAMP_PEN.maxTileY + 2 || tx >= CAMP_PEN.maxTileX + 1;
+      const deco = (!onEastTrail && farEnoughFromFence && ((tx + ty) % 3 === 0))
+        ? { kind: ((tx & 1) === 0 ? 'grass_tuft' : 'fern_ground'), tx, ty, v: Math.abs(tx + ty) % 3, theme: 'valley' }
+        : null;
+      return { ground: onEastTrail ? 2 : 0, biome: 'meadow', solid: false, prop: deco, water: false, shallow: false };
     }
 
     // Faixa de transição segura imediatamente ao redor do acampamento (sem rios nem obstáculos bloqueando as saídas)
@@ -5423,16 +5616,17 @@
 
       if (isRiverBank || isLakeBank) {
         const bankGround = biome === 'snow' ? 33 : biome === 'swamp' ? 19 : 29; // Neve, lama úmida ou areia na margem
+        const bankPatch = fbm2D(tx * 0.24, ty * 0.24, seed + 1483, 2);
         let prop = null;
         let solid = false;
         const canBankTree = ((tx & 1) === 0 && (ty & 1) === 0);
-        if (canBankTree && rMain < 0.065) {
-          const bKind = biome === 'snow' ? 'tree_pine' : biome === 'canyon' ? 'tree_palm' : (rSub < 0.55 ? 'tree_willow' : 'tree_palm');
+        if (canBankTree && rMain < 0.068) {
+          const bKind = biome === 'snow' ? 'tree_pine' : biome === 'canyon' ? 'tree_palm' : (rSub < 0.50 ? 'tree_willow' : 'tree_palm');
           prop = { kind: bKind, tx, ty, v: (rSub * 3) | 0, theme: biome === 'snow' ? 'snow' : biome === 'swamp' ? 'swamp' : theme };
           solid = true;
-        } else if (biome !== 'snow' && rMain < 0.15) {
-          prop = { kind: 'reeds', tx, ty, v: (rSub * 3) | 0, theme };
-        } else if (rMain < 0.22) {
+        } else if (biome !== 'snow' && bankPatch > 0.54 && rMain < 0.26) {
+          prop = { kind: rSub < 0.62 ? 'reeds' : 'fern_ground', tx, ty, v: (rSub * 3) | 0, theme };
+        } else if (rMain < 0.21) {
           // Rastros de pegadas frescas na margem ou neve
           const trackSpecies = biome === 'snow'
             ? (rSub < 0.5 ? 'Alossauro' : 'Estegossauro')
@@ -5440,9 +5634,9 @@
             ? (rSub < 0.5 ? 'Anquilossauro' : 'Pteranodon')
             : (rSub < 0.34 ? 'Espinossauro' : rSub < 0.67 ? 'Baryonyx' : 'Braquiossauro');
           prop = { kind: 'footprints', tx, ty, v: trackSpecies === 'Braquiossauro' ? 2 : ((rSub * 2) | 0), theme, trackSpecies };
-        } else if (rMain < 0.28) {
-          prop = { kind: 'grass_tuft', tx, ty, v: (rSub * 3) | 0, theme };
-        } else if (rMain < 0.315) {
+        } else if (bankPatch > 0.44 && rMain < 0.34) {
+          prop = { kind: (biome !== 'canyon' && biome !== 'volcano' && rSub > 0.55) ? 'fern_ground' : 'grass_tuft', tx, ty, v: (rSub * 3) | 0, theme };
+        } else if (rMain < 0.365) {
           prop = { kind: 'boulder', tx, ty, v: (rSub * 3) | 0, theme };
           solid = true;
         }
@@ -5525,75 +5719,88 @@
       }
     }
 
-    // 6. Natureza variada por bioma (árvores grandes, carvalhos, salgueiros, araucárias, samambaias arbóreas, secas e suculentas)
+    // 6. Natureza variada por bioma em agrupamentos orgânicos (árvores, palmeiras, samambaias radiais e moitas de mato alto atravessáveis)
     const canPlaceBigTree = ((tx & 1) === 0 && (ty & 1) === 0);
+    const foliagePatch = fbm2D(tx * 0.23, ty * 0.23, seed + 1451, 2);
+    const fernPatch = fbm2D(tx * 0.27, ty * 0.27, seed + 1609, 2);
 
     if (biome === 'meadow') {
-      // Campos Abertos amplos: clareiras largas com flores silvestres e árvores esparsas (evita floresta fechada!)
-      if (canPlaceBigTree && cluster > 0.64 && rMain < 0.30) {
-        const kind = rSub < 0.36 ? 'tree_leaf' : rSub < 0.62 ? 'tree_oak' : rSub < 0.86 ? 'tree_pine' : 'tree_palm';
+      // Campos Abertos amplos: clareiras largas com bosques suaves e moitas orgânicas perto de troncos/trilhas
+      if (canPlaceBigTree && cluster > 0.62 && rMain < 0.30) {
+        const kind = rSub < 0.34 ? 'tree_leaf' : rSub < 0.60 ? 'tree_oak' : rSub < 0.84 ? 'tree_pine' : 'tree_palm';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (!canPlaceBigTree && rMain < 0.068) {
-        const bKind = rSub < 0.76 ? 'flower_bush' : 'tree_fern';
+      if (!canPlaceBigTree && (cluster > 0.56 || fernPatch > 0.62) && rMain < 0.14) {
+        const bKind = rSub < 0.44 ? 'fern_ground' : rSub < 0.82 ? 'flower_bush' : 'tree_fern';
         return { ground, biome, solid: bKind === 'tree_fern', prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.974) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (rMain > 0.956) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
-      if (cluster < 0.56 && rMain < 0.20) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      if (foliagePatch > 0.56 && rMain < 0.36) {
+        const gKind = (fernPatch > 0.60 && rSub > 0.62) ? 'fern_ground' : 'grass_tuft';
+        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
+      }
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'snow') {
-      // Tundra Pré-Histórica Nevada: pinheiros com neve, rochas geladas e lagos congelados pontuais
+      // Tundra Pré-Histórica Nevada: pinheiros com neve, rochas geladas e moitas agrupadas de capim/samambaia fria
       if (canPlaceBigTree && cluster > 0.56 && rMain < 0.34) {
         return { ground, biome, solid: true, prop: { kind: 'tree_pine', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       }
       if (rMain > 0.946) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
-      if (rMain < 0.14) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+      if (foliagePatch > 0.58 && rMain < 0.28) {
+        return { ground, biome, solid: false, prop: { kind: rSub > 0.72 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+      }
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'forest') {
       if (canPlaceBigTree && cluster > 0.45 && rMain < 0.56) {
-        const kind = rSub < 0.30 ? 'tree_pine' : rSub < 0.56 ? 'tree_giant' : rSub < 0.80 ? 'tree_fern_giant' : 'tree_leaf';
+        const kind = rSub < 0.28 ? 'tree_pine' : rSub < 0.54 ? 'tree_giant' : rSub < 0.78 ? 'tree_fern_giant' : 'tree_leaf';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (!canPlaceBigTree && rMain < 0.11) {
-        return { ground, biome, solid: true, prop: { kind: 'tree_fern', tx, ty, v, theme }, water: false, shallow: false };
+      if (!canPlaceBigTree && fernPatch > 0.54 && rMain < 0.26) {
+        const fKind = rSub < 0.68 ? 'fern_ground' : 'tree_fern';
+        return { ground, biome, solid: fKind === 'tree_fern', prop: { kind: fKind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.942) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (rMain > 0.922) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain < 0.24) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      if (foliagePatch > 0.52 && rMain < 0.42) {
+        const gKind = (fernPatch > 0.56 && rSub > 0.48) ? 'fern_ground' : 'grass_tuft';
+        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
+      }
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'swamp') {
       if (canPlaceBigTree && cluster > 0.50 && rMain < 0.42) {
-        const kind = rSub < 0.52 ? 'tree_willow' : rSub < 0.80 ? 'tree_palm' : 'tree_fern_giant';
+        const kind = rSub < 0.50 ? 'tree_willow' : rSub < 0.80 ? 'tree_palm' : 'tree_fern_giant';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain > 0.89 && rMain <= 0.965) {
-        return { ground, biome, solid: false, prop: { kind: 'reeds', tx, ty, v, theme }, water: false, shallow: false };
+      if (foliagePatch > 0.56 && rMain > 0.84 && rMain <= 0.965) {
+        return { ground, biome, solid: false, prop: { kind: rSub < 0.65 ? 'reeds' : 'fern_ground', tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.965) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
-      if (rMain < 0.22) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      if (foliagePatch > 0.52 && rMain < 0.36) {
+        return { ground, biome, solid: false, prop: { kind: fernPatch > 0.55 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      }
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'canyon') {
-      if (canPlaceBigTree && rMain < 0.085) {
-        const kind = rSub < 0.55 ? 'tree_dead' : 'tree_palm';
+      if (canPlaceBigTree && rMain < 0.088) {
+        const kind = rSub < 0.48 ? 'tree_dead' : 'tree_palm';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain >= 0.085 && rMain < 0.14) {
-        const kind = rSub < 0.60 ? 'succulent' : 'boulder';
+      if (rMain >= 0.088 && rMain < 0.145) {
+        const kind = rSub < 0.62 ? 'succulent' : 'boulder';
         return { ground, biome, solid: kind !== 'succulent', prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.972) {
         return { ground, biome, solid: true, prop: { kind: 'amber_rock', tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (rMain < 0.22) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      if (foliagePatch > 0.56 && rMain < 0.34) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
@@ -5605,7 +5812,7 @@
       const kind = rSub < 0.45 ? 'succulent' : 'boulder';
       return { ground, biome, solid: kind !== 'succulent', prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
     }
-    if (rMain < 0.18) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+    if (foliagePatch > 0.58 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
     return { ground, biome, solid: false, prop: null, water: false, shallow: false };
   }
 
@@ -6597,7 +6804,7 @@
     'camp_cabin', 'camp_tent', 'camp_blocker', 'camp_table', 'camp_crates', 'camp_rack', 'camp_bench'
   ]);
   const WALKABLE_LOW_FLORA = new Set([
-    'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'reeds', 'stump', 'footprints', 'dig_spot', 'fish_spot',
+    'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'stump', 'footprints', 'dig_spot', 'fish_spot',
     'hot_spring', 'amber_crater'
   ]);
 
@@ -8063,7 +8270,7 @@
   const NOCTURNAL_EYE_KEYS = new Set(['velociraptor', 'dilofossauro', 'carnotauro']);
   const GIANT_TERRITORIAL_KEYS = new Set(['trex', 'giganotossauro']);
   const SKITTISH_KEYS = new Set(['triceratops', 'estegossauro', 'parassaurolofo', 'braquiossauro', 'compsognato', 'iguanodonte', 'paquicefalossauro', 'anquilossauro']);
-  const GRAZE_PROPS = new Set(['grass_tuft', 'flower_bush', 'berry_bush', 'tree_broad', 'tree_oak', 'tree_fern', 'tree_willow']);
+  const GRAZE_PROPS = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'tree_broad', 'tree_oak', 'tree_fern', 'tree_willow']);
   const dynamicTracks = []; // Pegadas temporárias proporcionais deixadas por dinossauros em movimento
   const herdWaterSchedules = new Map(); // Controle periódico de migração hídrica por manada (volátil, nunca salvo em dinodex_save_v2)
 
@@ -8105,7 +8312,7 @@
   function isPlayerInCover() {
     const c = getWorldTileData(state.player.x, state.player.y);
     if (!c || !c.prop) return false;
-    return c.prop.kind === 'grass_tuft' || c.prop.kind === 'flower_bush' || c.prop.kind === 'berry_bush' || c.prop.kind === 'reeds' || c.prop.kind === 'succulent';
+    return c.prop.kind === 'grass_tuft' || c.prop.kind === 'fern_ground' || c.prop.kind === 'flower_bush' || c.prop.kind === 'berry_bush' || c.prop.kind === 'reeds' || c.prop.kind === 'succulent';
   }
 
   function getStealthDetectMult() {
@@ -10390,11 +10597,169 @@
     }
   }
 
-  /* ---- Área Natural dos Dinossauros Recrutados no Acampamento Base (0, 0) ---- */
+  /* ---- Área Natural Expandida dos Dinossauros Recrutados no Acampamento Base (0, 0) ---- */
+  // Zona única ampla alinhada exatamente ao interior de CAMP_PEN (x ∈ [2..7] -> [2.0..8.0], y ∈ [3..6] -> [3.0..7.0])
   const CAMP_NATURAL_ZONES = [
-    { minX: -5.2, maxX: -2.05, minY: 2.85, maxY: 4.35, label: 'Oeste' }, // Clareira natural sudoeste (abaixo do Terminal)
-    { minX:  2.05, maxX:  5.2, minY: 2.85, maxY: 4.35, label: 'Leste' }  // Clareira natural sudeste (à direita/abaixo da Cabana e Barraca)
+    {
+      minX: CAMP_PEN.minTileX,
+      maxX: CAMP_PEN.maxTileX + 1,
+      minY: CAMP_PEN.minTileY,
+      maxY: CAMP_PEN.maxTileY + 1,
+      label: 'Área Natural'
+    }
   ];
+
+  // Pré-renderização em offscreen canvas do Cercado Expandido (3 camadas: piso/laterais, cerca Norte e cerca Sul com Y-sorting)
+  function getCampPenSprites() {
+    const key = 'camp_pen_sprites_v3';
+    if (tileCache.has(key)) return tileCache.get(key);
+
+    const zx = CAMP_PEN.minTileX * TILE_SIZE; // 64
+    const zy = CAMP_PEN.minTileY * TILE_SIZE; // 96
+    const zw = (CAMP_PEN.maxTileX - CAMP_PEN.minTileX + 1) * TILE_SIZE; // 192
+    const zh = (CAMP_PEN.maxTileY - CAMP_PEN.minTileY + 1) * TILE_SIZE; // 128
+    const padX = 16;
+    const padTop = 24;
+    const padBot = 16;
+    const W = zw + padX * 2;
+    const H = zh + padTop + padBot;
+    const ox = padX;
+    const oy = padTop;
+
+    const gateX1 = ox + (CAMP_PEN.gateTilesX[0] - CAMP_PEN.minTileX) * TILE_SIZE; // abertura exata nos tiles x=3..4
+    const gateX2 = ox + (CAMP_PEN.gateTilesX[CAMP_PEN.gateTilesX.length - 1] - CAMP_PEN.minTileX + 1) * TILE_SIZE;
+
+    const drawHSegment = (c, x1, x2, fy) => {
+      const w = x2 - x1;
+      if (w <= 2) return;
+      c.fillStyle = 'rgba(20, 30, 18, 0.24)';
+      c.fillRect(x1, fy + 1, w, 3);
+      c.fillStyle = '#3A2312';
+      c.fillRect(x1, fy - 11, w, 4);
+      c.fillRect(x1, fy - 6, w, 4);
+      c.fillStyle = '#8B5932';
+      c.fillRect(x1, fy - 10, w, 2);
+      c.fillRect(x1, fy - 5, w, 2);
+      c.fillStyle = '#B47D4B';
+      c.fillRect(x1, fy - 10, w, 1);
+    };
+    const drawPost = (c, pxPos, pyPos, isGatePost) => {
+      const pw = isGatePost ? 6 : 4;
+      const ph = isGatePost ? 17 : 14;
+      const lx = Math.round(pxPos - pw / 2);
+      c.fillStyle = 'rgba(20, 30, 18, 0.28)';
+      c.fillRect(lx, pyPos, pw + 1, 3);
+      c.fillStyle = '#3A2312';
+      c.fillRect(lx, pyPos - ph, pw, ph + 1);
+      c.fillStyle = '#784A26';
+      c.fillRect(lx + 1, pyPos - ph + 1, pw - 2, ph - 1);
+      c.fillStyle = '#B9854E';
+      c.fillRect(lx + 1, pyPos - ph + 1, pw - 2, 2);
+      if (isGatePost) {
+        c.fillStyle = '#9BA8AE';
+        c.fillRect(lx + 1, pyPos - 10, pw - 2, 2);
+        c.fillRect(lx + 1, pyPos - 5, pw - 2, 2);
+      }
+    };
+    const drawSide = (c, sx, yTop, yBot) => {
+      const h = yBot - yTop;
+      c.fillStyle = 'rgba(20, 30, 18, 0.22)';
+      c.fillRect(sx - 1, yTop, 5, h);
+      c.fillStyle = '#3A2312';
+      c.fillRect(sx - 2, yTop - 9, 4, h + 6);
+      c.fillStyle = '#8B5932';
+      c.fillRect(sx - 1, yTop - 8, 2, h + 4);
+      for (let pyStep = yTop + 22; pyStep < yBot - 10; pyStep += 26) {
+        drawPost(c, sx, pyStep, false);
+      }
+    };
+
+    // 1. Camada de chão + detalhes internos (pasto, trilha no portão largo, bebedouro, palha/ninho de descanso) + cercas laterais
+    const groundCv = makeOffscreen(W, H);
+    const gc = groundCv.getContext('2d');
+    gc.fillStyle = 'rgba(76, 132, 62, 0.26)';
+    gc.fillRect(ox + 3, oy + 2, zw - 6, zh - 4);
+    gc.fillStyle = 'rgba(126, 174, 84, 0.20)';
+    gc.fillRect(ox + 9, oy + 8, zw - 18, zh - 16);
+
+    // Caminho de terra batida atravessando o portão aberto largo (64px)
+    gc.fillStyle = 'rgba(194, 156, 106, 0.62)';
+    gc.fillRect(gateX1 + 4, oy - 10, (gateX2 - gateX1) - 8, 26);
+    gc.fillStyle = 'rgba(166, 128, 80, 0.48)';
+    gc.fillRect(gateX1 + 10, oy - 6, 8, 4);
+    gc.fillRect(gateX2 - 22, oy + 4, 7, 3);
+    gc.fillRect(gateX1 + 26, oy + 9, 6, 3);
+
+    // Tufos sutis de grama, trevos e microflores orgânicas espalhadas no interior
+    const tufts = [
+      [ox + 16, oy + 26, true], [ox + 44, oy + 96, false], [ox + 88, oy + 62, true],
+      [ox + 132, oy + 34, false], [ox + 158, oy + 88, true], [ox + 108, oy + 106, false],
+      [ox + 26, oy + 72, false], [ox + 168, oy + 52, true]
+    ];
+    tufts.forEach(([tx, ty, flower]) => {
+      gc.fillStyle = '#4B823E';
+      gc.fillRect(tx, ty, 5, 2);
+      gc.fillRect(tx + 1, ty - 2, 3, 2);
+      gc.fillStyle = '#84B558';
+      gc.fillRect(tx + 1, ty - 2, 2, 1);
+      if (flower) {
+        gc.fillStyle = '#F2DC78';
+        gc.fillRect(tx + 3, ty - 3, 2, 2);
+      }
+    });
+
+    // Bebedouro rústico de madeira amplo no canto nordeste interno
+    const troughX = ox + zw - 34;
+    const troughY = oy + 12;
+    gc.fillStyle = 'rgba(18, 28, 16, 0.28)';
+    gc.fillRect(troughX - 1, troughY + 9, 24, 3);
+    gc.fillStyle = '#3A2312';
+    gc.fillRect(troughX, troughY, 22, 11);
+    gc.fillStyle = '#8A5830';
+    gc.fillRect(troughX + 1, troughY + 1, 20, 9);
+    gc.fillStyle = '#4A9ECE';
+    gc.fillRect(troughX + 3, troughY + 3, 16, 5);
+    gc.fillStyle = '#92D6F2';
+    gc.fillRect(troughX + 4, troughY + 3, 8, 1);
+
+    // Pequena área seca de descanso/palha no canto sudeste interno
+    gc.fillStyle = 'rgba(196, 162, 92, 0.36)';
+    gc.beginPath(); gc.ellipse(ox + zw - 36, oy + zh - 24, 22, 10, 0, 0, Math.PI * 2); gc.fill();
+    gc.fillStyle = '#C9A258';
+    gc.fillRect(ox + zw - 46, oy + zh - 26, 6, 2);
+    gc.fillRect(ox + zw - 30, oy + zh - 22, 7, 2);
+
+    // Cercas laterais (Oeste e Leste)
+    drawSide(gc, ox, oy, oy + zh);
+    drawSide(gc, ox + zw, oy, oy + zh);
+
+    // 2. Camada da Cerca Norte (traseira com portão aberto largo em x=3..4) — inserida em actors com y = zy + 1
+    const northCv = makeOffscreen(W, 30);
+    const nc = northCv.getContext('2d');
+    const ny = 22;
+    drawHSegment(nc, ox, gateX1, ny);
+    drawHSegment(nc, gateX2, ox + zw, ny);
+    drawPost(nc, ox, ny, false);
+    drawPost(nc, gateX1, ny, true);
+    drawPost(nc, gateX2, ny, true);
+    for (let pxStep = gateX2 + 32; pxStep < ox + zw - 12; pxStep += 32) {
+      drawPost(nc, pxStep, ny, false);
+    }
+    drawPost(nc, ox + zw, ny, false);
+
+    // 3. Camada da Cerca Sul (frontal contínua) — inserida em actors com y = zy + zh + 1
+    const southCv = makeOffscreen(W, 30);
+    const sc = southCv.getContext('2d');
+    const sy = 22;
+    drawHSegment(sc, ox, ox + zw, sy);
+    for (let s = 0; s <= 6; s++) {
+      drawPost(sc, ox + Math.round((zw * s) / 6), sy, false);
+    }
+
+    const pack = { groundCv, northCv, southCv, zx, zy, zw, zh, padX, padTop, nyOffset: 22 };
+    tileCache.set(key, pack);
+    return pack;
+  }
 
   function isOnCabinPorch(tx, ty) {
     return ty === -2 && tx >= -1 && tx <= 3;
@@ -10419,75 +10784,95 @@
     return out.slice(0, 8);
   }
 
+  function clampCampDinoToPen(d, z) {
+    // Margens internas alinhadas à madeira da cerca para que nem espécies Adultas/grandes atravessem a cerca
+    const padX = Math.max(0.58, Math.min(1.05, d.footRadius + 0.30));
+    const padTop = Math.max(0.52, Math.min(0.95, d.footRadius + 0.24));
+    const padBot = Math.max(0.45, Math.min(0.85, d.footRadius + 0.18));
+    const minX = z.minX + padX;
+    const maxX = z.maxX - padX;
+    const minY = z.minY + padTop;
+    const maxY = z.maxY - padBot;
+    let bounced = false;
+    if (d.x < minX) { d.x = minX; if (d.vx < 0) { d.vx = Math.abs(d.vx) * 0.7; bounced = true; } }
+    else if (d.x > maxX) { d.x = maxX; if (d.vx > 0) { d.vx = -Math.abs(d.vx) * 0.7; bounced = true; } }
+    if (d.y < minY) { d.y = minY; if (d.vy < 0) { d.vy = Math.abs(d.vy) * 0.7; bounced = true; } }
+    else if (d.y > maxY) { d.y = maxY; if (d.vy > 0) { d.vy = -Math.abs(d.vy) * 0.7; bounced = true; } }
+    if (bounced && Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
+  }
+
   function syncCampDinos() {
     const list = getInactiveRecruitedDinos();
     const aliveUids = new Set(list.map((d) => d.uid));
     for (const uid of campDinoMap.keys()) {
       if (!aliveUids.has(uid)) campDinoMap.delete(uid);
     }
+    const z = CAMP_NATURAL_ZONES[0];
     list.forEach((inst, idx) => {
       const existing = campDinoMap.get(inst.uid);
-      const zoneIdx = idx % 2;
-      const z = CAMP_NATURAL_ZONES[zoneIdx];
+      const sc = Math.min(1.55, getDinoVisualScale(inst.speciesId));
+      const fRad = Math.max(0.32, sc * 0.31);
       if (!existing) {
-        const slot = Math.floor(idx / 2);
-        const col = slot % 2;
-        const row = Math.floor(slot / 2) % 2;
-        const sx = z.minX + 0.65 + col * 1.45;
-        const sy = z.minY + 0.45 + row * 0.95;
-        const sc = Math.min(1.35, getDinoVisualScale(inst.speciesId));
-        campDinoMap.set(inst.uid, {
+        const col = idx % 4;
+        const row = Math.floor(idx / 4) % 2;
+        const sx = z.minX + 0.95 + col * 1.35;
+        const sy = z.minY + 0.85 + row * 1.65;
+        const entry = {
           uid: inst.uid,
           speciesId: inst.speciesId,
           variant: inst.variant || null,
-          zoneIdx,
-          x: Math.max(z.minX, Math.min(z.maxX, sx)),
-          y: Math.max(z.minY, Math.min(z.maxY, sy)),
+          zoneIdx: 0,
+          x: sx,
+          y: sy,
           vx: 0,
           vy: 0,
-          faceRight: zoneIdx === 0,
+          faceRight: col < 2,
           aiState: 'idle',
           aiTimer: 1.2 + (idx * 0.7) % 2.4,
           reactTimer: 0,
           phase: idx * 1.37 + 0.4,
           scale: sc,
-          footRadius: Math.max(0.30, sc * 0.30)
-        });
+          footRadius: fRad
+        };
+        clampCampDinoToPen(entry, z);
+        campDinoMap.set(inst.uid, entry);
       } else {
         existing.speciesId = inst.speciesId;
         existing.variant = inst.variant || null;
-        existing.scale = Math.min(1.35, getDinoVisualScale(inst.speciesId));
-        existing.footRadius = Math.max(0.30, existing.scale * 0.30);
+        existing.zoneIdx = 0;
+        existing.scale = sc;
+        existing.footRadius = fRad;
+        clampCampDinoToPen(existing, z);
       }
     });
     return Array.from(campDinoMap.values());
   }
 
   function updateCampDinos(dt, px, py, timeInfo) {
-    if (!state.started || Math.hypot(px, py) > 22) return [];
+    if (!state.started || Math.hypot(px, py) > 24) return [];
     const list = syncCampDinos();
     if (list.length === 0) return list;
 
     const pCenterX = px + 0.5;
     const pCenterY = py + 0.5;
     const isNight = timeInfo && timeInfo.phase === 'night';
+    const z = CAMP_NATURAL_ZONES[0];
 
     for (const d of list) {
-      const z = CAMP_NATURAL_ZONES[d.zoneIdx] || CAMP_NATURAL_ZONES[0];
       if (d.reactTimer > 0) d.reactTimer = Math.max(0, d.reactTimer - dt);
       const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
 
       // Reação amigável ao Explorador se aproximar
-      if (distP < 2.55) {
+      if (distP < 2.65) {
         if (Math.abs(pCenterX - d.x) > 0.12) d.faceRight = pCenterX > d.x;
         if (d.reactTimer <= 0.15) d.reactTimer = 1.8;
-        if (d.aiState === 'sleep' && distP < 1.8) {
+        if (d.aiState === 'sleep' && distP < 1.85) {
           d.aiState = 'idle';
           d.aiTimer = 2.0;
         }
       }
 
-      if (isNight && distP >= 1.8) {
+      if (isNight && distP >= 1.85) {
         d.aiState = 'sleep';
         d.vx = 0;
         d.vy = 0;
@@ -10500,17 +10885,19 @@
         if (d.aiTimer <= 0) {
           if (d.aiState === 'idle') {
             d.aiState = 'walk';
-            d.aiTimer = 1.1 + Math.random() * 1.6;
-            const tx = z.minX + 0.35 + Math.random() * (z.maxX - z.minX - 0.7);
-            const ty = z.minY + 0.3 + Math.random() * (z.maxY - z.minY - 0.6);
+            d.aiTimer = 1.4 + Math.random() * 1.9;
+            const padX = Math.max(0.75, d.footRadius + 0.45);
+            const padY = Math.max(0.65, d.footRadius + 0.35);
+            const tx = z.minX + padX + Math.random() * Math.max(0.4, (z.maxX - z.minX) - padX * 2);
+            const ty = z.minY + padY + Math.random() * Math.max(0.4, (z.maxY - z.minY) - padY * 2);
             const ang = Math.atan2(ty - d.y, tx - d.x);
-            const spd = 0.58 + Math.random() * 0.25;
+            const spd = 0.56 + Math.random() * 0.24;
             d.vx = Math.cos(ang) * spd;
             d.vy = Math.sin(ang) * spd;
             if (Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
           } else {
             d.aiState = 'idle';
-            d.aiTimer = 1.8 + Math.random() * 2.4;
+            d.aiTimer = 1.8 + Math.random() * 2.5;
             d.vx = 0;
             d.vy = 0;
           }
@@ -10518,39 +10905,41 @@
       }
 
       if (d.aiState === 'walk') {
-        d.x = Math.max(z.minX, Math.min(z.maxX, d.x + d.vx * dt));
-        d.y = Math.max(z.minY, Math.min(z.maxY, d.y + d.vy * dt));
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        clampCampDinoToPen(d, z);
       }
 
-      // Repulsão suave em relação ao Explorador (nunca trava o jogador!)
+      // Repulsão suave em relação ao Explorador (nunca trava o jogador dentro do cercado!)
       const minPlayerSep = d.footRadius + 0.65;
       if (distP < minPlayerSep) {
         const pushAng = distP > 0.001 ? Math.atan2(d.y - pCenterY, d.x - pCenterX) : (d.phase || 0.7);
-        const step = Math.min(0.22, (minPlayerSep - distP) * Math.min(1, dt * 8) + 0.02);
-        d.x = Math.max(z.minX, Math.min(z.maxX, d.x + Math.cos(pushAng) * step));
-        d.y = Math.max(z.minY, Math.min(z.maxY, d.y + Math.sin(pushAng) * step));
+        const step = Math.min(0.24, (minPlayerSep - distP) * Math.min(1, dt * 8) + 0.02);
+        d.x += Math.cos(pushAng) * step;
+        d.y += Math.sin(pushAng) * step;
+        clampCampDinoToPen(d, z);
       }
     }
 
-    // Repulsão física entre dinossauros da área natural (zero sobreposição de sprites)
-    for (let pass = 0; pass < 3; pass++) {
+    // Repulsão física reforçada entre dinossauros da área natural (zero empilhamento mesmo com espécies Adultas)
+    for (let pass = 0; pass < 4; pass++) {
       for (let i = 0; i < list.length; i++) {
         const a = list[i];
-        const za = CAMP_NATURAL_ZONES[a.zoneIdx] || CAMP_NATURAL_ZONES[0];
         for (let j = i + 1; j < list.length; j++) {
           const b = list[j];
-          const zb = CAMP_NATURAL_ZONES[b.zoneIdx] || CAMP_NATURAL_ZONES[0];
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const dist = Math.hypot(dx, dy);
-          const minSep = (a.footRadius + b.footRadius) * 1.65 + 0.24;
+          const minSep = (a.footRadius + b.footRadius) * 1.72 + 0.30;
           if (dist >= minSep) continue;
           const ang = dist > 0.001 ? Math.atan2(dy, dx) : (a.phase + j * 1.4);
-          const push = Math.min(0.26, (minSep - dist) * 0.55 + 0.02);
-          a.x = Math.max(za.minX, Math.min(za.maxX, a.x - Math.cos(ang) * push));
-          a.y = Math.max(za.minY, Math.min(za.maxY, a.y - Math.sin(ang) * push));
-          b.x = Math.max(zb.minX, Math.min(zb.maxX, b.x + Math.cos(ang) * push));
-          b.y = Math.max(zb.minY, Math.min(zb.maxY, b.y + Math.sin(ang) * push));
+          const push = Math.min(0.28, (minSep - dist) * 0.52 + 0.02);
+          a.x -= Math.cos(ang) * push;
+          a.y -= Math.sin(ang) * push;
+          b.x += Math.cos(ang) * push;
+          b.y += Math.sin(ang) * push;
+          clampCampDinoToPen(a, z);
+          clampCampDinoToPen(b, z);
         }
       }
     }
@@ -11698,8 +12087,24 @@
     state.player.dir = dir;
     const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
     const [dx, dy] = offsets[dir];
-    const nx = state.player.x + dx;
-    const ny = state.player.y + dy;
+    let nx = state.player.x + dx;
+    let ny = state.player.y + dy;
+
+    // Física exata da cerca de madeira do Cercado (0, 0) + deslize suave nas quinas do portão aberto
+    if (isCampFenceEdgeBlocked(state.player.x, state.player.y, nx, ny)) {
+      const gateMin = CAMP_PEN.gateTilesX[0];
+      const gateMax = CAMP_PEN.gateTilesX[CAMP_PEN.gateTilesX.length - 1];
+      const onGateApproach = (dir === 'down' && state.player.y === CAMP_PEN.minTileY - 1) || (dir === 'up' && state.player.y === CAMP_PEN.minTileY);
+      if (onGateApproach && state.player.x === gateMin - 1 && !isTileSolidWorld(gateMin, state.player.y) && !CAMP_NPCS.some((n) => n.x === gateMin && n.y === state.player.y)) {
+        nx = gateMin;
+        ny = state.player.y;
+      } else if (onGateApproach && state.player.x === gateMax + 1 && !isTileSolidWorld(gateMax, state.player.y) && !CAMP_NPCS.some((n) => n.x === gateMax && n.y === state.player.y)) {
+        nx = gateMax;
+        ny = state.player.y;
+      } else {
+        return;
+      }
+    }
 
     if (CAMP_NPCS.some((n) => n.x === nx && n.y === ny)) return;
     const nextCell = getWorldTileData(nx, ny);
@@ -11767,7 +12172,7 @@
     }
 
     if (cell.water) return;
-    const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush' || cell.prop.kind === 'succulent'));
+    const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'fern_ground' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush' || cell.prop.kind === 'succulent'));
     const isDusty = cell.ground === 2 || cell.ground === 29 || cell.ground === 11 || cell.ground === 13;
 
     // Nuvens pixeladas de poeira saindo atrás das botas durante corrida (terra, grama ou areia)
@@ -11833,7 +12238,7 @@
 
     const cell = getWorldTileData(state.player.x, state.player.y);
     if (cell) {
-      const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush' || cell.prop.kind === 'succulent'));
+      const hasFoliage = Boolean(cell.prop && (cell.prop.kind === 'grass_tuft' || cell.prop.kind === 'fern_ground' || cell.prop.kind === 'flower_bush' || cell.prop.kind === 'reeds' || cell.prop.kind === 'berry_bush' || cell.prop.kind === 'succulent'));
       if (hasFoliage || isShallowWaterCell(cell)) {
         spawnStepParticles(state.player.x, state.player.y, cell, explorerState.isSprinting());
       }
@@ -13141,13 +13546,17 @@
               const glow = 0.22 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.1;
               pixelEllipse(ctx, sx + 16, sy + 27, 15, 5, `rgba(246, 206, 98, ${glow.toFixed(2)})`);
               ctx.drawImage(getObjectTile(22, frame), sx, sy - 2);
-            } else if (p.kind === 'grass_tuft' || p.kind === 'flower_bush' || p.kind === 'berry_bush' || p.kind === 'reeds' || p.kind === 'succulent') {
+            } else if (p.kind === 'grass_tuft' || p.kind === 'fern_ground' || p.kind === 'flower_bush' || p.kind === 'berry_bush' || p.kind === 'reeds' || p.kind === 'succulent') {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
-              const nearP = Math.hypot(px - p.tx, py - p.ty) < 1.15;
-              const rustle = nearP ? Math.sin(animTick * 18 + p.tx) * 2.4 : Math.sin(animTick * 2.2 + p.tx * 0.7 + p.ty * 0.5) * 1.1;
+              const distP = Math.hypot(px - p.tx, py - p.ty);
+              const nearP = distP < 1.18;
+              const stealthNear = nearP && explorerState.isStealth();
+              const rustle = nearP
+                ? Math.sin(animTick * (stealthNear ? 12 : 18) + p.tx) * (stealthNear ? 3.2 : 2.3) + (stealthNear ? (px < p.tx ? 1.5 : -1.5) : 0)
+                : Math.sin(animTick * 2.1 + p.tx * 0.7 + p.ty * 0.5) * 1.1;
               const sway = Math.round(rustle);
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + (p.kind === 'grass_tuft' ? 4 : 2);
+              const oy = TILE_SIZE - spr.height + (p.kind === 'grass_tuft' || p.kind === 'fern_ground' ? 4 : 2);
               const split = Math.max(8, Math.round(spr.height * 0.58));
               ctx.drawImage(spr, 0, 0, spr.width, split, sx + ox + sway, sy + oy, spr.width, split);
               ctx.drawImage(spr, 0, split, spr.width, spr.height - split, sx + ox, sy + oy + split, spr.width, spr.height - split);
@@ -13160,11 +13569,13 @@
               const chopShake = chopRec && chopRec.shakeT > 0
                 ? Math.round(Math.sin(animTick * 48) * 3.4 * (chopRec.shakeT / 0.36))
                 : 0;
-              const sway = (p.kind === 'tree_dead' ? 0 : Math.round(Math.sin(animTick * 1.4 + p.tx * 0.9 + p.ty * 0.5))) + chopShake;
+              const windAmp = p.kind === 'tree_palm' ? 1.85 : 1.0;
+              const windFreq = p.kind === 'tree_palm' ? 1.85 : 1.4;
+              const sway = (p.kind === 'tree_dead' ? 0 : Math.round(Math.sin(animTick * windFreq + p.tx * 0.9 + p.ty * 0.5) * windAmp)) + chopShake;
               const ox = Math.round((TILE_SIZE - dw) / 2);
               const oy = TILE_SIZE - dh + 4;
-              const splitSrc = Math.round(spr.height * 0.68);
-              const splitDst = Math.round(dh * 0.68);
+              const splitSrc = Math.round(spr.height * (p.kind === 'tree_palm' ? 0.58 : 0.68));
+              const splitDst = Math.round(dh * (p.kind === 'tree_palm' ? 0.58 : 0.68));
               ctx.drawImage(spr, 0, 0, spr.width, splitSrc, sx + ox + sway, sy + oy, dw, splitDst);
               ctx.drawImage(spr, 0, splitSrc, spr.width, spr.height - splitSrc, sx + ox + Math.round(chopShake * 0.4), sy + oy + splitDst, dw, dh - splitDst);
               if (chopRec && chopRec.hits > 0) {
@@ -13299,148 +13710,27 @@
       ctx.fillRect(bx + 8, by + 18, 2, 3);
     };
 
-    // 3b. Área Natural (Cercado de Madeira com Portão Aberto) sempre visível no Acampamento Base (0, 0), mesmo vazia
+    // 3b. Área Natural Expandida (Cercado de Madeira pré-renderizado em offscreen canvas, sempre visível mesmo vazio)
     const campDinosList = updateCampDinos(dt, px, py, timeInfo);
-    if (Math.hypot(px, py) < 22) {
-      for (let zi = 0; zi < CAMP_NATURAL_ZONES.length; zi++) {
-        const z = CAMP_NATURAL_ZONES[zi];
-        const zx = Math.round(z.minX * TILE_SIZE);
-        const zy = Math.round(z.minY * TILE_SIZE);
-        const zw = Math.round((z.maxX - z.minX) * TILE_SIZE);
-        const zh = Math.round((z.maxY - z.minY) * TILE_SIZE);
-        if (zx + zw < camX - 48 || zx > camX + viewW + 48 || zy + zh < camY - 48 || zy > camY + viewH + 48) continue;
-
-        const gateW = 34;
-        const gateX1 = zx + Math.round((zw - gateW) / 2);
-        const gateX2 = gateX1 + gateW;
-
-        // Pasto natural interno (verde mais rico) + trilha de entrada no portão aberto
-        ctx.fillStyle = 'rgba(78, 146, 62, 0.28)';
-        ctx.fillRect(zx + 3, zy + 2, zw - 6, zh - 4);
-        ctx.fillStyle = 'rgba(132, 188, 86, 0.22)';
-        ctx.fillRect(zx + 7, zy + 6, zw - 14, zh - 12);
-        // Caminho de terra entrando pelo portão aberto
-        ctx.fillStyle = 'rgba(196, 155, 100, 0.65)';
-        ctx.fillRect(gateX1 + 4, zy - 6, gateW - 8, 16);
-        ctx.fillStyle = 'rgba(168, 127, 74, 0.55)';
-        ctx.fillRect(gateX1 + 8, zy - 3, 5, 3);
-        ctx.fillRect(gateX2 - 14, zy + 2, 4, 3);
-        // Tufos de grama e florzinhas internas determinísticas
-        ctx.fillStyle = '#5BA23F';
-        ctx.fillRect(zx + 14, zy + 18, 4, 2);
-        ctx.fillRect(zx + 15, zy + 16, 2, 2);
-        ctx.fillRect(zx + zw - 24, zy + 26, 4, 2);
-        ctx.fillRect(zx + zw - 23, zy + 24, 2, 2);
-        ctx.fillStyle = '#88C858';
-        ctx.fillRect(zx + 28, zy + zh - 14, 4, 2);
-        ctx.fillStyle = '#F6D860';
-        ctx.fillRect(zx + 16, zy + 15, 2, 2);
-        ctx.fillRect(zx + zw - 22, zy + 23, 2, 2);
-
-        // Pequeno bebedouro rústico de madeira no canto interno (dá identidade ao cercado mesmo vazio)
-        const troughX = zi === 1 ? zx + zw - 26 : zx + 10;
-        const troughY = zy + 10;
-        ctx.fillStyle = '#3B2412';
-        ctx.fillRect(troughX, troughY, 16, 9);
-        ctx.fillStyle = '#8A572E';
-        ctx.fillRect(troughX + 1, troughY + 1, 14, 7);
-        ctx.fillStyle = '#4CA6D8';
-        ctx.fillRect(troughX + 3, troughY + 2, 10, 4);
-        ctx.fillStyle = '#8ED6F5';
-        ctx.fillRect(troughX + 4, troughY + 2, 5, 1);
-
-        // Cerca de madeira baixa — fundo (com portão aberto central) e laterais
-        const drawFenceHSegment = (x1, x2, fy) => {
-          const w = x2 - x1;
-          if (w <= 2) return;
-          // Sombra no solo
-          ctx.fillStyle = 'rgba(24, 32, 18, 0.24)';
-          ctx.fillRect(x1, fy + 1, w, 3);
-          // Travessa superior e inferior (2 tábuas horizontais)
-          ctx.fillStyle = '#3B2412';
-          ctx.fillRect(x1, fy - 11, w, 4);
-          ctx.fillRect(x1, fy - 6, w, 4);
-          ctx.fillStyle = '#8C5930';
-          ctx.fillRect(x1, fy - 10, w, 2);
-          ctx.fillRect(x1, fy - 5, w, 2);
-          ctx.fillStyle = '#B27A46';
-          ctx.fillRect(x1, fy - 10, w, 1);
-        };
-        const drawFencePost = (pxPos, pyPos, isGatePost) => {
-          const pw = isGatePost ? 6 : 4;
-          const ph = isGatePost ? 16 : 14;
-          const ox = Math.round(pxPos - pw / 2);
-          ctx.fillStyle = 'rgba(24, 32, 18, 0.28)';
-          ctx.fillRect(ox, pyPos, pw + 1, 3);
-          ctx.fillStyle = '#3B2412';
-          ctx.fillRect(ox, pyPos - ph, pw, ph + 1);
-          ctx.fillStyle = '#7A4B26';
-          ctx.fillRect(ox + 1, pyPos - ph + 1, pw - 2, ph - 1);
-          ctx.fillStyle = '#B9834C';
-          ctx.fillRect(ox + 1, pyPos - ph + 1, pw - 2, 2);
-          if (isGatePost) {
-            ctx.fillStyle = '#9AA7AE';
-            ctx.fillRect(ox + 1, pyPos - 9, pw - 2, 2);
-          }
-        };
-        const drawFenceSide = (sx, yTop, yBot) => {
-          const h = yBot - yTop;
-          ctx.fillStyle = 'rgba(24, 32, 18, 0.22)';
-          ctx.fillRect(sx - 1, yTop, 5, h);
-          ctx.fillStyle = '#3B2412';
-          ctx.fillRect(sx - 2, yTop - 9, 4, h + 6);
-          ctx.fillStyle = '#8C5930';
-          ctx.fillRect(sx - 1, yTop - 8, 2, h + 4);
-          for (let pyStep = yTop + 16; pyStep < yBot - 6; pyStep += 18) {
-            drawFencePost(sx, pyStep, false);
-          }
-        };
-
-        // Fundo (esquerda e direita do portão aberto)
-        drawFenceHSegment(zx, gateX1, zy);
-        drawFenceHSegment(gateX2, zx + zw, zy);
-        drawFencePost(zx, zy, false);
-        drawFencePost(zx + Math.round((gateX1 - zx) / 2), zy, false);
-        drawFencePost(gateX1, zy, true);
-        drawFencePost(gateX2, zy, true);
-        drawFencePost(gateX2 + Math.round((zx + zw - gateX2) / 2), zy, false);
-        drawFencePost(zx + zw, zy, false);
-
-        // Laterais esquerda e direita
-        drawFenceSide(zx, zy, zy + zh);
-        drawFenceSide(zx + zw, zy, zy + zh);
-
-        // Cerca frontal inserida em actors para Y-sorting perfeito com o Explorador e os dinos
-        const frontY = zy + zh;
+    if (Math.hypot(px, py) < 24) {
+      const pen = getCampPenSprites();
+      if (!(pen.zx + pen.zw < camX - 48 || pen.zx > camX + viewW + 48 || pen.zy + pen.zh < camY - 48 || pen.zy > camY + viewH + 48)) {
+        // Piso, detalhes internos e cercas laterais
+        ctx.drawImage(pen.groundCv, pen.zx - pen.padX, pen.zy - pen.padTop);
+        // Cerca Norte (com portão largo aberto em x=3..4) em actors para Y-sorting exato (Explorador atrás em y=2, na frente em y=3)
         actors.push({
-          y: frontY + 4,
+          y: pen.zy + 1,
           shadow: null,
           draw: () => {
-            // Sombra e travessas horizontais da frente
-            ctx.fillStyle = 'rgba(24, 32, 18, 0.24)';
-            ctx.fillRect(zx, frontY + 1, zw, 3);
-            ctx.fillStyle = '#3B2412';
-            ctx.fillRect(zx, frontY - 11, zw, 4);
-            ctx.fillRect(zx, frontY - 6, zw, 4);
-            ctx.fillStyle = '#8C5930';
-            ctx.fillRect(zx, frontY - 10, zw, 2);
-            ctx.fillRect(zx, frontY - 5, zw, 2);
-            ctx.fillStyle = '#B27A46';
-            ctx.fillRect(zx, frontY - 10, zw, 1);
-            // Postes da frente
-            const steps = 4;
-            for (let s = 0; s <= steps; s++) {
-              const pX = zx + Math.round((zw * s) / steps);
-              const ox = pX - 2;
-              ctx.fillStyle = 'rgba(24, 32, 18, 0.28)';
-              ctx.fillRect(ox, frontY, 5, 3);
-              ctx.fillStyle = '#3B2412';
-              ctx.fillRect(ox, frontY - 14, 4, 15);
-              ctx.fillStyle = '#7A4B26';
-              ctx.fillRect(ox + 1, frontY - 13, 2, 13);
-              ctx.fillStyle = '#B9834C';
-              ctx.fillRect(ox + 1, frontY - 13, 2, 2);
-            }
+            ctx.drawImage(pen.northCv, pen.zx - pen.padX, pen.zy - pen.nyOffset);
+          }
+        });
+        // Cerca Sul (frente contínua) em actors para Y-sorting exato (Explorador e dinos atrás em y=6, na frente em y=7)
+        actors.push({
+          y: pen.zy + pen.zh + 1,
+          shadow: null,
+          draw: () => {
+            ctx.drawImage(pen.southCv, pen.zx - pen.padX, pen.zy + pen.zh - pen.nyOffset);
           }
         });
       }
