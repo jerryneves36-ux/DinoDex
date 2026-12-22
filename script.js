@@ -1209,6 +1209,11 @@
         sh: '#B8AA98',
         edge: outlineHex
       });
+      p.defFam('spot', '#D5C5B8', {
+        hi: '#E5D8CC',
+        sh: '#BDA99B',
+        edge: '#B5A294'
+      });
       p.defFam('bone', '#DDD2C0', {
         hi: '#EFE8DC',
         sh: '#AEA08E',
@@ -1253,6 +1258,12 @@
       hi: mixHex(pal.main, pal.dark, 0.12),
       sh: mixHex(pal.dark, outlineHex, 0.28),
       edge: outlineHex
+    });
+    const spotBase = mixHex(pal.main, pal.accent, 0.56);
+    p.defFam('spot', spotBase, {
+      hi: mixHex(spotBase, '#FFF4D6', 0.14),
+      sh: mixHex(spotBase, pal.dark, 0.30),
+      edge: mixHex(pal.main, spotBase, 0.35)
     });
     p.defFam('bone', '#EAE0C6', {
       hi: '#F7F1E0',
@@ -1427,9 +1438,13 @@
     p.capsule(38.5, 41.4 + bob, 9.2, 49.0, 44.0 + bob, 6.8, 'body');
     p.ellipse(37.2, 46.0 + bob, 14.5, 7.0, 'body', { belly: true });
     if (sc >= 1) {
-      // Manchas orgânicas horizontais bem sutis sobre o dorso superior
+      // Manchas orgânicas horizontais/dorsais suaves acompanhando as placas (como na folha de referência, zero costelas)
       p.ellipse(36.0, 39.2 + bob, 8.2, 2.0, 'mark');
       p.ellipse(47.0, 41.5 + bob, 4.8, 1.5, 'mark');
+      p.ellipse(29.8, 41.8 + bob, 2.4, 1.3, 'spot');
+      p.ellipse(36.8, 39.8 + bob, 2.9, 1.4, 'spot');
+      p.ellipse(43.8, 41.2 + bob, 2.5, 1.3, 'spot');
+      p.ellipse(53.5, 43.4 + bob, 2.3, 1.1, 'spot');
     }
 
     // Pescoço baixo e cabeça pequena alongada
@@ -2025,6 +2040,12 @@
     p.capsule(24.5, by + 0.2, isCompy ? 3.8 : 4.6, 37.5, by, isCompy ? 4.4 : 5.2, 'body');
     p.ellipse(31.2, by + 1.2, isCompy ? 8.8 : 10.4, isCompy ? 3.6 : 4.2, 'body', { belly: true });
     p.ellipse(31.5, by - 2.2, isCompy ? 5.6 : 7.0, 1.3, 'mark');
+    if (sc >= 1) {
+      // Marcações dorsais curtas e suaves no alto do dorso/cauda (nunca listras verticais de costela)
+      p.ellipse(27.8, by - 1.9, isCompy ? 1.5 : 2.0, 0.9, 'spot');
+      p.ellipse(34.2, by - 2.1, isCompy ? 1.5 : 2.0, 0.9, 'spot');
+      p.ellipse(45.5, tailY - 1.0 + wag * 0.25, isCompy ? 1.8 : 2.4, 0.85, 'spot');
+    }
     // Perna próxima ágil com pé firme no solo e garra curva em foice proporcional
     const nAx = 30.6 + nearStep;
     const nAy = 54.6 - nearLift;
@@ -2150,9 +2171,14 @@
     const fAy = 54.6 - farLift;
     p.capsule(39.8 + farStep * 0.25, 46, 3.8, fAx, fAy, 2.6, 'limb');
     drawCarnivoreFoot(p, fAx, fAy, 0.94, true);
-    // Tronco longo e esguio semiaquático (pele contínua suave)
+    // Tronco longo e esguio semiaquático (pele contínua suave com manchas dorsais quentes sutis)
     p.capsule(26.5, 38.6 + hBob * 0.4, 6.2, 43.0, 38.8 + hBob * 0.4, 6.8, 'body');
     p.ellipse(35.8, 40.0 + hBob * 0.4, 12.0, 5.4, 'body', { belly: true });
+    if (sc >= 1) {
+      p.ellipse(31.8, 36.8 + hBob * 0.4, 2.2, 1.1, 'spot');
+      p.ellipse(39.4, 37.0 + hBob * 0.4, 2.4, 1.1, 'spot');
+      p.ellipse(50.2, 38.2 + wag * 0.25, 2.1, 0.95, 'spot');
+    }
     // Perna próxima com garras curvas naturais
     const nAx = 34 + nearStep;
     const nAy = 54.6 - nearLift;
@@ -7200,6 +7226,7 @@
     // 1. BFS pelo componente conexo de tiles com elev >= topElev (calcula área real e dimensões do topo)
     const visited = new Set([`${startX},${startY}`]);
     const queue = [[startX, startY]];
+    const compTopCells = [];
     let minX = startX, maxX = startX, minY = startY, maxY = startY;
     const southByY = new Map();
     const northByY = new Map();
@@ -7225,6 +7252,7 @@
 
       const myH = getPlateauHeightAt(cx, cy, seed);
       if (myH === topElev) {
+        compTopCells.push([cx, cy]);
         // Candidato SUL (face vertical de 1–3 tiles)
         const sp = getCliffWallSpanAt(cx, cy, seed);
         if (sp && sp.topElev === topElev) {
@@ -7394,6 +7422,121 @@
         }
       }
     }
+
+    // 5. Fallback relaxado (SOMENTE quando nenhum lado estrito funcionou em um platô válido >= 4×4):
+    // permite sair em margem/trilha seca fora do Acampamento Base, garantindo 100% dos platôs válidos com rampa de 2–3 tiles!
+    if (placedSides.length === 0) {
+      const isDryWalkableCell = (x, y, expectedElev, allowLower = false) => {
+        if (Math.hypot(x, y) < 15.5 || isInCampBounds(x, y) || isInCampPenClearance(x, y)) return false;
+        const eh = getPlateauHeightAt(x, y, seed);
+        if (allowLower ? (eh >= topElev) : (eh !== expectedElev)) return false;
+        const wm = sampleWaterMask(x, y, seed);
+        if (wm.water || wm.frozen) return false;
+        if (getBiomeAt(x, y) === 'volcano') {
+          const lavaPool = fbm2D(x * 0.165, y * 0.165, seed + 887, 2);
+          if (lavaPool > 0.72) return false;
+        }
+        return true;
+      };
+
+      const relSouth = new Map();
+      const relEast = new Map();
+      const relWest = new Map();
+      const relNorth = new Map();
+
+      for (const [cx, cy] of compTopCells) {
+        const sp = getCliffWallSpanAt(cx, cy, seed);
+        if (sp && sp.topElev === topElev && isDryWalkableCell(cx, cy + sp.wallRows + 1, sp.baseElev)) {
+          if (!relSouth.has(cy)) relSouth.set(cy, []);
+          relSouth.get(cy).push({ coord: cx, sp });
+        }
+        if (isDryWalkableCell(cx + 1, cy, topElev - 1) && !isSouthWallFootprint(cx + 1, cy, seed) && isDryWalkableCell(cx + 2, cy, topElev - 1)) {
+          if (!relEast.has(cx)) relEast.set(cx, []);
+          relEast.get(cx).push({ coord: cy });
+        }
+        if (isDryWalkableCell(cx - 1, cy, topElev - 1) && !isSouthWallFootprint(cx - 1, cy, seed) && isDryWalkableCell(cx - 2, cy, topElev - 1)) {
+          if (!relWest.has(cx)) relWest.set(cx, []);
+          relWest.get(cx).push({ coord: cy });
+        }
+        if (isDryWalkableCell(cx, cy - 1, topElev - 1) && !isSouthWallFootprint(cx, cy - 1, seed) && isDryWalkableCell(cx, cy - 2, topElev - 1)) {
+          if (!relNorth.has(cy)) relNorth.set(cy, []);
+          relNorth.get(cy).push({ coord: cx });
+        }
+      }
+
+      const relRuns = {
+        south: collectSideRuns(relSouth, 'south'),
+        east:  collectSideRuns(relEast, 'east'),
+        west:  collectSideRuns(relWest, 'west'),
+        north: collectSideRuns(relNorth, 'north')
+      };
+
+      for (const s of sideOrder) {
+        const list = relRuns[s];
+        if (!list || list.length === 0) continue;
+        list.sort((a, b) => (b.len - a.len) || (a.wallRows - b.wallRows) || (a.axis - b.axis));
+        if (placeRunStair(list[0])) {
+          placedSides.push(s);
+          break;
+        }
+      }
+
+      // Último recurso: aceita rampa Leste/Oeste/Norte para qualquer chão seco abaixo do topo (< topElev)
+      if (placedSides.length === 0) {
+        const lastEast = new Map();
+        const lastWest = new Map();
+        const lastNorth = new Map();
+        const pushLast = (map, axis, coord, baseElev) => {
+          if (!map.has(axis)) map.set(axis, []);
+          map.get(axis).push({ coord, sp: { wallRows: 1, baseElev } });
+        };
+        for (const [cx, cy] of compTopCells) {
+          if (isDryWalkableCell(cx + 1, cy, topElev - 1, true) && !isSouthWallFootprint(cx + 1, cy, seed)) {
+            const b1 = getPlateauHeightAt(cx + 1, cy, seed);
+            if (isDryWalkableCell(cx + 2, cy, b1, true) && getPlateauHeightAt(cx + 2, cy, seed) <= b1) pushLast(lastEast, cx, cy, b1);
+          }
+          if (isDryWalkableCell(cx - 1, cy, topElev - 1, true) && !isSouthWallFootprint(cx - 1, cy, seed)) {
+            const b1 = getPlateauHeightAt(cx - 1, cy, seed);
+            if (isDryWalkableCell(cx - 2, cy, b1, true) && getPlateauHeightAt(cx - 2, cy, seed) <= b1) pushLast(lastWest, cx, cy, b1);
+          }
+          if (isDryWalkableCell(cx, cy - 1, topElev - 1, true) && !isSouthWallFootprint(cx, cy - 1, seed)) {
+            const b1 = getPlateauHeightAt(cx, cy - 1, seed);
+            if (isDryWalkableCell(cx, cy - 2, b1, true) && getPlateauHeightAt(cx, cy - 2, seed) <= b1) pushLast(lastNorth, cy, cx, b1);
+          }
+        }
+        const lastCollect = (mapByAxis, side) => {
+          const runs = [];
+          for (const [axis, list] of mapByAxis.entries()) {
+            list.sort((a, b) => a.coord - b.coord);
+            let i = 0;
+            while (i < list.length) {
+              let j = i;
+              while (j + 1 < list.length && list[j + 1].coord === list[j].coord + 1 && list[j + 1].sp.baseElev === list[i].sp.baseElev) j++;
+              if (j - i + 1 >= 2) {
+                runs.push({ side, axis, start: list[i].coord, end: list[j].coord, len: j - i + 1, wallRows: 1, baseElev: list[i].sp.baseElev });
+              }
+              i = j + 1;
+            }
+          }
+          return runs;
+        };
+        const lastRuns = {
+          east: lastCollect(lastEast, 'east'),
+          west: lastCollect(lastWest, 'west'),
+          north: lastCollect(lastNorth, 'north')
+        };
+        for (const s of sideOrder) {
+          if (s === 'south') continue;
+          const list = lastRuns[s];
+          if (!list || list.length === 0) continue;
+          list.sort((a, b) => b.len - a.len);
+          if (placeRunStair(list[0])) {
+            placedSides.push(s);
+            break;
+          }
+        }
+      }
+    }
   }
 
   function getCliffCellRole(tx, ty, seed) {
@@ -7436,28 +7579,29 @@
         };
       }
 
-      // 2. Verifica se (tx, ty) é uma rampa lateral (Leste/Oeste) ou Norte ligada a um platô vizinho em hSelf + 1
-      if (hSelf < 3) {
-        const adjDirs = [[tx - 1, ty, 'east'], [tx + 1, ty, 'west'], [tx, ty + 1, 'north']];
-        for (const [nx, ny, expectedDir] of adjDirs) {
-          if (getPlateauHeightAt(nx, ny, seed) === hSelf + 1) {
-            ensurePlateauComponentStairs(nx, ny, hSelf + 1, seed);
-            const info = plateauStairCache.get(`${seed}:cell:${tx},${ty}`);
-            if (info && info.dir === expectedDir) {
-              return {
-                elev: hSelf,
-                cliffWall: false,
-                cliffStairs: true,
-                cliffPart: 'single',
-                wallRows: 1,
-                cliffTopElev: info.topElev,
-                cliffBaseElev: info.baseElev,
-                cliffBiome: info.biome,
-                stairDir: info.dir,
-                stairEdge: info.edge,
-                stairWidth: info.width
-              };
-            }
+      // 2. Verifica se (tx, ty) é uma rampa lateral (Leste/Oeste) ou Norte ligada a um platô vizinho (movido para fora de isFlatProtectedForPlateau para suportar o fallback)
+    }
+    if (hSelf < 3 && Math.hypot(tx, ty) >= 15.5 && !isInCampBounds(tx, ty) && !isInCampPenClearance(tx, ty)) {
+      const adjDirs = [[tx - 1, ty, 'east'], [tx + 1, ty, 'west'], [tx, ty + 1, 'north']];
+      for (const [nx, ny, expectedDir] of adjDirs) {
+        const nh = getPlateauHeightAt(nx, ny, seed);
+        if (nh > hSelf) {
+          ensurePlateauComponentStairs(nx, ny, nh, seed);
+          const info = plateauStairCache.get(`${seed}:cell:${tx},${ty}`);
+          if (info && info.dir === expectedDir && info.topElev === nh) {
+            return {
+              elev: hSelf,
+              cliffWall: false,
+              cliffStairs: true,
+              cliffPart: 'single',
+              wallRows: 1,
+              cliffTopElev: info.topElev,
+              cliffBaseElev: info.baseElev,
+              cliffBiome: info.biome,
+              stairDir: info.dir,
+              stairEdge: info.edge,
+              stairWidth: info.width
+            };
           }
         }
       }
@@ -7671,6 +7815,22 @@
 
       if (isRiverBank || isLakeBank) {
         const bankGround = biome === 'snow' ? 33 : biome === 'swamp' ? 19 : 29; // Neve, lama úmida ou areia na margem
+        const bankCliff = getCliffCellRole(tx, ty, seed);
+        if (bankCliff.cliffStairs) {
+          return {
+            ground: bankGround, biome, solid: false, prop: null, water: false, shallow: false,
+            elev: bankCliff.cliffBaseElev || 0, cliffWall: false, cliffStairs: true,
+            cliffPart: bankCliff.cliffPart, cliffBiome: bankCliff.cliffBiome || biome,
+            cliffTopElev: bankCliff.cliffTopElev, cliffBaseElev: bankCliff.cliffBaseElev,
+            wallRows: bankCliff.wallRows,
+            stairDir: bankCliff.stairDir || 'south',
+            stairEdge: bankCliff.stairEdge || 'mid',
+            stairWidth: bankCliff.stairWidth || 2
+          };
+        }
+        if (isStairLandingClear(tx, ty, seed)) {
+          return { ground: bankGround, biome, solid: false, prop: null, water: false, shallow: false, elev: 0 };
+        }
         const bankPatch = fbm2D(tx * 0.24, ty * 0.24, seed + 1483, 2);
         let prop = null;
         let solid = false;
@@ -7711,6 +7871,19 @@
     if (biome === 'meadow' && dist >= 13.5) {
       const trailField = fbm2D(tx * 0.032, ty * 0.032, seed + 1237, 2);
       if (Math.abs(trailField - 0.5) < 0.024) {
+        const trailCliff = getCliffCellRole(tx, ty, seed);
+        if (trailCliff.cliffStairs) {
+          return {
+            ground: 2, biome, solid: false, prop: null, water: false, shallow: false,
+            elev: trailCliff.cliffBaseElev || 0, cliffWall: false, cliffStairs: true,
+            cliffPart: trailCliff.cliffPart, cliffBiome: trailCliff.cliffBiome || biome,
+            cliffTopElev: trailCliff.cliffTopElev, cliffBaseElev: trailCliff.cliffBaseElev,
+            wallRows: trailCliff.wallRows,
+            stairDir: trailCliff.stairDir || 'south',
+            stairEdge: trailCliff.stairEdge || 'mid',
+            stairWidth: trailCliff.stairWidth || 2
+          };
+        }
         return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false };
       }
     }
@@ -15695,7 +15868,7 @@
     } else if (kind === 'pebble') {
       const col = DECOR_STONE[theme] || '#8A8F8C';
       rect(0, 3, 4, 1, 'rgba(0,0,0,0.20)');
-      rect(0, 1, 4, 2, mixHex(col, '#000000', 0.22));
+      rect(0, 1, 4, 2, mixHex(col, '#1E1A16', 0.24));
       rect(0, 1, 3, 1, col);
       rect(0, 1, 1, 1, mixHex(col, '#ffffff', 0.34));
     } else if (kind === 'bone' || kind === 'bones') {
@@ -19675,6 +19848,79 @@
       revealAllDexForTest: () => {
         for (const sp of SPECIES_LIST) markSeen(sp.id);
         return SPECIES_LIST.length;
+      },
+      renderAll20Sheet: () => {
+        // Gera folha visual 5×4 das 20 espécies adultas/alfas + fileira extra (Parassaurolofo Albino, Espinossauro Albino, Triceratops Filhote) direto do spriteCache
+        const entries = [
+          { sid: 3,  variant: null,     label: 'Triceratops' },
+          { sid: 6,  variant: null,     label: 'Velociraptor' },
+          { sid: 9,  variant: null,     label: 'Plesiossauro' },
+          { sid: 11, variant: null,     label: 'Estegossauro' },
+          { sid: 13, variant: null,     label: 'Anquilossauro' },
+          { sid: 15, variant: null,     label: 'Pteranodon' },
+          { sid: 17, variant: null,     label: 'Braquiossauro' },
+          { sid: 20, variant: null,     label: 'Espinossauro' },
+          { sid: 23, variant: null,     label: 'T-Rex' },
+          { sid: 25, variant: null,     label: 'Compsognato' },
+          { sid: 27, variant: null,     label: 'Paquicefalossauro' },
+          { sid: 29, variant: null,     label: 'Ictiossauro' },
+          { sid: 31, variant: null,     label: 'Quetzalcoatlus' },
+          { sid: 33, variant: null,     label: 'Parassaurolofo' },
+          { sid: 35, variant: null,     label: 'Baryonyx' },
+          { sid: 37, variant: null,     label: 'Dilofossauro' },
+          { sid: 39, variant: null,     label: 'Iguanodonte' },
+          { sid: 42, variant: null,     label: 'Alossauro' },
+          { sid: 44, variant: null,     label: 'Carnotauro' },
+          { sid: 46, variant: null,     label: 'Giganotossauro' },
+          { sid: 33, variant: 'albino', label: 'Parassaur. Albino' },
+          { sid: 20, variant: 'albino', label: 'Espinoss. Albino' },
+          { sid: 1,  variant: null,     label: 'Tricer. Filhote' },
+          { sid: 10, variant: null,     label: 'Estegoss. Filhote' },
+          { sid: 21, variant: null,     label: 'T-Rex Filhote' }
+        ];
+        const cols = 5;
+        const rows = 5;
+        const cellW = 192;
+        const cellH = 160;
+        const cv = document.createElement('canvas');
+        cv.width = cols * cellW;
+        cv.height = rows * cellH + 40;
+        const g = cv.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        g.fillStyle = '#EFE9DD';
+        g.fillRect(0, 0, cv.width, cv.height);
+        g.fillStyle = '#3B3025';
+        g.font = 'bold 18px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('DinoDex v41 — 20 Espécies + Variantes/Filhotes (spriteCache)', cv.width / 2, 26);
+
+        entries.forEach((it, idx) => {
+          const col = idx % cols;
+          const row = Math.floor(idx / cols);
+          const x0 = col * cellW;
+          const y0 = 40 + row * cellH;
+          g.fillStyle = row === 4 ? '#E5DEC9' : '#F6F2EA';
+          g.fillRect(x0 + 6, y0 + 6, cellW - 12, cellH - 12);
+          g.strokeStyle = '#CFC3AE';
+          g.lineWidth = 2;
+          g.strokeRect(x0 + 6, y0 + 6, cellW - 12, cellH - 12);
+
+          const spr = getDinoSprite(it.sid, 'front', it.variant);
+          if (spr) {
+            const maxW = cellW - 24;
+            const maxH = cellH - 38;
+            const scale = Math.min(maxW / spr.width, maxH / spr.height, 2.0);
+            const dw = Math.round(spr.width * scale);
+            const dh = Math.round(spr.height * scale);
+            const dx = Math.round(x0 + (cellW - dw) / 2);
+            const dy = Math.round(y0 + cellH - 26 - dh);
+            g.drawImage(spr, dx, dy, dw, dh);
+          }
+          g.fillStyle = '#3B3025';
+          g.font = 'bold 12px sans-serif';
+          g.fillText(`${it.label}`, x0 + cellW / 2, y0 + cellH - 12);
+        });
+        return cv.toDataURL('image/png');
       },
       startTestBattle: (enemyId = 17, playerId = 11, variant = null) => {
         state.party = [createDinoInstance(playerId, null)];
