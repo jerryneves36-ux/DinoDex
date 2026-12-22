@@ -3964,56 +3964,90 @@
     const isTop = part === 'single' || part === 'top2' || part === 'top3';
 
     if (dKey === 'east' || dKey === 'west') {
-      // Rampas laterais (Oeste/Leste): 3 degraus largos e inclinados esculpidos na própria rocha da montanha!
+      // Rampas laterais (Oeste/Leste): 4 degraus esculpidos em lajes de pedra na própria paleta da montanha!
       const isEast = dKey === 'east';
-      const treads = [{ x: 0, w: 11 }, { x: 11, w: 11 }, { x: 22, w: 10 }];
-      for (let s = 0; s < treads.length; s++) {
-        const tr = treads[s];
-        const rx = isEast ? tr.x : (32 - tr.x - tr.w);
-        // Piso amplo da pedra da montanha + espelho fino sombreado no lado que desce
+      const stepW = 8;
+      const treadLit = mixHex(cp.stepHi, '#FFF6DC', 0.24);
+      const treadBody = mixHex(cp.stepHi, cp.stepMid, 0.55);
+      for (let s = 0; s < 4; s++) {
+        const basePos = s * stepW;
+        const rx = isEast ? basePos : (32 - basePos - stepW);
+        // Corpo do degrau em 2 tons + filete iluminado na quina superior do degrau
+        c.fillStyle = treadBody;
+        c.fillRect(rx, 0, stepW, 32);
         c.fillStyle = cp.stepHi;
-        c.fillRect(rx, 0, tr.w, 32);
-        c.fillStyle = mixHex(cp.stepHi, cp.stepMid, 0.50);
-        c.fillRect(isEast ? rx + 4 : rx + 2, 0, Math.max(2, tr.w - 6), 32);
-        const riserX = isEast ? (rx + tr.w - 2) : rx;
+        c.fillRect(isEast ? rx : (rx + stepW - 3), 0, 3, 32);
+        c.fillStyle = treadLit;
+        c.fillRect(isEast ? rx : (rx + stepW - 1), 0, 1, 32);
+        // Espelho vertical bem marcado + sombra projetada sobre o próximo degrau
+        const riserX = isEast ? (rx + stepW - 2) : rx;
         c.fillStyle = cp.stepSh;
         c.fillRect(riserX, 0, 2, 32);
         c.fillStyle = cp.crack;
-        c.fillRect(isEast ? (rx + tr.w - 1) : rx, 0, 1, 32);
-        // Juntas naturais sutis das lajes
-        const jy1 = 7 + ((s * 9 + v * 5) % 9);
-        const jy2 = 21 + ((s * 7 + v * 3) % 7);
-        c.fillStyle = 'rgba(20, 14, 22, 0.20)';
-        c.fillRect(rx + 2, jy1, tr.w - 4, 1);
-        c.fillRect(rx + 2, jy2, tr.w - 4, 1);
+        c.fillRect(isEast ? (rx + stepW - 1) : rx, 0, 1, 32);
+        if (s < 3) {
+          c.fillStyle = 'rgba(14, 10, 18, 0.24)';
+          c.fillRect(isEast ? (rx + stepW) : (rx - 1), 0, 1, 32);
+        }
+        // Juntas horizontais alternadas formando lajes naturais de alvenaria
+        const jYs = [6 + ((s * 7 + v * 3) % 5), 17 + ((s * 5 + v * 4) % 5), 27 - ((s * 3 + v) % 4)];
+        for (const jy of jYs) {
+          if (jy <= 1 || jy >= 30) continue;
+          c.fillStyle = 'rgba(20, 14, 22, 0.28)';
+          c.fillRect(rx + (isEast ? 1 : 2), jy, stepW - 3, 1);
+          c.fillStyle = 'rgba(255, 250, 232, 0.18)';
+          c.fillRect(rx + (isEast ? 1 : 2), jy - 1, stepW - 3, 1);
+        }
       }
-      // Degradê horizontal de inclinação (lado alto mais claro → lado baixo integrando ao solo)
+      // Degradê horizontal sutil reforçando a descida (lado alto iluminado → base integrada ao solo)
       const hGrad = isEast ? c.createLinearGradient(0, 0, 32, 0) : c.createLinearGradient(32, 0, 0, 0);
       hGrad.addColorStop(0, 'rgba(255, 250, 230, 0.10)');
-      hGrad.addColorStop(0.72, 'rgba(16, 12, 20, 0.04)');
-      hGrad.addColorStop(1, 'rgba(14, 10, 18, 0.22)');
+      hGrad.addColorStop(0.68, 'rgba(16, 12, 20, 0.04)');
+      hGrad.addColorStop(1, 'rgba(14, 10, 18, 0.24)');
       c.fillStyle = hGrad;
       c.fillRect(0, 0, 32, 32);
 
-      // Muretas laterais naturais no topo (edge='left') e na base (edge='right') da rampa lateral
+      // Muretas laterais em blocos esculpidos no topo (edge='left') e na base (edge='right')
       if (eKey === 'left') {
         for (let x = 0; x < 32; x += 2) {
           const t = isEast ? (x / 32) : ((32 - x) / 32);
-          const slopeH = Math.max(3, Math.round(6 - t * 2.5));
+          const slopeH = Math.max(4, Math.round(7 - t * 2.5));
           c.fillStyle = cp.rockMid; c.fillRect(x, 0, 2, slopeH);
-          c.fillStyle = cp.rockHi;  c.fillRect(x, 0, 2, Math.max(2, slopeH - 2));
-          c.fillStyle = cp.crack;   c.fillRect(x, slopeH - 1, 2, 1);
-          c.fillStyle = 'rgba(14, 10, 18, 0.26)'; c.fillRect(x, slopeH, 2, 3);
+          c.fillStyle = cp.rockHi;  c.fillRect(x, 0, 2, Math.max(2, slopeH - 3));
+          if (x % 8 === 0 && x > 0) {
+            c.fillStyle = cp.crack; c.fillRect(x, 0, 1, slopeH);
+          }
+          c.fillStyle = cp.crack; c.fillRect(x, slopeH - 1, 2, 1);
+          c.fillStyle = 'rgba(14, 10, 18, 0.28)'; c.fillRect(x, slopeH, 2, 2);
+          c.fillStyle = 'rgba(14, 10, 18, 0.12)'; c.fillRect(x, slopeH + 2, 2, 2);
+        }
+        if (cp.overhangStyle === 'snow') {
+          c.fillStyle = 'rgba(246, 252, 255, 0.65)';
+          c.fillRect(3, 0, 7, 2); c.fillRect(19, 0, 6, 2);
+        } else if (cp.overhangStyle === 'grass') {
+          c.fillStyle = cp.topEdge;
+          c.fillRect(4, 0, 5, 2); c.fillRect(16, 0, 6, 2); c.fillRect(26, 0, 4, 2);
         }
       } else if (eKey === 'right') {
         for (let x = 0; x < 32; x += 2) {
           const t = isEast ? (x / 32) : ((32 - x) / 32);
-          const slopeH = Math.max(3, Math.round(6 - t * 2.5));
+          const slopeH = Math.max(4, Math.round(7 - t * 2.5));
           const ry = 32 - slopeH;
           c.fillStyle = cp.rockSh;  c.fillRect(x, ry, 2, slopeH);
-          c.fillStyle = cp.rockMid; c.fillRect(x, ry + 1, 2, Math.max(2, slopeH - 2));
-          c.fillStyle = cp.crack;   c.fillRect(x, ry, 2, 1);
-          c.fillStyle = 'rgba(14, 10, 18, 0.22)'; c.fillRect(x, ry - 3, 2, 3);
+          c.fillStyle = cp.rockMid; c.fillRect(x, ry + 1, 2, Math.max(2, slopeH - 3));
+          if (x % 8 === 0 && x > 0) {
+            c.fillStyle = cp.crack; c.fillRect(x, ry, 1, slopeH);
+          }
+          c.fillStyle = cp.crack; c.fillRect(x, ry, 2, 1);
+          c.fillStyle = 'rgba(14, 10, 18, 0.24)'; c.fillRect(x, ry - 2, 2, 2);
+          c.fillStyle = 'rgba(14, 10, 18, 0.10)'; c.fillRect(x, ry - 4, 2, 2);
+        }
+        if (cp.overhangStyle === 'snow') {
+          c.fillStyle = 'rgba(246, 252, 255, 0.62)';
+          c.fillRect(5, 29, 6, 2); c.fillRect(20, 29, 6, 2);
+        } else if (cp.overhangStyle === 'grass') {
+          c.fillStyle = cp.topEdge;
+          c.fillRect(6, 29, 5, 2); c.fillRect(18, 29, 5, 2);
         }
       }
       tileCache.set(key, cv);
@@ -7156,6 +7190,7 @@
   // Cache determinístico de rampas multi-lado por célula e componentes já planejados (60 FPS estáveis!)
   const plateauStairCache = new Map();    // `${seed}:cell:${tx},${ty}` -> { dir, width, edge, part, wallRows, topElev, baseElev, biome }
   const plateauCompDoneCache = new Set(); // `${seed}:${topElev}:${tx},${ty}` -> componente conexo já planejado
+  const plateauCompAccessCache = new Map(); // `${seed}:${topElev}:${tx},${ty}` -> { hasStair, baseElev, exitX, exitY }
 
   // Calcula o vão vertical de parede gerado imediatamente abaixo de (tx, topY), retornando 1, 2 ou 3 tiles de altura
   function getCliffWallSpanAt(tx, topY, seed) {
@@ -7221,6 +7256,7 @@
     if (plateauCompDoneCache.size > 24000) {
       plateauCompDoneCache.clear();
       plateauStairCache.clear();
+      plateauCompAccessCache.clear();
     }
 
     // 1. BFS pelo componente conexo de tiles com elev >= topElev (calcula área real e dimensões do topo)
@@ -7298,7 +7334,10 @@
     const area = visited.size;
     const spanW = maxX - minX + 1;
     const spanH = maxY - minY + 1;
-    if (area < 18 || spanW < 4 || spanH < 4) return;
+    if (area < 18 || spanW < 4 || spanH < 4) {
+      for (const keyXY of visited) plateauCompAccessCache.set(`${seed}:${topElev}:${keyXY}`, { hasStair: false });
+      return;
+    }
 
     // 3. Agrupa trechos contíguos de largura >= 2 em cada um dos 4 lados do perímetro
     const collectSideRuns = (mapByAxis, side) => {
@@ -7341,6 +7380,7 @@
     };
 
     // Função auxiliar para gravar uma rampa de 2 ou 3 tiles no cache (sem sobrescrever outra rampa existente)
+    let firstExit = null;
     const placeRunStair = (run) => {
       const hasFrame = run.len >= 4;
       const innerL = hasFrame ? (run.start + 1) : run.start;
@@ -7386,6 +7426,12 @@
         }
       }
       for (const [ck, info] of cellsToWrite) plateauStairCache.set(ck, info);
+      if (!firstExit) {
+        if (run.side === 'south') firstExit = { baseElev: run.baseElev, exitX: s0, exitY: run.axis + run.wallRows + 1 };
+        else if (run.side === 'north') firstExit = { baseElev: run.baseElev, exitX: s0, exitY: run.axis - 2 };
+        else if (run.side === 'east') firstExit = { baseElev: run.baseElev, exitX: run.axis + 2, exitY: s0 };
+        else if (run.side === 'west') firstExit = { baseElev: run.baseElev, exitX: run.axis - 2, exitY: s0 };
+      }
       return true;
     };
 
@@ -7537,6 +7583,28 @@
         }
       }
     }
+
+    const accessInfo = (placedSides.length > 0 && firstExit)
+      ? { hasStair: true, ...firstExit }
+      : { hasStair: false };
+    for (const keyXY of visited) plateauCompAccessCache.set(`${seed}:${topElev}:${keyXY}`, accessInfo);
+  }
+
+  // Verifica em cadeia se (tx, ty) em um platô elevado tem rampa acessível até o nível do solo (elev === 0)
+  function isPlateauAccessibleToGround(tx, ty, seed = getWorldSeed()) {
+    let cx = tx;
+    let cy = ty;
+    for (let depth = 0; depth < 4; depth++) {
+      const h = getPlateauHeightAt(cx, cy, seed);
+      if (h <= 0) return true;
+      ensurePlateauComponentStairs(cx, cy, h, seed);
+      const info = plateauCompAccessCache.get(`${seed}:${h}:${cx},${cy}`);
+      if (!info || !info.hasStair) return false;
+      if ((info.baseElev || 0) <= 0) return true;
+      cx = info.exitX;
+      cy = info.exitY;
+    }
+    return false;
   }
 
   function getCliffCellRole(tx, ty, seed) {
@@ -7799,9 +7867,9 @@
           };
         }
 
-        // Miolo profundo escuro (deep_water): colisão sólida para o Explorador e dinossauros estritamente terrestres
+        // Miolo profundo escuro (deep_water): colisão sólida para o Explorador e dinossauros estritamente terrestres (leito limpo sem pedras!)
         const waterGround = biome === 'swamp' ? 20 : 4;
-        const prop = rMain < 0.014 ? { kind: 'river_rock', tx, ty, v: (rSub * 3) | 0, theme } : null;
+        const prop = null;
         return {
           ground: waterGround,
           biome,
@@ -9767,24 +9835,18 @@
             }
           }
 
-          // Detalhes aquáticos bem esparsos (~90% menos pedras/bolinhas na água para leitura cristalina!)
+          // Detalhes aquáticos limpos (ZERO pedras/blocos soltos dentro do rio; apenas ondulações sutis e vitórias-régias raras no pântano)
           if (!isIce && !openU && !openD && !openL && !openR && !cell.prop) {
             const waterDecor = hashInt2(tx, ty, 7823);
-            if (!isSwamp && waterDecor < 0.025) {
-              // Pedra submersa ocasional com anel suave de ondulação (~2.5% dos tiles de água)
-              const rx = px + 14;
-              const ry = py + 17;
-              c.fillStyle = 'rgba(18, 54, 70, 0.38)';
-              c.fillRect(rx - 4, ry, 8, 4);
-              c.fillStyle = '#6E7C80';
-              c.fillRect(rx - 3, ry - 1, 6, 3);
-              c.fillStyle = '#A8B6B8';
-              c.fillRect(rx - 2, ry - 1, 4, 1);
-              c.strokeStyle = frame ? 'rgba(224, 250, 255, 0.56)' : 'rgba(224, 250, 255, 0.36)';
+            if (!isSwamp && waterDecor < 0.032) {
+              // Ondulação sutil de superfície (sem pedra submersa)
+              const rx = px + 16;
+              const ry = py + 16;
+              c.strokeStyle = frame ? 'rgba(224, 250, 255, 0.42)' : 'rgba(224, 250, 255, 0.24)';
               c.lineWidth = 1;
-              c.beginPath(); c.ellipse(rx, ry + 1, frame ? 7.5 : 6, frame ? 3.0 : 2.4, 0, 0, Math.PI * 2); c.stroke();
-            } else if ((isSwamp || cell.shallow) && waterDecor >= 0.025 && waterDecor < (isSwamp ? 0.088 : 0.045)) {
-              // Vitória-régia ocasional apenas no pântano ou bem perto da margem rasa (água profunda 100% limpa!)
+              c.beginPath(); c.ellipse(rx, ry, frame ? 7.0 : 5.2, frame ? 2.6 : 2.0, 0, 0, Math.PI * 2); c.stroke();
+            } else if (isSwamp && waterDecor >= 0.032 && waterDecor < 0.075) {
+              // Vitória-régia ocasional apenas no pântano
               const lx = px + 16;
               const ly = py + 15;
               c.fillStyle = 'rgba(14, 48, 62, 0.32)';
@@ -10390,16 +10452,24 @@
     if (FLYING.has(speciesKey)) return true;
     const isAqua = AQUATIC.has(speciesKey);
     const isSemi = SEMI_AQUATIC.has(speciesKey);
+    const seed = getWorldSeed();
+    const centerTile = getWorldTileData(Math.floor(x), Math.floor(y));
+    if (!centerTile) return false;
     const checkPoint = (px, py) => {
-      const t = getWorldTileData(Math.floor(px), Math.floor(py));
+      const ttx = Math.floor(px);
+      const tty = Math.floor(py);
+      const t = getWorldTileData(ttx, tty);
       if (!t) return false;
       const tDeep = isDeepWaterCell(t);
       const tShallow = isShallowWaterCell(t);
       const tPropSolid = Boolean(t.prop && t.prop.kind && (SOLID_TRUNK_PROPS.has(t.prop.kind) || SOLID_OBJECT_PROPS.has(t.prop.kind)));
       const tCliffOrLava = Boolean(t.cliffWall) || t.ground === 14 || t.ground === 5 || t.ground === 32 || t.ground === 35 || Boolean(t.lava);
       if (isAqua) return (tDeep || tShallow) && !tPropSolid;
+      // Bloqueia platôs/montanhas isoladas sem rampa acessível até o nível do solo (elev === 0)
+      if ((t.elev || 0) > 0 && !isPlateauAccessibleToGround(ttx, tty, seed)) return false;
+      if (isElevationTransitionBlocked(centerTile, t)) return false;
       if (isSemi) return !tCliffOrLava && !tPropSolid;
-      // Terrestre: caminha em terra firme, platôs elevados, escadas e água rasa; bloqueado por água profunda, lava, paredes de penhasco e props sólidos
+      // Terrestre: caminha em terra firme, platôs acessíveis, escadas e água rasa; bloqueado por água profunda, lava, paredes de penhasco e props sólidos
       return !tDeep && !tCliffOrLava && !tPropSolid;
     };
     if (!checkPoint(x, y)) return false;
@@ -10490,7 +10560,8 @@
         const ly = (prop.ty - oy) + ody;
         if (lx < 1 || lx >= CHUNK_SIZE - 1 || ly < 1 || ly >= CHUNK_SIZE - 1) continue;
         const c = chunk.cells[ly][lx];
-        if (c.solid || c.water || c.shallow || c.biome === 'camp') continue;
+        if (c.solid || c.water || c.shallow || c.cliffWall || c.biome === 'camp') continue;
+        if ((c.elev || 0) > 0 && !isPlateauAccessibleToGround(ox + lx, oy + ly, seed)) continue;
         if (!canDinoStandAt(gSp.speciesKey, ox + lx + 0.5, oy + ly + 0.5, getDinoFootRadius(guardId))) continue;
         if (!guardPlaced) {
           dinos.push(makeDinoObj(guardId, null, ox + lx, oy + ly, {
@@ -10554,6 +10625,7 @@
       const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
 
       if (!isFlyer) {
+        if (!isAqua && (cell.cliffWall || ((cell.elev || 0) > 0 && !isPlateauAccessibleToGround(tx, ty, seed)))) continue;
         if (!canDinoStandAt(sp.speciesKey, tx + 0.5, ty + 0.5, getDinoFootRadius(speciesId))) continue;
       }
       // Distância mínima ampliada (6.2 tiles) entre núcleos para acabar com superlotação
@@ -10595,7 +10667,8 @@
           const hty = oy + hly;
           if (Math.hypot(htx, hty) < 10.5) continue;
           const hc = chunk.cells[hly][hlx];
-          if (hc.solid || hc.water || hc.shallow || hc.biome === 'camp') continue;
+          if (hc.solid || hc.water || hc.shallow || hc.cliffWall || hc.biome === 'camp') continue;
+          if ((hc.elev || 0) > 0 && !isPlateauAccessibleToGround(htx, hty, seed)) continue;
           if (!canDinoStandAt(SPECIES_MAP[companionId].speciesKey, htx + 0.5, hty + 0.5, getDinoFootRadius(companionId))) continue;
           if (dinos.some((d) => Math.hypot(d.x - (htx + 0.5), d.y - (hty + 0.5)) < 1.8)) continue;
           dinos.push(makeDinoObj(companionId, null, htx, hty, {
@@ -11008,8 +11081,9 @@
     const ty = Math.floor(dino.y);
     const c = getWorldTileData(tx, ty);
     if (!c || c.water || c.lava || c.cliffWall) return;
-    // Deixa pegadas visíveis em neve, areia, lama do pântano, terra batida e cânion (para TODOS os estágios e variantes!)
-    const trackable = c.ground === 2 || c.ground === 29 || c.ground === 11 || c.ground === 19 || c.ground === 23 || c.ground === 33 || c.ground === 21 || c.ground === 1;
+    // Deixa pegadas visíveis em neve, areia, lama do pântano, terra batida, cânion e grama (Pradaria/Floresta) para TODOS os estágios!
+    const isGrass = c.ground === 0 || c.ground === 24;
+    const trackable = isGrass || c.ground === 2 || c.ground === 29 || c.ground === 11 || c.ground === 19 || c.ground === 23 || c.ground === 33 || c.ground === 21 || c.ground === 1;
     if (!trackable) return;
     const rawScale = typeof dino.scale === 'number' ? dino.scale : getDinoVisualScale(dino.speciesId);
     const stageScale = sp.stage === 'filhote'
@@ -11028,6 +11102,8 @@
       scale: stageScale,
       stage: sp.stage,
       snow: c.ground === 33,
+      grass: isGrass,
+      forest: c.ground === 24,
       angle,
       pred: Boolean(dino.isPredator || sp.type === 'fogo' || CARNIVORE_DIET.has(sp.speciesKey)),
       speciesName: sp.speciesName,
@@ -11645,15 +11721,28 @@
         }
       }
 
-      // Garantia extra: se um dinossauro estritamente terrestre acabou em água profunda ou obstáculo sólido, retorna ao tile transitável vizinho mais próximo
-      if (!isFlyer && !isAqua && !isSemi && !canDinoStandAt(sp.speciesKey, d.x, d.y, d.footRadius * 0.6)) {
-        const bx = Math.floor(d.x);
-        const by = Math.floor(d.y);
-        for (const [rx, ry] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-          if (canDinoStandAt(sp.speciesKey, bx + rx + 0.5, by + ry + 0.5, d.footRadius)) {
-            d.x = bx + rx + 0.5;
-            d.y = by + ry + 0.5;
-            break;
+      // Garantia extra: se um dinossauro estritamente terrestre acabou em água profunda, platô sem rampa ou obstáculo sólido, retorna ao tile transitável acessível mais próximo
+      if (!isFlyer && !isAqua && !isSemi) {
+        const curTCheck = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
+        const trappedOnIsolated = Boolean(curTCheck && (curTCheck.elev || 0) > 0 && !isPlateauAccessibleToGround(Math.floor(d.x), Math.floor(d.y), getWorldSeed()));
+        if (trappedOnIsolated || !canDinoStandAt(sp.speciesKey, d.x, d.y, d.footRadius * 0.6)) {
+          const bx = Math.floor(d.x);
+          const by = Math.floor(d.y);
+          let rescued = false;
+          for (let rad = 1; rad <= 3 && !rescued; rad++) {
+            for (let ry = -rad; ry <= rad && !rescued; ry++) {
+              for (let rx = -rad; rx <= rad && !rescued; rx++) {
+                if (Math.abs(rx) !== rad && Math.abs(ry) !== rad) continue;
+                const rt = getWorldTileData(bx + rx, by + ry);
+                if (!rt) continue;
+                if ((rt.elev || 0) > 0 && !isPlateauAccessibleToGround(bx + rx, by + ry, getWorldSeed())) continue;
+                if (canDinoStandAt(sp.speciesKey, bx + rx + 0.5, by + ry + 0.5, d.footRadius)) {
+                  d.x = bx + rx + 0.5;
+                  d.y = by + ry + 0.5;
+                  rescued = true;
+                }
+              }
+            }
           }
         }
       }
@@ -11675,17 +11764,25 @@
         const pushStep = Math.min(0.26, (minComfortSep - distPlayerNow) * Math.min(1, dt * 8.0) + 0.025);
         const rx = d.x + Math.cos(pushAng) * pushStep;
         const ry = d.y + Math.sin(pushAng) * pushStep;
-        if (Math.hypot(rx, ry) >= 13.5 && !isInCampBounds(Math.floor(rx), Math.floor(ry)) && canDinoStandAt(sp.speciesKey, rx, ry, d.footRadius)) {
+        const curTileP = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
+        const nextTileP = getWorldTileData(Math.floor(rx), Math.floor(ry));
+        const elevBlockedP = !isAqua && isElevationTransitionBlocked(curTileP, nextTileP);
+        if (!elevBlockedP && Math.hypot(rx, ry) >= 13.5 && !isInCampBounds(Math.floor(rx), Math.floor(ry)) && canDinoStandAt(sp.speciesKey, rx, ry, d.footRadius)) {
           d.x = rx;
           d.y = ry;
         }
       }
     }
 
-    // D. Separação/repulsão reforçada entre dinossauros (impede sobreposição especialmente em criaturas grandes e nunca empurra terrestres para a água)
+    // D. Separação/repulsão reforçada entre dinossauros (impede sobreposição especialmente em criaturas grandes e nunca empurra terrestres para a água ou penhasco sem rampa)
     const canOccupy = (dino, tx, ty) => {
       if (Math.hypot(tx, ty) < 13.5 || isInCampBounds(Math.floor(tx), Math.floor(ty))) return false;
       const sk = SPECIES_MAP[dino.speciesId].speciesKey;
+      if (!FLYING.has(sk) && !AQUATIC.has(sk)) {
+        const fromT = getWorldTileData(Math.floor(dino.x), Math.floor(dino.y));
+        const toT = getWorldTileData(Math.floor(tx), Math.floor(ty));
+        if (isElevationTransitionBlocked(fromT, toT)) return false;
+      }
       return canDinoStandAt(sk, tx, ty, dino.footRadius);
     };
 
@@ -16688,7 +16785,7 @@
     for (const tr of dynamicTracks) {
       if (tr.x < camX - 28 || tr.x > camX + viewW + 28 || tr.y < camY - 28 || tr.y > camY + viewH + 28) continue;
       const life = Math.max(0, 1 - tr.t / tr.dur);
-      const baseAlpha = tr.snow ? 0.68 : 0.56;
+      const baseAlpha = tr.snow ? 0.68 : tr.grass ? 0.74 : 0.56;
       const alpha = life * baseAlpha;
       const r = Math.max(2, Math.round(2.6 * tr.scale));
       ctx.save();
@@ -16701,6 +16798,17 @@
         ctx.ellipse(0, 1, Math.max(2.5, r * 1.35), Math.max(2, r * 1.05), 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = `rgba(54, 82, 112, ${alpha.toFixed(2)})`;
+      } else if (tr.grass) {
+        // Borda sutil de relva amassada mais clara para destacar a pegada escura sobre a grama da Pradaria/Floresta
+        ctx.fillStyle = tr.forest
+          ? `rgba(92, 134, 62, ${(life * 0.46).toFixed(2)})`
+          : `rgba(154, 182, 86, ${(life * 0.48).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0.5, Math.max(2.4, r * 1.28), Math.max(2, r * 1.02), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = tr.forest
+          ? `rgba(22, 34, 16, ${alpha.toFixed(2)})`
+          : `rgba(34, 46, 20, ${alpha.toFixed(2)})`;
       } else {
         ctx.fillStyle = `rgba(40, 28, 18, ${alpha.toFixed(2)})`;
       }
@@ -20354,6 +20462,148 @@
           }
         }
         return stats;
+      },
+      auditV42: (radius = 120) => {
+        const seed = getWorldSeed();
+        let waterTilesChecked = 0;
+        let waterRocksFound = 0;
+        for (let ty = -radius; ty <= radius; ty += 1) {
+          for (let tx = -radius; tx <= radius; tx += 1) {
+            const tile = sampleWorldTile(tx, ty);
+            if (!tile || (!tile.water && !tile.shallow)) continue;
+            waterTilesChecked += 1;
+            if (tile.prop && (tile.prop.kind === 'river_rock' || tile.prop.kind === 'boulder')) {
+              waterRocksFound += 1;
+            }
+          }
+        }
+        let isolatedPlateauDinos = 0;
+        let totalLandDinosChecked = 0;
+        let isolatedPlateausChecked = 0;
+        for (let cy = -5; cy <= 5; cy++) {
+          for (let cx = -5; cx <= 5; cx++) {
+            const ch = getChunk(cx, cy);
+            if (!ch) continue;
+            for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+              for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+                const c = ch.cells[ly][lx];
+                if (c && (c.elev || 0) > 0 && !isPlateauAccessibleToGround(cx * CHUNK_SIZE + lx, cy * CHUNK_SIZE + ly, seed)) {
+                  isolatedPlateausChecked += 1;
+                }
+              }
+            }
+            for (const d of (ch.dinos || [])) {
+              const sp = SPECIES_MAP[d.speciesId];
+              if (!sp || FLYING.has(sp.speciesKey) || AQUATIC.has(sp.speciesKey)) continue;
+              totalLandDinosChecked += 1;
+              const dtx = Math.floor(d.x);
+              const dty = Math.floor(d.y);
+              const dt = getWorldTileData(dtx, dty);
+              if (dt && (dt.elev || 0) > 0 && !isPlateauAccessibleToGround(dtx, dty, seed)) {
+                isolatedPlateauDinos += 1;
+              }
+            }
+          }
+        }
+        return {
+          waterTilesChecked,
+          waterRocksFound,
+          isolatedPlateausChecked,
+          totalLandDinosChecked,
+          isolatedPlateauDinos
+        };
+      },
+      testNoSpawnOnIsolatedPlateau: () => {
+        const seed = getWorldSeed();
+        for (let r = 20; r <= 120; r++) {
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+              const h = getPlateauHeightAt(dx, dy, seed);
+              if (h <= 0 || isPlateauAccessibleToGround(dx, dy, seed)) continue;
+              const canTri = canDinoStandAt('triceratops', dx + 0.5, dy + 0.5, 0.45);
+              const canTrex = canDinoStandAt('trex', dx + 0.5, dy + 0.5, 0.55);
+              // Teleporta o Explorador para uma área plana adjacente próxima
+              for (let off = 2; off <= 5; off++) {
+                const px = dx;
+                const py = dy + off;
+                const pt = getWorldTileData(px, py);
+                if (pt && !pt.solid && !pt.water && (pt.elev || 0) === 0) {
+                  state.player.x = px;
+                  state.player.y = py;
+                  state.player.dir = 'up';
+                  moveState.moving = false;
+                  companion.reset('world', px, py);
+                  camera.snap = true;
+                  const { cx, cy } = worldToChunk(px, py);
+                  ensureActiveChunks(cx, cy);
+                  return { tx: dx, ty: dy, elev: h, playerX: px, playerY: py, canTri, canTrex, biome: getBiomeAt(dx, dy) };
+                }
+              }
+            }
+          }
+        }
+        return null;
+      },
+      setupGrassTracksTest: () => {
+        // Teleporta para uma clareira de grama aberta (ground === 0) e posiciona 3 estágios andando para validar contraste das pegadas na grama
+        const spots = [
+          [26, 26], [30, 18], [18, 30], [-26, 24], [24, -26]
+        ];
+        let ox = 26, oy = 26;
+        for (const [sx, sy] of spots) {
+          const t = getWorldTileData(sx, sy);
+          if (t && t.ground === 0 && !t.solid && !t.water && (t.elev || 0) === 0) {
+            ox = sx; oy = sy; break;
+          }
+        }
+        state.player.x = ox;
+        state.player.y = oy + 2;
+        state.player.dir = 'up';
+        moveState.moving = false;
+        companion.reset('world', ox, oy + 2);
+        camera.snap = true;
+        const { cx, cy } = worldToChunk(ox, oy);
+        ensureActiveChunks(cx, cy);
+        const touchedChunks = new Set();
+        // Garante faixa limpa de grama (ground === 0) para os 3 dinos
+        for (let dy = -4; dy <= 3; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const tx = ox + dx, ty = oy + dy;
+            const c = getWorldTileData(tx, ty);
+            if (c) {
+              c.ground = 0; c.water = false; c.shallow = false; c.lava = false;
+              c.cliffWall = false; c.cliffStairs = false; c.elev = 0;
+              c.prop = null; c.solid = false;
+              const wc = worldToChunk(tx, ty);
+              touchedChunks.add(`${wc.cx},${wc.cy}`);
+            }
+          }
+        }
+        for (const ck of touchedChunks) {
+          const [tcx, tcy] = ck.split(',').map(Number);
+          const tch = getChunk(tcx, tcy);
+          if (tch) tch.canvases = [bakeChunkCanvas(tch, 0), bakeChunkCanvas(tch, 1)];
+        }
+        const ch = getChunk(cx, cy);
+        ch.dinos = ch.dinos.filter((d) => !String(d.id).startsWith('v42_grass_'));
+        dynamicTracks.length = 0;
+        const specs = [
+          { id: 'v42_grass_baby', sid: 1, dx: -3.5, dy: -1.6, vx: 1.35 },   // Triceratops Filhote
+          { id: 'v42_grass_juv',  sid: 5, dx: -3.2, dy:  0.0, vx: 1.55 },   // Velociraptor Jovem
+          { id: 'v42_grass_alfa', sid: 23, dx: -3.5, dy: -3.2, vx: 1.40 }   // T-Rex Alfa Adulto
+        ];
+        for (const sp of specs) {
+          ch.dinos.push({
+            id: sp.id, speciesId: sp.sid, variant: null,
+            x: ox + sp.dx, y: oy + sp.dy, homeX: ox + sp.dx, homeY: oy + sp.dy,
+            vx: sp.vx, vy: 0, faceRight: true, aiState: 'walk', aiTimer: 12,
+            phase: 0, scale: getDinoVisualScale(sp.sid), footRadius: getDinoFootRadius(sp.sid),
+            isPredator: sp.sid !== 1, trackStepDist: 0, alertTimer: 0
+          });
+        }
+        encounterCooldown = 30;
+        return { ox, oy, count: specs.length };
       },
       auditMultiSideStairs: (radius = 110) => {
         // Audita área mínima (0 rampas em platôs pequenos!), variação nos 4 lados (south, east, west, north) e larguras (width1 === 0)
