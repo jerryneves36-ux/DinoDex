@@ -3739,10 +3739,66 @@
     return cv;
   }
 
-  // Sprites 16-bit HD-2D de flora, árvores imponentes, samambaias radiais, capim em leque orgânico e juncos
+  // Sprites 16-bit HD-2D de flora, árvores imponentes, samambaias radiais, pedras, troncos e POIs adaptados por bioma
+  function getBiomeAssetPalette(theme = 'valley') {
+    if (theme === 'canyon') {
+      return {
+        hasMoss: false, hasSnow: false, arid: true,
+        rock: '#9E7855', rockHi: '#D4B288', rockSh: '#5E4229', rockOut: '#352518',
+        wood: '#896A4F', woodHi: '#BC9B7A', woodSh: '#4E3826', woodOut: '#2E2016',
+        woodCut: '#D4B68C', woodCutHi: '#EED6B0', woodCutSh: '#8B6B46',
+        ruin: '#B4936B', ruinHi: '#E0C49A', ruinSh: '#6E5438', ruinOut: '#382A1C',
+        dirt: '#B98C57', dirtHi: '#E2B982', dirtSh: '#79552F',
+        moss: '#B69458', mossHi: '#DEC284', mossSh: '#745932',
+        grass: '#A6884A', grassHi: '#D8BE7A',
+        amberRock: '#5B4534', amberRockHi: '#886950', amberRockSh: '#32241A', amberRockOut: '#241911'
+      };
+    }
+    if (theme === 'volcano') {
+      return {
+        hasMoss: false, hasSnow: false, volcanic: true,
+        rock: '#4C474E', rockHi: '#79727B', rockSh: '#28252B', rockOut: '#1B181E',
+        wood: '#564F4E', woodHi: '#807775', woodSh: '#2F2A2A', woodOut: '#1E1A1A',
+        woodCut: '#7D7470', woodCutHi: '#A49B96', woodCutSh: '#46403E',
+        ruin: '#5A545B', ruinHi: '#88808A', ruinSh: '#332F35', ruinOut: '#201D22',
+        dirt: '#5C4E48', dirtHi: '#85736A', dirtSh: '#362D29',
+        moss: '#6B5C54', mossHi: '#948379', mossSh: '#3D3430',
+        grass: '#6E5A4C', grassHi: '#9A7D68',
+        amberRock: '#413B3F', amberRockHi: '#6C6368', amberRockSh: '#221E21', amberRockOut: '#181518'
+      };
+    }
+    if (theme === 'snow') {
+      return {
+        hasMoss: false, hasSnow: true,
+        rock: '#788E9F', rockHi: '#B8CDE0', rockSh: '#44586A', rockOut: '#263442',
+        wood: '#695E5A', woodHi: '#9A8D87', woodSh: '#3C3432', woodOut: '#241F1F',
+        woodCut: '#BDB3A6', woodCutHi: '#E2DAD0', woodCutSh: '#7B7268',
+        ruin: '#8B9BA8', ruinHi: '#C8D9E6', ruinSh: '#536472', ruinOut: '#2A3540',
+        dirt: '#9EB3C2', dirtHi: '#DDF0FA', dirtSh: '#677C8C',
+        moss: '#EBF5FC', mossHi: '#FFFFFF', mossSh: '#B3CCE0',
+        grass: '#8DA9BA', grassHi: '#D4E9F5',
+        amberRock: '#4E5B68', amberRockHi: '#7A8C9E', amberRockSh: '#2B3540', amberRockOut: '#1E262E'
+      };
+    }
+    // valley / forest / swamp: musgo, grama e madeira úmida
+    const isSwamp = theme === 'swamp';
+    return {
+      hasMoss: true, hasSnow: false,
+      rock: isSwamp ? '#727A76' : '#858886', rockHi: isSwamp ? '#AAB5AD' : '#C4C8C2', rockSh: isSwamp ? '#404845' : '#4C5052', rockOut: '#292F32',
+      wood: isSwamp ? '#634832' : '#744D2F', woodHi: isSwamp ? '#957152' : '#A97A50', woodSh: '#3D2615', woodOut: '#291A0F',
+      woodCut: '#CDA674', woodCutHi: '#EAD0A4', woodCutSh: '#87623A',
+      ruin: isSwamp ? '#898B7E' : '#9B9584', ruinHi: isSwamp ? '#BDC2B2' : '#D2CCB7', ruinSh: isSwamp ? '#52574D' : '#5E594D', ruinOut: '#2E2C26',
+      dirt: '#8F6A42', dirtHi: '#BF9766', dirtSh: '#573D23',
+      moss: isSwamp ? '#43744A' : '#56833A', mossHi: isSwamp ? '#87B872' : '#9EC25B', mossSh: '#244620',
+      grass: isSwamp ? '#3C6E44' : '#4B7B36', grassHi: isSwamp ? '#86B874' : '#95BD5A',
+      amberRock: '#4C433D', amberRockHi: '#786B61', amberRockSh: '#2A2420', amberRockOut: '#1E1916'
+    };
+  }
+
   function getNaturePropSprite(kind, v = 0, theme = 'valley') {
-    const key = `nat_hd2_${kind}_${theme}_${v}`;
+    const key = `nat_hd3_${kind}_${theme}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
+    const bp = getBiomeAssetPalette(theme);
 
     if (kind === 'tree_leaf') return getTreeSprite(v, theme, false);
     if (kind === 'tree_giant') return getTreeSprite(v, theme, true);
@@ -4066,81 +4122,178 @@
       return cv;
     }
 
-    // Tronco Caído Oco 16-bit Artesanal com musgo e micro-brotos (58×36 px)
+    // Troncos Caídos (2 variações fiéis às referências, adaptadas por bioma: 64×40 px)
+    // v%2===0: Tronco oco com musgo no dorso e 3 cogumelos na lateral | v%2===1: Tronco rachado/desgastado com broto verde saindo da fenda
     if (kind === 'fallen_log') {
-      const p = createPainter(58, 36, { cx: 29, gy: 32, seed: 192 + v * 17, grain: false });
-      p.defFam('bark', '#785130', { hi: '#AE8054', sh: '#3F2714' });
-      p.defFam('wood', '#C9A06E', { hi: '#E6CB9D', sh: '#845D36' });
-      p.defFam('hollow', '#22160D', { hi: '#3C2717', sh: '#120B06' });
-      p.defFam('moss', '#4C7E3B', { hi: '#B7D46E', sh: '#22441D' });
-      const flip = v % 2 === 1;
-      const x1 = flip ? 12 : 46;
-      const y1 = flip ? 15 : 14;
-      const x2 = flip ? 46 : 12;
-      const y2 = flip ? 23 : 24;
-      p.capsule(x1, y1, 7.4, x2, y2, 8.2, 'bark');
-      p.capsule((x1 + x2) / 2 + 4, (y1 + y2) / 2 - 4, 2.8, (x1 + x2) / 2 + 9, (y1 + y2) / 2 - 10, 1.5, 'bark');
-      for (let i = 0; i < 6; i++) {
-        const u = 0.16 + i * 0.13;
-        const bx = x1 + (x2 - x1) * u;
-        const by = y1 + (y2 - y1) * u;
-        p.rect(bx - 2, by - 2 + (i % 2) * 3, 5, 1, '#3E2614');
-        p.rect(bx - 1, by - 4, 3, 1, '#BC8D60');
+      const varIdx = Math.abs(v | 0) % 2;
+      const p = createPainter(64, 40, { cx: 32, gy: 35, seed: 192 + varIdx * 31, grain: false, cleanShading: true, outlineHex: bp.woodOut });
+      p.defFam('bark', bp.wood, { hi: bp.woodHi, sh: bp.woodSh, edge: bp.woodOut });
+      p.defFam('wood', bp.woodCut, { hi: bp.woodCutHi, sh: bp.woodCutSh, edge: bp.woodOut });
+      p.defFam('hollow', '#26180E', { hi: '#442C1B', sh: '#170E08', edge: bp.woodOut });
+      p.defFam('moss', bp.moss, { hi: bp.mossHi, sh: bp.mossSh, edge: bp.woodOut });
+      p.defFam('mushCap', '#A65B38', { hi: '#D68D60', sh: '#5E2F1A', edge: bp.woodOut });
+      p.defFam('mushStem', '#DFCFB4', { hi: '#F7EFE0', sh: '#9C8B72', edge: bp.woodOut });
+      p.defFam('sprout', '#558B3B', { hi: '#9BC964', sh: '#284C1E', edge: '#1C3018' });
+
+      if (varIdx === 0) {
+        // Variação 1 — Tronco oco inclinado com abertura à esquerda, musgo no dorso e 3 cogumelos na lateral
+        p.capsule(16, 26, 8.6, 51, 15, 7.2, 'bark');
+        // Dois toquinhos de galho quebrado
+        p.capsule(40, 14, 2.4, 45, 7, 1.1, 'bark');
+        p.capsule(40, 22, 2.2, 48, 25, 1.0, 'bark');
+        // Ponta direita lascada
+        p.capsule(51, 13, 3.2, 56, 12, 1.6, 'bark');
+        p.capsule(51, 17, 3.0, 57, 18, 1.5, 'bark');
+        // Textura longitudinal da casca
+        for (let i = 0; i < 7; i++) {
+          const u = 0.16 + i * 0.12;
+          const bx = 16 + 35 * u;
+          const by = 26 - 11 * u;
+          p.rect(bx - 3, by - 2 + (i % 2) * 3, 6, 1, bp.woodSh);
+          p.rect(bx - 2, by - 4, 4, 1, bp.woodHi);
+        }
+        // Abertura oca chanfrada à esquerda com parede de madeira e cavidade escura
+        p.ellipse(15, 26, 5.4, 8.4, 'wood');
+        p.ellipse(15.5, 26.5, 3.6, 6.2, 'hollow');
+        if (bp.hasMoss) {
+          paintOrganicCluster(p, 26, 17, 6.2, 2.6, 'moss', 1);
+          paintOrganicCluster(p, 38, 13, 5.0, 2.2, 'moss', 2);
+          paintOrganicCluster(p, 48, 14, 4.2, 1.9, 'moss', 3);
+          paintOrganicCluster(p, 28, 28, 4.6, 2.0, 'moss', 4);
+          // 3 cogumelos marrons brotando na lateral direita
+          p.rect(41, 21, 2, 3, 'mushStem'); p.ellipse(42, 20, 3.2, 1.6, 'mushCap');
+          p.rect(39, 23, 2, 2, 'mushStem'); p.ellipse(40, 23, 2.5, 1.3, 'mushCap');
+          p.rect(44, 23, 1, 2, 'mushStem'); p.ellipse(44.5, 22.5, 1.9, 1.1, 'mushCap');
+        } else if (bp.hasSnow) {
+          paintOrganicCluster(p, 28, 16, 6.8, 2.6, 'moss', 1);
+          paintOrganicCluster(p, 42, 12, 6.0, 2.4, 'moss', 2);
+        }
+      } else {
+        // Variação 2 — Tronco rachado/desgastado com casca fendida, madeira clara exposta e broto verde saindo da fenda
+        p.capsule(13, 14, 6.8, 49, 29, 8.2, 'bark');
+        // Ponta esquerda lascada + galho lateral esquerdo
+        p.capsule(12, 11, 2.6, 7, 9, 1.2, 'bark');
+        p.capsule(11, 16, 2.8, 6, 16, 1.3, 'bark');
+        p.capsule(22, 21, 2.4, 14, 24, 1.1, 'bark');
+        // Casca fendida mostrando madeira clara e cavidade oca na ponta direita
+        p.capsule(36, 23, 3.6, 48, 29, 4.8, 'wood');
+        p.ellipse(50, 29, 5.2, 7.6, 'wood');
+        p.ellipse(50.5, 29.5, 3.4, 5.4, 'hollow');
+        // Fenda escura central no dorso do tronco
+        p.capsule(28, 17, 1.4, 38, 21, 1.7, 'hollow');
+        for (let i = 0; i < 6; i++) {
+          const u = 0.15 + i * 0.13;
+          const bx = 13 + 36 * u;
+          const by = 14 + 15 * u;
+          p.rect(bx - 2, by + (i % 2) * 2, 5, 1, bp.woodSh);
+          p.rect(bx - 1, by - 3, 4, 1, bp.woodHi);
+        }
+        // Broto verde delicado saindo da fenda central (em biomas férteis) ou cobertura de neve (Tundra)
+        if (bp.hasMoss) {
+          p.capsule(35, 19, 0.9, 39, 11, 0.7, 'sprout');
+          p.ellipse(36, 13, 2.6, 1.5, 'sprout');
+          p.ellipse(42, 14, 2.6, 1.5, 'sprout');
+          p.ellipse(40, 9, 2.4, 1.7, 'sprout');
+          p.ellipse(38, 10, 2.0, 1.4, 'sprout');
+        } else if (bp.hasSnow) {
+          paintOrganicCluster(p, 24, 14, 6.2, 2.3, 'moss', 3);
+          paintOrganicCluster(p, 41, 22, 5.8, 2.2, 'moss', 4);
+        }
       }
-      p.ellipse(x2, y2, 4.6, 7.4, 'wood');
-      p.ellipse(x2, y2, 3.0, 5.2, 'hollow');
-      // Musgo orgânico em tufos + micro-cogumelos e broto verde
-      paintOrganicCluster(p, (x1 + x2) / 2 - 5, (y1 + y2) / 2 - 5, 5.5, 2.6, 'moss', 1);
-      paintOrganicCluster(p, (x1 + x2) / 2 + 7, (y1 + y2) / 2 - 2, 4.2, 2.1, 'moss', 2);
-      p.rect((x1 + x2) / 2 + 1, (y1 + y2) / 2 - 7, 2, 2, '#E6D6B0');
-      p.dot((x1 + x2) / 2 + 1, (y1 + y2) / 2 - 8, '#C98A54');
-      p.outline(ci('#221810'));
+
+      p.outline(ci(bp.woodOut));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(10, 18, 12, 0.36)';
-      cc.beginPath(); cc.ellipse(30, 29, 25, 6.2, flip ? 0.15 : -0.15, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 20, 14, 0.30)';
+      cc.beginPath(); cc.ellipse(32, 32, 27, 6.2, varIdx === 0 ? -0.18 : 0.20, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Rochas volumosas facetadas com luz solar quente, rachaduras naturais e musgo ou capa de neve (44×38 px)
+    // Pedras (2 variações fiéis às referências, adaptadas por bioma)
+    // v%2===0: Pedra arredondada com musgo no topo e base | v%2===1: Conjunto de pedras angulares em camadas com tufos de grama
     if (kind === 'boulder' || kind === 'river_rock') {
-      const p = createPainter(44, 38, { cx: 22, gy: 33, seed: 214 + v * 19, grain: true });
-      const base = theme === 'snow' ? '#6D869A' : theme === 'volcano' ? '#4B444E' : theme === 'canyon' ? '#A87344' : '#858478';
-      const hi   = theme === 'snow' ? '#DFF0FA' : theme === 'volcano' ? '#827786' : theme === 'canyon' ? '#E8BA80' : '#D9D5C2';
-      const sh   = theme === 'snow' ? '#364A5C' : theme === 'volcano' ? '#242027' : theme === 'canyon' ? '#5E3B1E' : '#45463F';
-      p.defFam('rock', base, { hi, sh });
-      p.defFam('moss', theme === 'snow' ? '#EEF7FC' : '#4B8236', { hi: theme === 'snow' ? '#FFFFFF' : '#C2DF6C', sh: theme === 'snow' ? '#B2D0E2' : '#1E421A' });
-      // Bloco principal + bloco secundário encostado com facetas marcadas
-      p.poly([[5, 30], [8, 17], [19, 9], [31, 13], [37, 22], [38, 31]], 'rock');
-      p.poly([[8, 17], [19, 9], [25, 19], [14, 24]], 'rock');
-      p.poly([[19, 9], [31, 13], [29, 23], [22, 18]], 'rock');
-      p.poly([[27, 24], [34, 20], [40, 26], [38, 31], [28, 31]], 'rock');
-      // Rachadura natural na rocha
-      p.capsule(18, 14, 0.55, 22, 23, 0.5, 'rock');
-      for (let x = 14; x <= 25; x += 2) p.dot(x, 10 + ((x % 3) === 0 ? 1 : 0), theme === 'snow' ? '#FFFFFF' : theme === 'volcano' ? '#A698A8' : '#F6ECC4');
-      for (let y = 15; y <= 23; y += 2) p.dot(20 + ((y % 3) - 1), y, sh);
-      // Capa de neve no topo (Tundra) ou musgo orgânico na base (demais biomas férteis)
-      if (kind === 'boulder' && theme === 'snow') {
-        p.ellipse(19, 13, 8.6, 4.2, 'moss');
-        p.ellipse(33, 22, 4.8, 2.4, 'moss');
-      } else if (kind === 'boulder' && theme !== 'volcano' && theme !== 'canyon') {
-        p.ellipse(12, 29, 6.2, 3.0, 'moss');
-        p.ellipse(26, 30, 5.4, 2.6, 'moss');
-        p.ellipse(16, 15, 3.8, 1.8, 'moss');
+      const isRiverRock = kind === 'river_rock';
+      const varIdx = isRiverRock ? 0 : (Math.abs(v | 0) % 2);
+      const W = varIdx === 1 ? 56 : 48;
+      const H = varIdx === 1 ? 44 : 40;
+      const cx = W / 2;
+      const gy = H - 5;
+      const p = createPainter(W, H, { cx, gy, seed: 214 + varIdx * 37, grain: false, cleanShading: true, outlineHex: bp.rockOut });
+      p.defFam('rock', bp.rock, { hi: bp.rockHi, sh: bp.rockSh, edge: bp.rockOut });
+      p.defFam('rockDark', mixHex(bp.rock, bp.rockSh, 0.38), { hi: bp.rock, sh: mixHex(bp.rockSh, bp.rockOut, 0.4), edge: bp.rockOut });
+      p.defFam('moss', bp.moss, { hi: bp.mossHi, sh: bp.mossSh, edge: bp.rockOut });
+      p.defFam('grass', bp.grass, { hi: bp.grassHi, sh: bp.mossSh, edge: bp.rockOut });
+
+      if (varIdx === 0) {
+        // Variação 1 — Pedra arredondada/facetada com musgo no topo e tufos na base (48×40 px)
+        p.poly([[7, 30], [9, 17], [17, 10], [28, 9], [38, 15], [42, 24], [39, 32], [23, 34], [11, 33]], 'rock');
+        // Facetas volumosas suaves e fendas de rocha
+        p.poly([[11, 18], [19, 10], [31, 12], [35, 19], [23, 21]], 'rock');
+        p.poly([[23, 21], [35, 19], [41, 26], [35, 32], [24, 31]], 'rockDark');
+        p.poly([[9, 24], [19, 22], [23, 32], [11, 32]], 'rock');
+        p.capsule(22, 17, 0.65, 25, 29, 0.55, 'rockDark');
+        p.capsule(13, 21, 0.55, 22, 23, 0.50, 'rockDark');
+        p.rect(19, 12, 8, 2, bp.rockHi);
+        if (!isRiverRock && bp.hasMoss) {
+          paintOrganicCluster(p, 16, 13, 4.6, 2.2, 'moss', 1);
+          paintOrganicCluster(p, 32, 16, 4.2, 2.2, 'moss', 2);
+          paintOrganicCluster(p, 37, 25, 2.8, 1.6, 'moss', 3);
+          // Tufinhos de grama/musgo abraçando a base esquerda e direita
+          p.rect(8, 31, 6, 2, 'grass'); p.rect(9, 29, 2, 2, 'grass'); p.rect(12, 30, 2, 2, 'grass');
+          p.rect(34, 31, 6, 2, 'grass'); p.rect(37, 29, 2, 2, 'grass');
+        } else if (!isRiverRock && bp.hasSnow) {
+          paintOrganicCluster(p, 23, 12, 9.2, 3.6, 'moss', 1);
+          paintOrganicCluster(p, 34, 17, 4.8, 2.2, 'moss', 2);
+        }
+      } else {
+        // Variação 2 — Conjunto de pedras angulares em blocos escalonados 3D com tufos de grama entre fendas (56×44 px)
+        const drawBlock = (bx, by, bw, bh, famSide = 'rockDark') => {
+          // Topo plano iluminado + frente/lado sombreados
+          p.poly([[bx, by], [bx + bw * 0.5, by - bh * 0.42], [bx + bw, by], [bx + bw * 0.5, by + bh * 0.42]], 'rock');
+          p.poly([[bx, by], [bx + bw * 0.5, by + bh * 0.42], [bx + bw * 0.5, by + bh], [bx, by + bh * 0.58]], famSide);
+          p.poly([[bx + bw * 0.5, by + bh * 0.42], [bx + bw, by], [bx + bw, by + bh * 0.58], [bx + bw * 0.5, by + bh]], 'rockDark');
+          p.rect(bx + bw * 0.32, by - bh * 0.12, Math.max(3, bw * 0.34), 2, bp.rockHi);
+        };
+        // Camada traseira / topo
+        drawBlock(22, 12, 16, 12, 'rock');
+        drawBlock(11, 18, 15, 12, 'rock');
+        drawBlock(34, 19, 14, 11, 'rockDark');
+        // Camada média
+        drawBlock(17, 21, 18, 12, 'rock');
+        drawBlock(5, 25, 13, 10, 'rock');
+        drawBlock(39, 26, 12, 10, 'rockDark');
+        // Camada frontal
+        drawBlock(12, 29, 15, 10, 'rock');
+        drawBlock(29, 28, 18, 11, 'rock');
+        drawBlock(24, 33, 11, 8, 'rockDark');
+        if (bp.hasMoss) {
+          // Pequenos tufos de grama saindo das frestas entre os blocos
+          const tufts = [[20, 14], [14, 24], [32, 25], [39, 22], [23, 33]];
+          tufts.forEach(([gx, gy0]) => {
+            p.rect(gx, gy0 - 3, 1, 4, 'grass');
+            p.rect(gx + 2, gy0 - 4, 1, 5, 'grass');
+            p.rect(gx - 1, gy0 - 2, 1, 3, bp.grassHi);
+          });
+        } else if (bp.hasSnow) {
+          p.ellipse(30, 11, 5.5, 2.2, 'moss');
+          p.ellipse(26, 20, 6.2, 2.4, 'moss');
+          p.ellipse(38, 27, 5.5, 2.2, 'moss');
+        }
       }
-      p.outline(ci('#191D1A'));
+
+      p.outline(ci(bp.rockOut));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      if (kind === 'river_rock') {
+      if (isRiverRock) {
         cc.fillStyle = 'rgba(225, 250, 255, 0.68)';
-        cc.beginPath(); cc.ellipse(22, 31, 18, 5.0, 0, 0, Math.PI * 2); cc.fill();
+        cc.beginPath(); cc.ellipse(cx, gy, 19, 5.0, 0, 0, Math.PI * 2); cc.fill();
       } else {
-        cc.fillStyle = 'rgba(10, 18, 10, 0.36)';
-        cc.beginPath(); cc.ellipse(25, 32, 18, 5.2, 0, 0, Math.PI * 2); cc.fill();
+        cc.fillStyle = 'rgba(14, 20, 14, 0.30)';
+        cc.beginPath(); cc.ellipse(cx + 1, gy, varIdx === 1 ? 24 : 20, 5.8, 0, 0, Math.PI * 2); cc.fill();
       }
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
@@ -4507,62 +4660,206 @@
       return cv;
     }
 
-    // Ruínas Antigas de pedra musgosa com tesouro (56×56 px)
+    // Ruínas Antigas (2 variações fiéis às referências, adaptadas por bioma; bit 0 = variação, bit 1 = saqueada)
+    // varIdx===0: Pilar quebrado rúnico + muro de blocos com cipós | varIdx===1: Arco de pedra antigo com colunas, musgo e samambaias
     if (kind === 'ancient_ruins') {
-      const p = createPainter(56, 56, { cx: 28, gy: 50, seed: 821 + v * 19, grain: true });
-      p.defFam('stone', '#7A8388', { hi: '#B4BFC4', sh: '#41494E' });
-      p.defFam('moss', '#3F7D43', { hi: '#78BE66', sh: '#204926' });
-      p.defFam('gold', '#E6A832', { hi: '#FFF2A6', sh: '#8C5210' });
-      // Base de lajes quebradas
-      p.ellipse(28, 46, 22, 7.5, 'stone');
-      // Pilares laterais e arco antigo parcialmente preservado
-      p.capsule(13, 46, 5.2, 14, 18, 4.6, 'stone');
-      p.capsule(43, 46, 5.2, 42, 22, 4.4, 'stone');
-      p.capsule(13, 18, 4.4, 34, 16, 4.0, 'stone');
-      // Musgo e heras nas pedras
-      p.ellipse(15, 22, 6, 4, 'moss');
-      p.ellipse(26, 17, 7, 3.5, 'moss');
-      p.ellipse(42, 30, 5, 4.5, 'moss');
-      // Baú/relicário dourado entre os pilares (se ainda não saqueado: v === 0)
-      if (v === 0) {
-        p.ellipse(28, 42, 6.5, 4.5, 'gold');
-        p.dot(28, 40, '#FFF8C8');
+      const varIdx = (v | 0) & 1;
+      const looted = Boolean((v | 0) & 2);
+      const W = varIdx === 1 ? 72 : 68;
+      const H = varIdx === 1 ? 68 : 64;
+      const cx = W / 2;
+      const gy = H - 6;
+      const p = createPainter(W, H, { cx, gy, seed: 821 + varIdx * 41, grain: false, cleanShading: true, outlineHex: bp.ruinOut });
+      p.defFam('stone', bp.ruin, { hi: bp.ruinHi, sh: bp.ruinSh, edge: bp.ruinOut });
+      p.defFam('stoneD', mixHex(bp.ruin, bp.ruinSh, 0.38), { hi: bp.ruin, sh: mixHex(bp.ruinSh, bp.ruinOut, 0.42), edge: bp.ruinOut });
+      p.defFam('moss', bp.moss, { hi: bp.mossHi, sh: bp.mossSh, edge: bp.ruinOut });
+      p.defFam('gold', '#E4A838', { hi: '#FFF2A8', sh: '#8C5414', edge: bp.ruinOut });
+
+      if (varIdx === 0) {
+        // Variação 1 — Pilar quebrado com entalhes geométricos + muro de blocos escalonados coberto de cipós
+        // Muro de tijolos escalonados à direita
+        const bricks = [
+          [32, 34, 9, 6], [41, 32, 9, 6], [50, 29, 9, 6],
+          [32, 40, 10, 6], [42, 38, 10, 6], [52, 35, 8, 6],
+          [33, 46, 10, 6], [43, 44, 10, 6], [53, 41, 7, 6],
+          [37, 27, 9, 5], [46, 24, 9, 6], [49, 19, 8, 5]
+        ];
+        bricks.forEach(([bx, by, bw, bh], bi) => {
+          p.rect(bx, by, bw, bh, bi % 3 === 0 ? 'stoneD' : 'stone');
+          p.rect(bx + 1, by, bw - 2, 1, bp.ruinHi);
+          p.rect(bx, by + bh - 1, bw, 1, bp.ruinSh);
+        });
+        // Pedestal quadrado e pilar quebrado alto com entalhes rúnicos à esquerda
+        p.poly([[8, 48], [22, 41], [35, 48], [22, 56]], 'stone');
+        p.poly([[8, 48], [22, 56], [22, 60], [8, 52]], 'stoneD');
+        p.poly([[22, 56], [35, 48], [35, 52], [22, 60]], 'stoneD');
+        p.rect(14, 41, 15, 7, 'stone');
+        p.rect(16, 13, 11, 29, 'stone');
+        p.rect(17, 10, 8, 5, 'stone');
+        p.rect(24, 14, 3, 27, 'stoneD');
+        // Entalhes geométricos no pilar
+        for (let ry = 18; ry <= 36; ry += 5) {
+          p.rect(18, ry, 5, 1, bp.ruinSh);
+          p.rect(19, ry + 2, 3, 1, bp.ruinSh);
+        }
+        // Pedrinhas caídas na frente
+        p.rect(34, 52, 6, 4, 'stone'); p.rect(42, 51, 5, 4, 'stoneD'); p.rect(52, 49, 6, 4, 'stone');
+        if (bp.hasMoss) {
+          // Cipós subindo no pilar e pendendo no muro
+          p.capsule(16, 42, 1.3, 25, 25, 1.1, 'moss');
+          p.capsule(14, 34, 1.2, 23, 39, 1.0, 'moss');
+          paintOrganicCluster(p, 49, 21, 5.0, 2.4, 'moss', 1);
+          p.capsule(40, 26, 1.1, 39, 41, 0.9, 'moss');
+          p.capsule(52, 24, 1.1, 53, 38, 0.9, 'moss');
+          p.rect(11, 46, 4, 2, 'moss'); p.rect(28, 45, 4, 2, 'moss');
+        } else if (bp.hasSnow) {
+          p.ellipse(21, 11, 4.5, 2.0, 'moss');
+          p.ellipse(49, 20, 6.2, 2.2, 'moss');
+          p.ellipse(22, 46, 7.0, 2.4, 'moss');
+        }
+        if (!looted) {
+          p.ellipse(31, 50, 3.8, 2.8, 'gold');
+          p.dot(31, 49, '#FFF8CC');
+        }
+      } else {
+        // Variação 2 — Arco de pedra antigo com 2 colunas clássicas, aduelas no topo, musgo e samambaias nas bases
+        // Colunas esquerda e direita com capitéis e bases
+        p.rect(17, 25, 11, 30, 'stone'); p.rect(24, 26, 4, 29, 'stoneD');
+        p.rect(45, 29, 11, 29, 'stone'); p.rect(52, 30, 4, 28, 'stoneD');
+        // Capitéis e bases das colunas
+        p.rect(15, 23, 15, 4, 'stone'); p.rect(15, 53, 15, 4, 'stoneD');
+        p.rect(43, 27, 15, 4, 'stone'); p.rect(43, 56, 15, 4, 'stoneD');
+        // Arco semicircular com aduelas de pedra no topo
+        for (let a = 0; a <= 8; a++) {
+          const ang = Math.PI + (a / 8) * Math.PI;
+          const ax = 36 + Math.cos(ang) * 16;
+          const ay = 27 + Math.sin(ang) * 14;
+          p.ellipse(ax, ay, 4.6, 4.2, a % 2 === 0 ? 'stone' : 'stoneD');
+          p.dot(Math.round(ax), Math.round(ay - 2), bp.ruinHi);
+        }
+        // Blocos caídos ao lado das bases
+        p.rect(8, 49, 9, 6, 'stone'); p.rect(11, 54, 8, 5, 'stoneD');
+        p.rect(55, 48, 8, 10, 'stoneD'); p.rect(57, 56, 7, 5, 'stone');
+        p.rect(39, 57, 7, 4, 'stone');
+        // Rachaduras sutis nas colunas
+        p.capsule(20, 33, 0.5, 23, 42, 0.5, 'stoneD');
+        p.capsule(49, 36, 0.5, 52, 46, 0.5, 'stoneD');
+        if (bp.hasMoss) {
+          paintOrganicCluster(p, 25, 16, 4.4, 2.2, 'moss', 1);
+          paintOrganicCluster(p, 48, 19, 4.6, 2.2, 'moss', 2);
+          // Samambaias nas bases esquerda e direita
+          p.capsule(10, 48, 1.3, 5, 43, 0.7, 'moss');
+          p.capsule(12, 48, 1.3, 8, 42, 0.7, 'moss');
+          p.capsule(60, 52, 1.3, 66, 47, 0.7, 'moss');
+          p.capsule(40, 56, 1.2, 36, 51, 0.7, 'moss');
+        } else if (bp.hasSnow) {
+          p.ellipse(36, 12, 11, 3.0, 'moss');
+          p.ellipse(19, 23, 5.0, 2.0, 'moss');
+          p.ellipse(50, 27, 5.0, 2.0, 'moss');
+        }
+        if (!looted) {
+          p.ellipse(36, 52, 4.2, 3.0, 'gold');
+          p.dot(36, 51, '#FFF8CC');
+        }
       }
-      p.outline(ci('#192022'));
+
+      p.outline(ci(bp.ruinOut));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 12, 10, 0.34)';
-      cc.beginPath(); cc.ellipse(28, 50, 23, 6.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 20, 14, 0.30)';
+      cc.beginPath(); cc.ellipse(cx, gy, W * 0.40, 7.0, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
     }
 
-    // Esqueleto Gigante Enterrado (afloramento ósseo escavável: 58×42 px)
+    // Fósseis / Esqueletos (2 variações fiéis às referências, adaptadas por bioma; bit 0 = variação, bit 1 = escavado)
+    // varIdx===0: Crânio + costelas de dinossauro enterrados em areia/terra | varIdx===1: Placa de pedra com amonite espiralado e pegada
     if (kind === 'giant_skeleton') {
-      const p = createPainter(58, 42, { cx: 29, gy: 36, seed: 853 + v * 23, grain: true });
-      p.defFam('bone', '#E6DEC6', { hi: '#FFFDF4', sh: '#9C9076' });
-      p.defFam('dirt', '#7A5B3E', { hi: '#A8825C', sh: '#46301D' });
-      p.ellipse(29, 32, 24, 7.5, 'dirt');
-      // Coluna vertebral + costelas gigantes curvadas saindo da terra
-      p.capsule(11, 30, 3.2, 46, 28, 3.0, 'bone');
-      p.capsule(18, 31, 2.3, 17, 13, 2.0, 'bone');
-      p.capsule(25, 31, 2.4, 24, 10, 2.0, 'bone');
-      p.capsule(33, 30, 2.3, 33, 12, 1.9, 'bone');
-      p.capsule(40, 29, 2.1, 41, 16, 1.7, 'bone');
-      // Crânio fóssil à esquerda (se ainda não escavado: v === 0)
-      if (v === 0) {
-        p.ellipse(12, 22, 6.5, 5.2, 'bone');
-        p.dot(10, 21, '#2B241B');
-        p.dot(11, 21, '#2B241B');
+      const varIdx = (v | 0) & 1;
+      const looted = Boolean((v | 0) & 2);
+      const W = varIdx === 0 ? 68 : 64;
+      const H = varIdx === 0 ? 46 : 44;
+      const cx = W / 2;
+      const gy = H - 6;
+      const p = createPainter(W, H, { cx, gy, seed: 853 + varIdx * 37, grain: false, cleanShading: true, outlineHex: '#352A20' });
+      p.defFam('bone', '#E6DEC4', { hi: '#FFFDF4', sh: '#A89B7C', edge: '#3E3326' });
+      p.defFam('boneD', '#C6BBA0', { hi: '#E6DEC4', sh: '#83765C', edge: '#3E3326' });
+      p.defFam('dirt', bp.dirt, { hi: bp.dirtHi, sh: bp.dirtSh, edge: '#38281A' });
+      p.defFam('slab', bp.ruin, { hi: bp.ruinHi, sh: bp.ruinSh, edge: bp.ruinOut });
+      p.defFam('slabD', mixHex(bp.ruin, bp.ruinSh, 0.44), { hi: bp.ruin, sh: mixHex(bp.ruinSh, bp.ruinOut, 0.45), edge: bp.ruinOut });
+
+      if (varIdx === 0) {
+        // Variação 1 — Monte de terra/areia com crânio de terópode, coluna/costelas arqueadas e ossos soltos
+        p.ellipse(34, 30, 29, 11.5, 'dirt');
+        p.ellipse(22, 32, 16, 8.5, 'dirt');
+        p.ellipse(47, 30, 15, 8.2, 'dirt');
+        // Coluna vertebral arqueada e 7 costelas curvas saindo da terra
+        p.capsule(26, 20, 2.4, 38, 15, 2.6, 'bone');
+        p.capsule(38, 15, 2.6, 51, 20, 2.0, 'bone');
+        const ribs = [
+          [29, 20, 31, 28], [33, 17, 36, 29], [37, 16, 40, 29],
+          [41, 16, 44, 28], [45, 17, 47, 27], [49, 19, 50, 26]
+        ];
+        ribs.forEach(([x1, y1, x2, y2]) => {
+          p.capsule(x1, y1, 1.5, x2, y2, 1.2, 'bone');
+          p.rect(x1 - 1, y1 - 3, 2, 3, 'bone'); // espinha dorsal
+        });
+        // Crânio de terópode à esquerda (completo se ainda não escavado; parcial se já escavado)
+        if (!looted) {
+          p.capsule(23, 21, 5.2, 13, 26, 3.6, 'bone'); // crânio superior + focinho
+          p.capsule(24, 26, 2.8, 16, 31, 1.8, 'boneD'); // mandíbula inferior entreaberta
+          p.ellipse(22, 21, 2.2, 2.4, 'dirt'); // órbita
+          p.ellipse(17, 23, 1.6, 1.6, 'dirt'); // fenestra
+          // Dentinhos finos
+          for (let t = 0; t < 5; t++) {
+            p.dot(14 + t * 2, 28, '#FFFDF4');
+            p.dot(15 + t * 2, 29, '#3E3326');
+          }
+        } else {
+          p.ellipse(19, 26, 4.2, 2.8, 'boneD');
+        }
+        // Fêmur + vértebra soltos na frente
+        p.capsule(28, 36, 1.4, 35, 32, 1.4, 'bone');
+        p.ellipse(27, 36, 2.0, 1.6, 'bone'); p.ellipse(36, 32, 2.0, 1.6, 'bone');
+        p.capsule(40, 35, 2.0, 46, 33, 1.8, 'boneD');
+      } else {
+        // Variação 2 — Placa de pedra achatada e rachada com amonite espiralado à esquerda e pegada tridáctila à direita
+        p.poly([[8, 28], [10, 16], [23, 9], [43, 11], [56, 18], [57, 30], [44, 36], [20, 36]], 'slab');
+        p.poly([[8, 28], [20, 36], [44, 36], [57, 30], [56, 34], [43, 39], [19, 39], [9, 32]], 'slabD');
+        // Rachaduras naturais na placa de pedra
+        p.capsule(24, 35, 0.55, 33, 24, 0.55, 'slabD');
+        p.capsule(36, 12, 0.55, 39, 20, 0.5, 'slabD');
+        // Amonite espiralado segmentado à esquerda
+        p.ellipse(22, 22, 9.2, 8.6, 'bone');
+        for (let k = 0; k < 18; k++) {
+          const ang = k * 0.48;
+          const r = 1.4 + k * 0.42;
+          const sx = 22 + Math.cos(ang) * r;
+          const sy = 22 + Math.sin(ang) * r * 0.92;
+          p.dot(Math.round(sx), Math.round(sy), k % 2 === 0 ? '#7D6A50' : '#FFFDF4');
+        }
+        p.ellipse(22, 22, 2.4, 2.2, 'boneD');
+        // Pegada tridáctila de dinossauro em baixo-relevo à direita
+        p.ellipse(43, 26, 5.2, 4.4, 'slabD');
+        p.capsule(41, 24, 2.4, 37, 16, 1.6, 'slabD');
+        p.capsule(43, 23, 2.6, 44, 14, 1.7, 'slabD');
+        p.capsule(46, 25, 2.3, 51, 19, 1.5, 'slabD');
+        // Garras marcadas na ponta dos 3 dedos
+        p.dot(36, 14, bp.ruinOut); p.dot(45, 12, bp.ruinOut); p.dot(53, 18, bp.ruinOut);
+        if (!looted) {
+          p.dot(20, 17, '#FFFDF4');
+          p.dot(25, 16, '#FFF7C4');
+        }
       }
-      p.outline(ci('#282018'));
+
+      p.outline(ci(varIdx === 0 ? '#3A2B1D' : bp.ruinOut));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(10, 12, 10, 0.30)';
-      cc.beginPath(); cc.ellipse(29, 35, 25, 6.0, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(14, 18, 14, 0.28)';
+      cc.beginPath(); cc.ellipse(cx, gy, W * 0.43, 6.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -4629,31 +4926,59 @@
       return cv;
     }
 
-    // Ninho Pré-Histórico com Ovos (clareiras: 42×34 px)
+    // Ninho de Dinossauro (48×38 px — gravetos entrelaçados com folhas secas e 3 ovos manchados: creme e azul-claro)
     if (kind === 'nest') {
-      const p = createPainter(42, 34, { cx: 21, gy: 30, seed: 512 + v * 17, grain: true });
-      p.defFam('twig', '#78522E', { hi: '#B4824E', sh: '#3E2612' });
-      p.defFam('leaf', '#3D7E3B', { hi: '#82C864', sh: '#1C4720' });
-      p.defFam('egg', '#F5EED6', { hi: '#FFFFFF', sh: '#C9BE9C' });
-      p.ellipse(21, 23, 16.5, 8.2, 'twig');
-      p.ellipse(21, 21, 13.0, 6.0, 'leaf');
-      // 3 ovos manchados aninhados
-      p.ellipse(15.5, 19, 4.0, 5.2, 'egg');
-      p.ellipse(26.5, 19, 4.0, 5.2, 'egg');
-      p.ellipse(21.0, 21, 4.4, 5.6, 'egg');
-      const spotCol = v === 0 ? '#3E8A52' : v === 1 ? '#C8643A' : '#3C7DA0';
-      p.dot(14.5, 18, spotCol); p.dot(16.5, 20, spotCol);
-      p.dot(25.5, 17, spotCol); p.dot(27.5, 20, spotCol);
-      p.dot(20.0, 19, spotCol); p.dot(22.2, 22, spotCol);
-      // Borda frontal de gravetos trançados
-      p.capsule(7, 25, 2.2, 21, 28.5, 2.4, 'twig');
-      p.capsule(21, 28.5, 2.4, 35, 25, 2.2, 'twig');
-      p.outline(ci('#24160A'));
+      const p = createPainter(48, 38, { cx: 24, gy: 33, seed: 512 + v * 17, grain: false, cleanShading: true, outlineHex: '#332011' });
+      p.defFam('twig', bp.wood, { hi: bp.woodHi, sh: bp.woodSh, edge: '#332011' });
+      p.defFam('twigD', mixHex(bp.wood, bp.woodSh, 0.45), { hi: bp.wood, sh: '#28180C', edge: '#332011' });
+      p.defFam('dryLeaf', '#B9783B', { hi: '#DFA45D', sh: '#6B401B', edge: '#332011' });
+      p.defFam('greenLeaf', bp.moss, { hi: bp.mossHi, sh: bp.mossSh, edge: '#24351C' });
+      p.defFam('eggCream', '#EFE4CB', { hi: '#FFFDF6', sh: '#C5B392', edge: '#5A4A35' });
+      p.defFam('eggPale', '#E4E8DB', { hi: '#FAFDF5', sh: '#B4BCAA', edge: '#525A4B' });
+      p.defFam('eggBlue', '#B4D6CE', { hi: '#E4F6F1', sh: '#7EA8A0', edge: '#3C5854' });
+
+      // Base larga de gravetos trançados + interior fundo sombreado
+      p.ellipse(24, 24, 19.5, 10.5, 'twig');
+      p.ellipse(24, 21, 14.5, 7.2, 'twigD');
+      // Pontas de gravetos entrelaçados saindo da borda
+      const twigs = [
+        [7, 20, 16, 14], [41, 20, 32, 14], [5, 25, 15, 28], [43, 25, 33, 28],
+        [10, 15, 23, 12], [38, 15, 25, 12], [8, 29, 22, 33], [40, 29, 26, 33]
+      ];
+      twigs.forEach(([x1, y1, x2, y2], idx) => {
+        p.capsule(x1, y1, 1.35, x2, y2, 1.25, idx % 2 === 0 ? 'twig' : 'twigD');
+      });
+
+      // 3 ovos manchados (creme-esverdeado atrás, creme quente à esquerda, azul-claro à direita)
+      p.ellipse(25.0, 17.5, 4.4, 5.4, 'eggPale');
+      p.ellipse(18.5, 20.5, 4.6, 5.7, 'eggCream');
+      p.ellipse(28.5, 22.0, 4.8, 5.6, 'eggBlue');
+      // Manchas orgânicas suaves e brilhos especulares nos ovos
+      p.dot(24, 16, '#9FA694'); p.dot(27, 19, '#9FA694'); p.dot(24, 15, '#FFFFFF');
+      p.dot(16, 20, '#B89E7A'); p.dot(20, 23, '#B89E7A'); p.dot(18, 18, '#B89E7A'); p.dot(17, 17, '#FFFFFF');
+      p.dot(26, 22, '#6E9690'); p.dot(30, 24, '#6E9690'); p.dot(31, 20, '#6E9690'); p.dot(28, 19, '#FFFFFF');
+
+      // Borda frontal entrelaçada + folhinhas secas e verdes na trama
+      p.capsule(8, 27, 2.2, 24, 31.5, 2.4, 'twig');
+      p.capsule(24, 31.5, 2.4, 40, 27, 2.2, 'twig');
+      p.capsule(12, 30, 1.4, 34, 30.5, 1.4, 'twigD');
+      p.ellipse(13, 27, 2.2, 1.2, 'dryLeaf');
+      p.ellipse(30, 30, 2.4, 1.2, 'dryLeaf');
+      p.ellipse(32, 14, 2.0, 1.1, 'dryLeaf');
+      if (bp.hasMoss) {
+        p.ellipse(10, 25, 2.0, 1.1, 'greenLeaf');
+        p.ellipse(37, 26, 2.0, 1.1, 'greenLeaf');
+      } else if (bp.hasSnow) {
+        p.ellipse(10, 24, 2.8, 1.2, 'eggPale');
+        p.ellipse(38, 24, 2.8, 1.2, 'eggPale');
+      }
+
+      p.outline(ci('#332011'));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(8, 12, 10, 0.30)';
-      cc.beginPath(); cc.ellipse(21, 29, 17, 4.8, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(18, 16, 12, 0.30)';
+      cc.beginPath(); cc.ellipse(24, 31, 21, 6.2, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -4965,38 +5290,50 @@
       return cv;
     }
 
-    // Formação Rochosa Natural de Arenito e Âmbar (52×58 px — substitui o pilar geométrico no Cânion/Deserto!)
-    if (kind === 'amber_rock') {
-      const p = createPainter(52, 58, { cx: 26, gy: 52, seed: 331 + v * 23, grain: true });
-      p.defFam('sand', '#B87C48', { hi: '#EAC088', sh: '#6B401F' });
-      p.defFam('strata', '#9A6134', { hi: '#D4A16A', sh: '#502C14' });
-      p.defFam('amber', '#F4A624', { hi: '#FFF5AE', sh: '#9C480C' });
-      // Formação irregular assimétrica em camadas de arenito (base larga + torre natural erodida + bloco lateral)
-      p.poly([[6, 48], [9, 34], [15, 22], [23, 9], [31, 13], [36, 25], [43, 33], [45, 48]], 'sand');
-      p.poly([[9, 44], [13, 35], [27, 33], [39, 36], [44, 46]], 'strata');
-      p.poly([[15, 26], [22, 16], [32, 18], [35, 27]], 'strata');
-      p.poly([[18, 12], [23, 9], [29, 13], [24, 17]], 'sand');
-      // Bloco secundário irregular encostado à direita
-      p.poly([[34, 49], [37, 36], [44, 34], [48, 42], [47, 50]], 'sand');
-      // Linhas horizontais de estratificação geológica e fissuras
-      for (let y = 18; y <= 44; y += 6) {
-        const w = y < 26 ? 12 : y < 36 ? 20 : 28;
-        p.rect(26 - (w >> 1), y, w, 1, '#5A3418');
-        p.rect(26 - (w >> 1) + 2, y + 1, Math.max(4, w - 6), 1, '#E8BE86');
+    // Veio de Âmbar para Mineração (50×46 px — rocha escura facetada com grandes cristais e veios brilhantes de âmbar dourado/alaranjado)
+    if (kind === 'amber_rock' || kind === 'amber_node') {
+      const p = createPainter(50, 46, { cx: 25, gy: 41, seed: 331 + v * 23, grain: false, cleanShading: true, outlineHex: bp.amberRockOut });
+      p.defFam('rock', bp.amberRock, { hi: bp.amberRockHi, sh: bp.amberRockSh, edge: bp.amberRockOut });
+      p.defFam('rockD', mixHex(bp.amberRock, bp.amberRockSh, 0.45), { hi: bp.amberRock, sh: '#1C1714', edge: bp.amberRockOut });
+      p.defFam('amber', '#EC961E', { hi: '#FFF3A8', sh: '#A8440A', edge: '#4A2008' });
+      p.defFam('amberHot', '#F7B733', { hi: '#FFFFFF', sh: '#C4580E', edge: '#4A2008' });
+
+      // Massa de rocha escura em blocos facetados empilhados
+      p.poly([[6, 35], [10, 22], [17, 13], [27, 9], [37, 14], [43, 25], [44, 36], [32, 40], [16, 39]], 'rock');
+      p.poly([[8, 35], [14, 24], [25, 25], [22, 38]], 'rockD');
+      p.poly([[25, 25], [38, 21], [44, 34], [33, 39]], 'rockD');
+      p.poly([[16, 15], [27, 10], [36, 16], [28, 23]], 'rock');
+      // Divisões facetadas dos blocos de rocha
+      p.capsule(15, 22, 0.55, 26, 26, 0.55, 'rockD');
+      p.capsule(28, 17, 0.55, 36, 28, 0.55, 'rockD');
+      p.capsule(21, 30, 0.55, 30, 38, 0.55, 'rockD');
+
+      // Grande cristal facetado central de âmbar dourado/alaranjado em destaque
+      p.poly([[15, 29], [16, 20], [23, 16], [27, 21], [23, 31], [17, 32]], 'amber');
+      p.poly([[17, 21], [23, 17], [25, 21], [20, 24]], 'amberHot');
+      p.rect(19, 18, 4, 2, '#FFF9C8');
+      p.dot(21, 18, '#FFFFFF');
+
+      // Veios e cristais secundários brilhantes espalhados na rocha
+      p.poly([[15, 14], [18, 11], [21, 13], [18, 17]], 'amberHot'); // topo esquerdo
+      p.poly([[27, 17], [31, 13], [33, 16], [29, 20]], 'amber');    // topo direito
+      p.poly([[28, 31], [31, 25], [35, 28], [32, 33]], 'amberHot'); // médio direito
+      p.poly([[13, 36], [16, 33], [19, 36], [16, 38]], 'amber');    // base esquerda
+      p.poly([[34, 36], [37, 32], [40, 35], [37, 38]], 'amber');    // base direita
+      p.ellipse(38, 24, 2.4, 2.4, 'amber');
+      p.dot(18, 12, '#FFFBE0');
+      p.dot(31, 26, '#FFFBE0');
+      p.dot(16, 34, '#FFF6B8');
+      if (bp.hasSnow) {
+        p.ellipse(27, 10, 5.2, 2.0, bp.moss);
       }
-      // Veios e cristais de âmbar brilhantes incrustados nas fendas da rocha
-      p.poly([[17, 32], [21, 21], [25, 29], [21, 37]], 'amber');
-      p.poly([[27, 38], [32, 26], [36, 34], [31, 42]], 'amber');
-      p.poly([[12, 42], [15, 36], [18, 43]], 'amber');
-      p.dot(21, 24, '#FFFFFF');
-      p.dot(32, 29, '#FFFFFF');
-      p.dot(15, 38, '#FFF9D0');
-      p.outline(ci('#28160A'));
+
+      p.outline(ci(bp.amberRockOut));
       const cv = p.toCanvas();
       const cc = cv.getContext('2d');
       cc.globalCompositeOperation = 'destination-over';
-      cc.fillStyle = 'rgba(26, 16, 10, 0.38)';
-      cc.beginPath(); cc.ellipse(28, 51, 22, 6.2, 0, 0, Math.PI * 2); cc.fill();
+      cc.fillStyle = 'rgba(20, 16, 12, 0.32)';
+      cc.beginPath(); cc.ellipse(25, 40, 21, 5.8, 0, 0, Math.PI * 2); cc.fill();
       cc.globalCompositeOperation = 'source-over';
       tileCache.set(key, cv);
       return cv;
@@ -8384,11 +8721,12 @@
       if (props[i].tx === tx && props[i].ty === ty) props.splice(i, 1);
     }
 
+    const varBit = hashInt2(tx, ty, seed + 523) < 0.5 ? 0 : 1;
     const poiProp = {
       kind: poiKind,
       tx,
       ty,
-      v: alreadyLooted ? 1 : 0,
+      v: varBit | (alreadyLooted ? 2 : 0),
       theme,
       poiKey,
       poiType: poiKind
@@ -11856,7 +12194,7 @@
     }
 
     state.lootedPois.push(key);
-    prop.v = 1;
+    prop.v = ((prop.v | 0) & 1) | 2;
 
     if (kind === 'ancient_ruins') {
       const r = hashInt2(tx, ty, getWorldSeed() + 991);
@@ -13761,9 +14099,10 @@
             if (p.kind === 'struct') {
               ctx.drawImage(getObjectTile(p.tile, frame), sx, sy - 2);
             } else if (p.kind === 'amber_node') {
-              const glow = 0.22 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.1;
-              pixelEllipse(ctx, sx + 16, sy + 27, 15, 5, `rgba(246, 206, 98, ${glow.toFixed(2)})`);
-              ctx.drawImage(getObjectTile(22, frame), sx, sy - 2);
+              const glow = 0.20 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.09;
+              pixelEllipse(ctx, sx + 16, sy + 27, 17, 5, `rgba(246, 198, 86, ${glow.toFixed(2)})`);
+              const aSpr = getNaturePropSprite('amber_node', p.v || 0, p.theme || 'canyon');
+              ctx.drawImage(aSpr, sx + Math.round((TILE_SIZE - aSpr.width) / 2), sy + TILE_SIZE - aSpr.height + 4);
             } else if (p.kind === 'grass_tuft' || p.kind === 'fern_ground' || p.kind === 'flower_bush' || p.kind === 'berry_bush' || p.kind === 'reeds' || p.kind === 'succulent') {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const distP = Math.hypot(px - p.tx, py - p.ty);
@@ -16880,6 +17219,61 @@
           }
         }
         return { fallenLogs, boulders, deadTreesByVar };
+      },
+      placePoiAndTerrainShowcase: (mode = 'all') => {
+        const px = state.player.x;
+        const py = state.player.y;
+        const items = mode === 'biomes'
+          ? [
+              // Adaptação por bioma (Planície | Cânion | Vulcão | Neve)
+              { dx: -4, dy: -2, kind: 'boulder', v: 0, theme: 'valley' },
+              { dx: -2, dy: -2, kind: 'boulder', v: 0, theme: 'canyon' },
+              { dx:  0, dy: -2, kind: 'boulder', v: 0, theme: 'volcano' },
+              { dx:  2, dy: -2, kind: 'boulder', v: 0, theme: 'snow' },
+              { dx: -4, dy:  1, kind: 'fallen_log', v: 0, theme: 'valley' },
+              { dx: -2, dy:  1, kind: 'fallen_log', v: 1, theme: 'canyon' },
+              { dx:  0, dy:  1, kind: 'fallen_log', v: 0, theme: 'volcano' },
+              { dx:  2, dy:  1, kind: 'fallen_log', v: 1, theme: 'snow' },
+              { dx:  4, dy: -2, kind: 'ancient_ruins', v: 1, theme: 'snow' },
+              { dx:  4, dy:  1, kind: 'giant_skeleton', v: 0, theme: 'canyon' }
+            ]
+          : [
+              // Linha superior: 2 Ruínas, 2 Fósseis, Ninho e Veio de Âmbar
+              { dx: -5, dy: -2, kind: 'ancient_ruins', v: 0, theme: 'valley' },
+              { dx: -3, dy: -2, kind: 'ancient_ruins', v: 1, theme: 'valley' },
+              { dx: -1, dy: -2, kind: 'giant_skeleton', v: 0, theme: 'canyon' },
+              { dx:  1, dy: -2, kind: 'giant_skeleton', v: 1, theme: 'valley' },
+              { dx:  3, dy: -2, kind: 'nest', v: 0, theme: 'valley' },
+              { dx:  5, dy: -2, kind: 'amber_rock', v: 0, theme: 'canyon' },
+              // Linha inferior: 2 Pedras, 2 Troncos Caídos, Árvore Cheia e 2 Árvores Secas
+              { dx: -5, dy:  2, kind: 'boulder', v: 0, theme: 'valley' },
+              { dx: -3, dy:  2, kind: 'boulder', v: 1, theme: 'valley' },
+              { dx: -1, dy:  2, kind: 'fallen_log', v: 0, theme: 'valley' },
+              { dx:  1, dy:  2, kind: 'fallen_log', v: 1, theme: 'valley' },
+              { dx:  3, dy:  2, kind: 'tree_willow', v: 0, theme: 'swamp' },
+              { dx:  5, dy:  2, kind: 'tree_dead', v: 0, theme: 'canyon' }
+            ];
+        for (const it of items) {
+          const tx = px + it.dx;
+          const ty = py + it.dy;
+          const { cx, cy } = worldToChunk(tx, ty);
+          const ch = getChunk(cx, cy);
+          const lx = tx - cx * CHUNK_SIZE;
+          const ly = ty - cy * CHUNK_SIZE;
+          const cell = ch.cells[ly][lx];
+          for (let i = ch.props.length - 1; i >= 0; i--) {
+            if (ch.props[i].tx === tx && ch.props[i].ty === ty) ch.props.splice(i, 1);
+          }
+          cell.water = false;
+          cell.shallow = false;
+          cell.lava = false;
+          const propObj = { kind: it.kind, tx, ty, v: it.v, theme: it.theme };
+          cell.prop = propObj;
+          cell.solid = isCellSolidByRule(cell);
+          ch.solid[ly][lx] = cell.solid;
+          ch.props.push(propObj);
+        }
+        return items.length;
       }
     };
 
