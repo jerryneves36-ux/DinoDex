@@ -57,7 +57,7 @@
         dark: '#C4B7A6',
         accent: '#CFA296',
         belly: '#EFE7DC',
-        eye: '#C83B4A'
+        eye: '#A64552'
       }
     },
     melanico: {
@@ -1017,7 +1017,7 @@
       }
     }
 
-    // Olho 16-bit natural, compacto e integrado ao rosto (pupila escura definida + íris suave + brilho discreto, sem glowing eye)
+    // Olho 16-bit natural, compacto e integrado ao rosto (pupila escura definida + íris natural + 1 único pixel de brilho suave)
     function eye(x, y, big, eyeHex) {
       const px = Math.round(X(x));
       const py = Math.round(Y(y));
@@ -1025,37 +1025,27 @@
         if (xx >= 0 && yy >= 0 && xx < w && yy < h) buf[yy * w + xx] = c;
       };
       const lidCol = fams.body ? fams.body.sh : OUT;
-      const isRuby = eyeHex && (eyeHex.toUpperCase() === '#C83B4A' || eyeHex.toUpperCase() === '#D92B3A');
-      const irisHex = (eyeHex && eyeHex !== OUTLINE) ? eyeHex : '#6E573B';
-      const iris = ci(irisHex);
-      const pupil = ci(isRuby ? '#3E1118' : '#171412');
-      const glint = ci(isRuby ? '#EED5D0' : mixHex(irisHex, '#EFE8D4', big ? 0.56 : 0.40));
+      const upHex = eyeHex ? eyeHex.toUpperCase() : '';
+      const isRuby = upHex === '#A64552' || upHex === '#C83B4A' || upHex === '#D92B3A';
+      const irisHex = (eyeHex && eyeHex !== OUTLINE) ? eyeHex : '#5E4B35';
+      const iris = ci(isRuby ? '#A64552' : mixHex(irisHex, '#2A2118', 0.25));
+      const pupil = ci(isRuby ? '#421720' : '#161311');
+      const glint = ci(isRuby ? '#EAD6D2' : mixHex(irisHex, '#EFE8D4', big ? 0.50 : 0.36));
 
       const sz = Math.max(2, Math.round(2.0 * k));
-      // Pálpebra superior sutil integrada à pele (sem barra preta longa sobressaindo)
+      // Pálpebra superior sutil integrada à pele
       for (let xx = 0; xx < sz; xx++) put(px + xx, py - 1, lidCol);
 
-      if (big) {
-        // Filhote: olho pequeno e expressivo com pupila dominante à frente e brilho suave discreto
-        for (let yy = 0; yy < sz; yy++) {
-          for (let xx = 0; xx < sz; xx++) {
-            const isFront = xx < Math.max(1, sz >> 1);
-            if (isFront) put(px + xx, py + yy, pupil);
-            else if (yy === 0) put(px + xx, py + yy, glint);
-            else put(px + xx, py + yy, isRuby ? iris : ci(mixHex(irisHex, '#1C1612', 0.42)));
-          }
-        }
-      } else {
-        // Jovem / Adulto / Alfa: olho natural focado com pupila escura à frente e íris natural suave atrás
-        for (let yy = 0; yy < sz; yy++) {
-          for (let xx = 0; xx < sz; xx++) {
-            const isFront = xx < Math.max(1, sz >> 1);
-            if (isFront) put(px + xx, py + yy, pupil);
-            else if (yy === 0) put(px + xx, py + yy, glint);
-            else put(px + xx, py + yy, iris);
-          }
+      // Pupila escura definida à frente + íris natural atrás
+      const frontCols = Math.max(1, sz >> 1);
+      for (let yy = 0; yy < sz; yy++) {
+        for (let xx = 0; xx < sz; xx++) {
+          if (xx < frontCols) put(px + xx, py + yy, pupil);
+          else put(px + xx, py + yy, isRuby ? iris : (big ? ci(mixHex(irisHex, '#1C1612', 0.38)) : iris));
         }
       }
+      // Único pixel de brilho suave (nunca glowing eye ou ponto brilhante estourado)
+      put(px + sz - 1, py, glint);
     }
 
     function outline(color = OUT) {
@@ -3254,90 +3244,77 @@
     27: { seed: 27, base: '#2A6B4A', dark: '#1A4731', mid: '#459E6D', mid2: '#39875C', light: '#8DF0B4', fleck: '#FFE878' }
   };
 
-  // Água cristalina profunda de rio/lago (tom mais escuro no centro contrastando com a água rasa da margem)
+  // Água cristalina profunda de rio/lago (limpa, suave e sem quadradinhos/pontinhos repetitivos)
   function paintWater(c, v, frame) {
     const rng = mulberry32(720 + v * 43);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#236A84', '#337F99', (y / 32) * 0.72);
+      c.fillStyle = mixHex('#1E617C', '#2D7692', (y / 32) * 0.72);
       c.fillRect(0, y, 32, 2);
     }
-    // Faixas orgânicas de profundidade
-    c.fillStyle = 'rgba(14, 48, 66, 0.28)';
-    for (let i = 0; i < 4; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 8 + ((rng() * 8) | 0), 3 + ((rng() * 4) | 0));
-    c.fillStyle = 'rgba(142, 212, 228, 0.14)';
-    wrapRect(c, 3 + v * 5, 5 + (frame ? 2 : 0), 13, 3);
-    // Correnteza suave animada
-    const sh = frame ? 6 : 0;
-    for (let i = 0; i < 4; i++) {
+    // Faixas orgânicas amplas e suaves de profundidade
+    c.fillStyle = 'rgba(12, 42, 60, 0.22)';
+    for (let i = 0; i < 2; i++) wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 12 + ((rng() * 8) | 0), 4 + ((rng() * 3) | 0));
+    // Correnteza longa e bem sutil (sem poluição de tracinhos curtos)
+    const sh = frame ? 5 : 0;
+    for (let i = 0; i < 2; i++) {
       const x = (((rng() * 32) | 0) + sh) % 32;
-      const y = 3 + i * 7 + ((rng() * 2) | 0);
-      c.fillStyle = '#5CAFC4';
-      wrapRect(c, x, y, 7 + ((rng() * 5) | 0), 1);
-      c.fillStyle = '#C8F0F8';
-      wrapRect(c, x + 2, y, 3, 1);
+      const y = 7 + i * 14 + ((rng() * 2) | 0);
+      c.fillStyle = 'rgba(116, 198, 218, 0.36)';
+      wrapRect(c, x, y, 10 + ((rng() * 6) | 0), 1);
+      c.fillStyle = 'rgba(210, 244, 252, 0.42)';
+      wrapRect(c, x + 3, y, 4, 1);
     }
-    // Brilho delicado da água
-    c.fillStyle = '#FFFCE6';
-    const sx = (9 + v * 8 + (frame ? 7 : 0)) % 28;
-    const sy = (6 + v * 9) % 26;
-    c.fillRect(sx, sy, 3, 1);
-    c.fillRect(sx + 1, sy - 1, 1, 3);
   }
 
-  // Água escura profunda do Pântano com reflexos esmeralda suaves
+  // Água escura profunda do Pântano com reflexos esmeralda suaves e limpos
   function paintSwampWater(c, v, frame) {
     const rng = mulberry32(760 + v * 41);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#153E3D', '#255B54', (y / 32) * 0.68);
+      c.fillStyle = mixHex('#133938', '#22544E', (y / 32) * 0.68);
       c.fillRect(0, y, 32, 2);
     }
-    const sh = frame ? 6 : 0;
-    c.fillStyle = '#4F9185';
-    for (let i = 0; i < 4; i++) {
-      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 4 + i * 7, 8, 1);
+    const sh = frame ? 5 : 0;
+    c.fillStyle = 'rgba(84, 152, 140, 0.34)';
+    for (let i = 0; i < 2; i++) {
+      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 8 + i * 13, 10, 1);
     }
-    c.fillStyle = '#BCECE0';
-    c.fillRect((12 + sh + v * 5) % 30, 6 + v * 7, 3, 1);
   }
 
-  // Vau raso atravessável limpo com transparência turquesa mais clara e fundo arenoso suave
+  // Vau raso atravessável cristalino com transparência turquesa suave (zero ruído pontilhado)
   function paintShallowWater(c, v, frame) {
     const rng = mulberry32(820 + v * 37);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#50A8BC', '#72C6D2', (y / 32) * 0.68);
+      c.fillStyle = mixHex('#52ACBF', '#70C6D2', (y / 32) * 0.68);
       c.fillRect(0, y, 32, 2);
     }
-    // Fundo arenoso suave visível através da água rasa
-    c.fillStyle = 'rgba(218, 198, 152, 0.24)';
-    for (let i = 0; i < 5; i++) {
-      wrapRect(c, (rng() * 26) | 0, (rng() * 26) | 0, 6 + ((rng() * 7) | 0), 3 + ((rng() * 4) | 0));
+    // Fundo arenoso suave e amplo visível através da água rasa
+    c.fillStyle = 'rgba(222, 204, 158, 0.18)';
+    for (let i = 0; i < 2; i++) {
+      wrapRect(c, (rng() * 24) | 0, (rng() * 24) | 0, 10 + ((rng() * 8) | 0), 5 + ((rng() * 4) | 0));
     }
-    // Reflexo suave do céu na água
-    c.fillStyle = 'rgba(232, 250, 255, 0.24)';
-    wrapRect(c, (4 + v * 7 + (frame ? 4 : 0)) % 28, 6 + v * 5, 11, 2);
-    // Ondinhas finas de correnteza
-    const sh = frame ? 6 : 0;
-    c.fillStyle = 'rgba(238, 253, 255, 0.58)';
-    for (let i = 0; i < 3; i++) {
-      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 5 + i * 9, 6, 1);
+    // Ondinhas longas e sutis de correnteza
+    const sh = frame ? 5 : 0;
+    c.fillStyle = 'rgba(236, 253, 255, 0.42)';
+    for (let i = 0; i < 2; i++) {
+      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 8 + i * 14, 8, 1);
     }
   }
 
-  // Água rasa esverdeada translúcida do Pântano (evita corte azul-verde nas margens pantanosas)
+  // Água rasa esverdeada translúcida do Pântano (limpa e suave)
   function paintShallowSwampWater(c, v, frame) {
     const rng = mulberry32(842 + v * 41);
     for (let y = 0; y < 32; y += 2) {
-      c.fillStyle = mixHex('#387D6D', '#529C82', (y / 32) * 0.65);
+      c.fillStyle = mixHex('#387F6E', '#529D83', (y / 32) * 0.65);
       c.fillRect(0, y, 32, 2);
     }
-    c.fillStyle = 'rgba(138, 178, 116, 0.22)';
-    for (let i = 0; i < 5; i++) {
-      wrapRect(c, (rng() * 26) | 0, (rng() * 26) | 0, 6 + ((rng() * 6) | 0), 3 + ((rng() * 4) | 0));
+    c.fillStyle = 'rgba(138, 178, 116, 0.16)';
+    for (let i = 0; i < 2; i++) {
+      wrapRect(c, (rng() * 24) | 0, (rng() * 24) | 0, 10 + ((rng() * 6) | 0), 4 + ((rng() * 4) | 0));
     }
-    const sh = frame ? 5 : 0;
-    c.fillStyle = 'rgba(196, 238, 214, 0.46)';
-    for (let i = 0; i < 3; i++) {
-      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 6 + i * 9, 6, 1);
+    const sh = frame ? 4 : 0;
+    c.fillStyle = 'rgba(196, 238, 214, 0.34)';
+    for (let i = 0; i < 2; i++) {
+      wrapRect(c, (((rng() * 32) | 0) + sh) % 32, 9 + i * 13, 8, 1);
     }
   }
 
@@ -3843,42 +3820,63 @@
       c.fillRect(rx, ry, 3 + ((rng() * 3) | 0), 2);
     }
 
-    // 2. Quina superior com vegetação/grama/neve/terra do topo "caindo" sobre o penhasco (em single e top2)
+    // Degradê vertical 2.5D bem marcado: topo mais iluminado sob a grama e base progressivamente bem mais escura
+    const vGrad = c.createLinearGradient(0, 0, 0, 32);
+    if (part === 'top2') {
+      vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.14)');
+      vGrad.addColorStop(0.65, 'rgba(14, 10, 18, 0.06)');
+      vGrad.addColorStop(1, 'rgba(12, 8, 16, 0.22)');
+    } else if (part === 'bot2') {
+      vGrad.addColorStop(0, 'rgba(12, 8, 16, 0.18)');
+      vGrad.addColorStop(0.60, 'rgba(10, 6, 16, 0.30)');
+      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.46)');
+    } else {
+      vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.15)');
+      vGrad.addColorStop(0.45, 'rgba(14, 10, 18, 0.05)');
+      vGrad.addColorStop(0.82, 'rgba(10, 6, 16, 0.26)');
+      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.42)');
+    }
+    c.fillStyle = vGrad;
+    c.fillRect(0, 0, 32, 32);
+
+    // 2. Quina superior com vegetação/grama/neve/terra do topo "caindo" organicamente sobre o penhasco (em single e top2)
     if (part === 'single' || part === 'top2') {
-      // Sombra projetada da aba superior sobre a face da rocha
-      c.fillStyle = 'rgba(18, 12, 20, 0.36)';
+      // Sombra suave em 2 camadas projetada pela franja superior sobre a rocha
       for (let x = 0; x < 32; x += 2) {
-        const drop = 4 + Math.round(Math.sin((x + v * 9) * 0.32) * 1.5 + Math.cos(x * 0.18) * 1.0);
-        c.fillRect(x, drop + 2, 2, 3);
+        const drop = 4 + Math.round(Math.sin((x + v * 9) * 0.28) * 1.8 + Math.cos(x * 0.17) * 1.1);
+        c.fillStyle = 'rgba(14, 10, 18, 0.40)';
+        c.fillRect(x, drop + 1, 2, 2);
+        c.fillStyle = 'rgba(14, 10, 18, 0.18)';
+        c.fillRect(x, drop + 3, 2, 3);
       }
       // Franja orgânica da vegetação/neve/solo do topo caindo sobre a quina
       for (let x = 0; x < 32; x += 2) {
-        const drop = 4 + Math.round(Math.sin((x + v * 9) * 0.32) * 1.5 + Math.cos(x * 0.18) * 1.0);
+        const drop = 4 + Math.round(Math.sin((x + v * 9) * 0.28) * 1.8 + Math.cos(x * 0.17) * 1.1);
         c.fillStyle = cp.topEdge;
         c.fillRect(x, 0, 2, drop);
         c.fillStyle = cp.topHi;
         c.fillRect(x, 0, 2, Math.max(1, drop - 2));
         c.fillStyle = cp.topSh;
         c.fillRect(x, drop, 2, 2);
-        c.fillStyle = cp.crack;
-        c.fillRect(x, drop + 2, 2, 1);
       }
-      // Pequenas pontinhas de grama ou gelo pendendo na quina
+      // Pontinhas irregulares de grama ou neve pendendo além da quina
       if (cp.overhangStyle === 'grass' || cp.overhangStyle === 'snow') {
-        for (let x = 3; x < 30; x += 7) {
-          const tip = 6 + ((x + v * 3) % 3);
+        for (let x = 2; x < 30; x += 5) {
+          const tip = 6 + ((x * 3 + v * 5) % 4);
+          c.fillStyle = cp.topSh;
+          c.fillRect(x, 4, 2, tip - 3);
           c.fillStyle = cp.topEdge;
-          c.fillRect(x, 3, 2, tip - 3);
+          c.fillRect(x, 3, 2, Math.max(2, tip - 4));
           c.fillStyle = cp.topHi;
           c.fillRect(x, 2, 1, 2);
         }
       }
     }
 
-    // 3. Base firme encostada no terreno inferior (em single e bot2)
+    // 3. Base firme e escura encostada no terreno inferior (em single e bot2)
     if (part === 'single' || part === 'bot2') {
       c.fillStyle = cp.rockSh;
-      c.fillRect(0, 26, 32, 4);
+      c.fillRect(0, 27, 32, 3);
       c.fillStyle = cp.crack;
       c.fillRect(0, 30, 32, 2);
       // Pequenos calços de pedra na base
@@ -3891,66 +3889,106 @@
     return cv;
   }
 
-  // Pré-renderiza escada / rampa natural de pedra encaixada na parede de penhasco por bioma (60 FPS)
-  function getCliffStairsTile(biome = 'meadow', part = 'single', v = 0) {
+  // Pré-renderiza escada/rampa natural de pedra DEITADA em 2.5D (conectada em 2 ou 3 tiles consecutivos sem divisórias grossas!)
+  function getCliffStairsTile(biome = 'meadow', part = 'single', edge = 'mid', v = 0) {
     const bKey = (biome === 'canyon' || biome === 'volcano' || biome === 'snow' || biome === 'forest') ? biome : 'meadow';
-    const key = `cliff25d_stairs_${bKey}_${part}_${v}`;
+    const eKey = (edge === 'left' || edge === 'right') ? edge : 'mid';
+    const key = `cliff25d_ramp_${bKey}_${part}_${eKey}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
     const cv = makeOffscreen(TILE_SIZE, TILE_SIZE);
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = false;
     const cp = getCliffPalette(bKey);
 
-    // Base rochosa nas muretas laterais (integra perfeitamente com a parede ao lado)
-    c.fillStyle = cp.rockMid;
-    c.fillRect(0, 0, 32, 32);
-    // Mureta esquerda (x=0..4) e direita (x=27..31)
-    c.fillStyle = cp.rockHi;  c.fillRect(0, 0, 2, 32);
-    c.fillStyle = cp.rockSh;  c.fillRect(3, 0, 1, 32);
-    c.fillStyle = cp.crack;   c.fillRect(4, 0, 1, 32);
-    c.fillStyle = cp.crack;   c.fillRect(27, 0, 1, 32);
-    c.fillStyle = cp.rockHi;  c.fillRect(28, 0, 2, 32);
-    c.fillStyle = cp.rockSh;  c.fillRect(30, 0, 2, 32);
-
-    // 4 degraus de pedra natural em 3 tons com profundidade e sombra sob cada degrau
-    for (let s = 0; s < 4; s++) {
-      const sy = s * 8;
-      // Piso superior iluminado do degrau
+    // 1. Degraus/patamares LARGOS e DEITADOS (3 patamares por tile: 8px de piso claro onde se pisa + apenas 2px de espelho vertical!)
+    const treads = [
+      { y: 0,  h: 11 },
+      { y: 11, h: 11 },
+      { y: 22, h: 10 }
+    ];
+    for (let s = 0; s < treads.length; s++) {
+      const tr = treads[s];
+      // Piso horizontal amplo e claro em degradê inclinado para dar sensação de ladeira suave
       c.fillStyle = cp.stepHi;
-      c.fillRect(5, sy, 22, 2);
-      // Superfície caminhável principal
-      c.fillStyle = cp.stepMid;
-      c.fillRect(5, sy + 2, 22, 3);
-      // Espelho vertical sombreado do degrau
+      c.fillRect(0, tr.y, 32, 4);
+      c.fillStyle = mixHex(cp.stepHi, cp.stepMid, 0.45);
+      c.fillRect(0, tr.y + 4, 32, tr.h - 6);
+      // Borda frontal e espelho vertical bem fino (2px)
       c.fillStyle = cp.stepSh;
-      c.fillRect(5, sy + 5, 22, 2);
-      // Linha fina de sombra entre degraus
-      c.fillStyle = cp.crack;
-      c.fillRect(5, sy + 7, 22, 1);
-      // Leves juntas naturais de pedra (2 pedras por degrau)
-      const splitX = 13 + ((s * 5 + v * 3) % 7);
-      c.fillStyle = cp.stepSh;
-      c.fillRect(splitX, sy + 1, 1, 5);
-      // Detalhe de musgo/neve discreto nos cantinhos do degrau
-      if (cp.overhangStyle === 'grass' && s % 2 === 0) {
-        c.fillStyle = cp.topEdge;
-        c.fillRect(5, sy + 1, 2, 2);
-        c.fillRect(25, sy + 2, 2, 2);
-      } else if (cp.overhangStyle === 'snow') {
-        c.fillStyle = cp.topHi;
-        c.fillRect(5, sy, 4, 2);
-        c.fillRect(23, sy, 4, 2);
+      c.fillRect(0, tr.y + tr.h - 2, 32, 1);
+      c.fillStyle = 'rgba(18, 12, 20, 0.42)';
+      c.fillRect(0, tr.y + tr.h - 1, 32, 1);
+      // Juntas naturais sutis de lajes de pedra (sem divisórias pesadas!)
+      const jx1 = 7 + ((s * 9 + v * 5) % 9);
+      const jx2 = 21 + ((s * 7 + v * 3) % 7);
+      c.fillStyle = 'rgba(20, 14, 22, 0.18)';
+      c.fillRect(jx1, tr.y + 1, 1, tr.h - 3);
+      c.fillRect(jx2, tr.y + 2, 1, tr.h - 4);
+      c.fillStyle = 'rgba(255, 250, 232, 0.16)';
+      c.fillRect(jx1 + 1, tr.y + 1, 1, tr.h - 4);
+    }
+
+    // Leve sombreamento inclinado de profundidade (topo levemente mais claro, base integrando ao solo)
+    const rGrad = c.createLinearGradient(0, 0, 0, 32);
+    rGrad.addColorStop(0, 'rgba(255, 250, 230, 0.10)');
+    rGrad.addColorStop(0.75, 'rgba(16, 12, 20, 0.04)');
+    rGrad.addColorStop(1, 'rgba(14, 10, 18, 0.14)');
+    c.fillStyle = rGrad;
+    c.fillRect(0, 0, 32, 32);
+
+    // 2. Corrimãos/taludes laterais inclinados + sombra suave embutindo a escada no penhasco (apenas nas extremidades left e right!)
+    if (eKey === 'left') {
+      // Talude inclinado de pedra/terra afinando de cima (6px) para baixo (3px), reforçando perspectiva de rampa!
+      for (let y = 0; y < 32; y += 2) {
+        const slopeW = Math.max(3, Math.round(6 - (y / 32) * 3));
+        c.fillStyle = cp.rockMid;
+        c.fillRect(0, y, slopeW, 2);
+        c.fillStyle = cp.rockHi;
+        c.fillRect(0, y, Math.max(1, slopeW - 2), 2);
+        c.fillStyle = cp.rockSh;
+        c.fillRect(slopeW - 1, y, 1, 2);
+        // Sombra suave da parede lateral caindo sobre os degraus (efeito embutido!)
+        c.fillStyle = 'rgba(14, 10, 18, 0.28)';
+        c.fillRect(slopeW, y, 3, 2);
+        c.fillStyle = 'rgba(14, 10, 18, 0.12)';
+        c.fillRect(slopeW + 3, y, 3, 2);
+      }
+      if (part === 'single' || part === 'top2') {
+        c.fillStyle = cp.topEdge; c.fillRect(0, 0, 6, 5);
+        c.fillStyle = cp.topHi;   c.fillRect(0, 0, 5, 3);
+        c.fillStyle = cp.topSh;   c.fillRect(0, 5, 5, 2);
+      }
+    } else if (eKey === 'right') {
+      for (let y = 0; y < 32; y += 2) {
+        const slopeW = Math.max(3, Math.round(6 - (y / 32) * 3));
+        const rx = 32 - slopeW;
+        c.fillStyle = cp.rockSh;
+        c.fillRect(rx, y, slopeW, 2);
+        c.fillStyle = cp.rockMid;
+        c.fillRect(rx + 1, y, Math.max(1, slopeW - 2), 2);
+        c.fillStyle = cp.crack;
+        c.fillRect(rx, y, 1, 2);
+        // Sombra suave embutida no lado direito
+        c.fillStyle = 'rgba(14, 10, 18, 0.26)';
+        c.fillRect(rx - 3, y, 3, 2);
+        c.fillStyle = 'rgba(14, 10, 18, 0.11)';
+        c.fillRect(rx - 6, y, 3, 2);
+      }
+      if (part === 'single' || part === 'top2') {
+        c.fillStyle = cp.topEdge; c.fillRect(26, 0, 6, 5);
+        c.fillStyle = cp.topHi;   c.fillRect(27, 0, 5, 3);
+        c.fillStyle = cp.topSh;   c.fillRect(27, 5, 5, 2);
       }
     }
 
-    // Vegetação/neve no topo das muretas laterais em single e top2
-    if (part === 'single' || part === 'top2') {
-      c.fillStyle = cp.topEdge;
-      c.fillRect(0, 0, 4, 4);
-      c.fillRect(28, 0, 4, 4);
-      c.fillStyle = cp.topHi;
-      c.fillRect(0, 0, 4, 2);
-      c.fillRect(28, 0, 4, 2);
+    // Neve ou musgo sutil nas bordas da rampa conforme o bioma
+    if (cp.overhangStyle === 'snow') {
+      c.fillStyle = 'rgba(246, 252, 255, 0.65)';
+      if (eKey === 'left') { c.fillRect(5, 2, 5, 2); c.fillRect(4, 13, 4, 2); }
+      else if (eKey === 'right') { c.fillRect(22, 2, 5, 2); c.fillRect(23, 13, 4, 2); }
+    } else if (cp.overhangStyle === 'grass') {
+      if (eKey === 'left') { c.fillStyle = cp.topEdge; c.fillRect(5, 8, 2, 2); c.fillRect(4, 20, 2, 2); }
+      else if (eKey === 'right') { c.fillStyle = cp.topEdge; c.fillRect(25, 12, 2, 2); c.fillRect(26, 23, 2, 2); }
     }
 
     tileCache.set(key, cv);
@@ -6275,68 +6313,117 @@
     return h;
   }
 
-  // Determina escadas/rampas naturais de pedra centralizadas nas faces frontais sul dos platôs (garante acesso a todo platô >= 3 tiles!)
-  function isPlateauStairColumn(tx, topY, wallRows, seed) {
-    // Precisa de platô firme nos dois lados (emoldura a escada com parede de rocha esquerda/direita)
-    if (getPlateauHeightAt(tx - 1, topY, seed) === 0 || getPlateauHeightAt(tx + 1, topY, seed) === 0) return false;
-    // Garante saída livre no chão logo abaixo da escada
+  // Determina escadas/rampas naturais de pedra com SEMPRE 2 ou 3 tiles consecutivos de largura (nunca apenas 1 tile!)
+  function getPlateauStairInfo(tx, topY, wallRows, seed) {
     const exitY = topY + wallRows + 1;
-    if (isFlatProtectedForPlateau(tx, exitY, seed) || getPlateauHeightAt(tx, exitY, seed) > 0) return false;
-    // Verifica o trecho contínuo de face sul ao qual (tx, topY) pertence (até 12 tiles para cada lado)
-    const isSouthEdge = (x) =>
-      getPlateauHeightAt(x, topY, seed) > 0 &&
-      getPlateauHeightAt(x, topY + 1, seed) === 0 &&
-      !isFlatProtectedForPlateau(x, topY + 1, seed);
-    if (!isSouthEdge(tx)) return false;
+    const isWallFace = (x) => {
+      const h = getPlateauHeightAt(x, topY, seed);
+      if (wallRows === 2 ? h !== 2 : h !== 1) return false;
+      if (getPlateauHeightAt(x, topY + 1, seed) !== 0 || isFlatProtectedForPlateau(x, topY + 1, seed)) return false;
+      if (wallRows === 2 && (getPlateauHeightAt(x, topY + 2, seed) !== 0 || isFlatProtectedForPlateau(x, topY + 2, seed))) return false;
+      return true;
+    };
+    const isFreeStairSlot = (x) =>
+      isWallFace(x) &&
+      !isFlatProtectedForPlateau(x, exitY, seed) &&
+      getPlateauHeightAt(x, exitY, seed) === 0;
+
+    if (!isFreeStairSlot(tx)) return null;
+
+    // Encontra todo o trecho reto da face sul contíguo a tx
     let leftX = tx;
-    while (tx - leftX < 12 && isSouthEdge(leftX - 1)) leftX--;
+    while (tx - leftX < 18 && isWallFace(leftX - 1)) leftX--;
     let rightX = tx;
-    while (rightX - tx < 12 && isSouthEdge(rightX + 1)) rightX++;
-    const span = rightX - leftX + 1;
-    if (span < 3) return false;
-    // Escolhe o centro da face sul (ou uma escada a cada ~10 tiles em paredões extensos)
-    if (span <= 11) {
-      return tx === Math.floor((leftX + rightX) / 2);
+    while (rightX - tx < 18 && isWallFace(rightX + 1)) rightX++;
+
+    // Reserva 1 tile de parede de cada lado para emoldurar a rampa (exige pelo menos 2 tiles livres no meio!)
+    const innerL = leftX + 1;
+    const innerR = rightX - 1;
+    const avail = innerR - innerL + 1;
+    if (avail < 2) return null;
+
+    // Encontra a melhor janela válida de 2 ou 3 tiles consecutivos dentro de um intervalo [winL, winR]
+    const pickWindowIn = (winL, winR) => {
+      const len = winR - winL + 1;
+      if (len < 2) return null;
+      const prefer3 = len >= 4 && hashInt2(winL, topY, seed + 739) < 0.62;
+      const tryWidths = prefer3 ? [3, 2] : [2, 3];
+      for (const w of tryWidths) {
+        if (w > len) continue;
+        const centerStart = winL + Math.floor((len - w) / 2);
+        // Testa começando pelo centro e deslocando se algum tile da saída estiver bloqueado
+        for (let off = 0; off <= len - w; off++) {
+          const candidates = off === 0 ? [centerStart] : [centerStart - off, centerStart + off];
+          for (const sx of candidates) {
+            if (sx < winL || sx + w - 1 > winR) continue;
+            let allFree = true;
+            for (let k = 0; k < w; k++) {
+              if (!isFreeStairSlot(sx + k)) { allFree = false; break; }
+            }
+            if (allFree) return { startX: sx, width: w };
+          }
+        }
+      }
+      return null;
+    };
+
+    let chosen = null;
+    if (avail <= 12) {
+      chosen = pickWindowIn(innerL, innerR);
+    } else {
+      // Em paredões extensos, distribui rampas de 2–3 tiles a cada ~11 tiles sem nunca truncar para 1 tile
+      const blockSize = 11;
+      const bIdx = Math.floor((tx - innerL) / blockSize);
+      const bL = innerL + bIdx * blockSize;
+      const bR = Math.min(innerR, bL + blockSize - 2);
+      chosen = pickWindowIn(bL, bR);
     }
-    const localIdx = tx - leftX;
-    return localIdx >= 2 && localIdx <= span - 3 && (localIdx % 9 === 4);
+
+    if (!chosen || chosen.width < 2) return null;
+    if (tx < chosen.startX || tx >= chosen.startX + chosen.width) return null;
+    const edge = tx === chosen.startX ? 'left' : (tx === chosen.startX + chosen.width - 1 ? 'right' : 'mid');
+    return { width: chosen.width, edge, startX: chosen.startX, endX: chosen.startX + chosen.width - 1 };
   }
 
   function getCliffCellRole(tx, ty, seed) {
     const hSelf = getPlateauHeightAt(tx, ty, seed);
     if (hSelf > 0) {
-      return { elev: 1, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null };
+      return { elev: 1, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null, stairEdge: null, stairWidth: 0 };
     }
     if (isFlatProtectedForPlateau(tx, ty, seed)) {
-      return { elev: 0, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null };
+      return { elev: 0, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null, stairEdge: null, stairWidth: 0 };
     }
     const hN1 = getPlateauHeightAt(tx, ty - 1, seed);
     if (hN1 > 0) {
       const topY = ty - 1;
       const isTall = hN1 === 2 && !isFlatProtectedForPlateau(tx, ty + 1, seed) && getPlateauHeightAt(tx, ty + 1, seed) === 0;
       const wallRows = isTall ? 2 : 1;
-      const stairs = isPlateauStairColumn(tx, topY, wallRows, seed);
+      const stairInfo = getPlateauStairInfo(tx, topY, wallRows, seed);
       return {
         elev: 0,
-        cliffWall: !stairs,
-        cliffStairs: stairs,
+        cliffWall: !stairInfo,
+        cliffStairs: Boolean(stairInfo),
         cliffPart: isTall ? 'top2' : 'single',
-        cliffBiome: getBiomeAt(tx, topY)
+        cliffBiome: getBiomeAt(tx, topY),
+        stairEdge: stairInfo ? stairInfo.edge : null,
+        stairWidth: stairInfo ? stairInfo.width : 0
       };
     }
     const hN2 = getPlateauHeightAt(tx, ty - 2, seed);
     if (hN2 === 2 && !isFlatProtectedForPlateau(tx, ty - 1, seed) && getPlateauHeightAt(tx, ty - 1, seed) === 0) {
       const topY = ty - 2;
-      const stairs = isPlateauStairColumn(tx, topY, 2, seed);
+      const stairInfo = getPlateauStairInfo(tx, topY, 2, seed);
       return {
         elev: 0,
-        cliffWall: !stairs,
-        cliffStairs: stairs,
+        cliffWall: !stairInfo,
+        cliffStairs: Boolean(stairInfo),
         cliffPart: 'bot2',
-        cliffBiome: getBiomeAt(tx, topY)
+        cliffBiome: getBiomeAt(tx, topY),
+        stairEdge: stairInfo ? stairInfo.edge : null,
+        stairWidth: stairInfo ? stairInfo.width : 0
       };
     }
-    return { elev: 0, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null };
+    return { elev: 0, cliffWall: false, cliffStairs: false, cliffPart: null, cliffBiome: null, stairEdge: null, stairWidth: 0 };
   }
 
   function isStairLandingClear(tx, ty, seed) {
@@ -6570,7 +6657,9 @@
       return {
         ground, biome, solid: false, prop: null, water: false, shallow: false,
         elev: 0, cliffWall: false, cliffStairs: true,
-        cliffPart: cliffRole.cliffPart, cliffBiome: cliffRole.cliffBiome || biome
+        cliffPart: cliffRole.cliffPart, cliffBiome: cliffRole.cliffBiome || biome,
+        stairEdge: cliffRole.stairEdge || 'mid',
+        stairWidth: cliffRole.stairWidth || 2
       };
     }
     // Mantém entrada superior e saída inferior de qualquer escada natural 100% livres de obstáculos
@@ -6763,43 +6852,45 @@
     }
     if (t < 0.66) {
       const k = Math.sin(((t - 0.48) / 0.18) * Math.PI);
+      const lateDusk = Math.max(0, (t - 0.54) / 0.12);
       return {
         t,
         phase: 'dusk',
         label: '🌇 Entardecer',
         cls: 'phase-dusk',
-        duskAlpha: k * 0.21,
-        nightAlpha: Math.max(0, (t - 0.60) / 0.06) * 0.08,
+        duskAlpha: k * 0.24,
+        nightAlpha: lateDusk * 0.36,
         dawnAlpha: 0,
         shadowStretchX: Math.round(k * 12),
         shadowScaleX: 1 + k * 0.45
       };
     }
     if (t < 0.92) {
-      // Sobe rápido na entrada da noite, mantém visibilidade agradável e desce perto do amanhecer
+      // Noite realmente escura (até 74% de opacidade) para dar propósito real à Lanterna (L) e Fogueiras
       const u = (t - 0.66) / 0.26;
-      const env = u < 0.15 ? (u / 0.15) : u > 0.85 ? ((1 - u) / 0.15) : 1;
+      const env = u < 0.14 ? (u / 0.14) : u > 0.86 ? ((1 - u) / 0.14) : 1;
       return {
         t,
         phase: 'night',
         label: '🌙 Noite',
         cls: 'phase-night',
         duskAlpha: 0,
-        nightAlpha: 0.08 + env * 0.22,
+        nightAlpha: 0.36 + env * 0.38,
         dawnAlpha: 0,
         shadowStretchX: 3,
         shadowScaleX: 1.08
       };
     }
     const k = Math.sin(((t - 0.92) / 0.08) * Math.PI);
+    const earlyDawn = Math.max(0, (0.97 - t) / 0.05);
     return {
       t,
       phase: 'dawn',
       label: '🌅 Amanhecer',
       cls: 'phase-dawn',
       duskAlpha: 0,
-      nightAlpha: Math.max(0, (0.95 - t) / 0.03) * 0.08,
-      dawnAlpha: k * 0.14,
+      nightAlpha: earlyDawn * 0.36,
+      dawnAlpha: k * 0.16,
       shadowStretchX: Math.round(-k * 9),
       shadowScaleX: 1 + k * 0.32
     };
@@ -8084,34 +8175,58 @@
             if (nDL.ground === 34 && nD.ground !== 34 && nL.ground !== 34) drawFloatingIceCorner(0, 1);
             if (nDR.ground === 34 && nD.ground !== 34 && nR.ground !== 34) drawFloatingIceCorner(1, 1);
 
-            // Transição orgânica suave e arredondada onde água profunda encontra água rasa (elimina quadrados em bolsões profundos!)
+            // Transição orgânica suave em 2 camadas + cantos externos e internos arredondados onde água profunda encontra água rasa
             if (!cell.shallow) {
-              const shallowFill = isSwamp ? '#448B76' : '#5EB4C4';
-              const turqMid = isSwamp ? 'rgba(68, 146, 122, 0.54)' : 'rgba(94, 186, 204, 0.52)';
+              const shallowFill = isSwamp ? '#448B76' : '#5EB5C5';
+              const turqStrong = isSwamp ? 'rgba(66, 146, 122, 0.56)' : 'rgba(92, 188, 206, 0.54)';
+              const turqSoft = isSwamp ? 'rgba(66, 146, 122, 0.28)' : 'rgba(92, 188, 206, 0.26)';
               const shU = Boolean(nU && nU.water && nU.shallow);
               const shD = Boolean(nD && nD.water && nD.shallow);
               const shL = Boolean(nL && nL.water && nL.shallow);
               const shR = Boolean(nR && nR.water && nR.shallow);
+              const shUL = Boolean(nUL && nUL.water && nUL.shallow);
+              const shUR = Boolean(nUR && nUR.water && nUR.shallow);
+              const shDL = Boolean(nDL && nDL.water && nDL.shallow);
+              const shDR = Boolean(nDR && nDR.water && nDR.shallow);
               const drawShallowGrad = (side) => {
                 for (let i = 0; i < 32; i += 2) {
                   const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-                  const w = 6 + Math.round(Math.sin(gCoord * 0.16) * 2.4);
-                  c.fillStyle = turqMid;
-                  if (side === 'u') c.fillRect(px + i, py, 2, w);
-                  if (side === 'd') c.fillRect(px + i, py + 32 - w, 2, w);
-                  if (side === 'l') c.fillRect(px, py + i, w, 2);
-                  if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 2);
+                  const w1 = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.15) * 2.2));
+                  const w2 = w1 + 5;
+                  c.fillStyle = turqSoft;
+                  if (side === 'u') c.fillRect(px + i, py, 2, w2);
+                  if (side === 'd') c.fillRect(px + i, py + 32 - w2, 2, w2);
+                  if (side === 'l') c.fillRect(px, py + i, w2, 2);
+                  if (side === 'r') c.fillRect(px + 32 - w2, py + i, w2, 2);
+                  c.fillStyle = turqStrong;
+                  if (side === 'u') c.fillRect(px + i, py, 2, w1);
+                  if (side === 'd') c.fillRect(px + i, py + 32 - w1, 2, w1);
+                  if (side === 'l') c.fillRect(px, py + i, w1, 2);
+                  if (side === 'r') c.fillRect(px + 32 - w1, py + i, w1, 2);
                 }
               };
               const roundDeepCorner = (cxOff, cyOff) => {
-                const R = 15;
+                const R = 16;
                 for (let dy = 0; dy < R; dy += 2) {
                   for (let dx = 0; dx < R; dx += 2) {
                     const dist = Math.hypot(R - dx, R - dy);
-                    if (dist < R - 4) continue;
+                    if (dist < R - 6) continue;
                     const rx = cxOff === 0 ? px + dx : px + 30 - dx;
                     const ry = cyOff === 0 ? py + dy : py + 30 - dy;
-                    c.fillStyle = dist > R - 0.5 ? shallowFill : turqMid;
+                    c.fillStyle = dist > R - 0.6 ? shallowFill : dist > R - 3.2 ? turqStrong : turqSoft;
+                    c.fillRect(rx, ry, 2, 2);
+                  }
+                }
+              };
+              const roundDeepInnerCorner = (cxOff, cyOff) => {
+                const R = 12;
+                for (let dy = 0; dy < R; dy += 2) {
+                  for (let dx = 0; dx < R; dx += 2) {
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > R) continue;
+                    const rx = cxOff === 0 ? px + dx : px + 30 - dx;
+                    const ry = cyOff === 0 ? py + dy : py + 30 - dy;
+                    c.fillStyle = dist < R - 5.5 ? turqStrong : turqSoft;
                     c.fillRect(rx, ry, 2, 2);
                   }
                 }
@@ -8124,6 +8239,10 @@
               if (shU && shR) roundDeepCorner(1, 0);
               if (shD && shL) roundDeepCorner(0, 1);
               if (shD && shR) roundDeepCorner(1, 1);
+              if (!shU && !shL && shUL) roundDeepInnerCorner(0, 0);
+              if (!shU && !shR && shUR) roundDeepInnerCorner(1, 0);
+              if (!shD && !shL && shDL) roundDeepInnerCorner(0, 1);
+              if (!shD && !shR && shDR) roundDeepInnerCorner(1, 1);
             }
           } else {
             // 1b-gelo-aberto. Borda irregular de gelo quebrado/flutuante onde Gelo (34) encontra Água Aberta (sem linha reta!)
@@ -8255,7 +8374,7 @@
                 continue;
               }
               if (side === 'u') {
-                // Transição terra → água ao norte: barranco fino de terra escura + espuma branca sutil + reflexo/sombra suave da parede na água
+                // Transição terra → água ao norte: barranco fino de terra escura + espuma branca sutil + reflexo/sombra em 3 camadas
                 const bankCol = isSwamp ? '#2E4432' : (nb && nb.biome === 'canyon' ? '#8C5B34' : '#735331');
                 const bankDark = isSwamp ? '#1B2D22' : (nb && nb.biome === 'canyon' ? '#58341B' : '#432D19');
                 const bankH = Math.max(1, d - 4);
@@ -8263,11 +8382,13 @@
                 c.fillStyle = bankCol;   c.fillRect(px + i, py + bankH, 2, 2);
                 c.fillStyle = bankDark;  c.fillRect(px + i, py + bankH + 2, 2, 2);
                 c.fillStyle = shoreLineCol; c.fillRect(px + i, py + bankH + 4, 2, 1);
-                // Reflexo / sombra suave da parede projetada logo abaixo da linha d'água
-                c.fillStyle = isSwamp ? 'rgba(8, 22, 18, 0.34)' : 'rgba(12, 36, 52, 0.28)';
+                // Sombreado/reflexo escuro gradual da parede norte logo abaixo da linha d'água
+                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.40)' : 'rgba(8, 28, 44, 0.36)';
                 c.fillRect(px + i, py + bankH + 5, 2, 3);
-                c.fillStyle = isSwamp ? 'rgba(8, 22, 18, 0.16)' : 'rgba(12, 36, 52, 0.13)';
+                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.22)' : 'rgba(8, 28, 44, 0.20)';
                 c.fillRect(px + i, py + bankH + 8, 2, 3);
+                c.fillStyle = isSwamp ? 'rgba(6, 20, 16, 0.10)' : 'rgba(8, 28, 44, 0.09)';
+                c.fillRect(px + i, py + bankH + 11, 2, 3);
                 // Linha sutil de espuma branca onde a água encosta na parede (recorte orgânico animado)
                 const foamOn = (((tx + (i >> 1) + frame) % 3) !== 0);
                 if (foamOn) {
@@ -8476,14 +8597,14 @@
           if (openD && openL) roundLavaCorner(0, 1);
           if (openD && openR) roundLavaCorner(1, 1);
         } else if (cell.cliffWall || cell.cliffStairs) {
-          // Parede vertical de penhasco 2.5D (1–2 tiles de altura) ou Escada/Rampa natural de pedra pré-renderizada no tileCache
+          // Parede vertical de penhasco 2.5D (1–2 tiles de altura) ou Rampa/Escada natural deitada de 2–3 tiles pré-renderizada no tileCache
           const cBiome = cell.cliffBiome || cell.biome;
           const cPart = cell.cliffPart || 'single';
           const cSpr = cell.cliffStairs
-            ? getCliffStairsTile(cBiome, cPart, v)
+            ? getCliffStairsTile(cBiome, cPart, cell.stairEdge || 'mid', v)
             : getCliffWallTile(cBiome, cPart, v);
           c.drawImage(cSpr, px, py);
-          // Acabamento orgânico nas laterais externas da parede de penhasco (evita canto reto brusco contra o solo ao lado)
+          // Acabamento orgânico nas bordas da parede e encaixe sombreado onde a escada é embutida no penhasco
           if (cell.cliffWall) {
             const cp = getCliffPalette(cBiome);
             const leftOpen = !(nL && (nL.cliffWall || nL.cliffStairs || (nL.elev || 0) > 0));
@@ -8495,6 +8616,14 @@
             if (rightOpen) {
               c.fillStyle = cp.rockSh; c.fillRect(px + 30, py + 2, 1, 28);
               c.fillStyle = cp.crack; c.fillRect(px + 31, py, 1, 32);
+            }
+            if (nR && nR.cliffStairs) {
+              c.fillStyle = 'rgba(14, 10, 18, 0.26)';
+              c.fillRect(px + 29, py, 3, 32);
+            }
+            if (nL && nL.cliffStairs) {
+              c.fillStyle = 'rgba(14, 10, 18, 0.22)';
+              c.fillRect(px, py, 3, 32);
             }
           }
         } else if (cell.ground === 5 || cell.ground === 32 || cell.ground === 35) {
@@ -8659,15 +8788,32 @@
             }
           }
 
-          // Sombra projetada suave e longa na base sul dos penhascos/escadas 2.5D e morros (profundidade real)
-          if (nU && (nU.cliffWall || nU.cliffStairs || nU.ground === 5 || nU.ground === 32 || nU.ground === 35) && !(cell.elev > 0)) {
+          // Saia/avanço inclinado na saída da rampa (nU.cliffStairs) e sombra projetada 2.5D em 3 níveis na base das paredes (nU.cliffWall)
+          if (nU && nU.cliffStairs && !(cell.elev > 0)) {
+            const cp = getCliffPalette(nU.cliffBiome || cell.biome);
+            const stEdge = nU.stairEdge || 'mid';
+            const xL = stEdge === 'left' ? 3 : 0;
+            const xR = stEdge === 'right' ? 29 : 32;
+            const wApron = xR - xL;
+            // Degrau final "deitado" avançando 5px sobre o chão inferior
+            c.fillStyle = cp.stepHi;
+            c.fillRect(px + xL, py, wApron, 3);
+            c.fillStyle = cp.stepMid;
+            c.fillRect(px + xL, py + 3, wApron, 2);
+            c.fillStyle = 'rgba(14, 10, 18, 0.28)';
+            c.fillRect(px + xL, py + 5, wApron, 2);
+            c.fillStyle = 'rgba(14, 10, 18, 0.12)';
+            c.fillRect(px + xL, py + 7, wApron, 2);
+          } else if (nU && (nU.cliffWall || nU.ground === 5 || nU.ground === 32 || nU.ground === 35) && !(cell.elev > 0)) {
             for (let i = 0; i < 32; i += 2) {
               const gCoord = tx * 32 + i;
-              const sh = Math.max(6, 9 + Math.round(Math.sin(gCoord * 0.14) * 2));
-              c.fillStyle = 'rgba(16, 12, 18, 0.34)';
-              c.fillRect(px + i, py, 2, Math.max(3, sh - 3));
-              c.fillStyle = 'rgba(16, 12, 18, 0.15)';
-              c.fillRect(px + i, py + Math.max(3, sh - 3), 2, 4);
+              const sh = Math.max(8, 11 + Math.round(Math.sin(gCoord * 0.14) * 2));
+              c.fillStyle = 'rgba(14, 10, 18, 0.40)';
+              c.fillRect(px + i, py, 2, 4);
+              c.fillStyle = 'rgba(14, 10, 18, 0.22)';
+              c.fillRect(px + i, py + 4, 2, Math.max(2, sh - 7));
+              c.fillStyle = 'rgba(14, 10, 18, 0.09)';
+              c.fillRect(px + i, py + Math.max(6, sh - 3), 2, 4);
             }
           }
           // Sombra lateral suave projetada à direita de um platô elevado ou parede de penhasco
@@ -9513,27 +9659,49 @@
     return Number((base * getWeatherStealthFactor()).toFixed(3));
   }
 
+  function getTrackStrideFor(speciesId, scale) {
+    const sp = SPECIES_MAP[speciesId];
+    const stg = sp ? sp.stage : 'jovem';
+    if (stg === 'filhote') return Math.max(0.52, scale * 0.85);
+    if (stg === 'jovem') return Math.max(0.76, scale * 0.76);
+    return Math.max(0.96, Math.min(1.55, scale * 0.64));
+  }
+
   function pushDynamicTrack(dino) {
+    const sp = SPECIES_MAP[dino.speciesId];
+    if (!sp || FLYING.has(sp.speciesKey) || AQUATIC.has(sp.speciesKey)) return;
     const tx = Math.floor(dino.x);
     const ty = Math.floor(dino.y);
     const c = getWorldTileData(tx, ty);
-    if (!c || c.water || c.lava) return;
-    // Deixa rastros visíveis na areia, lama, terra batida, neve e margem
-    const trackable = c.ground === 2 || c.ground === 29 || c.ground === 11 || c.ground === 23 || c.ground === 33 || c.ground === 21 || c.ground === 1;
+    if (!c || c.water || c.lava || c.cliffWall) return;
+    // Deixa pegadas visíveis em neve, areia, lama do pântano, terra batida e cânion (para TODOS os estágios e variantes!)
+    const trackable = c.ground === 2 || c.ground === 29 || c.ground === 11 || c.ground === 19 || c.ground === 23 || c.ground === 33 || c.ground === 21 || c.ground === 1;
     if (!trackable) return;
-    const sp = SPECIES_MAP[dino.speciesId];
+    const rawScale = typeof dino.scale === 'number' ? dino.scale : getDinoVisualScale(dino.speciesId);
+    const stageScale = sp.stage === 'filhote'
+      ? Math.max(0.56, Math.min(0.84, rawScale * 0.96))
+      : sp.stage === 'jovem'
+        ? Math.max(0.98, Math.min(1.28, rawScale * 0.98))
+        : Math.max(1.38, Math.min(2.35, rawScale * 1.02));
+    const angle = Math.atan2(dino.vy || 0, dino.vx || (dino.faceRight ? 1 : -1));
+    dino._trackFootSide = -(dino._trackFootSide || 1);
+    const sideOff = dino._trackFootSide * Math.max(2.2, Math.min(8.5, 2.7 * stageScale));
+    const px = dino.x * TILE_SIZE + Math.cos(angle + Math.PI / 2) * sideOff;
+    const py = dino.y * TILE_SIZE + 10 + Math.sin(angle + Math.PI / 2) * (sideOff * 0.65);
     dynamicTracks.push({
-      x: dino.x * TILE_SIZE,
-      y: dino.y * TILE_SIZE + 10,
-      scale: Math.max(0.55, Math.min(2.1, dino.scale)),
-      angle: Math.atan2(dino.vy || 0, dino.vx || (dino.faceRight ? 1 : -1)),
-      pred: dino.isPredator || sp.type === 'fogo',
+      x: px,
+      y: py,
+      scale: stageScale,
+      stage: sp.stage,
+      snow: c.ground === 33,
+      angle,
+      pred: Boolean(dino.isPredator || sp.type === 'fogo' || CARNIVORE_DIET.has(sp.speciesKey)),
       speciesName: sp.speciesName,
       stageLabel: sp.stageLabel,
       t: 0,
-      dur: 16 + Math.random() * 8
+      dur: 18 + Math.random() * 7
     });
-    if (dynamicTracks.length > 90) dynamicTracks.shift();
+    if (dynamicTracks.length > 110) dynamicTracks.shift();
   }
 
   function updateWildDinos(dt, playerX, playerY) {
@@ -10096,6 +10264,16 @@
         const blockedByElev = !isFlyer && !isAqua && isElevationTransitionBlocked(curTile, nextTileD);
         const blockedByTerrain = blockedByElev || !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
 
+        const recordWildTrackStep = (movedDist) => {
+          if (isFlyer || isAqua || movedDist <= 0.0001) return;
+          d.trackStepDist = (d.trackStepDist || 0) + movedDist;
+          const strideNeed = getTrackStrideFor(d.speciesId, d.scale);
+          if (d.trackStepDist >= strideNeed) {
+            d.trackStepDist = 0;
+            pushDynamicTrack(d);
+          }
+        };
+
         if (blockedByCamp || blockedByTerrain) {
           if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water') {
             const tileX = getWorldTileData(Math.floor(d.x + stepDx), Math.floor(d.y));
@@ -10104,8 +10282,10 @@
             const canY = (!isFlyer && !isAqua && isElevationTransitionBlocked(curTile, tileY)) ? false : canDinoStandAt(sp.speciesKey, d.x, d.y + stepDy, d.footRadius);
             if (canX && Math.hypot(d.x + stepDx, d.y) >= 8.2) {
               d.x += stepDx;
+              recordWildTrackStep(Math.abs(stepDx));
             } else if (canY && Math.hypot(d.x, d.y + stepDy) >= 8.2) {
               d.y += stepDy;
+              recordWildTrackStep(Math.abs(stepDy));
             } else if (d.aiState === 'flee' || d.aiState === 'hunt_prey' || d.aiState === 'migrate_water') {
               d.fleeTimer = 0;
               d.preyTargetId = null;
@@ -10120,14 +10300,7 @@
         } else {
           d.x = nx;
           d.y = ny;
-          if (!isFlyer && !isAqua) {
-            d.trackStepDist = (d.trackStepDist || 0) + Math.hypot(stepDx, stepDy);
-            const strideNeed = Math.max(0.75, d.scale * 0.72);
-            if (d.trackStepDist >= strideNeed) {
-              d.trackStepDist = 0;
-              pushDynamicTrack(d);
-            }
-          }
+          recordWildTrackStep(Math.hypot(stepDx, stepDy));
         }
       }
 
@@ -10404,6 +10577,7 @@
       fossils: 0,
       wood: 0,
       dayCycles: 0,
+      lanternOn: true,
       upgrades: { lantern: 0, boots: 0, tools: 0, backpack: 0 },
       choppedTrees: {},
       brokenProps: [],
@@ -10532,6 +10706,7 @@
       fossils: typeof parsed.fossils === 'number' ? Math.max(0, parsed.fossils) : 0,
       wood: typeof parsed.wood === 'number' ? Math.max(0, parsed.wood) : 0,
       dayCycles: typeof parsed.dayCycles === 'number' ? Math.max(0, parsed.dayCycles) : 0,
+      lanternOn: parsed.lanternOn !== false,
       upgrades: {
         lantern: Math.max(0, Math.min(3, Number(parsed.upgrades?.lantern) || 0)),
         boots: Math.max(0, Math.min(3, Number(parsed.upgrades?.boots) || 0)),
@@ -10951,28 +11126,77 @@
     }
   }
 
+  function isLanternEnabled() {
+    return state.lanternOn !== false;
+  }
+
+  function syncLanternUi() {
+    const on = isLanternEnabled();
+    const topBtn = document.getElementById('btn-lantern');
+    if (topBtn) {
+      topBtn.textContent = on ? '🔦 ON' : '🌑 OFF';
+      topBtn.setAttribute('aria-pressed', String(on));
+      topBtn.title = on ? 'Desligar Lanterna (L)' : 'Ligar Lanterna (L)';
+    }
+    const optBtn = document.getElementById('btn-lantern-opt');
+    if (optBtn) {
+      optBtn.textContent = on ? '🔦 Lanterna: ON (L)' : '🌑 Lanterna: OFF (L)';
+      optBtn.setAttribute('aria-pressed', String(on));
+    }
+    const padBtn = document.getElementById('pad-btn-lantern');
+    if (padBtn) {
+      padBtn.textContent = on ? '🔦 LUZ' : '🌑 LUZ';
+      padBtn.setAttribute('aria-pressed', String(on));
+    }
+  }
+
+  function toggleLantern(silent = false) {
+    state.lanternOn = !isLanternEnabled();
+    syncLanternUi();
+    if (!silent) {
+      Sound.ui();
+      showToast(state.lanternOn
+        ? '🔦 Lanterna ligada! (atalho L)'
+        : '🌑 Lanterna desligada! (atalho L)');
+    }
+    saveGame(true);
+    return state.lanternOn;
+  }
+
+  function openOptionsModal() {
+    syncLanternUi();
+    const dlg = document.getElementById('modal-options');
+    if (!dlg) return;
+    if (dlg.open) {
+      dlg.close();
+      Sound.back();
+      return;
+    }
+    Sound.ui();
+    dlg.showModal();
+  }
+
   function updateTopHud() {
     const biomeDef = getBiomeDefAt(state.player.x, state.player.y);
     const creditsEl = document.getElementById('hud-credits');
     const biomeEl = document.getElementById('hud-biome');
     const coordsEl = document.getElementById('hud-coords');
     const fragEl = document.getElementById('hud-fragments');
+    const fossilsEl = document.getElementById('hud-fossils');
     const woodEl = document.getElementById('hud-wood');
     const dexEl = document.getElementById('hud-dex-progress');
-    const hintsEl = document.getElementById('hud-field-hints');
 
     const fmtCoord = (n) => (n >= 0 ? `+${n}` : `${n}`);
     if (creditsEl) creditsEl.textContent = `${state.credits} CR`;
     if (biomeEl) biomeEl.textContent = biomeDef.name;
-    if (coordsEl) coordsEl.textContent = `X: ${fmtCoord(state.player.x)}, Y: ${fmtCoord(state.player.y)}`;
+    if (coordsEl) coordsEl.textContent = `X: ${fmtCoord(state.player.x)} · Y: ${fmtCoord(state.player.y)}`;
     const caps = getBackpackCaps();
-    if (fragEl) {
-      fragEl.textContent = `${state.fragments} ✦`;
-      if (fragEl.parentElement) fragEl.parentElement.title = `Fragmentos de Âmbar: ${state.fragments}/${caps.fragments} ✦ (melhore a Mochila na Cabana)`;
-    }
-    if (woodEl) {
-      woodEl.textContent = `${state.wood || 0}`;
-      if (woodEl.parentElement) woodEl.parentElement.title = `Madeira: ${state.wood || 0}/${caps.wood} 🪵 (melhore a Mochila na Cabana)`;
+    if (fragEl) fragEl.textContent = `${state.fragments || 0}`;
+    if (fossilsEl) fossilsEl.textContent = `${state.fossils || 0}`;
+    if (woodEl) woodEl.textContent = `${state.wood || 0}`;
+    const resChip = fragEl && fragEl.closest('.hud-resources');
+    if (resChip) {
+      resChip.title = `Âmbar: ${state.fragments || 0}/${caps.fragments} ✦ · Fósseis: ${state.fossils || 0}/${caps.fossils} 🦴 · Madeira: ${state.wood || 0}/${caps.wood} 🪵`;
     }
     if (dexEl) dexEl.textContent = `DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length}`;
     const missionsBtn = document.getElementById('btn-missions');
@@ -10989,7 +11213,7 @@
         snackBtn.classList.add('hidden');
       }
     }
-    if (hintsEl) hintsEl.classList.toggle('hidden', !state.started || mode !== 'EXPLORE');
+    syncLanternUi();
     updateHudTimeIndicator();
   }
 
@@ -12102,9 +12326,19 @@
       }
 
       if (d.aiState === 'walk') {
+        const prevX = d.x;
+        const prevY = d.y;
         d.x += d.vx * dt;
         d.y += d.vy * dt;
         clampCampDinoToPen(d, z);
+        const moved = Math.hypot(d.x - prevX, d.y - prevY);
+        if (moved > 0.001) {
+          d.trackStepDist = (d.trackStepDist || 0) + moved;
+          if (d.trackStepDist >= getTrackStrideFor(d.speciesId, d.scale)) {
+            d.trackStepDist = 0;
+            pushDynamicTrack(d);
+          }
+        }
       }
 
       // Repulsão suave em relação ao Explorador (nunca trava o jogador dentro do cercado!)
@@ -14483,7 +14717,34 @@
       else if (this.toX < this.fromX) this.faceRight = false;
     },
     end() {
-      if (this.moving) { this.x = this.toX; this.y = this.toY; this.moving = false; }
+      if (this.moving) {
+        const prevX = this.fromX;
+        const prevY = this.fromY;
+        this.x = this.toX;
+        this.y = this.toY;
+        this.moving = false;
+        // O dinossauro companheiro (Filhote, Jovem, Adulto ou Alfa) também deixa pegadas proporcionais na neve/areia/lama/terra!
+        const lead = getActiveLeadCompanion();
+        if (lead) {
+          const moved = Math.hypot(this.x - prevX, this.y - prevY);
+          const sc = getDinoVisualScale(lead.speciesId);
+          this._trackStepDist = (this._trackStepDist || 0) + moved;
+          if (this._trackStepDist >= getTrackStrideFor(lead.speciesId, sc)) {
+            this._trackStepDist = 0;
+            pushDynamicTrack({
+              speciesId: lead.speciesId,
+              x: this.x + 0.5,
+              y: this.y + 0.5,
+              vx: this.x - prevX,
+              vy: this.y - prevY,
+              faceRight: this.faceRight,
+              scale: sc,
+              _trackFootSide: this._trackFootSide || 1
+            });
+            this._trackFootSide = -(this._trackFootSide || 1);
+          }
+        }
+      }
       // Garantia extra: se por qualquer motivo ficar colado no mesmo tile do jogador, desliza 1 tile atrás
       if (this.x === state.player.x && this.y === state.player.y) {
         const spot = findCompanionOffsetSpot(state.player.x, state.player.y, state.player.dir || 'down', this.getDesiredGap());
@@ -14702,6 +14963,8 @@
   }
 
   const lanternGlintCooldowns = new Map();
+  let lightMaskCanvas = null;
+  let lightMaskCtx = null;
 
   function renderOverworld(dt = 0) {
     const frame = Math.floor(animTick * 2.5) % 2;
@@ -14963,26 +15226,46 @@
       }
     }
 
-    // 2b. Pegadas temporárias deixadas por dinossauros em movimento na areia, terra, lama e neve
+    // 2b. Pegadas temporárias proporcionais ao estágio (Filhote, Jovem, Adulto/Alfa) deixadas na neve, areia, terra e lama
     for (const tr of dynamicTracks) {
-      if (tr.x < camX - 24 || tr.x > camX + viewW + 24 || tr.y < camY - 24 || tr.y > camY + viewH + 24) continue;
-      const alpha = Math.max(0, 1 - tr.t / tr.dur) * 0.56;
-      const r = Math.max(2, Math.round(2.4 * tr.scale));
+      if (tr.x < camX - 28 || tr.x > camX + viewW + 28 || tr.y < camY - 28 || tr.y > camY + viewH + 28) continue;
+      const life = Math.max(0, 1 - tr.t / tr.dur);
+      const baseAlpha = tr.snow ? 0.68 : 0.56;
+      const alpha = life * baseAlpha;
+      const r = Math.max(2, Math.round(2.6 * tr.scale));
       ctx.save();
       ctx.translate(Math.round(tr.x), Math.round(tr.y));
       ctx.rotate(tr.angle);
-      ctx.fillStyle = `rgba(38, 28, 18, ${alpha.toFixed(2)})`;
-      if (tr.pred) {
-        // Pegada tridáctila de terópode
-        ctx.fillRect(-r, -Math.max(1, r >> 1), r, r);
-        ctx.fillRect(0, -r, Math.max(2, r), Math.max(1, r >> 1));
-        ctx.fillRect(1, -Math.max(1, r >> 2), Math.max(2, Math.round(r * 1.2)), Math.max(1, r >> 1));
-        ctx.fillRect(0, Math.max(1, r >> 1), Math.max(2, r), Math.max(1, r >> 1));
-      } else {
-        // Pegada arredondada pesada de herbívoro/saurópode
+      if (tr.snow) {
+        // Borda sutil de neve deslocada ao redor da pegada afundada
+        ctx.fillStyle = `rgba(248, 253, 255, ${(life * 0.44).toFixed(2)})`;
         ctx.beginPath();
-        ctx.ellipse(0, 0, Math.max(2, r * 1.15), Math.max(1.5, r * 0.85), 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 1, Math.max(2.5, r * 1.35), Math.max(2, r * 1.05), 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = `rgba(54, 82, 112, ${alpha.toFixed(2)})`;
+      } else {
+        ctx.fillStyle = `rgba(40, 28, 18, ${alpha.toFixed(2)})`;
+      }
+      if (tr.pred) {
+        // Pegada tridáctila de terópode escalada do Filhote ao Adulto/Alfa
+        const toeW = Math.max(2, Math.round(r * 1.05));
+        const toeH = Math.max(1, Math.round(r * 0.46));
+        ctx.fillRect(-r, -Math.max(1, r >> 1), r, Math.max(2, r));
+        ctx.fillRect(0, -r, toeW, toeH);
+        ctx.fillRect(1, -Math.max(1, toeH >> 1), Math.max(2, Math.round(r * 1.35)), toeH);
+        ctx.fillRect(0, Math.max(1, r - toeH), toeW, toeH);
+      } else {
+        // Pegada arredondada firme de herbívoro/saurópode com marca frontal proporcional ao estágio
+        ctx.beginPath();
+        ctx.ellipse(0, 0, Math.max(2, r * 1.18), Math.max(1.6, r * 0.88), 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (tr.scale >= 1.25) {
+          // Pequenas marcas dos cascos na frente para Jovens/Adultos/Alfas
+          const toeSz = Math.max(1, Math.round(r * 0.34));
+          ctx.fillRect(Math.round(r * 0.9), -Math.round(r * 0.55), toeSz, toeSz);
+          ctx.fillRect(Math.round(r * 1.05), -Math.round(toeSz * 0.5), toeSz, toeSz);
+          ctx.fillRect(Math.round(r * 0.9), Math.round(r * 0.25), toeSz, toeSz);
+        }
       }
       ctx.restore();
     }
@@ -15448,7 +15731,7 @@
     // 6. Personagem Jogador ("O Explorador" — 3 quadros direcionais, corrida, modo furtivo agachado, picareta, machado e lanterna noturna)
     const isStealthNow = explorerState.isStealth() && mode === 'EXPLORE';
     const isSprinting = explorerState.isSprinting() && moveState.moving;
-    const isNightLantern = state.started && timeInfo.nightAlpha > 0.08 && mode === 'EXPLORE';
+    const isNightLantern = state.started && isLanternEnabled() && timeInfo.nightAlpha > 0.14 && mode === 'EXPLORE';
     const activeAction = explorerState.actionTimer > 0
       ? explorerState.action
       : (isNightLantern ? 'lantern' : null);
@@ -15639,87 +15922,174 @@
       ctx.restore();
     }
     if (timeInfo.duskAlpha > 0.005) {
-      ctx.fillStyle = `rgba(238, 126, 48, ${timeInfo.duskAlpha.toFixed(3)})`;
-      ctx.fillRect(0, 0, viewW, viewH);
-    }
-    if (timeInfo.nightAlpha > 0.005) {
-      ctx.fillStyle = `rgba(14, 24, 58, ${timeInfo.nightAlpha.toFixed(3)})`;
+      ctx.fillStyle = `rgba(224, 114, 42, ${timeInfo.duskAlpha.toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
     }
     if (timeInfo.dawnAlpha > 0.005) {
-      ctx.fillStyle = `rgba(246, 186, 118, ${timeInfo.dawnAlpha.toFixed(3)})`;
+      ctx.fillStyle = `rgba(242, 182, 114, ${timeInfo.dawnAlpha.toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
     }
 
-    // 8. Brilhos noturnos acima do filtro azul (lava, cristais de âmbar, fogueira, variantes ✦ e vaga-lumes)
-    const glowFactor = Math.min(1, timeInfo.nightAlpha * 3.4);
-    if (glowFactor > 0.06) {
+    // 8. Camada de iluminação noturna leve em offscreen canvas (60 FPS, zero shadowBlur):
+    //    escuridão real de até 74% recortada suavemente pela Lanterna (quando ligada), Fogueiras, Acampamento, lava e âmbar!
+    const nightDarkness = timeInfo.nightAlpha;
+    if (nightDarkness > 0.015) {
+      if (!lightMaskCanvas || lightMaskCanvas.width !== viewW || lightMaskCanvas.height !== viewH) {
+        lightMaskCanvas = makeOffscreen(viewW, viewH);
+        lightMaskCtx = lightMaskCanvas.getContext('2d');
+      }
+      const lc = lightMaskCtx;
+      lc.globalCompositeOperation = 'source-over';
+      lc.clearRect(0, 0, viewW, viewH);
+      lc.fillStyle = `rgba(9, 16, 30, ${nightDarkness.toFixed(3)})`;
+      lc.fillRect(0, 0, viewW, viewH);
+
+      lc.globalCompositeOperation = 'destination-out';
+      const cutRadial = (gx, gy, r, strength = 0.94) => {
+        if (gx < -r || gx > viewW + r || gy < -r || gy > viewH + r) return;
+        const g = lc.createRadialGradient(gx, gy, Math.max(2, r * 0.08), gx, gy, r);
+        g.addColorStop(0, `rgba(0,0,0,${strength.toFixed(3)})`);
+        g.addColorStop(0.52, `rgba(0,0,0,${(strength * 0.64).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        lc.fillStyle = g;
+        lc.beginPath();
+        lc.arc(gx, gy, r, 0, Math.PI * 2);
+        lc.fill();
+      };
+
+      const firePulse = 0.90 + 0.10 * Math.sin(animTick * 7.5);
+      const fireX = 16 - camX;
+      const fireY = 14 - camY;
+      const cabinLanternX = 28 - camX;
+      const cabinLanternY = (-3 * TILE_SIZE - 4) - camY;
+
+      // Iluminação acolhedora do Acampamento Base (0,0), Fogueira Central e Cabana de Expedição
+      cutRadial(fireX, fireY, 134 * firePulse, 0.96);
+      cutRadial(cabinLanternX, cabinLanternY, 118 * firePulse, 0.92);
+      cutRadial(-8 - camX, (-3 * TILE_SIZE - 2) - camY, 68 * firePulse, 0.78);
+      cutRadial(16 - camX, 64 - camY, 112, 0.64); // Iluminação ambiente suave no pátio/cercado do Acampamento
+
+      if (state.activeCampfire) {
+        const pFireX = state.activeCampfire.x * TILE_SIZE + 16 - camX;
+        const pFireY = state.activeCampfire.y * TILE_SIZE + 14 - camY;
+        cutRadial(pFireX, pFireY, 152 * firePulse, 0.96);
+      }
+      if (state.worldEvents && state.worldEvents.meteorCrater && !state.worldEvents.meteorCrater.collected) {
+        const mcX = state.worldEvents.meteorCrater.x * TILE_SIZE + 16 - camX;
+        const mcY = state.worldEvents.meteorCrater.y * TILE_SIZE + 16 - camY;
+        cutRadial(mcX, mcY, 94 * firePulse, 0.86);
+      }
+
+      // Lanterna do Explorador (recorta escuridão apenas quando LIGADA; quando desligada mantém círculo mínimo)
+      const lanternOnNow = state.started && isLanternEnabled() && (mode === 'EXPLORE' || mode === 'DIALOGUE');
+      let lanternBeam = null;
+      if (state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE')) {
+        const dirHand = { right: [10, -14], left: [-10, -14], down: [6, -12], up: [7, -15] }[state.player.dir] || [6, -12];
+        const lOriginX = pFootX + dirHand[0] - camX;
+        const lOriginY = pFootY + dirHand[1] - camY;
+        if (lanternOnNow) {
+          const lStats = getLanternStats();
+          const dirAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+          const lAng = dirAngles[state.player.dir] ?? (Math.PI / 2);
+          const lPulse = 0.96 + 0.04 * Math.sin(animTick * 9.5);
+          const haloR = (68 + lStats.level * 18) * lPulse;
+          const coneLen = (185 + lStats.level * 52) * lPulse;
+          const halfSpread = lStats.halfSpread;
+          lanternBeam = { ox: lOriginX, oy: lOriginY, ang: lAng, spread: halfSpread, len: coneLen, haloR, lv: lStats.level };
+
+          // Círculo nítido ao redor do jogador + cone de luz suave em 2 passes angulares (sem shadowBlur!)
+          cutRadial(lOriginX, lOriginY, haloR, 0.95);
+          for (const [spMult, str] of [[1.18, 0.50], [0.90, 0.93]]) {
+            lc.save();
+            lc.beginPath();
+            lc.moveTo(lOriginX, lOriginY);
+            lc.arc(lOriginX, lOriginY, coneLen, lAng - halfSpread * spMult, lAng + halfSpread * spMult);
+            lc.closePath();
+            const cg = lc.createRadialGradient(lOriginX, lOriginY, 8, lOriginX, lOriginY, coneLen);
+            cg.addColorStop(0, `rgba(0,0,0,${str})`);
+            cg.addColorStop(0.62, `rgba(0,0,0,${(str * 0.78).toFixed(3)})`);
+            cg.addColorStop(1, 'rgba(0,0,0,0)');
+            lc.fillStyle = cg;
+            lc.fill();
+            lc.restore();
+          }
+        } else {
+          // Lanterna desligada: apenas halo bem fechado de percepção imediata ao redor do Explorador
+          cutRadial(pFootX - camX, pFootY - 12 - camY, 34, 0.34);
+        }
+      }
+
+      // Recortes de luz de lava, cristais/veios de âmbar e Aura Luminosa do companheiro
+      for (const ch of activeChunks) {
+        const ox = ch.cx * CHUNK_SIZE;
+        const oy = ch.cy * CHUNK_SIZE;
+        for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+          for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+            const c = ch.cells[ly][lx];
+            if (!c.lava) continue;
+            const lxPx = (ox + lx) * TILE_SIZE + 16 - camX;
+            const lyPx = (oy + ly) * TILE_SIZE + 16 - camY;
+            if (lxPx < -60 || lxPx > viewW + 60 || lyPx < -60 || lyPx > viewH + 60) continue;
+            const lPulse = 0.88 + 0.12 * Math.sin(animTick * 4 + ox + lx + oy + ly);
+            cutRadial(lxPx, lyPx, 58 * lPulse, 0.72);
+          }
+        }
+        for (const p of ch.props) {
+          if (p.kind !== 'amber_node' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock' && p.kind !== 'amber_crater') continue;
+          const pxS = p.tx * TILE_SIZE + 16 - camX;
+          const pyS = p.ty * TILE_SIZE + 16 - camY;
+          const aPulse = 0.90 + 0.10 * Math.sin(animTick * 4.5 + p.tx + p.ty);
+          cutRadial(pxS, pyS, (p.kind === 'dig_spot' ? 32 : 48) * aPulse, p.kind === 'dig_spot' ? 0.40 : 0.54);
+        }
+      }
+      if (compGlowPos && compGlowPos.variant === 'aura') {
+        cutRadial(compGlowPos.x - camX, compGlowPos.y - camY, compGlowPos.r * 1.55, 0.84);
+      }
+
+      // Aplica a máscara de escuridão já recortada sobre o mundo
+      ctx.drawImage(lightMaskCanvas, 0, 0);
+
+      // Toque quente leve ('lighter') nas fontes de luz (sem qualquer overlay vermelho/brilhante nos olhos dos dinossauros!)
+      const glowFactor = Math.min(1, nightDarkness * 1.65);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const drawSoftGlow = (gx, gy, r, rCol, gCol, bCol, alpha) => {
         if (gx < -r || gx > viewW + r || gy < -r || gy > viewH + r) return;
         const grad = ctx.createRadialGradient(gx, gy, 2, gx, gy, r);
         grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${(alpha * glowFactor).toFixed(3)})`);
-        grad.addColorStop(0.5, `rgba(${rCol},${gCol},${bCol},${(alpha * 0.42 * glowFactor).toFixed(3)})`);
+        grad.addColorStop(0.5, `rgba(${rCol},${gCol},${bCol},${(alpha * 0.38 * glowFactor).toFixed(3)})`);
         grad.addColorStop(1, `rgba(${rCol},${gCol},${bCol},0)`);
         ctx.fillStyle = grad;
         ctx.fillRect(Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
       };
 
-      // Fogueira acolhedora do Acampamento Base (0, 0), Lanterna da Cabana de Expedição e Fogueira Portátil acesa no mundo
-      const fireX = 16 - camX;
-      const fireY = 14 - camY;
-      const firePulse = 0.88 + 0.12 * Math.sin(animTick * 7.5);
-      drawSoftGlow(fireX, fireY, 72 * firePulse, 255, 168, 66, 0.56);
-      // Lanterna pendurada na varanda da Cabana de Expedição (0, -3) + luz das janelas à noite
-      const cabinLanternX = 28 - camX;
-      const cabinLanternY = (-3 * TILE_SIZE - 4) - camY;
-      drawSoftGlow(cabinLanternX, cabinLanternY, 62 * firePulse, 255, 214, 118, 0.54);
-      drawSoftGlow(-8 - camX, (-3 * TILE_SIZE - 2) - camY, 30 * firePulse, 255, 206, 108, 0.32);
+      drawSoftGlow(fireX, fireY, 82 * firePulse, 255, 168, 66, 0.34);
+      drawSoftGlow(cabinLanternX, cabinLanternY, 70 * firePulse, 255, 214, 118, 0.30);
       if (state.activeCampfire) {
         const pFireX = state.activeCampfire.x * TILE_SIZE + 16 - camX;
         const pFireY = state.activeCampfire.y * TILE_SIZE + 14 - camY;
-        drawSoftGlow(pFireX, pFireY, 84 * firePulse, 255, 174, 72, 0.62);
+        drawSoftGlow(pFireX, pFireY, 96 * firePulse, 255, 174, 72, 0.38);
       }
       if (state.worldEvents && state.worldEvents.meteorCrater && !state.worldEvents.meteorCrater.collected) {
         const mcX = state.worldEvents.meteorCrater.x * TILE_SIZE + 16 - camX;
         const mcY = state.worldEvents.meteorCrater.y * TILE_SIZE + 16 - camY;
-        drawSoftGlow(mcX, mcY, 64 * firePulse, 255, 160, 74, 0.64);
+        drawSoftGlow(mcX, mcY, 64 * firePulse, 255, 160, 74, 0.34);
       }
-
-      // Lanterna de mão automática do Explorador à noite (alcance e abertura ampliados pelos níveis da Cabana)
-      let activeLanternCone = null;
-      if (state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE')) {
-        const lStats = getLanternStats();
-        const dirAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
-        const dirHand = { right: [10, -14], left: [-10, -14], down: [6, -12], up: [7, -15] }[state.player.dir] || [6, -12];
-        const lOriginX = pFootX + dirHand[0] - camX;
-        const lOriginY = pFootY + dirHand[1] - camY;
-        const lAng = dirAngles[state.player.dir] ?? (Math.PI / 2);
-        const lPulse = 0.94 + 0.06 * Math.sin(animTick * 9.5);
-        const coneLen = lStats.coneLen * lPulse;
-        const halfSpread = lStats.halfSpread;
-        activeLanternCone = { ox: lOriginX, oy: lOriginY, ang: lAng, spread: halfSpread, len: coneLen };
-
-        // Halo quente ao redor da mão e do Explorador
-        drawSoftGlow(lOriginX, lOriginY, lStats.haloRadius * lPulse, 255, 224, 148, 0.44 + lStats.level * 0.05);
-
-        // Cone direcional suave apontado para onde o Explorador olha (sem estourar sprites claros)
+      if (lanternBeam) {
+        drawSoftGlow(lanternBeam.ox, lanternBeam.oy, lanternBeam.haloR * 0.85, 255, 224, 146, 0.22);
         ctx.save();
         ctx.beginPath();
-        ctx.moveTo(lOriginX, lOriginY);
-        ctx.arc(lOriginX, lOriginY, coneLen, lAng - halfSpread, lAng + halfSpread);
+        ctx.moveTo(lanternBeam.ox, lanternBeam.oy);
+        ctx.arc(lanternBeam.ox, lanternBeam.oy, lanternBeam.len, lanternBeam.ang - lanternBeam.spread, lanternBeam.ang + lanternBeam.spread);
         ctx.closePath();
-        const coneGrad = ctx.createRadialGradient(lOriginX, lOriginY, 4, lOriginX, lOriginY, coneLen);
-        coneGrad.addColorStop(0, `rgba(255, 238, 178, ${(0.34 * glowFactor).toFixed(3)})`);
-        coneGrad.addColorStop(0.48, `rgba(255, 214, 128, ${(0.18 * glowFactor).toFixed(3)})`);
+        const coneGrad = ctx.createRadialGradient(lanternBeam.ox, lanternBeam.oy, 4, lanternBeam.ox, lanternBeam.oy, lanternBeam.len);
+        coneGrad.addColorStop(0, `rgba(255, 236, 172, ${(0.18 * glowFactor).toFixed(3)})`);
+        coneGrad.addColorStop(0.55, `rgba(255, 210, 122, ${(0.09 * glowFactor).toFixed(3)})`);
         coneGrad.addColorStop(1, 'rgba(255, 196, 92, 0)');
         ctx.fillStyle = coneGrad;
         ctx.fill();
         ctx.restore();
       }
-
-      // Lava, cristais de âmbar, pontos de escavação e variantes Albinas/Melânicas (✦)
       for (const ch of activeChunks) {
         const ox = ch.cx * CHUNK_SIZE;
         const oy = ch.cy * CHUNK_SIZE;
@@ -15731,101 +16101,29 @@
             const lyPx = (oy + ly) * TILE_SIZE + 16 - camY;
             if (lxPx < -48 || lxPx > viewW + 48 || lyPx < -48 || lyPx > viewH + 48) continue;
             const lPulse = 0.85 + 0.15 * Math.sin(animTick * 4 + ox + lx + oy + ly);
-            drawSoftGlow(lxPx, lyPx, 36 * lPulse, 255, 118, 36, 0.48);
+            drawSoftGlow(lxPx, lyPx, 36 * lPulse, 255, 118, 36, 0.32);
           }
         }
         for (const p of ch.props) {
-          if (p.kind !== 'amber_node' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock') continue;
+          if (p.kind !== 'amber_node' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock' && p.kind !== 'amber_crater') continue;
           const pxS = p.tx * TILE_SIZE + 16 - camX;
           const pyS = p.ty * TILE_SIZE + 16 - camY;
           const aPulse = 0.86 + 0.14 * Math.sin(animTick * 4.5 + p.tx + p.ty);
-          drawSoftGlow(pxS, pyS, (p.kind === 'amber_node' ? 40 : p.kind === 'amber_rock' ? 38 : 28) * aPulse, 255, 206, 78, p.kind === 'amber_node' ? 0.52 : p.kind === 'amber_rock' ? 0.44 : 0.36);
-        }
-        for (const d of ch.dinos) {
-          const spN = SPECIES_MAP[d.speciesId];
-          const dxS = d.x * TILE_SIZE - camX;
-          const dyS = d.y * TILE_SIZE - Math.round(14 * d.scale) - camY;
-          if (d.lanternGlintTimer > 0) d.lanternGlintTimer = Math.max(0, d.lanternGlintTimer - dt);
-
-          // Reação da Lanterna à Noite: olhos refletem a luz brevemente quando o cone atinge dinossauros ocultos ou na borda da visão
-          if (activeLanternCone && d.aiState !== 'sleep' && d.aiState !== 'rest') {
-            const vxL = dxS - activeLanternCone.ox;
-            const vyL = dyS - activeLanternCone.oy;
-            const distPx = Math.hypot(vxL, vyL);
-            if (distPx >= 34 && distPx <= activeLanternCone.len * 1.32) {
-              let aDiff = Math.atan2(vyL, vxL) - activeLanternCone.ang;
-              while (aDiff > Math.PI) aDiff -= Math.PI * 2;
-              while (aDiff < -Math.PI) aDiff += Math.PI * 2;
-              if (Math.abs(aDiff) <= activeLanternCone.spread + 0.16) {
-                const dTile = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
-                const inFoliage = Boolean(dTile && (dTile.biome === 'forest' || (dTile.prop && WALKABLE_LOW_FLORA.has(dTile.prop.kind))));
-                if (inFoliage || distPx >= 72) {
-                  const gKind = (d.variant || spN.stage === 'alfa') ? 'rare' : d.isPredator ? 'predator' : 'wild';
-                  d.lanternGlintTimer = 1.35;
-                  d.lanternGlintKind = gKind;
-                  const lastCue = lanternGlintCooldowns.get(d.id) || -99;
-                  if (animTick - lastCue > 12) {
-                    lanternGlintCooldowns.set(d.id, animTick);
-                    if (lanternGlintCooldowns.size > 60) {
-                      const oldest = lanternGlintCooldowns.keys().next().value;
-                      lanternGlintCooldowns.delete(oldest);
-                    }
-                    Sound.lanternGlint(gKind);
-                    if (gKind === 'predator') {
-                      showToast(`🔦 Olhos brilhando no escuro! Um ${spN.speciesName} espreita adiante.`);
-                    } else if (gKind === 'rare') {
-                      showToast(`🔦 Reflexo raro ✦ na lanterna: ${spN.speciesName} avistado na escuridão!`);
-                    }
-                  }
-                }
-              }
-            }
-          }
-
-          if (d.variant) {
-            // Brilho noturno bem contido (10–14%) apenas na periferia para nunca lavar a anatomia de Albinos
-            const r = Math.round(24 * d.scale);
-            if (d.variant === 'albino') drawSoftGlow(dxS, dyS, r, 238, 228, 212, 0.11);
-            else drawSoftGlow(dxS, dyS, r, 248, 204, 96, 0.16);
-          }
-          // Olhos refletindo luz no escuro (discretos e proporcionais, sem parecer farol)
-          const hasLanternGlint = (d.lanternGlintTimer || 0) > 0;
-          if ((NOCTURNAL_EYE_KEYS.has(spN.speciesKey) || hasLanternGlint) && d.aiState !== 'sleep' && d.aiState !== 'rest') {
-            const ex = dxS + (d.faceRight ? Math.round(10 * d.scale) : -Math.round(10 * d.scale));
-            const ey = dyS - Math.round(6 * d.scale);
-            if (ex >= -16 && ex <= viewW + 16 && ey >= -16 && ey <= viewH + 16) {
-              const glintBoost = hasLanternGlint ? (0.30 + 0.35 * Math.min(1, d.lanternGlintTimer / 0.7)) : 0;
-              const eCol = hasLanternGlint && d.lanternGlintKind === 'rare'
-                ? [230, 186, 178]
-                : (hasLanternGlint && d.lanternGlintKind === 'predator') || spN.speciesKey === 'carnotauro'
-                  ? [235, 108, 68]
-                  : spN.speciesKey === 'dilofossauro'
-                    ? [140, 224, 128]
-                    : [238, 204, 104];
-              drawSoftGlow(ex, ey, Math.max(5, Math.round((6 + glintBoost * 4) * d.scale)), eCol[0], eCol[1], eCol[2], Math.min(0.45, 0.28 + glintBoost * 0.22));
-              ctx.fillStyle = hasLanternGlint ? '#F5EFE6' : (spN.speciesKey === 'dilofossauro' ? '#C2F0A8' : '#F2DE96');
-              ctx.fillRect(Math.round(ex - 2), Math.round(ey), 1, 1);
-              ctx.fillRect(Math.round(ex + 2), Math.round(ey), 1, 1);
-            }
-          }
+          drawSoftGlow(pxS, pyS, (p.kind === 'dig_spot' ? 24 : 36) * aPulse, 255, 206, 78, 0.28);
         }
       }
-      if (compGlowPos) {
-        const cxS = compGlowPos.x - camX;
-        const cyS = compGlowPos.y - camY;
-        if (compGlowPos.variant === 'albino') drawSoftGlow(cxS, cyS, Math.round(compGlowPos.r * 0.8), 238, 228, 212, 0.12);
-        else if (compGlowPos.variant === 'aura') drawSoftGlow(cxS, cyS, compGlowPos.r, 255, 222, 134, 0.26);
-        else drawSoftGlow(cxS, cyS, Math.round(compGlowPos.r * 0.85), 248, 204, 96, 0.18);
+      if (compGlowPos && compGlowPos.variant === 'aura') {
+        drawSoftGlow(compGlowPos.x - camX, compGlowPos.y - camY, compGlowPos.r, 255, 222, 134, 0.22);
       }
 
       // Vaga-lumes brilhando à noite nas florestas, pradarias e pântanos
       if (currentBiomeDef.id === 'forest' || currentBiomeDef.id === 'meadow' || currentBiomeDef.id === 'swamp' || currentBiomeDef.id === 'camp') {
-        const fireflyCount = currentBiomeDef.id === 'forest' ? 28 : 16;
+        const fireflyCount = currentBiomeDef.id === 'forest' ? 26 : 14;
         for (let i = 0; i < fireflyCount; i++) {
           const fx = ((i * 97 + Math.sin(animTick * 0.7 + i * 2.1) * 34 + animTick * (4 + (i % 4))) % (viewW + 40) + (viewW + 40)) % (viewW + 40) - 20;
           const fy = ((i * 61 + Math.cos(animTick * 0.9 + i * 1.7) * 26) % (viewH + 30) + (viewH + 30)) % (viewH + 30) - 15;
           const blink = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(animTick * 2.6 + i * 1.9)), 2);
-          drawSoftGlow(fx, fy, 11, 218, 255, 110, 0.55 * blink);
+          drawSoftGlow(fx, fy, 10, 218, 255, 110, 0.48 * blink);
           ctx.fillStyle = `rgba(246, 255, 180, ${(0.88 * blink * glowFactor).toFixed(2)})`;
           ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
         }
@@ -17426,6 +17724,13 @@
         placeOrOpenCampfire();
         return;
       }
+      if (e.code === 'KeyL') {
+        if (!e.repeat) {
+          e.preventDefault();
+          toggleLantern();
+        }
+        return;
+      }
       if (e.code === 'KeyM') openMapModal();
       if (e.code === 'KeyH') returnToCamp();
       if (e.code === 'KeyT') openPartyModal('party');
@@ -17497,6 +17802,18 @@
     window.addEventListener('pointerdown', () => Sound.unlock(), { passive: true });
 
     document.getElementById('btn-return-camp').addEventListener('click', returnToCamp);
+    const closeOptionsIfOpen = () => {
+      const optDlg = document.getElementById('modal-options');
+      if (optDlg && optDlg.open) optDlg.close();
+    };
+    const optionsMenuBtn = document.getElementById('btn-options-menu');
+    if (optionsMenuBtn) optionsMenuBtn.addEventListener('click', openOptionsModal);
+    const lanternBtn = document.getElementById('btn-lantern');
+    if (lanternBtn) lanternBtn.addEventListener('click', () => toggleLantern());
+    const lanternOptBtn = document.getElementById('btn-lantern-opt');
+    if (lanternOptBtn) lanternOptBtn.addEventListener('click', () => toggleLantern());
+    const padLanternBtn = document.getElementById('pad-btn-lantern');
+    if (padLanternBtn) padLanternBtn.addEventListener('click', () => toggleLantern());
     const stealthBtn = document.getElementById('btn-stealth');
     const toggleStealthUi = () => {
       explorerState.setStealth(!explorerState.isStealth());
@@ -17507,7 +17824,7 @@
     };
     if (stealthBtn) stealthBtn.addEventListener('click', toggleStealthUi);
     const campfireBtn = document.getElementById('btn-campfire');
-    if (campfireBtn) campfireBtn.addEventListener('click', placeOrOpenCampfire);
+    if (campfireBtn) campfireBtn.addEventListener('click', () => { closeOptionsIfOpen(); placeOrOpenCampfire(); });
     const padStealthBtn = document.getElementById('pad-btn-stealth');
     if (padStealthBtn) padStealthBtn.addEventListener('click', toggleStealthUi);
     const padCampfireBtn = document.getElementById('pad-btn-campfire');
@@ -17533,13 +17850,13 @@
     }
     const miniMapBtn = document.getElementById('minimap-btn');
     if (miniMapBtn) miniMapBtn.addEventListener('click', openMapModal);
-    document.getElementById('btn-save').addEventListener('click', openSaveModal);
+    document.getElementById('btn-save').addEventListener('click', () => { closeOptionsIfOpen(); openSaveModal(); });
 
     const muteBtn = document.getElementById('btn-mute');
     muteBtn.addEventListener('click', () => {
       const nextMuted = !Sound.isMuted();
       Sound.setMuted(nextMuted);
-      muteBtn.textContent = nextMuted ? 'Som: OFF' : 'Som: ON';
+      muteBtn.textContent = nextMuted ? '🔇 Som: OFF' : '🔊 Som: ON';
       muteBtn.classList.toggle('muted', nextMuted);
       muteBtn.setAttribute('aria-pressed', String(nextMuted));
     });
@@ -18310,11 +18627,11 @@
         return rec ? { hits: rec.hits, maxHits: rec.maxHits, shakeT: Number(rec.shakeT.toFixed(3)), flashT: Number(rec.flashT.toFixed(3)), kind: rec.kind } : null;
       },
       findPlateauWithStairs: (targetBiome = null, maxRadius = 150) => {
-        // Varre em anéis quadrados completos (sem pular tiles!) para achar um platô 2.5D com escada natural de pedra no bioma solicitado
+        // Varre em anéis quadrados completos para achar um platô 2.5D com rampa/escada de 2–3 tiles no bioma solicitado
         const seed = getWorldSeed();
         const tryCoord = (tx, ty) => {
           const role = getCliffCellRole(tx, ty, seed);
-          if (!role.cliffStairs || role.cliffPart === 'top2') return null;
+          if (!role.cliffStairs || role.cliffPart === 'top2' || role.stairEdge !== 'left') return null;
           const cBiome = role.cliffBiome || getBiomeAt(tx, ty);
           if (targetBiome && cBiome !== targetBiome) return null;
           const exitY = ty + 1;
@@ -18339,6 +18656,8 @@
           return {
             biome: cBiome,
             wallRows,
+            stairWidth: role.stairWidth,
+            stairEdge: role.stairEdge,
             stairX: tx,
             stairBottomY: ty,
             topY,
@@ -18363,6 +18682,134 @@
           }
         }
         return null;
+      },
+      auditStairWidths: (radius = 110) => {
+        // Audita todas as escadas geradas num raio amplo para comprovar que NENHUMA tem largura 1 (apenas 2 ou 3 tiles!)
+        const seed = getWorldSeed();
+        const counts = { width1: 0, width2: 0, width3: 0, other: 0 };
+        for (let ty = -radius; ty <= radius; ty++) {
+          let run = 0;
+          for (let tx = -radius; tx <= radius + 1; tx++) {
+            const r = tx <= radius ? getCliffCellRole(tx, ty, seed) : null;
+            const isSt = Boolean(r && r.cliffStairs && r.cliffPart !== 'top2');
+            if (isSt) {
+              run++;
+            } else if (run > 0) {
+              if (run === 1) counts.width1++;
+              else if (run === 2) counts.width2++;
+              else if (run === 3) counts.width3++;
+              else counts.other++;
+              run = 0;
+            }
+          }
+        }
+        return counts;
+      },
+      getNightAndLanternInfo: () => {
+        const ti = getTimeOfDayInfo();
+        return {
+          phase: ti.phase,
+          nightAlpha: Number(ti.nightAlpha.toFixed(3)),
+          lanternOn: isLanternEnabled()
+        };
+      },
+      toggleLanternForTest: () => toggleLantern(false),
+      teleportToSnowTracksTest: () => {
+        // Busca uma clareira ampla na Tundra Nevada e posiciona Filhote, Jovem e Adulto caminhando na neve para validar pegadas proporcionais
+        for (let r = 74; r <= 190; r += 2) {
+          for (let a = 0; a < 48; a++) {
+            const ang = (a / 48) * Math.PI * 2;
+            const tx = Math.round(Math.cos(ang) * r);
+            const ty = Math.round(Math.sin(ang) * r);
+            const c = sampleWorldTile(tx, ty);
+            if (!c || c.biome !== 'snow' || c.ground !== 33 || c.solid || c.water || (c.elev || 0) !== 0) continue;
+            // Confere uma área 9×7 livre na neve ao redor
+            let clear = true;
+            for (let dy = -3; dy <= 3 && clear; dy++) {
+              for (let dx = -4; dx <= 4; dx++) {
+                const nb = sampleWorldTile(tx + dx, ty + dy);
+                if (!nb || nb.ground !== 33 || nb.solid || nb.water || (nb.elev || 0) !== 0) { clear = false; break; }
+              }
+            }
+            if (!clear) continue;
+            state.player.x = tx;
+            state.player.y = ty + 3;
+            state.player.dir = 'up';
+            moveState.moving = false;
+            companion.reset('world', tx, ty + 3);
+            camera.snap = true;
+            const { cx, cy } = worldToChunk(tx, ty);
+            ensureActiveChunks(cx, cy);
+            const ch = getChunk(cx, cy);
+            dynamicTracks.length = 0;
+            // Coloca Filhote (1 = Triceratops Filhote), Jovem (22 = T-Rex Jovem) e Adulto (23 = T-Rex Alfa + 11 = Estegossauro Adulto) caminhando na neve
+            const specs = [
+              { id: 'v37_tr_baby',  sid: 1,  dx: -3.2, dy: -2.0, vx: 1.45, vy: 0.05 }, // Filhote herbívoro
+              { id: 'v37_tr_juv',   sid: 22, dx: -3.2, dy: -0.2, vx: 1.55, vy: 0.05 }, // Jovem carnívoro
+              { id: 'v37_tr_adult', sid: 23, dx: -3.2, dy:  1.6, vx: 1.65, vy: 0.05 }  // Adulto/Alfa carnívoro
+            ];
+            ch.dinos = ch.dinos.filter((d) => !String(d.id).startsWith('v37_tr_'));
+            for (const s of specs) {
+              const sc = getDinoVisualScale(s.sid);
+              ch.dinos.push({
+                id: s.id,
+                speciesId: s.sid,
+                variant: null,
+                x: tx + s.dx,
+                y: ty + s.dy,
+                vx: s.vx,
+                vy: s.vy,
+                homeX: tx + s.dx + 4,
+                homeY: ty + s.dy,
+                faceRight: true,
+                aiState: 'walk',
+                aiTimer: 8,
+                phase: 0.4,
+                scale: sc,
+                footRadius: getDinoFootRadius(s.sid),
+                alertTimer: 0,
+                trackStepDist: 0
+              });
+              // Gera também o rastro inicial imediato para garantir visibilidade na captura
+              pushDynamicTrack({
+                speciesId: s.sid,
+                x: tx + s.dx,
+                y: ty + s.dy,
+                vx: s.vx,
+                vy: s.vy,
+                faceRight: true,
+                scale: sc
+              });
+            }
+            encounterCooldown = 30;
+            return { tx, ty, biome: 'snow' };
+          }
+        }
+        return null;
+      },
+      getDynamicTracksSummary: () => {
+        const byStage = { filhote: [], jovem: [], adulto: [], alfa: [] };
+        for (const tr of dynamicTracks) {
+          const k = tr.stage || 'jovem';
+          if (!byStage[k]) byStage[k] = [];
+          byStage[k].push({ scale: Number(tr.scale.toFixed(2)), snow: Boolean(tr.snow), pred: Boolean(tr.pred) });
+        }
+        return {
+          total: dynamicTracks.length,
+          counts: {
+            filhote: byStage.filhote.length,
+            jovem: byStage.jovem.length,
+            adulto: byStage.adulto.length,
+            alfa: byStage.alfa.length
+          },
+          avgScale: {
+            filhote: byStage.filhote.length ? Number((byStage.filhote.reduce((a, b) => a + b.scale, 0) / byStage.filhote.length).toFixed(2)) : 0,
+            jovem: byStage.jovem.length ? Number((byStage.jovem.reduce((a, b) => a + b.scale, 0) / byStage.jovem.length).toFixed(2)) : 0,
+            adultoOuAlfa: (byStage.adulto.length + byStage.alfa.length)
+              ? Number(([...byStage.adulto, ...byStage.alfa].reduce((a, b) => a + b.scale, 0) / (byStage.adulto.length + byStage.alfa.length)).toFixed(2))
+              : 0
+          }
+        };
       },
       getPlayerPosAndElev: () => {
         const c = getWorldTileData(state.player.x, state.player.y);

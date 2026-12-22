@@ -13,48 +13,37 @@
 </head>
 <body>
   <div id="app" class="console-shell">
-    <!-- Banner superior polido estilo mockup 16-bit -->
+    <!-- Banner superior limpo e legível 16-bit -->
     <header class="console-bar" aria-label="Status e atalhos da expedição">
       <div class="bar-left">
         <span class="brand-mark" aria-hidden="true"></span>
-        <h1 class="brand-title">DinoDex <span class="brand-sub">• Mundo Infinito</span></h1>
+        <h1 class="brand-title">DinoDex</h1>
         <div class="hud-readouts" aria-live="polite">
-          <span id="hud-coords" class="hud-chip hud-coords" title="Coordenadas no mundo infinito">X: +0, Y: +2</span>
           <span id="hud-biome" class="hud-chip hud-biome" title="Bioma atual">Acampamento Base</span>
-          <span class="hud-chip hud-amber" title="Fragmentos de Âmbar coletados para reviver fósseis">
+          <span id="hud-time" class="hud-chip pill-time phase-day" title="Ciclo dinâmico de Dia, Entardecer e Noite">☀ Dia</span>
+          <span id="hud-weather" class="hud-chip pill-weather weather-clear" title="Clima dinâmico por bioma">⛅ Limpo</span>
+          <span class="hud-chip hud-resources" title="Recursos de expedição: Âmbar ✦ · Fósseis 🦴 · Madeira 🪵">
             <span class="amber-gem-icon" aria-hidden="true"></span>
-            <span id="hud-fragments">0 ✦</span>
-          </span>
-          <span class="hud-chip hud-wood" title="Madeira coletada com o Machado para acender Fogueira Portátil (F)">
+            <span id="hud-fragments">0</span>
+            <span class="res-sep" aria-hidden="true">·</span>
+            <span aria-hidden="true">🦴</span>
+            <span id="hud-fossils">0</span>
+            <span class="res-sep" aria-hidden="true">·</span>
             <span aria-hidden="true">🪵</span>
             <span id="hud-wood">0</span>
           </span>
           <span id="hud-dex-progress" class="hud-chip hud-dex" title="Progresso da DinoDex (estágios catalogados)">DinoDex: 0/46</span>
-          <span id="hud-time" class="hud-chip pill-time phase-day" title="Ciclo dinâmico de Dia, Entardecer e Noite">☀ Dia</span>
-          <span id="hud-weather" class="hud-chip pill-weather weather-clear" title="Clima dinâmico por bioma (influencia visibilidade, furtividade e energia)">⛅ Limpo</span>
           <span id="hud-credits" class="hud-chip hud-credits" title="Créditos de Expedição">150 CR</span>
         </div>
       </div>
 
       <nav class="bar-actions" aria-label="Menu do jogo">
-        <button id="btn-stealth" class="hud-btn hud-btn-stealth" type="button" aria-pressed="false" title="Alternar Modo Furtivo (C ou Ctrl)">Furtivo</button>
-        <button id="btn-campfire" class="hud-btn hud-btn-fire" type="button" title="Acender Fogueira Portátil (F) — custa 2 Madeiras">Fogueira</button>
         <button id="btn-party" class="hud-btn" type="button" title="Equipe e Cercado (T)">Equipe</button>
         <button id="btn-dex" class="hud-btn" type="button" title="Abrir DinoDex (P)">DinoDex</button>
         <button id="btn-missions" class="hud-btn hud-btn-missions" type="button" title="Missões de Campo Rápidas (J)">Missões 0/5</button>
-        <button id="btn-return-camp" class="hud-btn hud-btn-camp" type="button" title="Voltar ao Acampamento Base (0, 0) [H]">Acampamento (0,0)</button>
-        <button id="btn-save" class="hud-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">Save</button>
-        <button id="btn-toggle-pad" class="hud-btn" type="button" aria-pressed="false" title="Mostrar ou ocultar controles na tela">Gamepad</button>
-        <button id="btn-mute" class="hud-btn hud-btn-sound" type="button" aria-pressed="false" title="Mutar ou ativar som">Som: ON</button>
-        <button id="btn-fullscreen" class="hud-btn hud-btn-fullscreen" type="button" aria-pressed="false" title="Alternar Tela Cheia (F11 ou Alt+Enter)">
-          <svg class="fs-icon fs-icon-enter" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M2 6V2H6M10 2H14V6M14 10V14H10M6 14H2V10" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
-          </svg>
-          <svg class="fs-icon fs-icon-exit hidden" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M6 2V6H2M14 6H10V2M10 14V10H14M2 10H6V14" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
-          </svg>
-          <span id="btn-fullscreen-label">Tela Cheia</span>
-        </button>
+        <button id="btn-return-camp" class="hud-btn hud-btn-camp" type="button" title="Voltar ao Acampamento Base (0, 0) [H]">Acampamento</button>
+        <button id="btn-lantern" class="hud-btn hud-btn-lantern" type="button" aria-pressed="true" title="Ligar ou desligar a Lanterna (L)">🔦 ON</button>
+        <button id="btn-options-menu" class="hud-btn hud-btn-menu" type="button" aria-haspopup="dialog" title="Opções, ferramentas secundárias e controles">☰ Opções</button>
       </nav>
     </header>
 
@@ -74,17 +63,12 @@
             <button id="btn-quick-snack" class="hud-quick-snack hidden" type="button" title="Comer alimento assado para recuperar energia (Q)">🍎 0 (Q)</button>
           </div>
 
-          <!-- Minimapa discreto no canto (clique ou tecla M para expandir) -->
+          <!-- Minimapa discreto no canto com coordenadas integradas (clique ou tecla M para expandir) -->
           <button id="minimap-btn" class="minimap-widget hidden" type="button" title="Expandir Mapa de Exploração (M)" aria-label="Minimapa de exploração (tecla M)">
             <canvas id="minimap-canvas" width="124" height="124" aria-hidden="true"></canvas>
+            <span id="hud-coords" class="minimap-coords" title="Coordenadas no mundo infinito">X: +0 · Y: +2</span>
             <span class="minimap-tag">M · MAPA</span>
           </button>
-
-          <!-- Dica discreta de controles de campo e ação contextual -->
-          <div id="hud-field-hints" class="hud-field-hints hidden" aria-live="polite">
-            <span id="hud-context-action" class="field-hint-ctx hidden"></span>
-            <span class="field-hint-keys">WASD Mover · Shift Correr · C/Ctrl Furtivo · E Ferramenta · F Fogueira · M Mapa · F11 Tela Cheia</span>
-          </div>
 
           <!-- Aviso rápido (auto-save, nova área, fóssil, captura) -->
           <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
@@ -99,7 +83,7 @@
                 <button id="btn-continue" class="retro-btn retro-btn-primary hidden" type="button">Continuar Expedição</button>
                 <button id="btn-new-game" class="retro-btn retro-btn-amber" type="button">Nova Expedição</button>
               </div>
-              <p class="title-keys">Teclado: Setas/WASD mover · Shift correr · C/Ctrl furtivo · E/Espaço picareta/machado/ação · F Fogueira · M Mapa · H Acampamento · T Equipe · P DinoDex · F11 / Alt+Enter Tela Cheia</p>
+              <p class="title-keys">Controles disponíveis no menu ☰ Opções (WASD/Setas, Shift Correr, E Ferramenta, F Fogueira, L Lanterna, M Mapa)</p>
             </div>
           </section>
 
@@ -228,6 +212,7 @@
       <div class="pad-meta" aria-label="Atalhos rápidos">
         <button id="pad-btn-run" class="pill-pad-btn pill-pad-run" type="button" aria-pressed="false">CORRER</button>
         <button id="pad-btn-stealth" class="pill-pad-btn pill-pad-stealth" type="button" aria-pressed="false">FURTIVO</button>
+        <button id="pad-btn-lantern" class="pill-pad-btn pill-pad-lantern" type="button" aria-pressed="true">🔦 LUZ</button>
         <button id="pad-btn-campfire" class="pill-pad-btn pill-pad-fire" type="button">FOGUEIRA</button>
         <button id="pad-btn-party" class="pill-pad-btn" type="button">EQUIPE</button>
         <button id="pad-btn-dex" class="pill-pad-btn" type="button">DEX</button>
@@ -403,6 +388,55 @@
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Missões">✕</button>
     </div>
     <div id="missions-body" class="dialog-body missions-list"></div>
+  </dialog>
+
+  <!-- Modal Opções, Ferramentas Secundárias & Controles (☰) -->
+  <dialog id="modal-options" class="retro-dialog options-dialog" aria-labelledby="options-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="options-title">☰ Opções & Controles</h2>
+        <p class="dialog-subtitle">Ferramentas de campo, preferências do console e atalhos</p>
+      </div>
+      <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Opções">✕</button>
+    </div>
+    <div class="dialog-body options-body">
+      <div class="options-section">
+        <h3 class="options-heading">Ferramentas & Preferências</h3>
+        <div class="options-btn-grid">
+          <button id="btn-lantern-opt" class="hud-btn hud-btn-lantern options-action-btn" type="button" aria-pressed="true" title="Ligar ou desligar a Lanterna (L)">🔦 Lanterna: ON (L)</button>
+          <button id="btn-campfire" class="hud-btn hud-btn-fire options-action-btn" type="button" title="Acender Fogueira Portátil (F) — custa 2 Madeiras">🔥 Fogueira (F)</button>
+          <button id="btn-stealth" class="hud-btn hud-btn-stealth options-action-btn" type="button" aria-pressed="false" title="Alternar Modo Furtivo (C ou Ctrl)">◐ Furtivo (C)</button>
+          <button id="btn-save" class="hud-btn options-action-btn" type="button" title="Salvar, Exportar/Importar ou Novo Jogo">💾 Save & Backup</button>
+          <button id="btn-toggle-pad" class="hud-btn options-action-btn" type="button" aria-pressed="false" title="Mostrar ou ocultar controles na tela">🎮 Gamepad</button>
+          <button id="btn-mute" class="hud-btn hud-btn-sound options-action-btn" type="button" aria-pressed="false" title="Mutar ou ativar som">🔊 Som: ON</button>
+          <button id="btn-fullscreen" class="hud-btn hud-btn-fullscreen options-action-btn" type="button" aria-pressed="false" title="Alternar Tela Cheia (F11 ou Alt+Enter)">
+            <svg class="fs-icon fs-icon-enter" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M2 6V2H6M10 2H14V6M14 10V14H10M6 14H2V10" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+            </svg>
+            <svg class="fs-icon fs-icon-exit hidden" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M6 2V6H2M14 6H10V2M10 14V10H14M2 10H6V14" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+            </svg>
+            <span id="btn-fullscreen-label">Tela Cheia</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="options-section">
+        <h3 class="options-heading">Controles de Expedição</h3>
+        <div class="controls-grid">
+          <div class="ctrl-row"><kbd>WASD / Setas</kbd><span>Mover Explorador</span></div>
+          <div class="ctrl-row"><kbd>Shift</kbd><span>Correr (1.5×)</span></div>
+          <div class="ctrl-row"><kbd>E / Espaço</kbd><span>Picareta / Machado / Interagir</span></div>
+          <div class="ctrl-row"><kbd>L</kbd><span>Ligar / Desligar Lanterna</span></div>
+          <div class="ctrl-row"><kbd>F</kbd><span>Fogueira Portátil</span></div>
+          <div class="ctrl-row"><kbd>C / Ctrl</kbd><span>Modo Furtivo & Escanear</span></div>
+          <div class="ctrl-row"><kbd>Q</kbd><span>Comer Alimento Assado</span></div>
+          <div class="ctrl-row"><kbd>M</kbd><span>Expandir Mapa</span></div>
+          <div class="ctrl-row"><kbd>T / P / J</kbd><span>Equipe · DinoDex · Missões</span></div>
+          <div class="ctrl-row"><kbd>H / F11</kbd><span>Acampamento · Tela Cheia</span></div>
+        </div>
+      </div>
+    </div>
   </dialog>
 
   <!-- Modal Save & Backup -->

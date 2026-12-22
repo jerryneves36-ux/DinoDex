@@ -76,13 +76,13 @@ label.file-btn:focus-within {
   border-inline: 2px solid var(--border-dark);
 }
 
-/* Banner superior polido estilo mockup 16-bit (escuro elegante com moldura dourada sutil) */
+/* Banner superior limpo e legível 16-bit */
 .console-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: max(6px, env(safe-area-inset-top)) 10px 6px;
+  gap: 10px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
   background: linear-gradient(180deg, #323B39 0%, #242C2B 52%, #1C2322 100%);
   border-bottom: 2px solid #8A7A56;
   box-shadow: inset 0 1px 0 rgba(246, 224, 162, 0.25), 0 2px 6px rgba(0, 0, 0, 0.45);
@@ -99,8 +99,8 @@ label.file-btn:focus-within {
 }
 
 .brand-mark {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background:
     radial-gradient(circle at 35% 32%, #FFF3B0 0 22%, #F2A832 24% 62%, #9C5810 64% 100%);
@@ -112,7 +112,7 @@ label.file-btn:focus-within {
 .brand-title {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 0.98rem;
+  font-size: 1.12rem;
   font-weight: 800;
   letter-spacing: 0.01em;
   color: #F7E9C4;
@@ -128,24 +128,36 @@ label.file-btn:focus-within {
 .hud-readouts {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .hud-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  background: rgba(16, 22, 22, 0.72);
+  gap: 5px;
+  padding: 5px 10px;
+  background: rgba(16, 22, 22, 0.8);
   border: 1px solid #4A5450;
-  border-radius: 4px;
+  border-radius: 5px;
   font-family: var(--font-ui);
-  font-size: 0.77rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  color: #ECE7D6;
+  line-height: 1.2;
+  color: #F2ECDC;
   white-space: nowrap;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.hud-resources {
+  color: #FFE49C;
+  border-color: #7D5E29;
+  background: rgba(48, 35, 18, 0.82);
+}
+
+.res-sep {
+  color: rgba(242, 232, 207, 0.45);
+  font-weight: 600;
 }
 
 .hud-coords {
@@ -154,15 +166,15 @@ label.file-btn:focus-within {
 }
 
 .hud-biome {
-  color: #E3F0C8;
-  border-color: #466647;
-  background: rgba(29, 54, 34, 0.72);
+  color: #E8F5CE;
+  border-color: #4D734E;
+  background: rgba(29, 54, 34, 0.82);
 }
 
 .hud-amber {
   color: #FFD978;
   border-color: #7D5E29;
-  background: rgba(54, 39, 17, 0.75);
+  background: rgba(54, 39, 17, 0.78);
 }
 
 .hud-wood {
@@ -172,8 +184,8 @@ label.file-btn:focus-within {
 }
 
 .amber-gem-icon {
-  width: 11px;
-  height: 14px;
+  width: 12px;
+  height: 15px;
   display: inline-block;
   background: linear-gradient(155deg, #FFF7BD 0%, #FFB930 48%, #C96612 100%);
   clip-path: polygon(50% 0%, 95% 32%, 82% 100%, 18% 100%, 5% 32%);
@@ -182,13 +194,13 @@ label.file-btn:focus-within {
 }
 
 .hud-dex {
-  color: #DCEEF4;
-  border-color: #3D5B66;
+  color: #E2F4FA;
+  border-color: #466975;
 }
 
 .hud-credits {
-  color: #F6CE62;
-  border-color: #6B5628;
+  color: #F7D46E;
+  border-color: #78602D;
 }
 
 .pill-time {
@@ -284,22 +296,23 @@ label.file-btn:focus-within {
 .bar-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 .hud-btn {
-  min-height: 30px;
-  padding: 4px 9px;
+  min-height: 34px;
+  padding: 5px 11px;
   background: linear-gradient(180deg, #4B5754 0%, #353F3D 100%);
-  color: #F4EFE0;
+  color: #F7F2E4;
   border: 1px solid #75827C;
   border-bottom-color: #161B1A;
-  border-radius: 4px;
+  border-radius: 5px;
   font-family: var(--font-ui);
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 700;
+  line-height: 1.2;
   white-space: nowrap;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45);
   transition: filter 0.12s ease, transform 0.08s ease;
@@ -318,6 +331,25 @@ label.file-btn:focus-within {
   background: linear-gradient(180deg, #3D8256 0%, #2A613E 100%);
   border-color: #77BD8B;
   color: #FFFFFF;
+}
+
+.hud-btn-lantern {
+  background: linear-gradient(180deg, #3A4246 0%, #272E32 100%);
+  border-color: #67747B;
+  color: #C7D3D9;
+}
+
+.hud-btn-lantern[aria-pressed="true"] {
+  background: linear-gradient(180deg, #9C6F1E 0%, #6D4B12 100%);
+  border-color: #F6CE62;
+  color: #FFF8DC;
+  box-shadow: 0 0 8px rgba(246, 206, 98, 0.35);
+}
+
+.hud-btn-menu {
+  background: linear-gradient(180deg, #565246 0%, #3A372E 100%);
+  border-color: #A4946C;
+  color: #FFF6DC;
 }
 
 .hud-btn-camp {
@@ -1899,33 +1931,33 @@ html.is-fullscreen .hud-field-hints {
 }
 
 #hud-portrait-canvas {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   display: block;
-  border-radius: 3px;
+  border-radius: 4px;
   background: #232C28;
   image-rendering: pixelated;
 }
 
 .hud-portrait-tag {
-  margin-top: 2px;
+  margin-top: 4px;
   font-family: var(--font-retro);
-  font-size: 0.58rem;
+  font-size: 0.76rem;
   font-weight: 900;
-  letter-spacing: 0.04em;
-  color: #F2E8CF;
+  letter-spacing: 0.03em;
+  color: #F7EFE0;
 }
 
 .hud-portrait-widget.mood-happy .hud-portrait-tag { color: #FFE484; }
 .hud-portrait-widget.mood-alert .hud-portrait-tag { color: #FF9482; }
 
 .hud-energy-track {
-  width: 48px;
-  height: 5px;
-  margin-top: 2px;
+  width: 58px;
+  height: 7px;
+  margin-top: 4px;
   background: #13191B;
-  border: 1px solid #4A5450;
-  border-radius: 2px;
+  border: 1px solid #5B6863;
+  border-radius: 3px;
   overflow: hidden;
 }
 
@@ -1950,14 +1982,14 @@ html.is-fullscreen .hud-field-hints {
 
 .hud-quick-snack {
   pointer-events: auto;
-  margin-top: 3px;
-  padding: 2px 5px;
-  background: rgba(56, 36, 18, 0.92);
+  margin-top: 4px;
+  padding: 3px 7px;
+  background: rgba(56, 36, 18, 0.94);
   color: #FFE8A3;
   border: 1px solid #D99B36;
-  border-radius: 3px;
+  border-radius: 4px;
   font-family: var(--font-retro);
-  font-size: 0.56rem;
+  font-size: 0.74rem;
   font-weight: 900;
   white-space: nowrap;
 }
@@ -1973,7 +2005,13 @@ html.is-fullscreen .hud-field-hints {
   border-color: #FFD27A;
 }
 
-/* Minimapa discreto no canto superior direito + Modal de Mapa Expandido */
+.pill-pad-lantern[aria-pressed="true"] {
+  background: #9C6F1E;
+  color: #FFF8DC;
+  border-color: #F6CE62;
+}
+
+/* Minimapa discreto no canto superior direito com coordenadas integradas */
 .minimap-widget {
   position: absolute;
   top: 10px;
@@ -1982,8 +2020,8 @@ html.is-fullscreen .hud-field-hints {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 4px;
-  background: rgba(16, 22, 26, 0.84);
+  padding: 5px;
+  background: rgba(16, 22, 26, 0.88);
   border: 2px solid #E6A832;
   border-radius: 6px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
@@ -2001,21 +2039,106 @@ html.is-fullscreen .hud-field-hints {
 }
 
 #minimap-canvas {
-  width: 112px;
-  height: 112px;
+  width: 118px;
+  height: 118px;
   display: block;
   border-radius: 3px;
   image-rendering: pixelated;
   background: #101619;
 }
 
-.minimap-tag {
-  margin-top: 3px;
+.minimap-coords {
+  margin-top: 4px;
   font-family: var(--font-retro);
-  font-size: 0.64rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #F4EFE0;
+  white-space: nowrap;
+}
+
+.minimap-tag {
+  margin-top: 2px;
+  font-family: var(--font-retro);
+  font-size: 0.78rem;
   font-weight: 900;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: #F6CE62;
+}
+
+/* Modal de Opções, Ferramentas Secundárias e Controles (☰) */
+.options-dialog {
+  width: min(560px, calc(100vw - 20px));
+}
+
+.options-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.options-section {
+  background: rgba(21, 27, 29, 0.08);
+  border: 2px solid rgba(21, 27, 29, 0.22);
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.options-heading {
+  margin: 0 0 10px;
+  font-family: var(--font-retro);
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: #1E2A26;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.options-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.options-action-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.92rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 7px 12px;
+}
+
+.ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  background: rgba(255, 252, 240, 0.72);
+  border: 1px solid rgba(21, 27, 29, 0.18);
+  border-radius: 4px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #1E2528;
+}
+
+.ctrl-row kbd {
+  padding: 2px 6px;
+  background: #232B2E;
+  color: #FFE48A;
+  border-radius: 3px;
+  font-family: var(--font-retro);
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .map-dialog {
@@ -2422,22 +2545,23 @@ html.is-fullscreen .hud-field-hints {
   }
 
   .hud-portrait-tag {
-    font-size: 0.5rem;
+    font-size: 0.66rem;
   }
 
   .minimap-widget {
     top: 6px;
     right: 6px;
-    padding: 3px;
+    padding: 4px;
   }
 
   #minimap-canvas {
-    width: 82px;
-    height: 82px;
+    width: 86px;
+    height: 86px;
   }
 
+  .minimap-coords,
   .minimap-tag {
-    font-size: 0.56rem;
+    font-size: 0.66rem;
   }
 }
 
