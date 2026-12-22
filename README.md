@@ -33,7 +33,7 @@ Jogo **sandbox de exploração livre em mundo aberto infinito** em pixel art 16-
 Salvo automaticamente no `localStorage` sob a chave `dinodex_save_v2` (`version: 5`):
 - `worldSeed` (inteiro determinístico do mundo infinito)
 - `player` (`x`, `y`, `dir` em coordenadas livres)
-- `credits`, `fragments`, `fossils`, `wood`, `dayCycles`, `upgrades` (`lantern`, `boots`, `tools`, `backpack`), `choppedTrees` (regeneração natural após ciclos), `activeCampfire`, `minedAmber`, `dugSpots`, `foragedSpots`, `exploredChunks`, `poiMarkers`, `discoveredPois`, `lootedPois`, `scannedNests`, `incubatingEggs`, `worldEvents` (`meteorCrater`), `steps` e `weather` (`current`, `changeTimer`, `biome`)
+- `credits`, `fragments`, `fossils`, `wood`, `dayCycles`, `upgrades` (`lantern`, `boots`, `tools`, `backpack`), `choppedTrees` (regeneração natural após ciclos), `brokenProps` (fósseis, pedras e veios de âmbar removidos do mapa), `activeCampfire`, `minedAmber`, `dugSpots`, `foragedSpots`, `exploredChunks`, `poiMarkers`, `discoveredPois`, `lootedPois`, `scannedNests`, `incubatingEggs`, `worldEvents` (`meteorCrater`), `steps` e `weather` (`current`, `changeTimer`, `biome`)
 - `party` (até 6 dinos biológicos com `speciesId`, `growth`, `hp`, `maxHp`, `atk`, `def`, `spd`, `variant`, `moves` — sem `level`/`xp`) e `storage` (Cercado)
 - `bag` (`amber`, `amberGold`, `potion`, `superPotion`, `berries`, `fish`, `mushrooms`, `roastedBerry`, `grilledMushroom`)
 - `dexSeen`, `dexCaught` (IDs `1–46`), `dexVariants` e `missions` (progresso e conclusão das 5 Missões de Campo)
@@ -41,4 +41,4 @@ Salvo automaticamente no `localStorage` sob a chave `dinodex_save_v2` (`version:
 ## Como Executar Localmente e Publicar no GitHub Pages
 1. **Localmente:** execute `python -m http.server 8080` na raiz e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). Todos os caminhos de `manifest.webmanifest` e `sw.js` são relativos (`./`).
-   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v34`).
+   - Ao atualizar arquivos locais, incremente `CACHE_NAME` em `sw.js` (atualmente `dinodex-cache-v35`).
