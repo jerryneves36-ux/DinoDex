@@ -571,7 +571,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     1: 0.64,  2: 1.08,  3: 2.02, // Triceratops (Filhote → Jovem → Alfa Adulto)
     4: 0.60,  5: 0.98,  6: 1.46, // Velociraptor (Filhote → Jovem → Adulto)
     7: 0.66,  8: 1.12,  9: 1.76, // Plesiossauro (Filhote → Jovem → Adulto)
-    10: 0.66, 11: 1.72,          // Estegossauro (Filhote → Adulto — canvas 100×68 com cauda longa afilada + thagomizer)
+    10: 0.66, 47: 1.16, 11: 1.72,// Estegossauro (Filhote → Jovem → Adulto)
     12: 0.66, 13: 1.66,          // Anquilossauro (Filhote → Adulto — carapaça arredondada + porrete duplo)
     14: 0.62, 15: 1.42,          // Pteranodon (Filhote → Adulto)
     16: 0.80, 17: 2.38,          // Braquiossauro (Filhote → Saurópode Gigante Adulto em canvas 118×96, porte colossal + cauda longa fluida)
@@ -591,6 +591,13 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   };
 
   function getDinoVisualScale(speciesId) {
+    const pngScale = getDinoPngWorldScale(speciesId);
+    if (pngScale) return pngScale;
+    return DINO_WORLD_SCALES[speciesId] || 1.0;
+  }
+
+  // Escala da tabela original (porte biológico) — usada para a categoria de tamanho (Pequeno/Médio/Grande/Gigante)
+  function getDinoBaseScale(speciesId) {
     return DINO_WORLD_SCALES[speciesId] || 1.0;
   }
 
@@ -599,7 +606,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const ws = getDinoVisualScale(speciesId);
     const sp = SPECIES_MAP[speciesId];
     if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.74 : 0.96;
-    if (sp && sp.speciesKey === 'estegossauro') return sp.stage === 'filhote' ? 0.82 : 1.06;
+    if (sp && sp.speciesKey === 'estegossauro') return sp.stage === 'filhote' ? 0.82 : sp.stage === 'jovem' ? 0.94 : 1.06;
     return Math.max(0.76, Math.min(1.30, 0.56 + ws * 0.33));
   }
 
@@ -607,9 +614,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   function getDinoFootRadius(speciesId) {
     const ws = getDinoVisualScale(speciesId);
     const sp = SPECIES_MAP[speciesId];
-    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.44 : 0.76;
-    if (sp && sp.speciesKey === 'estegossauro') return sp.stage === 'filhote' ? 0.40 : 0.60;
-    return Math.max(0.36, Math.min(0.68, 0.24 + ws * 0.19));
+    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.44 : 0.74;
+    if (sp && sp.speciesKey === 'estegossauro') return sp.stage === 'filhote' ? 0.38 : sp.stage === 'jovem' ? 0.48 : 0.60;
+    return Math.max(0.34, Math.min(0.68, 0.22 + ws * 0.18));
   }
 
   const tipOf = (b, t, f) => [b[0] + (t[0] - b[0]) * f, b[1] + (t[1] - b[1]) * f];
@@ -1863,6 +1870,27 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const availW = Math.max(1, boxW - pad * 2);
     const availH = Math.max(1, boxH - pad * 2);
     const ratio = Math.min(availW / spr.width, availH / spr.height);
+    if (spr._png) {
+      // PNG: redução nítida (pixel-art) ou ampliação inteira — nunca suavizado
+      let img = spr;
+      let dw = spr.width;
+      let dh = spr.height;
+      if (ratio < 1) {
+        if (!spr._fitCache) spr._fitCache = new Map();
+        const fk = `${Math.round(spr.width * ratio)}x${Math.round(spr.height * ratio)}`;
+        if (!spr._fitCache.has(fk)) spr._fitCache.set(fk, crispResample(spr, spr.width * ratio, spr.height * ratio));
+        img = spr._fitCache.get(fk);
+        dw = img.width;
+        dh = img.height;
+      } else {
+        const k = Math.max(1, Math.floor(ratio));
+        dw = spr.width * k;
+        dh = spr.height * k;
+      }
+      targetCtx.imageSmoothingEnabled = false;
+      targetCtx.drawImage(img, 0, 0, img.width, img.height, Math.round((boxW - dw) / 2), Math.round((boxH - dh) / 2), dw, dh);
+      return;
+    }
     const dw = Math.max(1, Math.round(spr.width * ratio));
     const dh = Math.max(1, Math.round(spr.height * ratio));
     const dx = Math.round((boxW - dw) / 2);
@@ -1960,8 +1988,407 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
+  /* ========================================================================
+     Sprites PNG próprios (assets/sprites/dinos) — pré-carregados antes do loop.
+     Base sempre virada para a ESQUERDA; se um PNG falhar, cai no desenho procedural.
+     ======================================================================== */
+  const DINO_PNG_DIR = './assets/sprites/dinos/';
+  // [larguraQuadro, alturaQuadro, âncoraX, âncoraY, alinhamento] (17 tiras horizontais de 4 quadros; âncoras medidas pelos pés/centro reais)
+  const DINO_STRIP_DEFS = {
+    velociraptor:      [78, 40, 35, 37, 'terrestrial'],
+    plesiossauro:      [108, 50, 54, 26, 'aquatic'],
+    anquilossauro:     [96, 40, 39, 37, 'terrestrial'],
+    pteranodon:        [90, 58, 46, 26, 'flyer'],
+    braquiossauro:     [148, 94, 69, 91, 'terrestrial'],
+    espinossauro:      [120, 58, 61, 55, 'terrestrial'],
+    compsognato:       [50, 24, 24, 21, 'terrestrial'],
+    paquicefalossauro: [80, 40, 38, 37, 'terrestrial'],
+    ictiossauro:       [94, 44, 46, 23, 'aquatic'],
+    quetzalcoatlus:    [128, 76, 62, 36, 'flyer'],
+    parassaurolofo:    [102, 48, 44, 45, 'terrestrial'],
+    baryonyx:          [104, 40, 50, 37, 'terrestrial'],
+    dilofossauro:      [84, 38, 39, 35, 'terrestrial'],
+    iguanodonte:       [104, 40, 44, 37, 'terrestrial'],
+    alossauro:         [116, 46, 55, 43, 'terrestrial'],
+    carnotauro:        [102, 44, 47, 41, 'terrestrial'],
+    giganotossauro:    [136, 64, 66, 61, 'terrestrial']
+  };
+  // Estágios de estagios.png (1 quadro cada, desenhados 1:1): [largura, altura, âncoraX, âncoraY]
+  const DINO_STAGE_DEFS = {
+    trex:         { filhote: [55, 35, 28, 32], jovem: [93, 46, 45, 43], adulto: [138, 64, 67, 61] },
+    triceratops:  { filhote: [53, 32, 26, 29], jovem: [82, 43, 38, 40], adulto: [129, 57, 61, 54] },
+    estegossauro: { filhote: [56, 31, 25, 28], jovem: [91, 46, 39, 43], adulto: [133, 63, 54, 60] }
+  };
+  // Escalas por estágio para espécies em tira (filhote/jovem reduzidos com nitidez, Alfa ampliado com aura)
+  const STRIP_STAGE_MUL = { filhote: 0.56, jovem: 0.76, adulto: 1, alfa: 1.14 };
+  const STRIP_STAGE_MUL_OVERRIDE = {
+    compsognato: { filhote: 0.72 },
+    quetzalcoatlus: { alfa: 1.12 }
+  };
+  const PX_PER_WORLD_SCALE = 58; // referência de largura visual por 1.0 de escala no mapa
+
+  const dinoPngImages = new Map(); // nome do arquivo -> HTMLImageElement carregado
+  const dinoPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  function loadImageSafe(src, timeoutMs = 12000) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve({ ok: ok && img.naturalWidth > 0, img });
+      };
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      img.onload = () => finish(true);
+      img.onerror = () => finish(false);
+      img.decoding = 'async';
+      img.src = src;
+    });
+  }
+
+  function listDinoPngFiles() {
+    const files = Object.keys(DINO_STRIP_DEFS).map((k) => k);
+    files.push('trex_filhote', 'trex_jovem', 'trex_adulto');
+    files.push('triceratops_filhote', 'triceratops_jovem', 'triceratops_adulto');
+    files.push('estegossauro_filhote', 'estegossauro_jovem', 'estegossauro_adulto');
+    return files;
+  }
+
+  // Pré-carrega todos os 26 PNGs de dinossauros (nunca rejeita). Arquivos que falharem caem no desenho procedural.
+  async function preloadSpriteAssets() {
+    const files = listDinoPngFiles();
+    dinoPngStatus.requested = files.length;
+    dinoPngStatus.loaded = 0;
+    dinoPngStatus.failed = [];
+    const results = await Promise.all(files.map((name) => loadImageSafe(`${DINO_PNG_DIR}${name}.png`).then((r) => ({ name, ...r }))));
+    for (const r of results) {
+      if (r.ok) {
+        dinoPngImages.set(r.name, r.img);
+        dinoPngStatus.loaded += 1;
+      } else {
+        dinoPngStatus.failed.push(r.name);
+      }
+    }
+    return { ...dinoPngStatus, failed: [...dinoPngStatus.failed] };
+  }
+
+  function getDinoPngStatus() {
+    return { ...dinoPngStatus, failed: [...dinoPngStatus.failed] };
+  }
+
+  // Descreve a fonte PNG de um estágio (ou null => fallback procedural).
+  function getDinoPngSource(speciesId) {
+    const sp = SPECIES_MAP[speciesId];
+    if (!sp) return null;
+    const key = sp.speciesKey;
+    const stageDefs = DINO_STAGE_DEFS[key];
+    if (stageDefs) {
+      const stageName = sp.stage === 'alfa' ? 'adulto' : sp.stage;
+      const def = stageDefs[stageName];
+      const img = def ? dinoPngImages.get(`${key}_${stageName}`) : null;
+      if (!img) return null;
+      return {
+        img, frames: 1, fw: def[0], fh: def[1], ax: def[2], ay: def[3],
+        align: 'terrestrial', mul: 1, singleFrame: true
+      };
+    }
+    const strip = DINO_STRIP_DEFS[key];
+    const img = strip ? dinoPngImages.get(key) : null;
+    if (!img) return null;
+    const over = STRIP_STAGE_MUL_OVERRIDE[key] || {};
+    return {
+      img, frames: 4, fw: strip[0], fh: strip[1], ax: strip[2], ay: strip[3],
+      align: strip[4], mul: over[sp.stage] ?? STRIP_STAGE_MUL[sp.stage] ?? 1, singleFrame: false
+    };
+  }
+
+  function hasDinoPng(speciesId) {
+    return Boolean(getDinoPngSource(speciesId));
+  }
+
+  // Escala visual derivada da largura real do PNG (relativa ao Explorador de 48 px)
+  function getDinoPngWorldScale(speciesId) {
+    const src = getDinoPngSource(speciesId);
+    if (!src) return null;
+    const w = Math.round(src.fw * src.mul);
+    return Math.max(0.5, Math.round((w / PX_PER_WORLD_SCALE) * 100) / 100);
+  }
+
+  /* ---- Reamostragem pixel-art nítida (sem novas cores, contorno escuro preservado) ---- */
+  function crispResample(src, dw, dh) {
+    const sw = src.width;
+    const sh = src.height;
+    dw = Math.max(1, Math.round(dw));
+    dh = Math.max(1, Math.round(dh));
+    const sData = src.getContext('2d').getImageData(0, 0, sw, sh).data;
+    const out = makeOffscreen(dw, dh);
+    const oc = out.getContext('2d');
+    const oImg = oc.createImageData(dw, dh);
+    const o = oImg.data;
+    const darkIdx = new Int32Array(dw * dh).fill(-1);
+    const fx = sw / dw;
+    const fy = sh / dh;
+    const downscale = fx > 1.001 || fy > 1.001;
+    for (let ty = 0; ty < dh; ty++) {
+      const y0 = ty * fy;
+      const y1 = y0 + fy;
+      for (let tx = 0; tx < dw; tx++) {
+        const x0 = tx * fx;
+        const x1 = x0 + fx;
+        let total = 0;
+        let opaqueW = 0;
+        let darkW = 0;
+        let bestW = -1;
+        let bestI = -1;
+        let darkestL = 999;
+        let darkestI = -1;
+        // Acumula pesos por pixel de origem (agrupa cores iguais para eleger a dominante)
+        const weights = new Map();
+        for (let sy = Math.floor(y0); sy < Math.min(sh, Math.ceil(y1)); sy++) {
+          const wy = Math.min(y1, sy + 1) - Math.max(y0, sy);
+          if (wy <= 0) continue;
+          for (let sx = Math.floor(x0); sx < Math.min(sw, Math.ceil(x1)); sx++) {
+            const wx = Math.min(x1, sx + 1) - Math.max(x0, sx);
+            if (wx <= 0) continue;
+            const w = wx * wy;
+            total += w;
+            const i = (sy * sw + sx) * 4;
+            if (sData[i + 3] < 128) continue;
+            opaqueW += w;
+            const lum = sData[i] * 0.299 + sData[i + 1] * 0.587 + sData[i + 2] * 0.114;
+            if (lum < 72) darkW += w;
+            if (lum < darkestL) { darkestL = lum; darkestI = i; }
+            const ck = (sData[i] << 16) | (sData[i + 1] << 8) | sData[i + 2];
+            const acc = (weights.get(ck) || 0) + w;
+            weights.set(ck, acc);
+            if (acc > bestW) { bestW = acc; bestI = i; }
+          }
+        }
+        const oi = (ty * dw + tx) * 4;
+        if (total <= 0 || opaqueW / total < 0.5 || bestI < 0) continue;
+        const pick = (downscale && darkW / opaqueW >= 0.34) ? darkestI : bestI;
+        o[oi] = sData[pick];
+        o[oi + 1] = sData[pick + 1];
+        o[oi + 2] = sData[pick + 2];
+        o[oi + 3] = 255;
+        darkIdx[ty * dw + tx] = darkestI;
+      }
+    }
+    // Reforça o contorno escuro na silhueta após reduzir (evita bordas "lavadas")
+    if (downscale) {
+      const isOpaque = (x, y) => x >= 0 && y >= 0 && x < dw && y < dh && o[(y * dw + x) * 4 + 3] > 0;
+      const edges = [];
+      for (let y = 0; y < dh; y++) {
+        for (let x = 0; x < dw; x++) {
+          if (!isOpaque(x, y)) continue;
+          if (isOpaque(x - 1, y) && isOpaque(x + 1, y) && isOpaque(x, y - 1) && isOpaque(x, y + 1)) continue;
+          const di = darkIdx[y * dw + x];
+          if (di >= 0) edges.push([(y * dw + x) * 4, di]);
+        }
+      }
+      for (const [oi, di] of edges) {
+        const lumO = o[oi] * 0.299 + o[oi + 1] * 0.587 + o[oi + 2] * 0.114;
+        const lumD = sData[di] * 0.299 + sData[di + 1] * 0.587 + sData[di + 2] * 0.114;
+        if (lumD < lumO) {
+          o[oi] = sData[di];
+          o[oi + 1] = sData[di + 1];
+          o[oi + 2] = sData[di + 2];
+        }
+      }
+    }
+    oc.putImageData(oImg, 0, 0);
+    return out;
+  }
+
+  /* ---- Recoloração Albina / Melânica (uma vez por chave no spriteCache) ---- */
+  const VARIANT_RAMPS = {
+    albino: {
+      outline: [90, 80, 72],
+      body: ['#7E7166', '#B9AB99', '#E2D8CA', '#F7F2EA'],
+      accent: ['#9C6E66', '#D8A498', '#F0CFC4'],
+      light: [246, 240, 230]
+    },
+    melanico: {
+      outline: [14, 16, 22],
+      body: ['#171A22', '#292D38', '#424A5B', '#5E687E'],
+      accent: ['#8A5A1A', '#E29C32', '#F6CB72'],
+      light: [214, 206, 188]
+    }
+  };
+
+  function rampColor(stops, t) {
+    const n = stops.length - 1;
+    const x = Math.max(0, Math.min(0.9999, t)) * n;
+    const i = Math.floor(x);
+    const a = hexToRgb(stops[i]);
+    const b = hexToRgb(stops[Math.min(n, i + 1)]);
+    const f = x - i;
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  }
+
+  function rgbToHueSat(r, g, b) {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    const sat = max === 0 ? 0 : d / max;
+    let hue = 0;
+    if (d > 0) {
+      if (max === r) hue = ((g - b) / d) % 6;
+      else if (max === g) hue = (b - r) / d + 2;
+      else hue = (r - g) / d + 4;
+      hue *= 60;
+      if (hue < 0) hue += 360;
+    }
+    return [hue, sat];
+  }
+
+  function recolorVariantCanvas(cv, variant) {
+    const ramp = VARIANT_RAMPS[variant];
+    if (!ramp) return cv;
+    const c = cv.getContext('2d');
+    const img = c.getImageData(0, 0, cv.width, cv.height);
+    const d = img.data;
+    // Matiz dominante da espécie (média vetorial ponderada pela saturação)
+    let hx = 0;
+    let hy = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;
+      const [h, s] = rgbToHueSat(d[i], d[i + 1], d[i + 2]);
+      const rad = (h * Math.PI) / 180;
+      hx += Math.cos(rad) * s;
+      hy += Math.sin(rad) * s;
+    }
+    const domHue = ((Math.atan2(hy, hx) * 180) / Math.PI + 360) % 360;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const lum = r * 0.299 + g * 0.587 + b * 0.114;
+      const [h, s] = rgbToHueSat(r, g, b);
+      let out;
+      if (lum < 56) {
+        out = ramp.outline;
+      } else if (lum > 226 && s < 0.14) {
+        out = ramp.light; // dentes, garras claras e brilho dos olhos
+      } else {
+        let dh = Math.abs(h - domHue);
+        if (dh > 180) dh = 360 - dh;
+        const isAccent = s > 0.36 && dh > 38 && lum < 232;
+        const t = (lum - 56) / (226 - 56);
+        out = isAccent ? rampColor(ramp.accent, t) : rampColor(ramp.body, t);
+      }
+      d[i] = Math.round(out[0]);
+      d[i + 1] = Math.round(out[1]);
+      d[i + 2] = Math.round(out[2]);
+    }
+    c.putImageData(img, 0, 0);
+    return cv;
+  }
+
+  function tagPngCanvas(cv, src, sp, ax, ay) {
+    cv._png = true;
+    cv._isSmoothDino = false;
+    cv._anchorPxX = Math.round(ax);
+    cv._anchorPxY = Math.round(ay);
+    cv._footX = cv._anchorPxX / cv.width;
+    cv._footY = cv._anchorPxY / cv.height;
+    cv._align = src.align;
+    cv._singleFrame = src.singleFrame;
+    cv._alfa = sp.stage === 'alfa';
+    // Âncora de batalha: aquáticos parcialmente "submersos" e voadores pairando acima da plataforma
+    cv._battleAnchorY = src.align === 'aquatic'
+      ? Math.round(cv.height * 0.82)
+      : src.align === 'flyer'
+        ? cv.height + 8
+        : cv._anchorPxY;
+    return cv;
+  }
+
+  // Quadro PNG final (estágio + variante) em escala 1:1 de exibição, cacheado em spriteCache
+  function getDinoPngFrame(speciesId, variant, frame) {
+    const src = getDinoPngSource(speciesId);
+    if (!src) return null;
+    const f = src.frames > 1 ? (frame % src.frames) : 0;
+    const key = `png_${speciesId}_${variant || 'normal'}_f${f}`;
+    if (spriteCache.has(key)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(key);
+    }
+    spriteCacheStats.misses += 1;
+    const sp = SPECIES_MAP[speciesId];
+    let cv = makeOffscreen(src.fw, src.fh);
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.imageSmoothingEnabled = false;
+    c.drawImage(src.img, f * src.fw, 0, src.fw, src.fh, 0, 0, src.fw, src.fh);
+    if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
+    let ax = src.ax;
+    let ay = src.ay;
+    if (Math.abs(src.mul - 1) > 0.001) {
+      const dw = Math.round(src.fw * src.mul);
+      const dh = Math.round(src.fh * src.mul);
+      const scaled = crispResample(cv, dw, dh);
+      ax = ax * (dw / src.fw);
+      ay = ay * (dh / src.fh);
+      cv = scaled;
+    }
+    tagPngCanvas(cv, src, sp, ax, ay);
+    spriteCache.set(key, cv);
+    return cv;
+  }
+
+  function flipPngCanvas(srcCv) {
+    const c = makeOffscreen(srcCv.width, srcCv.height);
+    const cc = c.getContext('2d');
+    cc.imageSmoothingEnabled = false;
+    cc.translate(srcCv.width, 0);
+    cc.scale(-1, 1);
+    cc.drawImage(srcCv, 0, 0);
+    for (const k of ['_png', '_isSmoothDino', '_anchorPxY', '_align', '_singleFrame', '_alfa', '_battleAnchorY', '_footY']) c[k] = srcCv[k];
+    c._anchorPxX = srcCv.width - srcCv._anchorPxX;
+    c._footX = c._anchorPxX / c.width;
+    return c;
+  }
+
+  // Versão reescalada nítida (ex.: Cercado com teto de tamanho ou retração na transição), cacheada por degrau de 5%
+  function getScaledPngSprite(cv, mul) {
+    const q = Math.max(0.05, Math.round(mul * 20) / 20);
+    if (Math.abs(q - 1) < 0.001) return cv;
+    if (!cv._scaledCache) cv._scaledCache = new Map();
+    if (cv._scaledCache.has(q)) return cv._scaledCache.get(q);
+    const dw = Math.max(1, Math.round(cv.width * q));
+    const dh = Math.max(1, Math.round(cv.height * q));
+    const out = crispResample(cv, dw, dh);
+    for (const k of ['_png', '_isSmoothDino', '_align', '_singleFrame', '_alfa']) out[k] = cv[k];
+    out._anchorPxX = Math.round(cv._anchorPxX * (dw / cv.width));
+    out._anchorPxY = Math.round(cv._anchorPxY * (dh / cv.height));
+    out._battleAnchorY = Math.round((cv._battleAnchorY ?? cv._anchorPxY) * (dh / cv.height));
+    cv._scaledCache.set(q, out);
+    return out;
+  }
+
+  // Quadro de mapa: voadores alternam só entre asa para cima (0) e para baixo (1)
+  function getDinoPngMapFrameIndex(speciesId, walkFrame) {
+    const sp = SPECIES_MAP[speciesId];
+    if (sp && FLYING.has(sp.speciesKey)) return walkFrame & 1;
+    return walkFrame & 3;
+  }
+
   // Sprite de batalha/UI unificado em alta resolução suave (3× = 192px) no spriteCache (frente = adversário, costas = jogador)
   function getDinoSprite(speciesId, view = 'front', variant = null) {
+    if (hasDinoPng(speciesId)) {
+      const pngKey = `pngview_${speciesId}_${view}_${variant || 'normal'}`;
+      if (spriteCache.has(pngKey)) {
+        spriteCacheStats.hits += 1;
+        return spriteCache.get(pngKey);
+      }
+      const base = getDinoPngFrame(speciesId, variant, 0);
+      const out = view === 'back' ? flipPngCanvas(base) : base;
+      spriteCache.set(pngKey, out);
+      return out;
+    }
     const key = `${speciesId}_${view}_${variant || 'normal'}_192`;
     if (spriteCache.has(key)) {
       spriteCacheStats.hits += 1;
@@ -1975,6 +2402,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
   // Sprite de mapa em alta resolução suave (3× = 192px, zero efeito pixelado) com 4 quadros no spriteCache (60 FPS)
   function getDinoMapSprite(speciesId, variant = null, walkFrame = 0) {
+    if (hasDinoPng(speciesId)) {
+      return getDinoPngFrame(speciesId, variant, getDinoPngMapFrameIndex(speciesId, walkFrame));
+    }
     const f = walkFrame & 3;
     const key = `map_hd_${speciesId}_${variant || 'normal'}_f${f}`;
     if (spriteCache.has(key)) {
@@ -2000,8 +2430,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const key = `${speciesId}_${variant || 'normal'}`;
     if (iconDataUrlCache.has(key)) return iconDataUrlCache.get(key);
     const spr = getDinoSprite(speciesId, 'front', variant);
-    const box = makeOffscreen(64, 64);
-    drawSpriteFit(box.getContext('2d'), spr, 64, 64, 2);
+    const box = makeOffscreen(96, 72);
+    drawSpriteFit(box.getContext('2d'), spr, 96, 72, 2);
     const url = box.toDataURL();
     iconDataUrlCache.set(key, url);
     return url;
@@ -6136,6 +6566,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     lerp,
     mixHex,
     getDinoVisualScale,
+    getDinoBaseScale,
     getDinoBattleScale,
     getDinoFootRadius,
     AQUATIC,
@@ -6144,6 +6575,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     drawSpriteFit,
     getDinoSprite,
     getDinoMapSprite,
+    preloadSpriteAssets,
+    getDinoPngStatus,
+    hasDinoPng,
+    getScaledPngSprite,
     prewarmCommonDinoSprites,
     getDinoIconUrl,
     getExplorerActionSprite,

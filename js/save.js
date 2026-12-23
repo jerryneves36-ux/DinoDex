@@ -262,8 +262,22 @@ export function createSaveSystem({
     };
   }
 
+  function tryMigrateLegacySaveV2() {
+    try {
+      if (localStorage.getItem(SAVE_KEY)) return;
+      const legacyRaw = localStorage.getItem('dinodex_save_v2');
+      if (!legacyRaw) return;
+      const parsed = JSON.parse(legacyRaw);
+      if (!validateSaveData(parsed)) return;
+      const migrated = migrateLoadedState(parsed);
+      localStorage.setItem(SAVE_KEY, JSON.stringify(migrated));
+    } catch {}
+  }
+
   function cleanupLegacyStorage() {
     try {
+      // Migra automaticamente saves válidos de dinodex_save_v2 antes de remover chaves legadas
+      tryMigrateLegacySaveV2();
       for (const key of LEGACY_SAVE_KEYS) {
         localStorage.removeItem(key);
       }
@@ -283,6 +297,7 @@ export function createSaveSystem({
 
   function loadRawSave() {
     try {
+      tryMigrateLegacySaveV2();
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);

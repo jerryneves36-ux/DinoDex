@@ -599,8 +599,8 @@ html.is-fullscreen .minimap-widget {
 }
 
 .title-sprite {
-  width: 88px;
-  height: 88px;
+  width: 144px;
+  height: 68px;
   image-rendering: pixelated;
   display: block;
   margin: 0 auto 6px;
@@ -692,8 +692,9 @@ html.is-fullscreen .minimap-widget {
 }
 
 .starter-option img {
-  width: 64px;
+  width: 84px;
   height: 64px;
+  object-fit: contain;
   image-rendering: pixelated;
 }
 
@@ -1451,8 +1452,8 @@ html.is-fullscreen .minimap-widget {
 }
 
 .dex-sprite-wrap {
-  width: 68px;
-  height: 68px;
+  width: 96px;
+  height: 72px;
   flex-shrink: 0;
   background: #ECE2C6;
   border: 2px solid #96896E;
@@ -1463,8 +1464,9 @@ html.is-fullscreen .minimap-widget {
 }
 
 .dex-sprite-wrap img {
-  width: 60px;
-  height: 60px;
+  width: 92px;
+  height: 68px;
+  object-fit: contain;
   image-rendering: pixelated;
 }
 
@@ -1534,8 +1536,9 @@ html.is-fullscreen .minimap-widget {
 }
 
 .party-top img {
-  width: 56px;
-  height: 56px;
+  width: 80px;
+  height: 60px;
+  object-fit: contain;
   image-rendering: pixelated;
   background: #ECE2C6;
   border: 2px solid #96896E;
@@ -1621,8 +1624,9 @@ html.is-fullscreen .minimap-widget {
 }
 
 .shop-row-left img {
-  width: 56px;
-  height: 56px;
+  width: 76px;
+  height: 58px;
+  object-fit: contain;
   image-rendering: pixelated;
   background: #ECE2C6;
   border: 2px solid #96896E;

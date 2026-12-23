@@ -34,9 +34,10 @@ import { createModalsSystem } from './js/modals.js';
   const {
     OUTLINE, spriteCache, ovalShadowCache, spriteCacheStats,
     getOvalShadowSprite, makeOffscreen, mulberry32, hash2, lerp, mixHex,
-    getDinoVisualScale, getDinoBattleScale, getDinoFootRadius,
+    getDinoVisualScale, getDinoBaseScale, getDinoBattleScale, getDinoFootRadius,
     AQUATIC, FLYING, SEMI_AQUATIC,
     drawSpriteFit, getDinoSprite, getDinoMapSprite, prewarmCommonDinoSprites, getDinoIconUrl,
+    preloadSpriteAssets, getDinoPngStatus, hasDinoPng, getScaledPngSprite,
     getExplorerActionSprite, getExplorerPortrait, getCharacterSprite,
     pick, tileCache, getGroundTile, getCliffPalette, getCliffWallTile, getCliffStairsTile,
     getNaturePropSprite, getObjectTile
@@ -4320,7 +4321,7 @@ import { createModalsSystem } from './js/modals.js';
   };
 
   function getSizeCategory(speciesId) {
-    const sc = getDinoVisualScale(speciesId);
+    const sc = getDinoBaseScale(speciesId);
     if (sc < 0.95) return 'Pequeno';
     if (sc < 1.45) return 'Médio';
     if (sc < 2.15) return 'Grande';
@@ -8756,23 +8757,43 @@ import { createModalsSystem } from './js/modals.js';
     const walkStepIdx = walkPhase !== null
       ? (Math.floor(walkPhase) & 3)
       : (Math.floor(animTick * stepRate + phase * 2) & 3);
-    const walkFrame = (flyer || aquatic)
-      ? (Math.floor(animTick * (flyer ? 7.2 : 4.2) * speedMult + phase * 2) & 3)
-      : (walking ? WALK_CYCLE[walkStepIdx] : 0);
+    const walkFrame = flyer
+      ? (Math.floor(animTick * (sp.speciesKey === 'quetzalcoatlus' ? 2.8 : 3.6) * speedMult + phase * 2) & 1)
+      : aquatic
+        ? (Math.floor(animTick * 4.2 * speedMult + phase * 2) & 3)
+        : (walking ? WALK_CYCLE[walkStepIdx] : 0);
     const sprite = getDinoMapSprite(speciesId, variant, walkFrame);
-    const drawSize = Math.round(48 * scale);
-    const drawW = Math.round(drawSize * (sprite._scaleW || 1));
-    const drawH = Math.round(drawSize * (sprite._scaleH || 1));
-    const anchorX = Math.round(drawW * (sprite._footX || 0.5));
-    const anchorY = Math.round(drawH * (sprite._footY || 0.89));
+    let drawSize = Math.round(48 * scale);
+    let drawW;
+    let drawH;
+    let anchorX;
+    let anchorY;
+    let drawSprite = sprite;
+    if (sprite._png) {
+      // PNG próprio: desenho 1:1 nítido; só reescala (nítido) quando a escala pedida difere da base (Cercado / retração)
+      const baseScale = getDinoVisualScale(speciesId);
+      const mul = baseScale > 0 ? scale / baseScale : 1;
+      if (Math.abs(mul - 1) > 0.03) drawSprite = getScaledPngSprite(sprite, mul);
+      drawW = drawSprite.width;
+      drawH = drawSprite.height;
+      anchorX = drawSprite._anchorPxX;
+      anchorY = drawSprite._anchorPxY;
+    } else {
+      drawW = Math.round(drawSize * (sprite._scaleW || 1));
+      drawH = Math.round(drawSize * (sprite._scaleH || 1));
+      anchorX = Math.round(drawW * (sprite._footX || 0.5));
+      anchorY = Math.round(drawH * (sprite._footY || 0.89));
+    }
     const stepSin = walkPhase !== null ? Math.sin(walkPhase * (Math.PI * 0.5)) : Math.sin(animTick * stepRate + phase);
+    // Leve bob vertical ao andar: maior nos estágios de quadro único (T-Rex, Triceratops, Estegossauro)
+    const walkBobAmp = sprite._png ? (sprite._singleFrame ? 2.2 : 1.1) : 2.2;
     const bob = flyer
       ? Math.round(Math.sin(animTick * 4.5 + phase) * 3.5) - Math.round(22 * scale)
       : aquatic
         ? Math.round(Math.sin(animTick * 3.2 + phase) * 1.6)
         : isSleepPose
           ? 3
-          : (walking ? Math.round(Math.abs(stepSin) * -2.2) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.6));
+          : (walking ? Math.round(Math.abs(stepSin) * -walkBobAmp) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.6));
 
     const dy = Math.round(footPxY - anchorY + bob);
     const isAlfa = sp.stage === 'alfa';
@@ -8846,13 +8867,14 @@ import { createModalsSystem } from './js/modals.js';
         : 0;
 
     ctx.save();
-    ctx.imageSmoothingEnabled = Boolean(sprite._isSmoothDino);
-    if (sprite._isSmoothDino) ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingEnabled = Boolean(drawSprite._isSmoothDino);
+    if (drawSprite._isSmoothDino) ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(footPxX), Math.round(footPxY + bob));
     if (tiltRad !== 0) ctx.rotate(tiltRad);
     ctx.scale(scaleX, scaleY);
-    ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height, -anchorX, -anchorY, drawW, drawH);
+    ctx.drawImage(drawSprite, 0, 0, drawSprite.width, drawSprite.height, -anchorX, -anchorY, drawW, drawH);
     ctx.restore();
+    ctx.imageSmoothingEnabled = false;
 
     // Estrelinhas discretas ✦ orbitando na borda externa de Alfas (sem cobrir o sprite)
     if (isAlfa && !variant) {
@@ -9411,12 +9433,12 @@ import { createModalsSystem } from './js/modals.js';
         const cfy = cd.y * TILE_SIZE + 12;
         if (cfx < camX - 170 || cfx > camX + viewW + 170 || cfy < camY - 170 || cfy > camY + viewH + 170) continue;
         const cdSp = SPECIES_MAP[cd.speciesId];
-        const cdWide = cdSp && cdSp.speciesKey === 'braquiossauro' ? 1.24 : 1;
+        const cdWide = cdSp && cdSp.speciesKey === 'braquiossauro' ? 1.05 : 1;
         const cdSleeping = cd.aiState === 'sleep';
         const cdMoving = Boolean(cd._isActuallyMoving);
         actors.push({
           y: cfy,
-          shadow: [cfx, cfy, Math.round(15 * cd.scale * cdWide), Math.max(3, Math.round(5 * cd.scale))],
+          shadow: [cfx, cfy, Math.round(13 * cd.scale * cdWide), Math.max(3, Math.round(4.5 * cd.scale))],
           draw: () => {
             drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null, cd.walkAnimPhase ?? 0);
             if (cdSleeping) {
@@ -9476,9 +9498,9 @@ import { createModalsSystem } from './js/modals.js';
         const isAqua = AQUATIC.has(spWild.speciesKey);
         const wildCell = (!isFlyer && !isAqua) ? getWorldTileData(Math.floor(d.x), Math.floor(d.y)) : null;
         const wildInWater = Boolean(wildCell && (isShallowWaterCell(wildCell) || isDeepWaterCell(wildCell)));
-        const wildWide = spWild.speciesKey === 'braquiossauro' ? 1.25 : 1;
-        const shRx = Math.round((isFlyer ? 16 : 17) * d.scale * wildWide);
-        const shRy = Math.max(3, Math.round((isFlyer ? 5 : 5.5) * d.scale));
+        const wildWide = spWild.speciesKey === 'braquiossauro' ? 1.05 : 1;
+        const shRx = Math.round((isFlyer ? 13 : 14) * d.scale * wildWide);
+        const shRy = Math.max(3, Math.round((isFlyer ? 4.5 : 5) * d.scale));
         const isMoving = Boolean(d._isActuallyMoving);
         const isSleeping = d.aiState === 'sleep' || d.aiState === 'rest';
         const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
@@ -10682,6 +10704,38 @@ import { createModalsSystem } from './js/modals.js';
 
   function drawBattleDino(spr, cx, groundY, size, o) {
     const breath = Math.sin(animTick * 2.4 + o.phase);
+    if (spr._png) {
+      // PNG próprio: ampliação inteira nítida (2× padrão, 3× nos muito pequenos), reduzida até caber sem cortes
+      const maxAboveP = Math.max(60, groundY - 8);
+      const maxLeftP = Math.max(60, cx - 6);
+      const maxRightP = Math.max(60, viewW - cx - 6);
+      const ancY = spr._battleAnchorY ?? spr._anchorPxY;
+      const ancX = spr._anchorPxX;
+      let k = spr.width <= 40 ? 3 : 2;
+      const fits = (kk) => ancY * kk <= maxAboveP && ancX * kk <= maxLeftP && (spr.width - ancX) * kk <= maxRightP;
+      while (k > 1 && !fits(k)) k -= 1;
+      const dW = spr.width * k;
+      const dH = spr.height * k;
+      const bobP = Math.round(breath * k);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(Math.round(cx + o.dx), Math.round(groundY + o.dy + bobP));
+      ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
+      if (spr._alfa && !o.white) {
+        // Aura dourada suave atrás do Alfa (mesma assinatura visual do mapa)
+        const auraCy = -Math.round(ancY * k * 0.5);
+        const auraR = Math.round(Math.max(dW, dH) * 0.52);
+        const g = ctx.createRadialGradient(0, auraCy, 4, 0, auraCy, auraR);
+        g.addColorStop(0, 'rgba(246, 212, 118, 0.20)');
+        g.addColorStop(0.65, 'rgba(238, 182, 72, 0.08)');
+        g.addColorStop(1, 'rgba(238, 182, 72, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-auraR, auraCy - auraR, auraR * 2, auraR * 2);
+      }
+      ctx.drawImage(o.white ? getWhiteSprite(spr) : spr, 0, 0, spr.width, spr.height, -ancX * k, -ancY * k, dW, dH);
+      ctx.restore();
+      return;
+    }
     let drawW = Math.round(size * (spr._scaleW || 1));
     let drawH = Math.round(size * (spr._scaleH || 1));
     const fxRatio = spr._footX !== undefined ? spr._footX : 0.5;
@@ -11702,16 +11756,19 @@ import { createModalsSystem } from './js/modals.js';
     }
   }
 
-  function init() {
-    // Limpa resquícios de saves antigos do DinoDex para iniciar mundo limpo em dinodex_save_v3
+  async function init() {
+    // Migra saves válidos de dinodex_save_v2 e limpa resquícios antigos para iniciar em dinodex_save_v3
     cleanupLegacyStorage();
     clearWorldChunks();
     resizeViewportCanvas();
     bindUiEvents();
     updateTopHud();
+    registerPwa();
+
+    // Pré-carrega todos os PNGs locais antes de aquecer caches, montar a tela inicial e iniciar o loop do jogo
+    await preloadSpriteAssets();
     preloadGraphics();
     setupTitleScreen();
-    registerPwa();
 
     // API leve de inspeção e controle climático (útil para testes automatizados e depuração)
     window.__dinodexWeather = {
@@ -12010,6 +12067,8 @@ import { createModalsSystem } from './js/modals.js';
     // Pré-aquece os 4 quadros dos dinossauros mais comuns em spriteCache e expõe métricas de cache / vitrine visual
     prewarmCommonDinoSprites();
     window.__dinodexSprites = {
+      getPngStatus: () => getDinoPngStatus(),
+      hasPng: (sid) => hasDinoPng(sid),
       getStats: () => ({
         hits: spriteCacheStats.hits,
         misses: spriteCacheStats.misses,
@@ -12049,12 +12108,13 @@ import { createModalsSystem } from './js/modals.js';
         const { cx, cy } = worldToChunk(px, py);
         const ch = getChunk(cx, cy);
         const lineup = [
-          { sid: 11, variant: null, dx: -5.4, dy: -2.2, faceRight: false }, // Estegossauro Adulto (escala real 1.68)
-          { sid: 17, variant: null, dx: -0.2, dy: -2.4, faceRight: false }, // Braquiossauro Gigante (escala real 2.18)
-          { sid: 13, variant: null, dx:  5.0, dy: -1.8, faceRight: false }, // Anquilossauro Adulto
-          { sid: 23, variant: null, dx: -4.8, dy:  2.8, faceRight: true  }, // T-Rex Alfa
-          { sid: 44, variant: null, dx:  0.0, dy:  2.8, faceRight: true  }, // Carnotauro Adulto (~30% menor)
-          { sid: 20, variant: null, dx:  4.8, dy:  2.8, faceRight: false }  // Espinossauro Alfa
+          { sid: 11, variant: null,       dx: -5.4, dy: -1.8, faceRight: false }, // Estegossauro Adulto
+          { sid: 17, variant: null,       dx:  0.0, dy: -2.2, faceRight: false }, // Braquiossauro Adulto
+          { sid: 31, variant: null,       dx:  5.4, dy: -1.6, faceRight: false }, // Quetzalcoatlus Alfa (voando)
+          { sid: 23, variant: null,       dx: -5.4, dy:  2.2, faceRight: true  }, // T-Rex Alfa (com aura)
+          { sid: 46, variant: null,       dx:  0.2, dy:  2.4, faceRight: true  }, // Giganotossauro Alfa (tira 4 quadros)
+          { sid: 20, variant: 'albino',   dx:  5.2, dy:  1.4, faceRight: false }, // Espinossauro Alfa Albino
+          { sid: 44, variant: 'melanico', dx:  5.0, dy:  3.6, faceRight: false }  // Carnotauro Alfa Melânico
         ];
         ch.dinos = ch.dinos.filter((d) => !String(d.id).startsWith('v34_show_'));
         for (let i = 0; i < lineup.length; i++) {
@@ -12124,14 +12184,13 @@ import { createModalsSystem } from './js/modals.js';
         cv.width = cols * cellW;
         cv.height = rows * cellH + 40;
         const g = cv.getContext('2d');
-        g.imageSmoothingEnabled = true;
-        g.imageSmoothingQuality = 'high';
+        g.imageSmoothingEnabled = false;
         g.fillStyle = '#EFE9DD';
         g.fillRect(0, 0, cv.width, cv.height);
         g.fillStyle = '#3B3025';
         g.font = 'bold 18px sans-serif';
         g.textAlign = 'center';
-        g.fillText('DinoDex v43 — 20 Espécies + Variantes/Filhotes (HD Suave)', cv.width / 2, 26);
+        g.fillText('DinoDex — 20 Espécies PNG + Variantes e Estágios (Pixel-Art 1:1)', cv.width / 2, 26);
 
         entries.forEach((it, idx) => {
           const col = idx % cols;
@@ -12146,13 +12205,14 @@ import { createModalsSystem } from './js/modals.js';
 
           const spr = getDinoSprite(it.sid, 'front', it.variant);
           if (spr) {
-            const maxW = cellW - 24;
-            const maxH = cellH - 38;
-            const scale = Math.min(maxW / spr.width, maxH / spr.height, 2.0);
-            const dw = Math.round(spr.width * scale);
-            const dh = Math.round(spr.height * scale);
+            const maxW = cellW - 20;
+            const maxH = cellH - 36;
+            const k = spr.width <= maxW && spr.height <= maxH ? 1 : Math.min(maxW / spr.width, maxH / spr.height);
+            const dw = Math.round(spr.width * k);
+            const dh = Math.round(spr.height * k);
             const dx = Math.round(x0 + (cellW - dw) / 2);
-            const dy = Math.round(y0 + cellH - 26 - dh);
+            const dy = Math.round(y0 + cellH - 28 - dh);
+            g.imageSmoothingEnabled = false;
             g.drawImage(spr, dx, dy, dw, dh);
           }
           g.fillStyle = '#3B3025';

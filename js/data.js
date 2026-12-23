@@ -277,17 +277,28 @@ export const SPECIES_LIST = [
     palette: { main: '#2B688A', dark: '#143A52', light: '#5693B5', accent: '#75B4CE', belly: '#C4DAE4' }
   },
 
-  // 4. Estegossauro (Rocha)
+  // 4. Estegossauro (Rocha — 3 estágios de estagios.png; ID 47 no Jovem mantém 100% dos IDs 1..46 compatíveis com saves antigos)
   {
     id: 10, speciesKey: 'estegossauro', speciesName: 'Estegossauro',
     name: 'Estegossauro Filhote', stage: 'filhote', stageLabel: 'Filhote',
     type: 'rocha',
     base: { hp: 50, atk: 42, def: 56, spd: 32 }, catchRate: 0.74,
-    evolveTo: 11, growthThreshold: 4,
+    evolveTo: 47, growthThreshold: 3,
     moves: ['cabecada', 'lancaPedra', 'caudaFerro'],
     habitat: 'Pradarias e Bosques',
     desc: 'Pequenas placas triangulares despontam no dorso para regular o calor.',
     palette: { main: '#7C858E', dark: '#4B535C', light: '#A5AEB8', accent: '#CC7342', belly: '#C8BFB2' }
+  },
+  {
+    id: 47, speciesKey: 'estegossauro', speciesName: 'Estegossauro',
+    name: 'Estegossauro Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'rocha',
+    base: { hp: 68, atk: 60, def: 76, spd: 42 }, catchRate: 0.48,
+    evolveTo: 11, growthThreshold: 5,
+    moves: ['cabecada', 'lancaPedra', 'caudaFerro'],
+    habitat: 'Pradarias e Bosques',
+    desc: 'Placas dorsais duplas já firmes e cauda espinhosa pronta para defender o bando.',
+    palette: { main: '#757E87', dark: '#464E57', light: '#9FA8B2', accent: '#C96E3D', belly: '#C3B9AC' }
   },
   {
     id: 11, speciesKey: 'estegossauro', speciesName: 'Estegossauro',
@@ -913,11 +924,11 @@ export const WILD_POOLS = {
     volcano: [21, 43]                        // Filhotes das Terras Vulcânicas
   },
   mid: {
-    meadow:  [2, 5],                         // Jovens dos Campos Abertos (Triceratops e Velociraptor)
+    meadow:  [2, 5, 47],                     // Jovens dos Campos Abertos (Triceratops, Velociraptor e Estegossauro)
     swamp:   [19, 8],                        // Jovens de Rios, Lagos e Pântanos (Espinossauro e Plesiossauro)
     forest:  [41, 41, 37, 39],               // Jovens e fauna madura da Floresta Densa
     canyon:  [13, 27, 15],                   // Espécies maduras dos Cânions (espécies de 2 estágios)
-    snow:    [41, 8, 22, 11, 27],            // Jovens e fauna adaptada ao frio da Tundra Nevada
+    snow:    [41, 8, 22, 47, 11, 27],        // Jovens e fauna adaptada ao frio da Tundra Nevada
     volcano: [22, 45]                        // Jovens das Terras Vulcânicas (T-Rex e Giganotossauro)
   },
   far: {

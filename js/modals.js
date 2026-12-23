@@ -21,8 +21,8 @@ export function createModalsSystem(deps) {
     const tc = document.getElementById('title-dino-canvas');
     const tctx = tc.getContext('2d');
     tctx.imageSmoothingEnabled = false;
-    tctx.clearRect(0, 0, 64, 64);
-    drawSpriteFit(tctx, getDinoSprite(23, 'front'), 64, 64, 2);
+    tctx.clearRect(0, 0, tc.width, tc.height);
+    drawSpriteFit(tctx, getDinoSprite(23, 'front'), tc.width, tc.height, 2);
 
     const saved = loadRawSave();
     document.getElementById('btn-continue').classList.toggle('hidden', !saved);
@@ -124,6 +124,7 @@ export function createModalsSystem(deps) {
       const evoNote = nextSp ? `Crescimento natural: ${sp.stageLabel} → ${nextSp.stageLabel}` : 'Estágio adulto/alfa completo';
       const variantBadges = variants.map((v) => `<span class="variant-badge ${VARIANT_META[v].badgeClass}">✦ ${VARIANT_META[v].label}</span>`).join('');
 
+      const dexOrder = SPECIES_LIST.indexOf(sp) + 1;
       const card = document.createElement('article');
       card.className = `dex-card${seen ? '' : ' unseen'}`;
       card.innerHTML = `
@@ -132,7 +133,7 @@ export function createModalsSystem(deps) {
         </div>
         <div class="dex-info">
           <div class="dex-name-row">
-            <span class="dex-name">#${String(sp.id).padStart(2, '0')} ${seen ? `${sp.speciesName} [${sp.stageLabel}]` : '???'}</span>
+            <span class="dex-name">#${String(dexOrder).padStart(2, '0')} ${seen ? `${sp.speciesName} [${sp.stageLabel}]` : '???'}</span>
             <span>${caught ? '★' : seen ? '○' : ''}</span>
           </div>
           <div class="dex-meta">
