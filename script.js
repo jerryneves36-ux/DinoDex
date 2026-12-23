@@ -37,7 +37,8 @@ import { createModalsSystem } from './js/modals.js';
     getDinoVisualScale, getDinoBaseScale, getDinoBattleScale, getDinoFootRadius,
     AQUATIC, FLYING, SEMI_AQUATIC,
     drawSpriteFit, getDinoSprite, getDinoMapSprite, prewarmCommonDinoSprites, getDinoIconUrl,
-    preloadSpriteAssets, getDinoPngStatus, hasDinoPng, getScaledPngSprite,
+    preloadSpriteAssets, getDinoPngStatus, getPlantPngStatus, hasDinoPng, getScaledPngSprite,
+    prewarmPlantBiomeVariants, getPlantPropVariant,
     getExplorerActionSprite, getExplorerPortrait, getCharacterSprite,
     pick, tileCache, getGroundTile, getCliffPalette, getCliffWallTile, getCliffStairsTile,
     getNaturePropSprite, getObjectTile
@@ -1182,17 +1183,18 @@ import { createModalsSystem } from './js/modals.js';
     const deadVar = Math.floor(hashInt2(tx, ty, seed + 1777) * 3) % 3;
 
     if (biome === 'meadow') {
-      // Campos Abertos amplos: clareiras largas com bosques suaves e moitas orgânicas perto de troncos/trilhas
+      // Campos Abertos / Pradaria: clareiras largas com bosques variados, arbustos floridos, flores, pedras musgosas, troncos e tocos esparsos
       if (canPlaceBigTree && cluster > 0.62 && rMain < 0.30) {
-        const kind = rSub < 0.34 ? 'tree_leaf' : rSub < 0.60 ? 'tree_oak' : rSub < 0.84 ? 'tree_pine' : 'tree_palm';
+        const kind = rSub < 0.28 ? 'tree_leaf' : rSub < 0.54 ? 'tree_oak' : rSub < 0.72 ? 'tree_birch' : rSub < 0.88 ? 'tree_pine' : 'tree_palm';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
       if (!canPlaceBigTree && (cluster > 0.56 || fernPatch > 0.62) && rMain < 0.14) {
-        const bKind = rSub < 0.44 ? 'fern_ground' : rSub < 0.82 ? 'flower_bush' : 'tree_fern';
+        const bKind = rSub < 0.42 ? 'fern_ground' : rSub < 0.82 ? 'flower_bush' : 'tree_fern';
         return { ground, biome, solid: bKind === 'tree_fern', prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.972) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev };
-      if (canPlaceSparseRockOrLog && rMain > 0.946 && rMain <= 0.972 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.982) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.968 && rMain <= 0.982) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.968 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
       if (foliagePatch > 0.56 && rMain < 0.36) {
         const gKind = (fernPatch > 0.60 && rSub > 0.62) ? 'fern_ground' : 'grass_tuft';
         return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false, elev };
@@ -1201,30 +1203,34 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     if (biome === 'snow') {
-      // Tundra Pré-Histórica Nevada: pinheiros com neve, poucas rochas geladas bem espaçadas e moitas agrupadas
+      // Tundra Pré-Histórica Nevada: pinheiros e bétulas com geada, rochas frias, troncos/tocos gelados e moitas com geada
       if (canPlaceBigTree && cluster > 0.56 && rMain < 0.34) {
-        return { ground, biome, solid: true, prop: { kind: 'tree_pine', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
+        const sTree = rSub < 0.82 ? 'tree_pine' : 'tree_birch';
+        return { ground, biome, solid: true, prop: { kind: sTree, tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.945 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.976) return { ground, biome, solid: true, prop: { kind: rSub < 0.5 ? 'fallen_log' : 'stump', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.976 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
       if (foliagePatch > 0.58 && rMain < 0.28) {
-        return { ground, biome, solid: false, prop: { kind: rSub > 0.72 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
+        const sLow = rSub > 0.74 ? 'fern_ground' : rSub > 0.58 ? 'flower_bush' : 'grass_tuft';
+        return { ground, biome, solid: false, prop: { kind: sLow, tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
       }
       return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
     }
 
     if (biome === 'forest') {
       if (canPlaceBigTree && cluster > 0.45 && rMain < 0.56) {
-        const kind = rSub < 0.28 ? 'tree_pine' : rSub < 0.54 ? 'tree_giant' : rSub < 0.78 ? 'tree_fern_giant' : 'tree_leaf';
+        const kind = rSub < 0.20 ? 'tree_pine' : rSub < 0.44 ? 'tree_giant' : rSub < 0.62 ? 'tree_willow' : rSub < 0.76 ? 'tree_fern_giant' : rSub < 0.88 ? 'tree_birch' : 'tree_leaf';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      if (!canPlaceBigTree && fernPatch > 0.54 && rMain < 0.26) {
-        const fKind = rSub < 0.68 ? 'fern_ground' : 'tree_fern';
+      if (!canPlaceBigTree && fernPatch > 0.54 && rMain < 0.28) {
+        const fKind = rSub < 0.52 ? 'fern_ground' : rSub < 0.72 ? 'mushrooms' : rSub < 0.86 ? 'flower_bush' : 'tree_fern';
         return { ground, biome, solid: fKind === 'tree_fern', prop: { kind: fKind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.955) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev };
-      if (canPlaceSparseRockOrLog && rMain > 0.925 && rMain <= 0.955 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.974) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.950 && rMain <= 0.974) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.922 && rMain <= 0.950 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
       if (foliagePatch > 0.52 && rMain < 0.42) {
-        const gKind = (fernPatch > 0.56 && rSub > 0.48) ? 'fern_ground' : 'grass_tuft';
+        const gKind = (fernPatch > 0.56 && rSub > 0.48) ? 'fern_ground' : (rSub < 0.16 ? 'mushrooms' : 'grass_tuft');
         return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false, elev };
       }
       return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
@@ -1232,13 +1238,16 @@ import { createModalsSystem } from './js/modals.js';
 
     if (biome === 'swamp') {
       if (canPlaceBigTree && cluster > 0.50 && rMain < 0.42) {
-        const kind = rSub < 0.50 ? 'tree_willow' : rSub < 0.80 ? 'tree_palm' : 'tree_fern_giant';
+        const kind = rSub < 0.48 ? 'tree_willow' : rSub < 0.78 ? 'tree_palm' : 'tree_fern_giant';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
       }
-      if (foliagePatch > 0.56 && rMain > 0.84 && rMain <= 0.965) {
-        return { ground, biome, solid: false, prop: { kind: rSub < 0.65 ? 'reeds' : 'fern_ground', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
+      if (foliagePatch > 0.56 && rMain > 0.84 && rMain <= 0.955) {
+        const swLow = rSub < 0.58 ? 'reeds' : rSub < 0.82 ? 'fern_ground' : 'mushrooms';
+        return { ground, biome, solid: false, prop: { kind: swLow, tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.962) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
+      if (canPlaceSparseRockOrLog && rMain > 0.978) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
+      if (canPlaceSparseRockOrLog && rMain > 0.958 && rMain <= 0.978) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
+      if (canPlaceSparseRockOrLog && rMain > 0.940 && rMain <= 0.958 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
       if (foliagePatch > 0.52 && rMain < 0.36) {
         return { ground, biome, solid: false, prop: { kind: fernPatch > 0.55 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
       }
@@ -1250,8 +1259,12 @@ import { createModalsSystem } from './js/modals.js';
         const kind = rSub < 0.58 ? 'tree_dead' : 'tree_palm';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v: kind === 'tree_dead' ? deadVar : v, theme }, water: false, shallow: false, elev };
       }
-      if (rMain >= 0.088 && rMain < 0.125) {
-        return { ground, biome, solid: false, prop: { kind: 'succulent', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (rMain >= 0.088 && rMain < 0.130) {
+        const cLow = rSub < 0.72 ? 'succulent' : 'flower_bush';
+        return { ground, biome, solid: false, prop: { kind: cLow, tx, ty, v, theme }, water: false, shallow: false, elev };
+      }
+      if (canPlaceSparseRockOrLog && rMain > 0.928 && rMain <= 0.944) {
+        return { ground, biome, solid: true, prop: { kind: rSub < 0.55 ? 'fallen_log' : 'stump', tx, ty, v, theme }, water: false, shallow: false, elev };
       }
       if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.974 && !isPropBrokenAt(tx, ty)) {
         return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
@@ -1263,12 +1276,16 @@ import { createModalsSystem } from './js/modals.js';
       return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
     }
 
-    // volcano: solo basáltico caminhável amplo com 3 variações de árvores secas, suculentas e poucas rochas espaçadas
-    if (canPlaceBigTree && rMain < 0.068) {
-      return { ground, biome, solid: true, prop: { kind: 'tree_dead', tx, ty, v: deadVar, theme }, water: false, shallow: false, elev };
+    // volcano: solo basáltico caminhável amplo com árvores secas, folhagem escurecida, troncos queimados e rochas de basalto
+    if (canPlaceBigTree && rMain < 0.072) {
+      const vTree = rSub < 0.78 ? 'tree_dead' : 'tree_fern';
+      return { ground, biome, solid: true, prop: { kind: vTree, tx, ty, v: vTree === 'tree_dead' ? deadVar : v, theme }, water: false, shallow: false, elev };
     }
-    if (rMain >= 0.068 && rMain < 0.098) {
-      return { ground, biome, solid: false, prop: { kind: 'succulent', tx, ty, v, theme }, water: false, shallow: false, elev };
+    if (rMain >= 0.072 && rMain < 0.104) {
+      return { ground, biome, solid: false, prop: { kind: rSub < 0.74 ? 'succulent' : 'fern_ground', tx, ty, v, theme }, water: false, shallow: false, elev };
+    }
+    if (canPlaceSparseRockOrLog && rMain > 0.934 && rMain <= 0.950) {
+      return { ground, biome, solid: true, prop: { kind: rSub < 0.5 ? 'fallen_log' : 'stump', tx, ty, v, theme }, water: false, shallow: false, elev };
     }
     if (canPlaceSparseRockOrLog && rMain > 0.950 && !isPropBrokenAt(tx, ty)) {
       return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
@@ -1495,11 +1512,11 @@ import { createModalsSystem } from './js/modals.js';
   // - Qualquer palmeira/árvore/cicadácea com tronco vertical: SEMPRE sólida na base do tronco
   // - Qualquer arbusto pontiagudo rasteiro (succulent/agave/yucca), flor, tufo, junco ou toco: SEMPRE atravessável
   const SOLID_TRUNK_PROPS = new Set([
-    'tree_palm', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_pine',
+    'tree_palm', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine',
     'tree_willow', 'tree_giant', 'tree_fern_giant', 'tree_fern', 'tree_dead'
   ]);
   const SOLID_OBJECT_PROPS = new Set([
-    'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'nest', 'struct', 'river_rock',
+    'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'stump', 'nest', 'struct', 'river_rock',
     'ancient_ruins', 'giant_skeleton', 'meteor_crater',
     'camp_cabin', 'camp_clinic', 'camp_lab', 'camp_shop', 'camp_tent', 'camp_blocker',
     'camp_table', 'camp_crates', 'camp_rack', 'camp_bench',
@@ -1507,7 +1524,7 @@ import { createModalsSystem } from './js/modals.js';
     'camp_barrels', 'camp_sign', 'camp_bedroll', 'camp_lamp'
   ]);
   const WALKABLE_LOW_FLORA = new Set([
-    'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'stump', 'footprints', 'dig_spot', 'fish_spot',
+    'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'mushrooms', 'footprints', 'dig_spot', 'fish_spot',
     'hot_spring', 'amber_crater'
   ]);
 
@@ -3169,10 +3186,10 @@ import { createModalsSystem } from './js/modals.js';
     }
   }
 
-  // Árvores e troncos derrubáveis com o Machado (2–3 golpes → toco caminhável + Madeira + chance de Frutas + regeneração após ciclos)
+  // Árvores, troncos caídos e tocos derrubáveis com o Machado (árvore -> toco sólido na base; toco/tronco caído -> limpa o caminho + Madeira)
   const CHOPPABLE_PROPS = new Set([
-    'tree_leaf', 'tree_broad', 'tree_oak', 'tree_pine', 'tree_palm',
-    'tree_fern', 'tree_fern_giant', 'tree_giant', 'tree_willow', 'tree_dead', 'fallen_log'
+    'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine', 'tree_palm',
+    'tree_fern', 'tree_fern_giant', 'tree_giant', 'tree_willow', 'tree_dead', 'fallen_log', 'stump'
   ]);
   const TREE_REGROW_CYCLES = 2.5;
   const chopProgressMap = new Map(); // key "tx,ty" -> { hits, maxHits, shakeT }
@@ -3264,15 +3281,18 @@ import { createModalsSystem } from './js/modals.js';
           cell.poiKey = null;
         }
         if (cell.prop && CHOPPABLE_PROPS.has(cell.prop.kind) && Object.prototype.hasOwnProperty.call(choppedMap, cKey)) {
-          const stamped = choppedMap[cKey];
+          const rawStamp = choppedMap[cKey];
+          const fullyCleared = typeof rawStamp === 'number' && rawStamp < 0;
+          const stamped = Math.abs(Number(rawStamp) || 0);
           if (curCycle - stamped >= TREE_REGROW_CYCLES) {
             // Regenera naturalmente após alguns ciclos de dia/noite quando o jogador retorna ao chunk!
             delete choppedMap[cKey];
-          } else {
+          } else if (fullyCleared || cell.prop.kind === 'fallen_log' || cell.prop.kind === 'stump') {
             cell.solid = false;
-            cell.prop = cell.prop.kind === 'fallen_log'
-              ? null
-              : { kind: 'stump', tx, ty, v: cell.prop.v || 0, theme: cell.prop.theme };
+            cell.prop = null;
+          } else {
+            cell.prop = { kind: 'stump', tx, ty, v: cell.prop.v || 0, theme: cell.prop.theme };
+            cell.solid = true;
           }
         }
         cell.solid = isCellSolidByRule(cell);
@@ -6604,7 +6624,9 @@ import { createModalsSystem } from './js/modals.js';
     const cell = getWorldTileData(tx, ty);
     if (!cell || !cell.prop || !CHOPPABLE_PROPS.has(cell.prop.kind)) return false;
     const key = `${tx},${ty}`;
-    const isLight = cell.prop.kind === 'fallen_log' || cell.prop.kind === 'tree_fern' || cell.prop.kind === 'tree_dead';
+    const isStump = cell.prop.kind === 'stump';
+    const isLog = cell.prop.kind === 'fallen_log';
+    const isLight = isStump || isLog || cell.prop.kind === 'tree_fern' || cell.prop.kind === 'tree_dead';
     const toolsLv = (state.upgrades && state.upgrades.tools) || 0;
     const maxHits = Math.max(1, (isLight ? 2 : 3) - toolsLv);
     const rec = chopProgressMap.get(key) || { hits: 0, maxHits, shakeT: 0 };
@@ -6616,19 +6638,19 @@ import { createModalsSystem } from './js/modals.js';
     explorerState.triggerAction('axe', 0.46);
     const pxW = tx * TILE_SIZE + 16;
     const pyW = ty * TILE_SIZE + 14;
-    const isTree = cell.prop.kind !== 'fallen_log';
+    const isTree = !isLog && !isStump;
     const propTheme = (cell.prop && cell.prop.theme) || 'meadow';
     // Partículas de lascas de madeira e folhas caindo
     for (let i = 0; i < 8; i++) {
       stepFx.push({
-        kind: i < 5 ? 'dirt' : 'leaf',
+        kind: (isTree && i >= 5) ? 'leaf' : 'dirt',
         x: pxW + (Math.random() - 0.5) * 14,
-        y: (i < 5 ? pyW + 4 : pyW - 18) + (Math.random() - 0.5) * 8,
+        y: ((!isTree || i < 5) ? pyW + 4 : pyW - 18) + (Math.random() - 0.5) * 8,
         vx: (Math.random() - 0.5) * 68,
         vy: -34 - Math.random() * 30,
         t: 0,
         dur: 0.46 + Math.random() * 0.22,
-        col: i < 5 ? (i % 2 === 0 ? '#D8AF74' : '#8A5A2F') : (propTheme === 'snow' ? '#E4F4FC' : '#58A846')
+        col: (!isTree || i < 5) ? (i % 2 === 0 ? '#D8AF74' : '#8A5A2F') : (propTheme === 'snow' ? '#E4F4FC' : '#58A846')
       });
     }
 
@@ -6638,32 +6660,36 @@ import { createModalsSystem } from './js/modals.js';
       return true;
     }
 
-    // Derrubou a árvore ou tronco caído!
+    // Derrubou a árvore, tronco caído ou toco!
     chopProgressMap.delete(key);
-    const woodGain = (isLight ? 2 : 3) + toolsLv;
+    const woodGain = (isStump ? 1 : isLight ? 2 : 3) + (isStump ? Math.min(1, toolsLv) : toolsLv);
     state.wood = (state.wood || 0) + woodGain;
-    const droppedBerry = Math.random() < 0.38;
+    const droppedBerry = isTree && Math.random() < 0.38;
     if (droppedBerry) state.bag.berries = (state.bag.berries || 0) + 1;
 
     if (!state.choppedTrees || typeof state.choppedTrees !== 'object') state.choppedTrees = {};
-    state.choppedTrees[key] = getCurrentDayCycleFloat();
+    const curCyc = getCurrentDayCycleFloat();
+    // Valor positivo: árvore virou toco; valor negativo: tronco caído ou toco totalmente removido
+    state.choppedTrees[key] = isTree ? curCyc : -(curCyc + 0.001);
 
-    // Atualiza o chunk em memória: passagem liberada e toco de madeira no lugar
+    // Atualiza o chunk em memória: árvore vira toco (colisão na base) e toco/tronco libera a passagem!
     const { cx, cy } = worldToChunk(tx, ty);
     const ch = chunkCache.get(chunkKey(cx, cy));
     if (ch) {
       const lx = tx - cx * CHUNK_SIZE;
       const ly = ty - cy * CHUNK_SIZE;
       const oldProp = ch.cells[ly][lx].prop;
-      ch.cells[ly][lx].solid = false;
-      ch.solid[ly][lx] = false;
       ch.props = ch.props.filter((p) => !(p.tx === tx && p.ty === ty));
       if (isTree) {
         const stump = { kind: 'stump', tx, ty, v: (oldProp && oldProp.v) || 0, theme: (oldProp && oldProp.theme) || 'meadow' };
         ch.cells[ly][lx].prop = stump;
+        ch.cells[ly][lx].solid = true;
+        ch.solid[ly][lx] = true;
         ch.props.push(stump);
       } else {
         ch.cells[ly][lx].prop = null;
+        ch.cells[ly][lx].solid = false;
+        ch.solid[ly][lx] = false;
       }
     }
 
@@ -9011,9 +9037,8 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     // 1b. Detalhes planos no solo (pegadas na areia/lama, cardumes na água rasa e pontos de escavação brilhantes)
-    const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_oak', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern']);
-    const TREE_SCALES = [0.86, 0.93, 1.0, 1.07, 1.14];
-    const BUSH_SCALES = [0.88, 0.96, 1.0, 1.08];
+    const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern']);
+    const LOW_FLORA_SET = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'reeds', 'succulent', 'mushrooms']);
     const actors = [];
 
     // Helper 60 FPS para renderizar tremor, flash de impacto e barra discreta de vida em pedras, fósseis e veios de âmbar
@@ -9113,8 +9138,22 @@ import { createModalsSystem } from './js/modals.js';
           continue;
         }
 
+        const isTreeProp = SWAY_TREES.has(p.kind);
+        const isLowFloraProp = LOW_FLORA_SET.has(p.kind);
+        const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump';
+        const plantSpr = (isTreeProp || isLowFloraProp || isRockOrLogProp)
+          ? getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty)
+          : null;
+        const propSortY = (plantSpr && plantSpr._groundMat) ? (sy + 14) : (sy + 29);
+        const propShadow = isTreeProp && plantSpr
+          ? [sx + 16, sy + 28, Math.max(10, Math.min(28, Math.round(plantSpr.width * 0.24))), 6]
+          : isRockOrLogProp && plantSpr
+            ? [sx + 16, sy + 29, Math.max(12, Math.min(26, Math.round(plantSpr.width * 0.35))), 5]
+            : null;
+
         actors.push({
-          y: sy + 30,
+          y: propSortY,
+          shadow: propShadow,
           draw: () => {
             if (p.kind === 'struct') {
               ctx.drawImage(getObjectTile(p.tile, frame), sx, sy - 2);
@@ -9129,62 +9168,43 @@ import { createModalsSystem } from './js/modals.js';
                 sy + TILE_SIZE - aSpr.height + 4,
                 mineRec, sx + 3, sy - 4, true
               );
-            } else if (p.kind === 'grass_tuft' || p.kind === 'fern_ground' || p.kind === 'flower_bush' || p.kind === 'berry_bush' || p.kind === 'reeds' || p.kind === 'succulent') {
-              const spr = getNaturePropSprite(p.kind, p.v, p.theme);
-              const bScale = BUSH_SCALES[(Math.abs(p.tx * 11 + p.ty * 17 + (p.v || 0))) % BUSH_SCALES.length];
-              const flipX = ((Math.abs(p.tx * 19 + p.ty * 31 + (p.v || 0))) & 1) === 1;
-              const dw = Math.round(spr.width * bScale);
-              const dh = Math.round(spr.height * bScale);
-              const distP = Math.hypot(px - p.tx, py - p.ty);
-              const nearP = distP < 1.18;
-              const stealthNear = nearP && explorerState.isStealth();
-              const rustle = nearP
-                ? Math.sin(animTick * (stealthNear ? 12 : 18) + p.tx) * (stealthNear ? 3.2 : 2.3) + (stealthNear ? (px < p.tx ? 1.5 : -1.5) : 0)
-                : Math.sin(animTick * 2.1 + p.tx * 0.7 + p.ty * 0.5) * 1.1;
-              const sway = Math.round(rustle);
+            } else if (isLowFloraProp) {
+              const spr = plantSpr;
+              const dw = spr.width;
+              const dh = spr.height;
               const ox = Math.round((TILE_SIZE - dw) / 2);
-              const oy = TILE_SIZE - dh + (p.kind === 'grass_tuft' || p.kind === 'fern_ground' ? 4 : 2);
-              const splitSrc = Math.max(8, Math.round(spr.height * 0.58));
-              const splitDst = Math.max(8, Math.round(dh * 0.58));
-              const centerX = Math.round(sx + TILE_SIZE / 2);
-              ctx.save();
-              if (flipX) {
-                ctx.translate(centerX, 0);
-                ctx.scale(-1, 1);
-                ctx.translate(-centerX, 0);
+              const oy = TILE_SIZE - dh + (spr._groundMat ? 2 : 3);
+              if (spr._groundMat) {
+                ctx.drawImage(spr, sx + ox, sy + oy);
+              } else {
+                const distP = Math.hypot(px - p.tx, py - p.ty);
+                const nearP = distP < 1.18;
+                const stealthNear = nearP && explorerState.isStealth();
+                const rustle = nearP
+                  ? Math.sin(animTick * (stealthNear ? 12 : 18) + p.tx) * (stealthNear ? 2.8 : 2.0) + (stealthNear ? (px < p.tx ? 1 : -1) : 0)
+                  : Math.sin(animTick * 2.1 + p.tx * 0.7 + p.ty * 0.5) * 0.9;
+                const sway = Math.round(rustle);
+                const splitH = Math.max(6, Math.round(dh * 0.58));
+                ctx.drawImage(spr, 0, 0, dw, splitH, sx + ox + sway, sy + oy, dw, splitH);
+                ctx.drawImage(spr, 0, splitH, dw, dh - splitH, sx + ox, sy + oy + splitH, dw, dh - splitH);
               }
-              ctx.drawImage(spr, 0, 0, spr.width, splitSrc, sx + ox + (flipX ? -sway : sway), sy + oy, dw, splitDst);
-              ctx.drawImage(spr, 0, splitSrc, spr.width, spr.height - splitSrc, sx + ox, sy + oy + splitDst, dw, dh - splitDst);
-              ctx.restore();
-            } else if (SWAY_TREES.has(p.kind)) {
-              const spr = getNaturePropSprite(p.kind, p.v, p.theme);
-              const sc = p.kind === 'tree_fern' ? 1.0 : TREE_SCALES[(Math.abs(p.tx * 7 + p.ty * 13 + (p.v || 0))) % TREE_SCALES.length];
-              const flipX = ((Math.abs(p.tx * 19 + p.ty * 31 + (p.v || 0))) & 1) === 1;
-              const dw = Math.round(spr.width * sc);
-              const dh = Math.round(spr.height * sc);
+            } else if (isTreeProp) {
+              const spr = plantSpr;
+              const dw = spr.width;
+              const dh = spr.height;
               const chopRec = chopProgressMap.get(`${p.tx},${p.ty}`);
               const chopShake = chopRec && chopRec.shakeT > 0
-                ? Math.round(Math.sin(animTick * 48) * 3.4 * (chopRec.shakeT / 0.36))
+                ? Math.round(Math.sin(animTick * 48) * 3.2 * (chopRec.shakeT / 0.36))
                 : 0;
-              const windAmp = p.kind === 'tree_palm' ? 1.85 : 1.0;
-              const windFreq = p.kind === 'tree_palm' ? 1.85 : 1.4;
+              const windAmp = p.kind === 'tree_palm' ? 1.6 : 1.0;
+              const windFreq = p.kind === 'tree_palm' ? 1.8 : 1.35;
               const sway = (p.kind === 'tree_dead' ? 0 : Math.round(Math.sin(animTick * windFreq + p.tx * 0.9 + p.ty * 0.5) * windAmp)) + chopShake;
               const ox = Math.round((TILE_SIZE - dw) / 2);
-              const oy = TILE_SIZE - dh + 4;
-              const splitSrc = Math.round(spr.height * (p.kind === 'tree_palm' ? 0.58 : 0.68));
-              const splitDst = Math.round(dh * (p.kind === 'tree_palm' ? 0.58 : 0.68));
-              const centerX = Math.round(sx + TILE_SIZE / 2);
-              ctx.save();
-              if (flipX) {
-                ctx.translate(centerX, 0);
-                ctx.scale(-1, 1);
-                ctx.translate(-centerX, 0);
-              }
-              ctx.drawImage(spr, 0, 0, spr.width, splitSrc, sx + ox + (flipX ? -sway : sway), sy + oy, dw, splitDst);
-              ctx.drawImage(spr, 0, splitSrc, spr.width, spr.height - splitSrc, sx + ox + Math.round((flipX ? -chopShake : chopShake) * 0.4), sy + oy + splitDst, dw, dh - splitDst);
-              ctx.restore();
+              const oy = TILE_SIZE - dh + 3;
+              const splitH = Math.round(dh * (p.kind === 'tree_palm' ? 0.56 : 0.66));
+              ctx.drawImage(spr, 0, 0, dw, splitH, sx + ox + sway, sy + oy, dw, splitH);
+              ctx.drawImage(spr, 0, splitH, dw, dh - splitH, sx + ox + Math.round(chopShake * 0.4), sy + oy + splitH, dw, dh - splitH);
               if (chopRec && chopRec.hits > 0) {
-                // Barra de progresso discreta do Machado sobre a base da árvore
                 const bw = 28;
                 const bx = sx + 2;
                 const by = sy + 2;
@@ -9192,6 +9212,25 @@ import { createModalsSystem } from './js/modals.js';
                 ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
                 ctx.fillStyle = '#E6A832';
                 ctx.fillRect(bx, by, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
+              }
+            } else if (isRockOrLogProp) {
+              const spr = plantSpr;
+              const mineRec = BREAKABLE_RESOURCE_PROPS.has(p.kind) ? mineProgressMap.get(`${p.tx},${p.ty}`) : null;
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + (p.kind === 'fallen_log' ? 5 : 3);
+              if (mineRec) {
+                drawBreakableWithFx(spr, sx + ox, sy + oy, mineRec, sx + 3, sy - 5, false);
+              } else {
+                const chopRec = CHOPPABLE_PROPS.has(p.kind) ? chopProgressMap.get(`${p.tx},${p.ty}`) : null;
+                const shakeX = chopRec && chopRec.shakeT > 0 ? Math.round(Math.sin(animTick * 46) * 2.5) : 0;
+                ctx.drawImage(spr, sx + ox + shakeX, sy + oy);
+                if (chopRec && chopRec.hits > 0) {
+                  const bw = 28;
+                  ctx.fillStyle = 'rgba(16, 20, 22, 0.88)';
+                  ctx.fillRect(sx + 1, sy - 4, bw + 2, 6);
+                  ctx.fillStyle = '#E6A832';
+                  ctx.fillRect(sx + 2, sy - 3, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
+                }
               }
             } else if (p.kind === 'camp_cabin' || p.kind === 'camp_clinic' || p.kind === 'camp_lab' || p.kind === 'camp_shop') {
               const spr = getNaturePropSprite(p.kind, 0, 'valley');
@@ -9251,18 +9290,9 @@ import { createModalsSystem } from './js/modals.js';
                 const oy = TILE_SIZE - spr.height + 2;
                 drawBreakableWithFx(spr, sx + ox, sy + oy, mineRec, sx + 3, sy - 5, p.kind === 'amber_rock');
               } else {
-                const chopRec = p.kind === 'fallen_log' ? chopProgressMap.get(`${p.tx},${p.ty}`) : null;
-                const shakeX = chopRec && chopRec.shakeT > 0 ? Math.round(Math.sin(animTick * 46) * 2.5) : 0;
-                const ox = Math.round((TILE_SIZE - spr.width) / 2) + shakeX;
-                const oy = TILE_SIZE - spr.height + (p.kind === 'stump' ? 4 : 2);
+                const ox = Math.round((TILE_SIZE - spr.width) / 2);
+                const oy = TILE_SIZE - spr.height + 2;
                 ctx.drawImage(spr, sx + ox, sy + oy);
-                if (chopRec && chopRec.hits > 0) {
-                  const bw = 28;
-                  ctx.fillStyle = 'rgba(16, 20, 22, 0.88)';
-                  ctx.fillRect(sx + 1, sy - 4, bw + 2, 6);
-                  ctx.fillStyle = '#E6A832';
-                  ctx.fillRect(sx + 2, sy - 3, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
-                }
               }
             }
           }
@@ -12064,11 +12094,121 @@ import { createModalsSystem } from './js/modals.js';
       }
     };
 
-    // Pré-aquece os 4 quadros dos dinossauros mais comuns em spriteCache e expõe métricas de cache / vitrine visual
+    // Pré-aquece os 4 quadros dos dinossauros mais comuns e as variantes de plantas/pedras/troncos em spriteCache
     prewarmCommonDinoSprites();
+    prewarmPlantBiomeVariants();
     window.__dinodexSprites = {
       getPngStatus: () => getDinoPngStatus(),
+      getPlantPngStatus: () => getPlantPngStatus(),
       hasPng: (sid) => hasDinoPng(sid),
+      auditStage3Mechanics: () => {
+        // 1. Verifica bloqueio total de pedras dentro da água (rios e lagos) em 3.600 tiles
+        let rocksInWater = 0;
+        let waterChecked = 0;
+        for (let ty = -60; ty <= 60; ty += 2) {
+          for (let tx = -60; tx <= 60; tx += 2) {
+            const c = sampleWorldTile(tx, ty);
+            if (c && (c.water || c.shallow || c.ground === 4 || c.ground === 20 || c.ground === 30 || c.ground === 36)) {
+              waterChecked += 1;
+              if (c.prop && (c.prop.kind === 'boulder' || c.prop.kind === 'river_rock')) rocksInWater += 1;
+            }
+          }
+        }
+        // 2. Testa num tile livre perto do jogador: árvore (3 golpes -> toco -> 2 golpes -> limpo), tronco caído (2 golpes -> limpo) e pedra (3 golpes -> limpo)
+        const tx = state.player.x + 1;
+        const ty = state.player.y;
+        const { cx, cy } = worldToChunk(tx, ty);
+        const ch = getChunk(cx, cy);
+        const lx = tx - cx * CHUNK_SIZE;
+        const ly = ty - cy * CHUNK_SIZE;
+        const savedCell = { ...ch.cells[ly][lx] };
+        const savedWood = state.wood || 0;
+
+        // Teste A: Árvore -> 3 golpes -> Toco sólido -> 2 golpes -> Limpo
+        ch.cells[ly][lx] = { ground: 0, biome: 'meadow', solid: true, prop: { kind: 'tree_leaf', tx, ty, v: 0, theme: 'valley' }, water: false, shallow: false, elev: 0 };
+        ch.solid[ly][lx] = true;
+        chopPropAt(tx, ty);
+        chopPropAt(tx, ty);
+        const stillTreeAfter2 = ch.cells[ly][lx].prop && ch.cells[ly][lx].prop.kind === 'tree_leaf';
+        chopPropAt(tx, ty);
+        const becameStump = ch.cells[ly][lx].prop && ch.cells[ly][lx].prop.kind === 'stump' && isTileSolidWorld(tx, ty) === true;
+        chopPropAt(tx, ty);
+        chopPropAt(tx, ty);
+        const stumpCleared = ch.cells[ly][lx].prop === null && isTileSolidWorld(tx, ty) === false;
+
+        // Teste B: Tronco caído -> 2 golpes -> Limpo
+        delete state.choppedTrees[`${tx},${ty}`];
+        ch.cells[ly][lx] = { ground: 0, biome: 'forest', solid: true, prop: { kind: 'fallen_log', tx, ty, v: 0, theme: 'forest' }, water: false, shallow: false, elev: 0 };
+        ch.solid[ly][lx] = true;
+        chopPropAt(tx, ty);
+        const logAlive1 = ch.cells[ly][lx].prop && ch.cells[ly][lx].prop.kind === 'fallen_log';
+        chopPropAt(tx, ty);
+        const logCleared = ch.cells[ly][lx].prop === null && isTileSolidWorld(tx, ty) === false;
+
+        // Teste C: Pedra -> 3 golpes -> Quebra no 3º
+        state.brokenProps = (state.brokenProps || []).filter((k) => k !== `${tx},${ty}`);
+        ch.cells[ly][lx] = { ground: 0, biome: 'canyon', solid: true, prop: { kind: 'boulder', tx, ty, v: 0, theme: 'canyon' }, water: false, shallow: false, elev: 0 };
+        ch.solid[ly][lx] = true;
+        prospectBoulderAt(tx, ty);
+        const rockAfter1 = ch.cells[ly][lx].prop && ch.cells[ly][lx].prop.kind === 'boulder';
+        prospectBoulderAt(tx, ty);
+        const rockAfter2 = ch.cells[ly][lx].prop && ch.cells[ly][lx].prop.kind === 'boulder';
+        prospectBoulderAt(tx, ty);
+        const rockBrokenOn3 = ch.cells[ly][lx].prop === null && isTileSolidWorld(tx, ty) === false;
+
+        // Restaura estado original do tile
+        delete state.choppedTrees[`${tx},${ty}`];
+        state.brokenProps = (state.brokenProps || []).filter((k) => k !== `${tx},${ty}`);
+        ch.cells[ly][lx] = savedCell;
+        ch.solid[ly][lx] = isCellSolidByRule(savedCell);
+        state.wood = savedWood;
+        updateTopHud();
+
+        return {
+          waterChecked,
+          rocksInWater,
+          stillTreeAfter2,
+          becameStump,
+          stumpCleared,
+          logAlive1,
+          logCleared,
+          rockAfter1,
+          rockAfter2,
+          rockBrokenOn3
+        };
+      },
+      teleportToBiome: (targetBiome) => {
+        // Encontra um tile seguro transitável bem no interior do bioma desejado para inspeção/teste visual
+        for (const margin of [7, 3, 0]) {
+          for (let r = 16; r <= 220; r += 4) {
+            for (let a = 0; a < 28; a++) {
+              const ang = (a / 28) * Math.PI * 2;
+              const tx = Math.round(Math.cos(ang) * r);
+              const ty = Math.round(Math.sin(ang) * r);
+              if (getBiomeDefAt(tx, ty).id !== targetBiome) continue;
+              if (margin > 0 && (
+                getBiomeDefAt(tx + margin, ty).id !== targetBiome ||
+                getBiomeDefAt(tx - margin, ty).id !== targetBiome ||
+                getBiomeDefAt(tx, ty + margin).id !== targetBiome ||
+                getBiomeDefAt(tx, ty - margin).id !== targetBiome
+              )) continue;
+              const cell = sampleWorldTile(tx, ty);
+              if (cell && !cell.water && !cell.lava && !isCellSolidByRule(cell)) {
+                state.player.x = tx;
+                state.player.y = ty;
+                moveState.moving = false;
+                ensureActiveChunks(tx, ty);
+                companion.reset('world', tx, ty);
+                camera.snap = true;
+                encounterCooldown = 30;
+                updateTopHud();
+                return { ok: true, tx, ty, biome: targetBiome };
+              }
+            }
+          }
+        }
+        return { ok: false };
+      },
       getStats: () => ({
         hits: spriteCacheStats.hits,
         misses: spriteCacheStats.misses,

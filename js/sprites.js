@@ -2030,6 +2030,18 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const dinoPngImages = new Map(); // nome do arquivo -> HTMLImageElement carregado
   const dinoPngStatus = { requested: 0, loaded: 0, failed: [] };
 
+  const PLANT_PNG_DIR = './assets/sprites/plants/';
+  const PLANT_PNG_FILES = [
+    'tree_birch', 'tree_leaf', 'tree_giant', 'tree_ancient', 'tree_pine',
+    'tree_palm', 'tree_round', 'tree_cycad', 'tree_palm_curved', 'tree_dead',
+    'vines_hanging', 'trunk_vines', 'stump', 'fallen_log',
+    'bush_flowers', 'bush_berries', 'fern', 'agave', 'reeds', 'mushrooms',
+    'moss_patch', 'sprout', 'grass_tuft', 'wildflowers_mixed', 'flowers_golden',
+    'clover_patch', 'fallen_leaves', 'mossy_rock'
+  ];
+  const plantPngImages = new Map();
+  const plantPngStatus = { requested: 0, loaded: 0, failed: [] };
+
   function loadImageSafe(src, timeoutMs = 12000) {
     return new Promise((resolve) => {
       const img = new Image();
@@ -2056,14 +2068,23 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return files;
   }
 
-  // Pré-carrega todos os 26 PNGs de dinossauros (nunca rejeita). Arquivos que falharem caem no desenho procedural.
+  // Pré-carrega todos os PNGs de dinossauros (26) e plantas/pedras/troncos (28). Nunca rejeita; falhas usam fallback procedural.
   async function preloadSpriteAssets() {
-    const files = listDinoPngFiles();
-    dinoPngStatus.requested = files.length;
+    const dinoFiles = listDinoPngFiles();
+    dinoPngStatus.requested = dinoFiles.length;
     dinoPngStatus.loaded = 0;
     dinoPngStatus.failed = [];
-    const results = await Promise.all(files.map((name) => loadImageSafe(`${DINO_PNG_DIR}${name}.png`).then((r) => ({ name, ...r }))));
-    for (const r of results) {
+
+    plantPngStatus.requested = PLANT_PNG_FILES.length;
+    plantPngStatus.loaded = 0;
+    plantPngStatus.failed = [];
+
+    const [dinoResults, plantResults] = await Promise.all([
+      Promise.all(dinoFiles.map((name) => loadImageSafe(`${DINO_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(PLANT_PNG_FILES.map((name) => loadImageSafe(`${PLANT_PNG_DIR}${name}.png`).then((r) => ({ name, ...r }))))
+    ]);
+
+    for (const r of dinoResults) {
       if (r.ok) {
         dinoPngImages.set(r.name, r.img);
         dinoPngStatus.loaded += 1;
@@ -2071,11 +2092,26 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         dinoPngStatus.failed.push(r.name);
       }
     }
-    return { ...dinoPngStatus, failed: [...dinoPngStatus.failed] };
+    for (const r of plantResults) {
+      if (r.ok) {
+        plantPngImages.set(r.name, r.img);
+        plantPngStatus.loaded += 1;
+      } else {
+        plantPngStatus.failed.push(r.name);
+      }
+    }
+    return {
+      dinos: { ...dinoPngStatus, failed: [...dinoPngStatus.failed] },
+      plants: { ...plantPngStatus, failed: [...plantPngStatus.failed] }
+    };
   }
 
   function getDinoPngStatus() {
     return { ...dinoPngStatus, failed: [...dinoPngStatus.failed] };
+  }
+
+  function getPlantPngStatus() {
+    return { ...plantPngStatus, failed: [...plantPngStatus.failed] };
   }
 
   // Descreve a fonte PNG de um estágio (ou null => fallback procedural).
@@ -4109,7 +4145,394 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     };
   }
 
+  /* ========================================================================
+     Etapa 3: Vegetação, Pedras e Troncos PNG (assets/sprites/plants)
+     - Variações em offscreen canvas (spriteCache): flipX + escala 85%–115% + paleta por bioma
+     - Fallback automático para o desenho procedural caso algum PNG falhe
+     ======================================================================== */
+  const PLANT_SCALE_STEPS = [0.85, 0.92, 1.00, 1.08, 1.15];
+
+  function themeToBiomeGroup(theme) {
+    if (theme === 'canyon' || theme === 'arid' || theme === 'desert') return 'arid';
+    if (theme === 'volcano') return 'volcano';
+    if (theme === 'snow') return 'snow';
+    return 'lush'; // valley, forest, swamp, camp, meadow
+  }
+
+  function hsvToRgb(h, s, v) {
+    const c = v * s;
+    const hp = ((h % 360) + 360) % 360 / 60;
+    const x = c * (1 - Math.abs((hp % 2) - 1));
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    if (hp < 1) { r = c; g = x; }
+    else if (hp < 2) { r = x; g = c; }
+    else if (hp < 3) { g = c; b = x; }
+    else if (hp < 4) { g = x; b = c; }
+    else if (hp < 5) { r = x; b = c; }
+    else { r = c; b = x; }
+    const m = v - c;
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+  }
+
+  // Aplica leve toque pixel-art de geada/neve no topo exposto de copas, arbustos, pedras e troncos na Tundra Nevada
+  function applyTopFrostHighlight(d, w, h, strength = 1.0) {
+    const isOp = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] >= 128;
+    const frostMarks = [];
+    const maxY = Math.round(h * 0.68);
+    for (let y = 1; y < maxY; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        if (!isOp(x, y)) continue;
+        // Preserva 1px de contorno escuro externo intocado
+        if (!isOp(x - 1, y) || !isOp(x + 1, y) || !isOp(x, y - 1) || !isOp(x, y + 1)) continue;
+        const i = (y * w + x) * 4;
+        const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+        if (lum < 58) continue;
+        // Está logo abaixo da crista superior de um tufo/galho/pedra?
+        const nearTop = !isOp(x, y - 2) || !isOp(x, y - 3) || (!isOp(x, y - 4) && ((x + y) & 1) === 0);
+        if (!nearTop && !(lum > 164 && y < h * 0.42 && ((x * 3 + y) % 3 === 0))) continue;
+        const crest = !isOp(x, y - 2);
+        frostMarks.push([i, crest ? 0.78 * strength : 0.48 * strength]);
+      }
+    }
+    for (const [i, mix] of frostMarks) {
+      d[i] = Math.round(d[i] + (238 - d[i]) * mix);
+      d[i + 1] = Math.round(d[i + 1] + (248 - d[i + 1]) * mix);
+      d[i + 2] = Math.round(d[i + 2] + (255 - d[i + 2]) * mix);
+    }
+  }
+
+  // Adapta paleta de folhagem por bioma (Floresta/Pradaria verde vibrante, Deserto/Cânions oliva/ocre, Vulcânico cinza-esverdeado escuro, Neve pinho frio + geada)
+  function recolorFoliageBiomeCanvas(cv, biomeGroup, pngName) {
+    if (biomeGroup === 'lush') return cv;
+    const c = cv.getContext('2d');
+    const img = c.getImageData(0, 0, cv.width, cv.height);
+    const d = img.data;
+    const isDeadTree = pngName === 'tree_dead';
+
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const lum = r * 0.299 + g * 0.587 + b * 0.114;
+      if (lum < 44) {
+        if (biomeGroup === 'snow') {
+          d[i] = Math.min(255, Math.round(r * 0.85 + 8));
+          d[i + 1] = Math.min(255, Math.round(g * 0.95 + 14));
+          d[i + 2] = Math.min(255, Math.round(b * 1.05 + 24));
+        }
+        continue;
+      }
+      const [hue, sat] = rgbToHueSat(r, g, b);
+      const val = Math.max(r, g, b) / 255;
+      // Folhagem verde ou azul-esverdeada (agave/pinheiro/grama/copa)
+      const isGreenish = (hue >= 54 && hue <= 186 && sat > 0.13) || (g > r * 0.94 && g > b * 1.04);
+
+      if (biomeGroup === 'arid') {
+        if (isGreenish) {
+          // Verde-oliva seco e ocre (desloca 60..175° -> 42..74°, reduz saturação, aquece ocre)
+          const t = Math.max(0, Math.min(1, (hue - 58) / 112));
+          const newHue = 40 + t * 34;
+          const newSat = Math.min(0.68, sat * 0.74 + 0.05);
+          const newVal = Math.min(0.95, val * 0.98 + 0.02);
+          const [nr, ng, nb] = hsvToRgb(newHue, newSat, newVal);
+          d[i] = nr;
+          d[i + 1] = ng;
+          d[i + 2] = nb;
+        } else if (!isDeadTree && hue >= 14 && hue < 54) {
+          // Casca/madeira ligeiramente mais seca e clara sob sol árido
+          d[i] = Math.min(255, Math.round(r * 1.06));
+          d[i + 1] = Math.min(255, Math.round(g * 1.03));
+          d[i + 2] = Math.min(255, Math.round(b * 0.96));
+        }
+      } else if (biomeGroup === 'volcano') {
+        if (isGreenish) {
+          // Folhagem escurecida / cinza-esverdeada vulcânica
+          const newHue = 88 + Math.max(0, Math.min(1, (hue - 60) / 110)) * 36;
+          const newSat = Math.min(0.36, sat * 0.40);
+          const newVal = Math.max(0.14, val * 0.74);
+          const [nr, ng, nb] = hsvToRgb(newHue, newSat, newVal);
+          d[i] = nr;
+          d[i + 1] = ng;
+          d[i + 2] = nb;
+        } else {
+          // Troncos, árvores secas e detalhes: tom queimado/cinza-vulcânico
+          const gray = lum * 0.76;
+          d[i] = Math.round(gray * 0.58 + r * 0.28);
+          d[i + 1] = Math.round(gray * 0.56 + g * 0.26);
+          d[i + 2] = Math.round(gray * 0.60 + b * 0.26);
+        }
+      } else if (biomeGroup === 'snow') {
+        if (isGreenish) {
+          // Verde-pinho frio azulado
+          const t = Math.max(0, Math.min(1, (hue - 58) / 115));
+          const newHue = 138 + t * 30;
+          const newSat = Math.min(0.56, sat * 0.66 + 0.06);
+          const newVal = Math.min(0.92, val * 0.92 + 0.03);
+          const [nr, ng, nb] = hsvToRgb(newHue, newSat, newVal);
+          d[i] = nr;
+          d[i + 1] = ng;
+          d[i + 2] = nb;
+        } else if (hue >= 12 && hue <= 52) {
+          // Casca fria levemente acinzentada
+          d[i] = Math.round(r * 0.86 + lum * 0.12);
+          d[i + 1] = Math.round(g * 0.88 + lum * 0.14);
+          d[i + 2] = Math.min(255, Math.round(b * 0.92 + lum * 0.20));
+        }
+      }
+    }
+
+    if (biomeGroup === 'snow' && pngName !== 'fallen_leaves') {
+      applyTopFrostHighlight(d, cv.width, cv.height, isDeadTree ? 0.65 : 0.92);
+    }
+    c.putImageData(img, 0, 0);
+    return cv;
+  }
+
+  // Recolore Pedra (mossy_rock), Toco (stump) e Tronco Caído (fallen_log) por bioma:
+  // - lush: cor original com musgo verde
+  // - arid: terracota/areia e madeira seca (SEM musgo verde)
+  // - volcano: basalto escuro/cinza-carvão e madeira queimada/seca (SEM musgo verde)
+  // - snow: pedra fria acinzentada e madeira clara com geada/neve no topo
+  const ROCK_WOOD_RAMPS = {
+    arid: {
+      outline: [44, 28, 18],
+      rock: ['#683A22', '#9F5E3B', '#CD8E5E', '#EAB98B'],
+      rockTop: ['#8E5634', '#BF7E4F', '#E2AA76', '#F4CFA0'],
+      wood: ['#543822', '#886240', '#B68E66', '#DEC096'],
+      woodCut: ['#96704B', '#C49C70', '#E4C49A', '#F6DFBC']
+    },
+    volcano: {
+      outline: [18, 17, 22],
+      rock: ['#1E1D24', '#33313C', '#4D4A57', '#6B6776'],
+      rockTop: ['#26242C', '#3C3946', '#575362', '#747080'],
+      wood: ['#1B1719', '#30282A', '#4B3F3E', '#6A5A56'],
+      woodCut: ['#2B2424', '#473C3A', '#675854', '#887770']
+    },
+    snow: {
+      outline: [30, 42, 54],
+      rock: ['#36485A', '#586E84', '#7E96AE', '#AEC4D8'],
+      rockTop: ['#9EC0D8', '#C8E0F2', '#E6F4FC', '#F7FCFF'],
+      wood: ['#4A484E', '#76747C', '#A4A2AC', '#D0D6E0'],
+      woodCut: ['#787A82', '#A6ACBA', '#D2DCE6', '#EEF6FC']
+    }
+  };
+
+  function recolorRockOrWoodBiomeCanvas(cv, biomeGroup, isRock) {
+    if (biomeGroup === 'lush') return cv;
+    const pal = ROCK_WOOD_RAMPS[biomeGroup];
+    if (!pal) return cv;
+    const c = cv.getContext('2d');
+    const img = c.getImageData(0, 0, cv.width, cv.height);
+    const d = img.data;
+
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const lum = r * 0.299 + g * 0.587 + b * 0.114;
+      if (lum < 44) {
+        d[i] = pal.outline[0];
+        d[i + 1] = pal.outline[1];
+        d[i + 2] = pal.outline[2];
+        continue;
+      }
+      const [hue, sat] = rgbToHueSat(r, g, b);
+      const isMoss = (hue >= 54 && hue <= 175 && sat > 0.15) || (g > r * 1.02 && g > b * 1.08);
+      const t = Math.max(0, Math.min(1, (lum - 44) / (230 - 44)));
+      let out;
+      if (isRock) {
+        out = rampColor(isMoss ? pal.rockTop : pal.rock, t);
+      } else if (isMoss) {
+        // No gelo/neve o musgo superior vira camada de neve/geada; no deserto/vulcão vira casca seca/queimada sem verde!
+        out = rampColor(biomeGroup === 'snow' ? pal.rockTop : pal.wood, biomeGroup === 'snow' ? Math.min(1, t * 0.85 + 0.20) : t);
+      } else {
+        const isLightCut = lum > 158 && hue >= 24 && hue <= 54;
+        out = rampColor(isLightCut ? pal.woodCut : pal.wood, t);
+      }
+      d[i] = Math.round(out[0]);
+      d[i + 1] = Math.round(out[1]);
+      d[i + 2] = Math.round(out[2]);
+    }
+
+    if (biomeGroup === 'snow') {
+      applyTopFrostHighlight(d, cv.width, cv.height, 0.55);
+    }
+    c.putImageData(img, 0, 0);
+    return cv;
+  }
+
+  // Escolhe qual PNG de assets/sprites/plants representa cada prop + sub-variante determinística
+  function resolvePlantPngName(kind, v, biomeGroup, varSlot) {
+    switch (kind) {
+      case 'boulder':
+      case 'river_rock':
+        return 'mossy_rock';
+      case 'stump':
+        return 'stump';
+      case 'fallen_log':
+        return 'fallen_log';
+      case 'tree_birch':
+        return 'tree_birch';
+      case 'tree_pine':
+        return 'tree_pine';
+      case 'tree_dead':
+        return 'tree_dead';
+      case 'tree_fern':
+      case 'tree_fern_giant':
+        return 'tree_cycad';
+      case 'tree_palm':
+        return ((v + varSlot) & 1) === 0 ? 'tree_palm' : 'tree_palm_curved';
+      case 'tree_giant':
+        return ((v + varSlot) % 3 === 0) ? 'tree_ancient' : 'tree_giant';
+      case 'tree_willow':
+        return 'tree_ancient';
+      case 'tree_oak':
+      case 'tree_broad':
+        return ((v + varSlot) % 3 === 0) ? 'tree_birch' : (((v + varSlot) & 1) === 0 ? 'tree_round' : 'tree_leaf');
+      case 'tree_leaf':
+        return ((v + varSlot) & 1) === 0 ? 'tree_leaf' : 'tree_round';
+      case 'flower_bush':
+        return 'bush_flowers';
+      case 'berry_bush':
+        return 'bush_berries';
+      case 'fern_ground':
+        return 'fern';
+      case 'succulent':
+        return 'agave';
+      case 'reeds':
+        return 'reeds';
+      case 'mushrooms':
+        return 'mushrooms';
+      case 'grass_tuft': {
+        if (biomeGroup === 'arid') {
+          const pool = ['grass_tuft', 'grass_tuft', 'grass_tuft', 'fallen_leaves'];
+          return pool[(v + varSlot) % pool.length];
+        }
+        if (biomeGroup === 'volcano') {
+          const pool = ['grass_tuft', 'grass_tuft', 'fallen_leaves'];
+          return pool[(v + varSlot) % pool.length];
+        }
+        if (biomeGroup === 'snow') {
+          const pool = ['grass_tuft', 'grass_tuft', 'clover_patch'];
+          return pool[(v + varSlot) % pool.length];
+        }
+        const pool = ['grass_tuft', 'wildflowers_mixed', 'flowers_golden', 'clover_patch', 'moss_patch', 'fallen_leaves', 'sprout', 'grass_tuft'];
+        return pool[(v + varSlot) % pool.length];
+      }
+      default:
+        return null;
+    }
+  }
+
+  // Gera e cacheia em spriteCache o offscreen canvas final (escala 85%-115% nítida + flipX + paleta por bioma) para desenho 1:1
+  function getPlantPropVariant(kind, v = 0, theme = 'valley', tx = null, ty = null) {
+    const biomeGroup = themeToBiomeGroup(theme);
+    const hasCoords = typeof tx === 'number' && typeof ty === 'number';
+    const hBits = hasCoords
+      ? Math.abs((Math.imul(tx | 0, 73856093) ^ Math.imul(ty | 0, 19349663) ^ Math.imul((v | 0) + 1, 83492791)) | 0)
+      : Math.abs((v | 0) * 37);
+    const scaleIdx = hasCoords ? (hBits % PLANT_SCALE_STEPS.length) : 2; // 2 => 1.00 quando sem coords
+    const flipX = hasCoords ? (((hBits >>> 3) & 1) === 1) : false;
+    const subSlot = (hBits >>> 4) & 7;
+
+    const pngName = resolvePlantPngName(kind, Math.abs(v | 0), biomeGroup, subSlot);
+    if (!pngName || !plantPngImages.has(pngName)) {
+      // Fallback automático para o desenho procedural caso o PNG não exista ou tenha falhado
+      return getNaturePropSpriteProcedural(kind, v, theme);
+    }
+
+    const withVines = biomeGroup === 'lush' && (theme === 'forest' || theme === 'swamp') &&
+      (kind === 'tree_willow' || (kind === 'tree_giant' && (subSlot & 1) === 1));
+    const cacheKey = `plt_${pngName}_${biomeGroup}_s${scaleIdx}_${flipX ? 'f' : 'n'}${withVines ? '_v' : ''}`;
+    if (spriteCache.has(cacheKey)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(cacheKey);
+    }
+    spriteCacheStats.misses += 1;
+
+    const img = plantPngImages.get(pngName);
+    let baseCv = makeOffscreen(img.naturalWidth, img.naturalHeight);
+    const bc = baseCv.getContext('2d', { willReadFrequently: true });
+    bc.imageSmoothingEnabled = false;
+
+    // Composição sutil de cipós (trunk_vines / vines_hanging) em árvores ancestrais/gigantes de Floresta Densa e Pântano
+    if (withVines) {
+      const trunkV = plantPngImages.get('trunk_vines');
+      const hangV = plantPngImages.get('vines_hanging');
+      bc.drawImage(img, 0, 0);
+      if (hangV && pngName === 'tree_giant') {
+        const vx = Math.round((baseCv.width - hangV.naturalWidth) / 2);
+        bc.drawImage(hangV, 0, 0, hangV.naturalWidth, Math.min(44, hangV.naturalHeight), vx, 46, hangV.naturalWidth, Math.min(44, hangV.naturalHeight));
+      } else if (trunkV && pngName === 'tree_ancient') {
+        const vx = Math.round((baseCv.width - trunkV.naturalWidth) / 2);
+        bc.save();
+        bc.globalAlpha = 0.85;
+        bc.drawImage(trunkV, 0, 18, trunkV.naturalWidth, 46, vx, 58, trunkV.naturalWidth, 46);
+        bc.restore();
+      }
+    } else {
+      bc.drawImage(img, 0, 0);
+    }
+
+    const isRock = pngName === 'mossy_rock';
+    const isWood = pngName === 'stump' || pngName === 'fallen_log';
+    if (isRock || isWood) {
+      recolorRockOrWoodBiomeCanvas(baseCv, biomeGroup, isRock);
+    } else {
+      recolorFoliageBiomeCanvas(baseCv, biomeGroup, pngName);
+    }
+
+    const sc = PLANT_SCALE_STEPS[scaleIdx];
+    let outCv = baseCv;
+    if (Math.abs(sc - 1) > 0.001) {
+      outCv = crispResample(baseCv, Math.round(baseCv.width * sc), Math.round(baseCv.height * sc));
+    }
+    if (flipX) {
+      const fl = makeOffscreen(outCv.width, outCv.height);
+      const fc = fl.getContext('2d');
+      fc.imageSmoothingEnabled = false;
+      fc.translate(outCv.width, 0);
+      fc.scale(-1, 1);
+      fc.drawImage(outCv, 0, 0);
+      outCv = fl;
+    }
+
+    outCv._pngPlant = true;
+    outCv._pngName = pngName;
+    outCv._biomeGroup = biomeGroup;
+    outCv._scaleFactor = sc;
+    outCv._flipped = flipX;
+    outCv._groundMat = pngName === 'moss_patch' || pngName === 'clover_patch' || pngName === 'fallen_leaves' || pngName === 'wildflowers_mixed';
+    spriteCache.set(cacheKey, outCv);
+    return outCv;
+  }
+
+  // Pré-aquece no carregamento as variantes principais de pedras e troncos nos 4 biomas em spriteCache
+  function prewarmPlantBiomeVariants() {
+    const biomes = ['valley', 'canyon', 'volcano', 'snow'];
+    const coreKinds = ['boulder', 'stump', 'fallen_log'];
+    for (const th of biomes) {
+      for (const k of coreKinds) {
+        getPlantPropVariant(k, 0, th, 0, 0);
+        getPlantPropVariant(k, 1, th, 4, 8);
+      }
+    }
+  }
+
   function getNaturePropSprite(kind, v = 0, theme = 'valley') {
+    const biomeGroup = themeToBiomeGroup(theme);
+    const pngName = resolvePlantPngName(kind, Math.abs(v | 0), biomeGroup, Math.abs(v | 0) & 7);
+    if (pngName && plantPngImages.has(pngName)) {
+      return getPlantPropVariant(kind, v, theme, v * 4, v * 8);
+    }
+    return getNaturePropSpriteProcedural(kind, v, theme);
+  }
+
+  function getNaturePropSpriteProcedural(kind, v = 0, theme = 'valley') {
     const key = `nat_hd3_${kind}_${theme}_${v}`;
     if (tileCache.has(key)) return tileCache.get(key);
     const bp = getBiomeAssetPalette(theme);
@@ -6577,9 +7000,12 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     getDinoMapSprite,
     preloadSpriteAssets,
     getDinoPngStatus,
+    getPlantPngStatus,
     hasDinoPng,
     getScaledPngSprite,
     prewarmCommonDinoSprites,
+    prewarmPlantBiomeVariants,
+    getPlantPropVariant,
     getDinoIconUrl,
     getExplorerActionSprite,
     getExplorerPortrait,
