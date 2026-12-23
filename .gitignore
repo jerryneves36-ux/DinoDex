@@ -6,6 +6,11 @@ test-results/
 diagnostico*.md
 relatorio*.md
 
+# Imagens brutas de referência e ferramentas/folhas locais de revisão
+arte/
+tools/
+_review*.html
+
 # Sistema operacional e editores
 .DS_Store
 Thumbs.db
