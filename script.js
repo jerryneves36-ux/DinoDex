@@ -36,9 +36,9 @@ import { createModalsSystem } from './js/modals.js';
     getOvalShadowSprite, makeOffscreen, mulberry32, hash2, lerp, mixHex,
     getDinoVisualScale, getDinoBaseScale, getDinoBattleScale, getDinoFootRadius,
     AQUATIC, FLYING, SEMI_AQUATIC,
-    drawSpriteFit, getDinoSprite, getDinoMapSprite, prewarmCommonDinoSprites, getDinoIconUrl,
+    drawSpriteFit, getDinoSprite, getDinoMapSprite, getDinoSleepSprite, prewarmCommonDinoSprites, getDinoIconUrl,
     preloadSpriteAssets, getDinoPngStatus, getPlantPngStatus, hasDinoPng, getScaledPngSprite,
-    prewarmPlantBiomeVariants, getPlantPropVariant,
+    prewarmPlantBiomeVariants, getPlantPropVariant, getCampPropPngCanvas,
     getExplorerActionSprite, getExplorerPortrait, getCharacterSprite,
     pick, tileCache, getGroundTile, getCliffPalette, getCliffWallTile, getCliffStairsTile,
     getNaturePropSprite, getObjectTile
@@ -1303,22 +1303,24 @@ import { createModalsSystem } from './js/modals.js';
     far:  [6, 37]    // Velociraptor Alfa, Dilofossauro Adulto
   };
 
-  // Ciclo dinâmico de Dia, Entardecer e Noite (~6 minutos = 360 segundos por ciclo completo)
-  const DAY_CYCLE_DURATION = 360;
+  // Ciclo dinâmico de Dia e Noite: 5 minutos de dia (300s) + 5 minutos de noite (300s) = 10 minutos (600s) por ciclo completo
+  const DAY_CYCLE_DURATION = 600;
+  const DAY_PHASE_START_OFFSET = 0.06; // Inicia no começo da manhã com amplo período diurno pela frente
   let dayTimeOffset = 0;
   let lastHudTimePhase = '';
   let lanternManualOffCycle = null;
   let lanternAutoTriggeredCycle = null;
 
   function getCurrentNightCycleIndex() {
-    return Math.floor(((animTick + dayTimeOffset) / DAY_CYCLE_DURATION) + 0.14);
+    return Math.floor(((animTick + dayTimeOffset) / DAY_CYCLE_DURATION) + DAY_PHASE_START_OFFSET);
   }
 
   function getTimeOfDayInfo() {
-    const raw = ((animTick + dayTimeOffset) / DAY_CYCLE_DURATION + 0.14) % 1;
+    const raw = ((animTick + dayTimeOffset) / DAY_CYCLE_DURATION + DAY_PHASE_START_OFFSET) % 1;
     const t = raw < 0 ? raw + 1 : raw;
 
-    if (t < 0.48) {
+    // Metade diurna: t ∈ [0.00, 0.50) = 300 segundos (264s de Dia pleno + 36s de transição suave de Entardecer)
+    if (t < 0.44) {
       return {
         t,
         phase: 'day',
@@ -1331,9 +1333,10 @@ import { createModalsSystem } from './js/modals.js';
         shadowScaleX: 1.0
       };
     }
-    if (t < 0.66) {
-      const k = Math.sin(((t - 0.48) / 0.18) * Math.PI);
-      const lateDusk = Math.max(0, (t - 0.54) / 0.12);
+    if (t < 0.50) {
+      const u = (t - 0.44) / 0.06; // 0..1 ao longo dos 36s finais do dia
+      const k = Math.sin(u * Math.PI);
+      const lateDusk = Math.max(0, (u - 0.25) / 0.75);
       return {
         t,
         phase: 'dusk',
@@ -1346,10 +1349,10 @@ import { createModalsSystem } from './js/modals.js';
         shadowScaleX: 1 + k * 0.45
       };
     }
-    if (t < 0.92) {
-      // Noite realmente escura (até 74% de opacidade) para dar propósito real à Lanterna (L) e Fogueiras
-      const u = (t - 0.66) / 0.26;
-      const env = u < 0.14 ? (u / 0.14) : u > 0.86 ? ((1 - u) / 0.14) : 1;
+    // Metade noturna: t ∈ [0.50, 1.00) = 300 segundos (264s de Noite profunda até 74% + 36s de transição suave de Amanhecer)
+    if (t < 0.94) {
+      const u = (t - 0.50) / 0.44;
+      const env = u < 0.12 ? (u / 0.12) : u > 0.88 ? ((1 - u) / 0.12) : 1;
       return {
         t,
         phase: 'night',
@@ -1362,8 +1365,9 @@ import { createModalsSystem } from './js/modals.js';
         shadowScaleX: 1.08
       };
     }
-    const k = Math.sin(((t - 0.92) / 0.08) * Math.PI);
-    const earlyDawn = Math.max(0, (0.97 - t) / 0.05);
+    const uDawn = (t - 0.94) / 0.06; // 0..1 ao longo dos 36s finais da noite rumo ao amanhecer
+    const k = Math.sin(uDawn * Math.PI);
+    const earlyDawn = Math.max(0, 1 - uDawn * 1.15);
     return {
       t,
       phase: 'dawn',
@@ -5172,8 +5176,8 @@ import { createModalsSystem } from './js/modals.js';
   // Fogueira Portátil (F): consome 2 Madeiras (ou reabre se já estiver perto), cura, avança ciclo dia/noite e aprimora equipamentos
   function setDayPhaseTarget(targetPhase) {
     const cur = getTimeOfDayInfo();
-    // Amanhecer/Dia = 0.14, Anoitecer/Noite = 0.72
-    const targetNorm = targetPhase === 'night' ? 0.72 : 0.14;
+    // Amanhecer/Dia = 0.08 (início dos 5 min de dia), Anoitecer/Noite = 0.56 (início dos 5 min de noite)
+    const targetNorm = targetPhase === 'night' ? 0.56 : 0.08;
     let deltaNorm = targetNorm - cur.t;
     if (deltaNorm <= 0.05) {
       deltaNorm += 1;
@@ -5928,9 +5932,10 @@ import { createModalsSystem } from './js/modals.js';
     }
   ];
 
-  // Pré-renderização em offscreen canvas do Cercado Expandido 16-bit (cercas rústicas de troncos com musgo e grama na base)
+  // Pré-renderização em offscreen canvas do Cercado Expandido usando camp_fence.png de objetos_base.jpeg (sem bebedouro/palha antigos)
   function getCampPenSprites() {
-    const key = 'camp_pen_sprites_v4';
+    const fenceSpr = getCampPropPngCanvas('camp_fence', false);
+    const key = `camp_pen_sprites_v5_${fenceSpr ? 'png' : 'proc'}`;
     if (tileCache.has(key)) return tileCache.get(key);
 
     const zx = CAMP_PEN.minTileX * TILE_SIZE;
@@ -5938,7 +5943,7 @@ import { createModalsSystem } from './js/modals.js';
     const zw = (CAMP_PEN.maxTileX - CAMP_PEN.minTileX + 1) * TILE_SIZE;
     const zh = (CAMP_PEN.maxTileY - CAMP_PEN.minTileY + 1) * TILE_SIZE;
     const padX = 16;
-    const padTop = 24;
+    const padTop = 28;
     const padBot = 16;
     const W = zw + padX * 2;
     const H = zh + padTop + padBot;
@@ -5948,148 +5953,114 @@ import { createModalsSystem } from './js/modals.js';
     const gateX1 = ox + (CAMP_PEN.gateTilesX[0] - CAMP_PEN.minTileX) * TILE_SIZE;
     const gateX2 = ox + (CAMP_PEN.gateTilesX[CAMP_PEN.gateTilesX.length - 1] - CAMP_PEN.minTileX + 1) * TILE_SIZE;
 
-    const drawHSegment = (c, x1, x2, fy) => {
-      const w = x2 - x1;
-      if (w <= 2) return;
-      c.fillStyle = 'rgba(20, 30, 18, 0.24)';
-      c.fillRect(x1, fy + 1, w, 3);
-      // Duas travessas rústicas de madeira com sombreamento em 3 tons e toque sutil de musgo
-      for (const railY of [fy - 11, fy - 5]) {
-        c.fillStyle = '#2A180B';
-        c.fillRect(x1, railY, w, 4);
-        c.fillStyle = '#8C5B32';
-        c.fillRect(x1, railY + 1, w, 2);
-        c.fillStyle = '#C4905B';
-        c.fillRect(x1, railY + 1, w, 1);
+    const drawPost = (c, pxPos, pyPos) => {
+      c.imageSmoothingEnabled = false;
+      if (fenceSpr) {
+        // Mourão esquerdo nativo de camp_fence.png (x=0..9, h=28)
+        c.drawImage(fenceSpr, 0, 0, 10, fenceSpr.height, Math.round(pxPos - 5), Math.round(pyPos - fenceSpr.height + 3), 10, fenceSpr.height);
+        return;
       }
-      // Pontos discretos de musgo nas travessas
-      for (let mx = x1 + 10; mx < x2 - 8; mx += 22) {
-        c.fillStyle = '#538638';
-        c.fillRect(mx, fy - 11, 5, 2);
-        c.fillStyle = '#8FC254';
-        c.fillRect(mx + 1, fy - 11, 3, 1);
-      }
-    };
-    const drawPost = (c, pxPos, pyPos, isGatePost) => {
-      const pw = isGatePost ? 6 : 5;
-      const ph = isGatePost ? 18 : 15;
+      const pw = 5;
+      const ph = 16;
       const lx = Math.round(pxPos - pw / 2);
-      c.fillStyle = 'rgba(20, 30, 18, 0.28)';
-      c.fillRect(lx, pyPos, pw + 1, 3);
       c.fillStyle = '#2A180B';
       c.fillRect(lx, pyPos - ph, pw, ph + 1);
       c.fillStyle = '#7E4F2A';
       c.fillRect(lx + 1, pyPos - ph + 1, pw - 2, ph - 1);
       c.fillStyle = '#C89660';
       c.fillRect(lx + 1, pyPos - ph + 1, pw - 2, 2);
-      // Tufinho de grama orgânica na base do mourão
-      c.fillStyle = '#3E702A';
-      c.fillRect(lx - 1, pyPos - 2, 2, 3);
-      c.fillRect(lx + pw - 1, pyPos - 2, 2, 3);
-      c.fillStyle = '#88BE52';
-      c.fillRect(lx - 1, pyPos - 2, 1, 2);
-      if (isGatePost) {
-        c.fillStyle = '#9BA8AE';
-        c.fillRect(lx + 1, pyPos - 10, pw - 2, 2);
-        c.fillRect(lx + 1, pyPos - 5, pw - 2, 2);
-      }
     };
+
+    const drawFenceSpan = (c, x1, x2, fy) => {
+      const spanW = x2 - x1;
+      if (spanW <= 4) return;
+      c.imageSmoothingEnabled = false;
+      if (fenceSpr) {
+        // Sombra discreta no chão sob a cerca
+        c.fillStyle = 'rgba(18, 28, 16, 0.22)';
+        c.fillRect(x1, fy + 1, spanW, 3);
+        const topY = Math.round(fy - fenceSpr.height + 3);
+        if (spanW <= fenceSpr.width) {
+          // Trecho curto (64px ao lado do portão): fatia esquerda + mourão final direito de camp_fence.png
+          const bodyW = Math.max(8, spanW - 10);
+          c.drawImage(fenceSpr, 0, 0, bodyW, fenceSpr.height, x1, topY, bodyW, fenceSpr.height);
+          c.drawImage(fenceSpr, fenceSpr.width - 10, 0, 10, fenceSpr.height, x2 - 10, topY, 10, fenceSpr.height);
+        } else {
+          // Trecho longo (192px na cerca Sul): repete o módulo interno (75px entre centros dos mourões externos) sem deformar pixels
+          const step = 75;
+          let curX = x1;
+          while (curX < x2 - 10) {
+            const rem = x2 - curX;
+            if (rem <= fenceSpr.width) {
+              const bodyW = Math.max(8, rem - 10);
+              c.drawImage(fenceSpr, 0, 0, bodyW, fenceSpr.height, curX, topY, bodyW, fenceSpr.height);
+              c.drawImage(fenceSpr, fenceSpr.width - 10, 0, 10, fenceSpr.height, x2 - 10, topY, 10, fenceSpr.height);
+              break;
+            }
+            c.drawImage(fenceSpr, 0, 0, step, fenceSpr.height, curX, topY, step, fenceSpr.height);
+            curX += step;
+          }
+        }
+        return;
+      }
+      c.fillStyle = 'rgba(20, 30, 18, 0.24)';
+      c.fillRect(x1, fy + 1, spanW, 3);
+      for (const railY of [fy - 11, fy - 5]) {
+        c.fillStyle = '#2A180B';
+        c.fillRect(x1, railY, spanW, 4);
+        c.fillStyle = '#8C5B32';
+        c.fillRect(x1, railY + 1, spanW, 2);
+      }
+      drawPost(c, x1, fy);
+      drawPost(c, x2, fy);
+    };
+
     const drawSide = (c, sx, yTop, yBot) => {
       const h = yBot - yTop;
-      c.fillStyle = 'rgba(20, 30, 18, 0.22)';
-      c.fillRect(sx - 1, yTop, 5, h);
-      c.fillStyle = '#3A2312';
-      c.fillRect(sx - 2, yTop - 9, 4, h + 6);
-      c.fillStyle = '#8B5932';
-      c.fillRect(sx - 1, yTop - 8, 2, h + 4);
-      for (let pyStep = yTop + 22; pyStep < yBot - 10; pyStep += 26) {
-        drawPost(c, sx, pyStep, false);
+      c.imageSmoothingEnabled = false;
+      c.fillStyle = 'rgba(18, 28, 16, 0.20)';
+      c.fillRect(sx - 2, yTop, 6, h);
+      // Travessa lateral vertical na mesma paleta de madeira de camp_fence.png
+      c.fillStyle = '#2E1A0D';
+      c.fillRect(sx - 3, yTop - 16, 6, h + 16);
+      c.fillStyle = '#8B5A34';
+      c.fillRect(sx - 2, yTop - 15, 4, h + 14);
+      c.fillStyle = '#B88352';
+      c.fillRect(sx - 2, yTop - 15, 1, h + 14);
+      for (let pyStep = yTop + 32; pyStep < yBot - 14; pyStep += 32) {
+        drawPost(c, sx, pyStep);
       }
     };
 
-    // 1. Camada de chão + detalhes internos (pasto, trilha no portão largo, bebedouro, palha/ninho de descanso) + cercas laterais
+    // 1. Camada de chão limpo (pasto suave + entrada de terra no portão + cercas laterais; ZERO objetos improvisados)
     const groundCv = makeOffscreen(W, H);
     const gc = groundCv.getContext('2d');
-    gc.fillStyle = 'rgba(76, 132, 62, 0.26)';
+    gc.imageSmoothingEnabled = false;
+    gc.fillStyle = 'rgba(76, 132, 62, 0.22)';
     gc.fillRect(ox + 3, oy + 2, zw - 6, zh - 4);
-    gc.fillStyle = 'rgba(126, 174, 84, 0.20)';
-    gc.fillRect(ox + 9, oy + 8, zw - 18, zh - 16);
 
-    // Caminho de terra batida atravessando o portão aberto largo (64px)
-    gc.fillStyle = 'rgba(194, 156, 106, 0.62)';
-    gc.fillRect(gateX1 + 4, oy - 10, (gateX2 - gateX1) - 8, 26);
-    gc.fillStyle = 'rgba(166, 128, 80, 0.48)';
-    gc.fillRect(gateX1 + 10, oy - 6, 8, 4);
-    gc.fillRect(gateX2 - 22, oy + 4, 7, 3);
-    gc.fillRect(gateX1 + 26, oy + 9, 6, 3);
-
-    // Tufos sutis de grama, trevos e microflores orgânicas espalhadas no interior
-    const tufts = [
-      [ox + 16, oy + 26, true], [ox + 44, oy + 96, false], [ox + 88, oy + 62, true],
-      [ox + 132, oy + 34, false], [ox + 158, oy + 88, true], [ox + 108, oy + 106, false],
-      [ox + 26, oy + 72, false], [ox + 168, oy + 52, true]
-    ];
-    tufts.forEach(([tx, ty, flower]) => {
-      gc.fillStyle = '#4B823E';
-      gc.fillRect(tx, ty, 5, 2);
-      gc.fillRect(tx + 1, ty - 2, 3, 2);
-      gc.fillStyle = '#84B558';
-      gc.fillRect(tx + 1, ty - 2, 2, 1);
-      if (flower) {
-        gc.fillStyle = '#F2DC78';
-        gc.fillRect(tx + 3, ty - 3, 2, 2);
-      }
-    });
-
-    // Bebedouro rústico de madeira amplo no canto nordeste interno
-    const troughX = ox + zw - 34;
-    const troughY = oy + 12;
-    gc.fillStyle = 'rgba(18, 28, 16, 0.28)';
-    gc.fillRect(troughX - 1, troughY + 9, 24, 3);
-    gc.fillStyle = '#3A2312';
-    gc.fillRect(troughX, troughY, 22, 11);
-    gc.fillStyle = '#8A5830';
-    gc.fillRect(troughX + 1, troughY + 1, 20, 9);
-    gc.fillStyle = '#4A9ECE';
-    gc.fillRect(troughX + 3, troughY + 3, 16, 5);
-    gc.fillStyle = '#92D6F2';
-    gc.fillRect(troughX + 4, troughY + 3, 8, 1);
-
-    // Pequena área seca de descanso/palha no canto sudeste interno
-    gc.fillStyle = 'rgba(196, 162, 92, 0.36)';
-    gc.beginPath(); gc.ellipse(ox + zw - 36, oy + zh - 24, 22, 10, 0, 0, Math.PI * 2); gc.fill();
-    gc.fillStyle = '#C9A258';
-    gc.fillRect(ox + zw - 46, oy + zh - 26, 6, 2);
-    gc.fillRect(ox + zw - 30, oy + zh - 22, 7, 2);
+    // Entrada de terra batida no portão aberto largo (64px)
+    gc.fillStyle = 'rgba(194, 156, 106, 0.56)';
+    gc.fillRect(gateX1 + 4, oy - 8, (gateX2 - gateX1) - 8, 22);
 
     // Cercas laterais (Oeste e Leste)
-    drawSide(gc, ox, oy, oy + zh);
-    drawSide(gc, ox + zw, oy, oy + zh);
+    drawSide(gc, ox + 3, oy, oy + zh);
+    drawSide(gc, ox + zw - 3, oy, oy + zh);
 
-    // 2. Camada da Cerca Norte (traseira com portão aberto largo em x=3..4) — inserida em actors com y = zy + 1
-    const northCv = makeOffscreen(W, 30);
+    // 2. Camada da Cerca Norte (traseira com portão aberto em x=-1..0) — inserida em actors com y = zy + 1
+    const northCv = makeOffscreen(W, 34);
     const nc = northCv.getContext('2d');
-    const ny = 22;
-    drawHSegment(nc, ox, gateX1, ny);
-    drawHSegment(nc, gateX2, ox + zw, ny);
-    drawPost(nc, ox, ny, false);
-    drawPost(nc, gateX1, ny, true);
-    drawPost(nc, gateX2, ny, true);
-    for (let pxStep = gateX2 + 32; pxStep < ox + zw - 12; pxStep += 32) {
-      drawPost(nc, pxStep, ny, false);
-    }
-    drawPost(nc, ox + zw, ny, false);
+    const ny = 28;
+    drawFenceSpan(nc, ox - 2, gateX1 + 2, ny);
+    drawFenceSpan(nc, gateX2 - 2, ox + zw + 2, ny);
 
     // 3. Camada da Cerca Sul (frontal contínua) — inserida em actors com y = zy + zh + 1
-    const southCv = makeOffscreen(W, 30);
+    const southCv = makeOffscreen(W, 34);
     const sc = southCv.getContext('2d');
-    const sy = 22;
-    drawHSegment(sc, ox, ox + zw, sy);
-    for (let s = 0; s <= 6; s++) {
-      drawPost(sc, ox + Math.round((zw * s) / 6), sy, false);
-    }
+    const sy = 28;
+    drawFenceSpan(sc, ox - 2, ox + zw + 2, sy);
 
-    const pack = { groundCv, northCv, southCv, zx, zy, zw, zh, padX, padTop, nyOffset: 22 };
+    const pack = { groundCv, northCv, southCv, zx, zy, zw, zh, padX, padTop, nyOffset: 28 };
     tileCache.set(key, pack);
     return pack;
   }
@@ -6143,13 +6114,14 @@ import { createModalsSystem } from './js/modals.js';
     const z = CAMP_NATURAL_ZONES[0];
     list.forEach((inst, idx) => {
       const existing = campDinoMap.get(inst.uid);
-      const sc = Math.min(1.68, getDinoVisualScale(inst.speciesId));
+      // Limita suavemente o porte máximo dentro do Cercado (1.36) para espécies colossais ficarem confortáveis sem sobrepor vizinhos
+      const sc = Math.min(1.36, getDinoVisualScale(inst.speciesId));
       const fRad = Math.max(0.32, sc * 0.30);
       if (!existing) {
-        const col = idx % 4;
-        const row = Math.floor(idx / 4) % 2;
-        const sx = z.minX + 0.95 + col * 1.35;
-        const sy = z.minY + 0.85 + row * 1.65;
+        const col = idx % 3;
+        const row = Math.floor(idx / 3) % 2;
+        const sx = z.minX + 1.05 + col * 1.95;
+        const sy = z.minY + 0.78 + row * 1.55;
         const entry = {
           uid: inst.uid,
           speciesId: inst.speciesId,
@@ -6212,24 +6184,28 @@ import { createModalsSystem } from './js/modals.js';
         d.vx = 0;
         d.vy = 0;
       } else {
-        if (d.aiState === 'sleep') {
-          d.aiState = 'idle';
-          d.aiTimer = 1.0 + Math.random() * 1.4;
-        }
         d.aiTimer -= dt;
         if (d.aiTimer <= 0) {
           if (d.aiState === 'idle') {
-            d.aiState = 'walk';
-            d.aiTimer = 1.4 + Math.random() * 1.9;
-            const padX = Math.max(0.75, d.footRadius + 0.45);
-            const padY = Math.max(0.65, d.footRadius + 0.35);
-            const tx = z.minX + padX + Math.random() * Math.max(0.4, (z.maxX - z.minX) - padX * 2);
-            const ty = z.minY + padY + Math.random() * Math.max(0.4, (z.maxY - z.minY) - padY * 2);
-            const ang = Math.atan2(ty - d.y, tx - d.x);
-            const spd = 0.56 + Math.random() * 0.24;
-            d.vx = Math.cos(ang) * spd;
-            d.vy = Math.sin(ang) * spd;
-            if (Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
+            // Durante o dia os dinossauros recrutados também tiram cochilos tranquilos no Cercado (~32% das pausas)
+            if (distP >= 2.2 && Math.random() < 0.32) {
+              d.aiState = 'sleep';
+              d.aiTimer = 4.2 + Math.random() * 4.5;
+              d.vx = 0;
+              d.vy = 0;
+            } else {
+              d.aiState = 'walk';
+              d.aiTimer = 1.4 + Math.random() * 1.9;
+              const padX = Math.max(0.75, d.footRadius + 0.45);
+              const padY = Math.max(0.65, d.footRadius + 0.35);
+              const tx = z.minX + padX + Math.random() * Math.max(0.4, (z.maxX - z.minX) - padX * 2);
+              const ty = z.minY + padY + Math.random() * Math.max(0.4, (z.maxY - z.minY) - padY * 2);
+              const ang = Math.atan2(ty - d.y, tx - d.x);
+              const spd = 0.56 + Math.random() * 0.24;
+              d.vx = Math.cos(ang) * spd;
+              d.vy = Math.sin(ang) * spd;
+              if (Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
+            }
           } else {
             d.aiState = 'idle';
             d.aiTimer = 1.8 + Math.random() * 2.5;
@@ -8788,7 +8764,9 @@ import { createModalsSystem } from './js/modals.js';
       : aquatic
         ? (Math.floor(animTick * 4.2 * speedMult + phase * 2) & 3)
         : (walking ? WALK_CYCLE[walkStepIdx] : 0);
-    const sprite = getDinoMapSprite(speciesId, variant, walkFrame);
+    const sleepSpr = isSleepPose ? getDinoSleepSprite(speciesId, variant) : null;
+    const sprite = sleepSpr || getDinoMapSprite(speciesId, variant, walkFrame);
+    const usingSleepPng = Boolean(sleepSpr);
     let drawSize = Math.round(48 * scale);
     let drawW;
     let drawH;
@@ -8811,15 +8789,16 @@ import { createModalsSystem } from './js/modals.js';
       anchorY = Math.round(drawH * (sprite._footY || 0.89));
     }
     const stepSin = walkPhase !== null ? Math.sin(walkPhase * (Math.PI * 0.5)) : Math.sin(animTick * stepRate + phase);
-    // Leve bob vertical ao andar: maior nos estágios de quadro único (T-Rex, Triceratops, Estegossauro)
     const walkBobAmp = sprite._png ? (sprite._singleFrame ? 2.2 : 1.1) : 2.2;
-    const bob = flyer
-      ? Math.round(Math.sin(animTick * 4.5 + phase) * 3.5) - Math.round(22 * scale)
-      : aquatic
-        ? Math.round(Math.sin(animTick * 3.2 + phase) * 1.6)
-        : isSleepPose
-          ? 3
-          : (walking ? Math.round(Math.abs(stepSin) * -walkBobAmp) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.6));
+    const bob = usingSleepPng
+      ? 1
+      : flyer
+        ? Math.round(Math.sin(animTick * 4.5 + phase) * 3.5) - Math.round(22 * scale)
+        : aquatic
+          ? Math.round(Math.sin(animTick * 3.2 + phase) * 1.6)
+          : isSleepPose
+            ? 3
+            : (walking ? Math.round(Math.abs(stepSin) * -walkBobAmp) : Math.round(Math.sin(animTick * 2.4 + phase) * 0.6));
 
     const dy = Math.round(footPxY - anchorY + bob);
     const isAlfa = sp.stage === 'alfa';
@@ -8881,20 +8860,23 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     const scaleX = faceRight ? -1 : 1;
-    const scaleY = isSleepPose
-      ? (0.78 + Math.sin(animTick * 1.35 + phase) * 0.035) // Deitado com respiração lenta
-      : isRoarPose
-        ? (1.06 + Math.sin(animTick * 14) * 0.03)
-        : 1;
-    const tiltRad = isDrinkPose
+    // Dinos deitados (dinos_deitados/*.png): squash vertical sutil de respiração (2%–3%) ancorado na base
+    const breathWave = 0.5 + 0.5 * Math.sin(animTick * 1.85 + phase);
+    const scaleY = usingSleepPng
+      ? (1.0 - 0.026 * breathWave)
+      : isSleepPose
+        ? (0.78 + Math.sin(animTick * 1.35 + phase) * 0.035)
+        : isRoarPose
+          ? (1.06 + Math.sin(animTick * 14) * 0.03)
+          : 1;
+    const tiltRad = (!usingSleepPng && isDrinkPose)
       ? (0.14 + Math.abs(Math.sin(animTick * 2.4 + phase)) * 0.10) * (faceRight ? 1 : -1)
-      : isRoarPose
+      : (!usingSleepPng && isRoarPose)
         ? -0.09 * (faceRight ? 1 : -1)
         : 0;
 
     ctx.save();
-    ctx.imageSmoothingEnabled = Boolean(drawSprite._isSmoothDino);
-    if (drawSprite._isSmoothDino) ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingEnabled = false;
     ctx.translate(Math.round(footPxX), Math.round(footPxY + bob));
     if (tiltRad !== 0) ctx.rotate(tiltRad);
     ctx.scale(scaleX, scaleY);
@@ -9141,15 +9123,41 @@ import { createModalsSystem } from './js/modals.js';
         const isTreeProp = SWAY_TREES.has(p.kind);
         const isLowFloraProp = LOW_FLORA_SET.has(p.kind);
         const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump';
+        const isCampBuilding = p.kind === 'camp_cabin' || p.kind === 'camp_clinic' || p.kind === 'camp_lab' || p.kind === 'camp_shop';
+        const isCampTent = p.kind === 'tenda_grande' || p.kind === 'camp_tent' || p.kind === 'camp_tent_small';
+        const isCampLamp = p.kind === 'poste_lanterna' || p.kind === 'camp_lamp';
+        const isCampDecor = p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out';
         const plantSpr = (isTreeProp || isLowFloraProp || isRockOrLogProp)
           ? getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty)
           : null;
-        const propSortY = (plantSpr && plantSpr._groundMat) ? (sy + 14) : (sy + 29);
+        const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || p.kind === 'camp_fire_lit')
+          ? getNaturePropSprite(p.kind, p.v || 0, 'valley')
+          : null;
+        const propSortY = (plantSpr && plantSpr._groundMat)
+          ? (sy + 14)
+          : (isCampBuilding || isCampTent)
+            ? (sy + 30)
+            : (sy + 29);
         const propShadow = isTreeProp && plantSpr
           ? [sx + 16, sy + 28, Math.max(10, Math.min(28, Math.round(plantSpr.width * 0.24))), 6]
           : isRockOrLogProp && plantSpr
-            ? [sx + 16, sy + 29, Math.max(12, Math.min(26, Math.round(plantSpr.width * 0.35))), 5]
-            : null;
+            ? [
+                sx + 16,
+                sy + (p.kind === 'stump' ? 27 : 28),
+                Math.max(8, Math.min(22, Math.round(plantSpr.width * 0.42))),
+                p.kind === 'stump' ? 3 : 4
+              ]
+            : (p.kind === 'berry_bush' || p.kind === 'flower_bush') && plantSpr
+              ? [sx + 16, sy + 28, Math.max(8, Math.round(plantSpr.width * 0.36)), 3]
+              : isCampBuilding && campSpr
+                ? [sx + 16, sy + 30, Math.round(campSpr.width * 0.44), 8]
+                : isCampTent && campSpr
+                  ? [sx + 16, sy + 30, Math.round(campSpr.width * 0.42), 6]
+                  : isCampLamp
+                    ? [sx + 14, sy + 29, 7, 3]
+                    : (isCampDecor && p.kind !== 'camp_fire_out' && campSpr)
+                      ? [sx + 16, sy + 29, Math.max(8, Math.round(campSpr.width * 0.38)), 4]
+                      : null;
 
         actors.push({
           y: propSortY,
@@ -9173,7 +9181,7 @@ import { createModalsSystem } from './js/modals.js';
               const dw = spr.width;
               const dh = spr.height;
               const ox = Math.round((TILE_SIZE - dw) / 2);
-              const oy = TILE_SIZE - dh + (spr._groundMat ? 2 : 3);
+              const oy = TILE_SIZE - dh + (spr._groundMat ? 0 : 1);
               if (spr._groundMat) {
                 ctx.drawImage(spr, sx + ox, sy + oy);
               } else {
@@ -9181,10 +9189,10 @@ import { createModalsSystem } from './js/modals.js';
                 const nearP = distP < 1.18;
                 const stealthNear = nearP && explorerState.isStealth();
                 const rustle = nearP
-                  ? Math.sin(animTick * (stealthNear ? 12 : 18) + p.tx) * (stealthNear ? 2.8 : 2.0) + (stealthNear ? (px < p.tx ? 1 : -1) : 0)
-                  : Math.sin(animTick * 2.1 + p.tx * 0.7 + p.ty * 0.5) * 0.9;
+                  ? Math.sin(animTick * (stealthNear ? 12 : 18) + p.tx) * (stealthNear ? 2.4 : 1.6) + (stealthNear ? (px < p.tx ? 1 : -1) : 0)
+                  : Math.sin(animTick * 2.1 + p.tx * 0.7 + p.ty * 0.5) * 0.8;
                 const sway = Math.round(rustle);
-                const splitH = Math.max(6, Math.round(dh * 0.58));
+                const splitH = Math.max(5, Math.round(dh * 0.58));
                 ctx.drawImage(spr, 0, 0, dw, splitH, sx + ox + sway, sy + oy, dw, splitH);
                 ctx.drawImage(spr, 0, splitH, dw, dh - splitH, sx + ox, sy + oy + splitH, dw, dh - splitH);
               }
@@ -9217,7 +9225,7 @@ import { createModalsSystem } from './js/modals.js';
               const spr = plantSpr;
               const mineRec = BREAKABLE_RESOURCE_PROPS.has(p.kind) ? mineProgressMap.get(`${p.tx},${p.ty}`) : null;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + (p.kind === 'fallen_log' ? 5 : 3);
+              const oy = Math.round(TILE_SIZE - spr.height - (p.kind === 'stump' ? 2 : p.kind === 'fallen_log' ? 0 : 1));
               if (mineRec) {
                 drawBreakableWithFx(spr, sx + ox, sy + oy, mineRec, sx + 3, sy - 5, false);
               } else {
@@ -9232,56 +9240,54 @@ import { createModalsSystem } from './js/modals.js';
                   ctx.fillRect(sx + 2, sy - 3, Math.round(bw * (chopRec.hits / chopRec.maxHits)), 4);
                 }
               }
-            } else if (p.kind === 'camp_cabin' || p.kind === 'camp_clinic' || p.kind === 'camp_lab' || p.kind === 'camp_shop') {
-              const spr = getNaturePropSprite(p.kind, 0, 'valley');
+            } else if (isCampBuilding) {
+              const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 8;
+              const oy = TILE_SIZE - spr.height + 3;
               ctx.drawImage(spr, sx + ox, sy + oy);
-              // Fumaça animada suave saindo da chaminé da Cabana Principal
+              // Fumaça animada suave saindo da chaminé de pedra à esquerda da Cabana Principal (camp_cabin.png: x≈26, y≈6)
               if (p.kind === 'camp_cabin') {
+                const chimX = spr._pngCamp ? 26 : 100;
                 for (let si = 0; si < 3; si++) {
                   const sp = (animTick * 0.42 + si * 0.33) % 1;
-                  const smx = Math.round(sx + ox + 100 + Math.sin(animTick * 1.4 + si * 2.1) * 4 + sp * 10);
-                  const smy = Math.round(sy + oy + 8 - sp * 18);
-                  const rad = 3 + sp * 4;
-                  ctx.fillStyle = `rgba(232, 236, 240, ${(0.45 * (1 - sp)).toFixed(2)})`;
-                  ctx.beginPath();
-                  ctx.arc(smx, smy, rad, 0, Math.PI * 2);
-                  ctx.fill();
+                  const smx = Math.round(sx + ox + chimX + Math.sin(animTick * 1.4 + si * 2.1) * 3 + sp * 7);
+                  const smy = Math.round(sy + oy + 6 - sp * 18);
+                  const sz = Math.max(2, Math.round(3 + sp * 3));
+                  ctx.fillStyle = `rgba(232, 236, 240, ${(0.44 * (1 - sp)).toFixed(2)})`;
+                  ctx.fillRect(smx - (sz >> 1), smy - (sz >> 1), sz, sz);
                 }
               }
-            } else if (p.kind === 'camp_tent') {
-              const spr = getNaturePropSprite('camp_tent', 0, 'valley');
-              ctx.drawImage(spr, sx - 8, sy + TILE_SIZE - spr.height + 8);
+            } else if (isCampTent) {
+              const spr = campSpr;
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + 3;
+              ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (p.kind === 'camp_fire_lit') {
               const pulse = 0.24 + 0.10 * Math.sin(animTick * 8);
-              pixelEllipse(ctx, sx + 16, sy + 24, 18, 6.5, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
-              const spr = getNaturePropSprite('camp_fire_lit', 0, 'valley');
+              pixelEllipse(ctx, sx + 16, sy + 26, 20, 7, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
+              const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 4;
+              const oy = TILE_SIZE - spr.height + 2;
               ctx.drawImage(spr, sx + ox, sy + oy);
-              // Ponta de chama animada + brasinha subindo
-              const flShift = Math.round(Math.sin(animTick * 11) * 1.4);
+              // Brasas e vapor discreto subindo da fogueira com caldeirão
+              const eY = sy + oy + 18 - Math.round((animTick * 14) % 14);
               ctx.fillStyle = frame ? '#FFE488' : '#FFA636';
-              ctx.fillRect(sx + 15 + flShift, sy + oy + 6 - (frame ? 2 : 0), 3, 4);
-              const eY = sy + 6 - Math.round((animTick * 16) % 16);
-              ctx.fillStyle = '#FFE488';
               ctx.fillRect(sx + 15 + Math.round(Math.sin(animTick * 6) * 3), eY, 2, 2);
-            } else if (p.kind === 'camp_cauldron') {
-              const spr = getNaturePropSprite('camp_cauldron', 0, 'valley');
+              const sp = (animTick * 0.72) % 1;
+              ctx.fillStyle = `rgba(238, 246, 242, ${(0.42 * (1 - sp)).toFixed(2)})`;
+              ctx.fillRect(Math.round(sx + 15 + Math.sin(animTick * 3) * 2), Math.round(sy + oy + 12 - sp * 10), 2, 2);
+            } else if (isCampLamp) {
+              const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 4;
+              const oy = TILE_SIZE - spr.height + 1;
               ctx.drawImage(spr, sx + ox, sy + oy);
-              const sp = (animTick * 0.75) % 1;
-              ctx.fillStyle = `rgba(235, 244, 240, ${(0.50 * (1 - sp)).toFixed(2)})`;
-              ctx.fillRect(Math.round(sx + 14 + Math.sin(animTick * 3) * 2), Math.round(sy + 4 - sp * 10), 3, 3);
-            } else if (p.kind === 'camp_lamp') {
-              const spr = getNaturePropSprite('camp_lamp', p.v || 0, 'valley');
+              const lPulse = 0.20 + 0.08 * Math.sin(animTick * 6 + p.tx);
+              pixelEllipse(ctx, sx + ox + 13, sy + oy + 15, 10, 10, `rgba(255, 224, 130, ${lPulse.toFixed(2)})`);
+            } else if (isCampDecor) {
+              const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 4;
+              const oy = TILE_SIZE - spr.height + (p.kind === 'camp_fire_out' ? 1 : 2);
               ctx.drawImage(spr, sx + ox, sy + oy);
-              const lPulse = 0.22 + 0.08 * Math.sin(animTick * 6 + p.tx);
-              pixelEllipse(ctx, sx + (p.v === 1 ? 16 : 21), sy + (p.v === 1 ? 10 : 12), 11, 11, `rgba(255, 224, 130, ${lPulse.toFixed(2)})`);
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const mineRec = BREAKABLE_RESOURCE_PROPS.has(p.kind) ? mineProgressMap.get(`${p.tx},${p.ty}`) : null;
@@ -9399,15 +9405,26 @@ import { createModalsSystem } from './js/modals.js';
       }
     }
 
-    // 3. NPCs de serviço do Acampamento Base
-    for (const n of CAMP_NPCS) {
+    // 3. NPCs de serviço do Acampamento Base (npcs.jpeg: 8 quadros por NPC alinhados pelos pés, viram suavemente para o Explorador próximo)
+    for (let ni = 0; ni < CAMP_NPCS.length; ni++) {
+      const n = CAMP_NPCS[ni];
       const nx = n.x * TILE_SIZE;
       const ny = n.y * TILE_SIZE;
       if (nx < camX - 48 || nx > camX + viewW + 48 || ny < camY - 48 || ny > camY + viewH + 48) continue;
+      const distNpc = Math.hypot(px - n.x, py - n.y);
+      let npcDir = n.dir || 'down';
+      if (distNpc < 2.6) {
+        const ddx = px - n.x;
+        const ddy = py - n.y;
+        if (Math.abs(ddx) > Math.abs(ddy) + 0.15) npcDir = ddx > 0 ? 'right' : 'left';
+        else npcDir = ddy < 0 ? 'up' : 'down';
+      }
+      const npcSpr = getCharacterSprite(n.style, npcDir, 0);
+      const npcDrawY = npcSpr._pngNpc ? (ny + 30 - (npcSpr._footY || 50)) : (ny - 13);
       actors.push({
         y: ny + 30,
-        shadow: [nx + 16, ny + 31, 13, 4],
-        draw: () => ctx.drawImage(getCharacterSprite(n.style, n.dir || 'down', 0), nx - 8, ny - 13)
+        shadow: [nx + 16, ny + 30, 12, 4],
+        draw: () => ctx.drawImage(npcSpr, nx - 8, npcDrawY)
       });
     }
 
@@ -9457,6 +9474,26 @@ import { createModalsSystem } from './js/modals.js';
       }
     }
 
+    // Helper de partículas Zzz suaves subindo acima da cabeça do dinossauro dormindo
+    const drawSleepingZzz = (cxPos, baseFootY, dScale, faceR, phaseVal) => {
+      ctx.save();
+      ctx.font = 'bold 10px monospace';
+      for (let zi = 0; zi < 3; zi++) {
+        const zProg = (animTick * 0.45 + phaseVal * 0.37 + zi * 0.33) % 1;
+        const headOffX = (faceR ? 1 : -1) * Math.round(14 * dScale);
+        const zx = Math.round(cxPos + headOffX + zi * 4 + Math.sin(animTick * 2.2 + phaseVal + zi) * 2.5);
+        const zy = Math.round(baseFootY - Math.round(22 * dScale) - zProg * 18);
+        const alpha = zProg < 0.15 ? (zProg / 0.15) : Math.max(0.08, (1 - zProg) * 0.92);
+        const chZ = zi === 0 ? 'z' : zi === 1 ? 'Z' : 'z';
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#182430';
+        ctx.fillText(chZ, zx + 1, zy + 1);
+        ctx.fillStyle = '#DCEEFF';
+        ctx.fillText(chZ, zx, zy);
+      }
+      ctx.restore();
+    };
+
     if (campDinosList.length > 0) {
       for (const cd of campDinosList) {
         const cfx = cd.x * TILE_SIZE;
@@ -9468,18 +9505,11 @@ import { createModalsSystem } from './js/modals.js';
         const cdMoving = Boolean(cd._isActuallyMoving);
         actors.push({
           y: cfy,
-          shadow: [cfx, cfy, Math.round(13 * cd.scale * cdWide), Math.max(3, Math.round(4.5 * cd.scale))],
+          shadow: [cfx, cfy, Math.round((cdSleeping ? 16 : 13) * cd.scale * cdWide), Math.max(3, Math.round(4.5 * cd.scale))],
           draw: () => {
             drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null, cd.walkAnimPhase ?? 0);
             if (cdSleeping) {
-              const zProg = (animTick * 0.65 + cd.phase) % 1;
-              const topY = cfy - Math.round(30 * cd.scale) - Math.round(zProg * 12);
-              ctx.save();
-              ctx.globalAlpha = Math.max(0.15, (1 - zProg) * 0.88);
-              ctx.fillStyle = '#D4EEFF';
-              ctx.font = 'bold 11px monospace';
-              ctx.fillText(zProg < 0.5 ? 'z' : 'Z', Math.round(cfx + 6), topY);
-              ctx.restore();
+              drawSleepingZzz(cfx, cfy, cd.scale, cd.faceRight, cd.phase);
             } else if (cd.reactTimer > 0) {
               const hy = cfy - Math.round(44 * cd.scale * 0.85) + Math.round(Math.sin(animTick * 5 + cd.phase) * 2);
               ctx.save();
@@ -9548,16 +9578,7 @@ import { createModalsSystem } from './js/modals.js';
               drawWaterRipples(fx, fy + 1, Math.max(0.8, d.scale * 0.88), isMoving);
             }
             if (isSleeping) {
-              // Partículas suaves zZ enquanto dorme em grupo / descansa à noite
-              const zProg = (animTick * 0.65 + d.phase) % 1;
-              const topY = fy - Math.round(30 * d.scale) - Math.round(zProg * 14);
-              const zx = Math.round(fx + (d.faceRight ? 8 : -10) + Math.sin(animTick * 2.1 + d.phase) * 3);
-              ctx.save();
-              ctx.globalAlpha = Math.max(0.15, (1 - zProg) * 0.9);
-              ctx.fillStyle = '#D4EEFF';
-              ctx.font = 'bold 11px monospace';
-              ctx.fillText(zProg < 0.5 ? 'z' : 'Z', zx, topY);
-              ctx.restore();
+              drawSleepingZzz(fx, fy, d.scale, d.faceRight, d.phase);
             }
             if (d.isNightWatch && d.aiState === 'watch') {
               // Ícone discreto de vigia noturno ativo acima do adulto sentinela
@@ -12219,15 +12240,15 @@ import { createModalsSystem } from './js/modals.js';
         spriteCacheStats.hits = 0;
         spriteCacheStats.misses = 0;
       },
-      spawnShowcaseInPen: () => {
-        // Coloca Estegossauro Adulto, Braquiossauro Gigante, Anquilossauro, T-Rex Alfa, Carnotauro e Velociraptor Albino no Cercado para inspeção visual e teste de 60 FPS
+      spawnShowcaseInPen: (forceSleep = false) => {
+        // Coloca Estegossauro Adulto, Braquiossauro, Anquilossauro, T-Rex, Triceratops Melânico e Velociraptor Albino no Cercado para inspeção visual e teste de 60 FPS
         const specs = [
-          { sid: 11, variant: null },       // Estegossauro Adulto (cauda longa + thagomizer)
-          { sid: 17, variant: null },       // Braquiossauro Adulto (saurópode gigante + cauda longa)
-          { sid: 13, variant: null },       // Anquilossauro Adulto (couraça arredondada + porrete duplo)
+          { sid: 11, variant: null },       // Estegossauro Adulto
+          { sid: 17, variant: null },       // Braquiossauro Adulto
+          { sid: 13, variant: null },       // Anquilossauro Adulto
           { sid: 23, variant: null },       // T-Rex Alfa
-          { sid: 44, variant: null },       // Carnotauro Adulto (~30% menor que T-Rex)
-          { sid: 5, variant: 'albino' }     // Velociraptor Jovem Albino
+          { sid: 2,  variant: 'melanico' }, // Triceratops Jovem Melânico
+          { sid: 5,  variant: 'albino' }    // Velociraptor Jovem Albino
         ];
         const lead = getActiveLeadCompanion();
         state.party = lead ? [lead] : [createDinoInstance(1, null)];
@@ -12237,10 +12258,178 @@ import { createModalsSystem } from './js/modals.js';
           state.storage.push(inst);
           markCaught(s.sid, s.variant);
         }
-        syncCampDinos();
+        const list = syncCampDinos();
+        if (forceSleep) {
+          for (const cd of list) {
+            cd.aiState = 'sleep';
+            cd.aiTimer = 60;
+            cd.vx = 0;
+            cd.vy = 0;
+          }
+        }
         updateTopHud();
         return specs.length;
       },
+      teleportPlayerForTest: (tx, ty, dir = 'down') => {
+        state.player.x = tx;
+        state.player.y = ty;
+        state.player.dir = dir;
+        moveState.moving = false;
+        const { cx, cy } = worldToChunk(tx, ty);
+        ensureActiveChunks(cx, cy);
+        companion.reset('world', tx, ty);
+        camera.snap = true;
+        encounterCooldown = 30;
+        updateTopHud();
+        return { x: tx, y: ty, dir };
+      },
+      placeScaleShowcaseNearPlayer: () => {
+        // Posiciona toco, tronco caído, pedra, arbusto de frutas, samambaia, mato rasteiro, taboa, árvore grande e palmeira (+10%) lado a lado perto do Explorador
+        const px = state.player.x;
+        const py = state.player.y;
+        const touched = new Set();
+        for (let dy = -4; dy <= 4; dy++) {
+          for (let dx = -7; dx <= 7; dx++) {
+            const tx = px + dx;
+            const ty = py + dy;
+            const { cx, cy } = worldToChunk(tx, ty);
+            const ch = getChunk(cx, cy);
+            const lx = tx - cx * CHUNK_SIZE;
+            const ly = ty - cy * CHUNK_SIZE;
+            const cell = ch.cells[ly][lx];
+            for (let i = ch.props.length - 1; i >= 0; i--) {
+              if (ch.props[i].tx === tx && ch.props[i].ty === ty) ch.props.splice(i, 1);
+            }
+            cell.ground = Math.abs(dy) === 3 && dx >= 3 ? 29 : 0;
+            cell.water = false;
+            cell.shallow = false;
+            cell.lava = false;
+            cell.elev = 0;
+            cell.cliffWall = false;
+            cell.cliffStairs = false;
+            cell.prop = null;
+            cell.solid = false;
+            ch.solid[ly][lx] = false;
+            touched.add(`${cx},${cy}`);
+          }
+        }
+        const items = [
+          // Árvores grandes (100%) e Palmeira (+10% = 110%) atrás para comparação clara de silhueta
+          { dx: -5, dy: -2, kind: 'tree_giant',  v: 0, theme: 'forest' },
+          { dx: -2, dy: -2, kind: 'tree_leaf',   v: 0, theme: 'valley' },
+          { dx:  2, dy: -2, kind: 'tree_palm',   v: 0, theme: 'valley' },
+          { dx:  5, dy: -2, kind: 'tree_palm',   v: 1, theme: 'canyon' },
+          // Fileira central ao lado do Explorador (0, 0): tocos (55%), troncos caídos (62%), pedras (70%), arbusto de frutas (70%)
+          { dx: -4, dy:  0, kind: 'stump',       v: 0, theme: 'valley' },
+          { dx: -2, dy:  0, kind: 'fallen_log',  v: 0, theme: 'valley' },
+          { dx:  2, dy:  0, kind: 'boulder',     v: 0, theme: 'valley' },
+          { dx:  4, dy:  0, kind: 'berry_bush',  v: 0, theme: 'valley' },
+          // Fileira frontal: samambaias (65%), matos rasteiros (65%), flores/arbusto baixo e taboas (78%)
+          { dx: -4, dy:  2, kind: 'fern_ground', v: 0, theme: 'forest' },
+          { dx: -2, dy:  2, kind: 'grass_tuft',  v: 0, theme: 'valley' },
+          { dx:  0, dy:  2, kind: 'mushrooms',   v: 0, theme: 'forest' },
+          { dx:  2, dy:  2, kind: 'flower_bush', v: 0, theme: 'valley' },
+          { dx:  4, dy:  2, kind: 'reeds',       v: 0, theme: 'swamp' },
+          { dx:  5, dy:  2, kind: 'reeds',       v: 1, theme: 'swamp' }
+        ];
+        for (const it of items) {
+          const tx = px + it.dx;
+          const ty = py + it.dy;
+          const { cx, cy } = worldToChunk(tx, ty);
+          const ch = getChunk(cx, cy);
+          const lx = tx - cx * CHUNK_SIZE;
+          const ly = ty - cy * CHUNK_SIZE;
+          const cell = ch.cells[ly][lx];
+          const propObj = { kind: it.kind, tx, ty, v: it.v, theme: it.theme };
+          cell.prop = propObj;
+          cell.solid = isCellSolidByRule(cell);
+          ch.solid[ly][lx] = cell.solid;
+          ch.props.push(propObj);
+        }
+        for (const ck of touched) {
+          const [tcx, tcy] = ck.split(',').map(Number);
+          const tch = getChunk(tcx, tcy);
+          if (tch) tch.canvases = [bakeChunkCanvas(tch, 0), bakeChunkCanvas(tch, 1)];
+        }
+        return items.length;
+      },
+      setupThreeWalkStagesShowcase: () => {
+        // Posiciona T-Rex, Triceratops e Estegossauro andando em Filhote, Jovem e Adulto lado a lado para validar estagios_walk.jpeg
+        const ox = state.player.x;
+        const oy = state.player.y - 2;
+        state.player.x = ox;
+        state.player.y = oy + 3;
+        state.player.dir = 'up';
+        moveState.moving = false;
+        companion.reset('world', ox, oy + 3);
+        camera.snap = true;
+        const { cx, cy } = worldToChunk(ox, oy);
+        ensureActiveChunks(cx, cy);
+        const touchedChunks = new Set();
+        for (let dy = -6; dy <= 5; dy++) {
+          for (let dx = -9; dx <= 9; dx++) {
+            const tx = ox + dx, ty = oy + dy;
+            const c = getWorldTileData(tx, ty);
+            if (c) {
+              const wc = worldToChunk(tx, ty);
+              const tch = getChunk(wc.cx, wc.cy);
+              const lx = tx - wc.cx * CHUNK_SIZE;
+              const ly = ty - wc.cy * CHUNK_SIZE;
+              for (let i = tch.props.length - 1; i >= 0; i--) {
+                if (tch.props[i].tx === tx && tch.props[i].ty === ty) tch.props.splice(i, 1);
+              }
+              c.ground = 0; c.water = false; c.shallow = false; c.lava = false;
+              c.cliffWall = false; c.cliffStairs = false; c.elev = 0;
+              c.prop = null; c.solid = false;
+              tch.solid[ly][lx] = false;
+              touchedChunks.add(`${wc.cx},${wc.cy}`);
+            }
+          }
+        }
+        for (const ck of touchedChunks) {
+          const [tcx, tcy] = ck.split(',').map(Number);
+          const tch = getChunk(tcx, tcy);
+          if (tch) {
+            tch.dinos = [];
+            tch.canvases = [bakeChunkCanvas(tch, 0), bakeChunkCanvas(tch, 1)];
+          }
+        }
+        const ch = getChunk(cx, cy);
+        const specs = [
+          // Linha 1 (topo): T-Rex (Filhote 21, Jovem 22, Adulto/Alfa 23)
+          { id: 'sw_trex_1', sid: 21, dx: -5.2, dy: -3.2, vx:  1.15, var: null },
+          { id: 'sw_trex_2', sid: 22, dx: -1.0, dy: -3.2, vx:  1.25, var: null },
+          { id: 'sw_trex_3', sid: 23, dx:  4.2, dy: -3.2, vx: -1.20, var: null },
+          // Linha 2 (meio): Triceratops (Filhote 1, Jovem 2 Albino, Adulto/Alfa 3)
+          { id: 'sw_tric_1', sid: 1,  dx: -5.2, dy: -1.1, vx:  1.10, var: null },
+          { id: 'sw_tric_2', sid: 2,  dx: -1.0, dy: -1.1, vx:  1.15, var: 'albino' },
+          { id: 'sw_tric_3', sid: 3,  dx:  4.2, dy: -1.1, vx: -1.15, var: null },
+          // Linha 3 (frente): Estegossauro (Filhote 10, Jovem 47 Melânico, Adulto 11)
+          { id: 'sw_steg_1', sid: 10, dx: -5.2, dy:  1.2, vx:  1.05, var: null },
+          { id: 'sw_steg_2', sid: 47, dx: -1.0, dy:  1.2, vx:  1.10, var: 'melanico' },
+          { id: 'sw_steg_3', sid: 11, dx:  4.2, dy:  1.2, vx: -1.10, var: null }
+        ];
+        for (let i = 0; i < specs.length; i++) {
+          const s = specs[i];
+          ch.dinos.push({
+            id: s.id, speciesId: s.sid, variant: s.var,
+            x: ox + s.dx, y: oy + s.dy, homeX: ox + s.dx, homeY: oy + s.dy,
+            vx: s.vx, vy: 0, faceRight: s.vx > 0, aiState: 'walk', aiTimer: 15,
+            phase: i * 0.6, scale: getDinoVisualScale(s.sid), footRadius: getDinoFootRadius(s.sid),
+            isPredator: false, trackStepDist: 0, alertTimer: 0, walkAnimPhase: i * 0.9
+          });
+        }
+        encounterCooldown = 30;
+        return specs.length;
+      },
+      getCycleAuditInfo: () => ({
+        durationSec: DAY_CYCLE_DURATION,
+        dayDurationSec: Math.round(DAY_CYCLE_DURATION * 0.5),
+        nightDurationSec: Math.round(DAY_CYCLE_DURATION * 0.5),
+        saveKey: SAVE_KEY,
+        timeInfo: getTimeOfDayInfo(),
+        pngStatus: getDinoPngStatus()
+      }),
       spawnWildShowcaseNearPlayer: () => {
         // Posiciona Estegossauro Adulto, Braquiossauro Gigante, Anquilossauro, T-Rex Alfa, Carnotauro e Espinossauro no campo aberto com folga do Explorador
         const px = state.player.x;
@@ -12597,9 +12786,9 @@ import { createModalsSystem } from './js/modals.js';
         return null;
       },
       setNightModeForTest: (isNight) => {
-        // Ajusta dayTimeOffset para dia claro (t=0.22) ou noite plena (t=0.78)
-        const targetT = isNight ? 0.78 : 0.22;
-        const base = ((animTick / DAY_CYCLE_DURATION) + 0.14) % 1;
+        // Ajusta dayTimeOffset para dia claro (t=0.20) ou noite plena (t=0.72)
+        const targetT = isNight ? 0.72 : 0.20;
+        const base = ((animTick / DAY_CYCLE_DURATION) + DAY_PHASE_START_OFFSET) % 1;
         dayTimeOffset = ((targetT - base + 1) % 1) * DAY_CYCLE_DURATION;
         return getTimeOfDayInfo().phase;
       },

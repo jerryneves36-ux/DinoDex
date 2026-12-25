@@ -5,9 +5,9 @@
 Jogo **sandbox 16-bit de exploração livre em mundo aberto infinito**, feito em **HTML5, CSS3 e JavaScript puros (módulos ES nativos)**, sem dependências externas nem etapa de build, pronto para funcionar offline como **PWA**. Otimizado para **PC (`1366×768`, `1920×1080` e tela cheia)** com suporte completo a celular.
 
 ## Principais mecânicas
-- **Crescimento biológico sem níveis ou XP:** 20 espécies e 46 estágios (`Filhote → Jovem → Adulto / Alfa`) distribuídos em 6 biomas (*Pradarias*, *Floresta Densa*, *Rios/Lagos/Pântanos*, *Cânions de Âmbar*, *Tundra Nevada* e *Terras Vulcânicas*), incluindo variantes **Albina** e **Melânica**.
-- **Mundo infinito por chunks (`16×16`):** geração determinística via `worldSeed`, `3×3` chunks ativos ao redor da câmera, Acampamento Base fixo em `(0, 0)` e relevo 2.5D com escadas/rampas largas (2–3 tiles) alcançáveis e deslize suave nas quinas.
-- **Ciclo dia/noite real (~6 min) e Lanterna automática:** escuridão noturna de até **74%**; a **Lanterna (`L`)** inicia desligada de dia, **acende automaticamente ao anoitecer** e respeita o desligamento manual durante aquele ciclo.
+- **Crescimento biológico sem níveis ou XP:** 20 espécies e 47 estágios (`Filhote → Jovem → Adulto / Alfa`) distribuídos em 6 biomas (*Pradarias*, *Floresta Densa*, *Rios/Lagos/Pântanos*, *Cânions de Âmbar*, *Tundra Nevada* e *Terras Vulcânicas*), com animações de 4 quadros, sprites dedicados de descanso/sono e variantes **Albina** e **Melânica**.
+- **Mundo infinito por chunks (`16×16`):** geração determinística via `worldSeed`, `3×3` chunks ativos ao redor da câmera, Acampamento Base padronizado em `(0, 0)` e relevo 2.5D com escadas/rampas largas (2–3 tiles) alcançáveis e deslize suave nas quinas.
+- **Ciclo dia/noite real (10 min: 5 min dia / 5 min noite) e Lanterna automática:** escuridão noturna de até **74%** com transições suaves de amanhecer e entardecer; a **Lanterna (`L`)** inicia desligada de dia, **acende automaticamente ao anoitecer** e respeita o desligamento manual durante aquele ciclo.
 - **Clima, visual e atividades de campo:** 10 climas dinâmicos (névoas em degradê suave), solo calmo, lava orgânica animada, flora com 5 variantes, alerta `"!"` único para múltiplos predadores simultâneos, áudio procedural (Web Audio API), Picareta/Machado (`E`), Fogueira Portátil com culinária (`F`/`Q`), POIs, ninhos com incubação e 5 Missões de Campo (`J`).
 - **Orientação inicial opcional (Dra. Helena):** convite não bloqueante com 3 objetivos livres (*escanear um dinossauro*, *cortar uma árvore* e *acender a fogueira*); concede `+50 CR` e `+2 Âmbar` e não reaparece após dispensar, concluir ou avançar no save.
 
@@ -24,9 +24,9 @@ Jogo **sandbox 16-bit de exploração livre em mundo aberto infinito**, feito em
 - **`js/weather.js`** — clima dinâmico por bioma, partículas recicladas, nuvens de névoa em degradê e vinheta severa.
 - **`js/minimap.js`** — cache de mini-chunks, marcadores de POIs, minimapa 1:1 dinâmico e mapa expandido (`M`).
 - **`js/modals.js`** — telas de título/inicial e modais DinoDex, Laboratório, Equipe & Cercado, Loja e Save & Backup.
-- **Persistência (`dinodex_save_v3`, `version: 6`, `worldVersion: 6`):** limpeza automática de chaves antigas (`dinodex_save_v1`, `dinodex_save_v2` e `dinodex_*` legadas); auto-save contínuo e em `visibilitychange` (`document.hidden === true`) e `pagehide`; confirmação obrigatória em **Nova Expedição** quando já houver save.
+- **Persistência (`dinodex_save_v4`, `version: 6`, `worldVersion: 6`):** limpeza automática de chaves antigas (`dinodex_save_v1`, `dinodex_save_v2`, `dinodex_save_v3` e `dinodex_*` legadas); auto-save contínuo e em `visibilitychange` (`document.hidden === true`) e `pagehide`; confirmação obrigatória em **Nova Expedição** quando já houver save.
 
 ## Executar localmente e publicar
 1. **Local:** sirva a raiz via HTTP (necessário para módulos ES), por exemplo: `python -m http.server 8080` ou `npx serve .` e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). `manifest.webmanifest`, `sw.js` e imports ES usam caminhos relativos (`./`).
-   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v52`**, com **14 ativos** em `PRECACHE_ASSETS`).
+   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v56`**, com **159 ativos** em `PRECACHE_ASSETS`).

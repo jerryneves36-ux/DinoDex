@@ -1989,11 +1989,18 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   }
 
   /* ========================================================================
-     Sprites PNG próprios (assets/sprites/dinos) — pré-carregados antes do loop.
-     Base sempre virada para a ESQUERDA; se um PNG falhar, cai no desenho procedural.
+     Sprites PNG próprios (assets/sprites/dinos, dinos_deitados, npcs, camp, objects)
+     — pré-carregados antes do loop. Base sempre virada para a ESQUERDA;
+     se um PNG falhar, cai automaticamente no desenho procedural.
      ======================================================================== */
   const DINO_PNG_DIR = './assets/sprites/dinos/';
-  // [larguraQuadro, alturaQuadro, âncoraX, âncoraY, alinhamento] (17 tiras horizontais de 4 quadros; âncoras medidas pelos pés/centro reais)
+  const DINO_SLEEP_PNG_DIR = './assets/sprites/dinos_deitados/';
+  const NPC_PNG_DIR = './assets/sprites/npcs/';
+  const CAMP_PNG_DIR = './assets/sprites/camp/';
+  const OBJECT_PNG_DIR = './assets/sprites/objects/';
+
+  // [larguraQuadro, alturaQuadro, âncoraX, âncoraY, alinhamento, nomeArquivoOpcional]
+  // Todas as 20 espécies possuem tira horizontal animada de 4 quadros (incluindo T-Rex, Triceratops e Estegossauro de estagios_walk.jpeg!)
   const DINO_STRIP_DEFS = {
     velociraptor:      [78, 40, 35, 37, 'terrestrial'],
     plesiossauro:      [108, 50, 54, 26, 'aquatic'],
@@ -2011,9 +2018,12 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     iguanodonte:       [104, 40, 44, 37, 'terrestrial'],
     alossauro:         [116, 46, 55, 43, 'terrestrial'],
     carnotauro:        [102, 44, 47, 41, 'terrestrial'],
-    giganotossauro:    [136, 64, 66, 61, 'terrestrial']
+    giganotossauro:    [136, 64, 66, 61, 'terrestrial'],
+    trex:              [142, 70, 71, 67, 'terrestrial', 'trex_walk'],
+    triceratops:       [134, 68, 62, 65, 'terrestrial', 'triceratops_walk'],
+    estegossauro:      [136, 76, 62, 73, 'terrestrial', 'estegossauro_walk']
   };
-  // Estágios de estagios.png (1 quadro cada, desenhados 1:1): [largura, altura, âncoraX, âncoraY]
+  // Fallback de estágios estáticos (estagios.png) usado apenas caso alguma tira *_walk falhe ao carregar
   const DINO_STAGE_DEFS = {
     trex:         { filhote: [55, 35, 28, 32], jovem: [93, 46, 45, 43], adulto: [138, 64, 67, 61] },
     triceratops:  { filhote: [53, 32, 26, 29], jovem: [82, 43, 38, 40], adulto: [129, 57, 61, 54] },
@@ -2023,12 +2033,43 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const STRIP_STAGE_MUL = { filhote: 0.56, jovem: 0.76, adulto: 1, alfa: 1.14 };
   const STRIP_STAGE_MUL_OVERRIDE = {
     compsognato: { filhote: 0.72 },
-    quetzalcoatlus: { alfa: 1.12 }
+    quetzalcoatlus: { alfa: 1.12 },
+    trex: { filhote: 0.52, jovem: 0.74, adulto: 0.98, alfa: 1.12 },
+    triceratops: { filhote: 0.50, jovem: 0.72, adulto: 0.96, alfa: 1.10 },
+    estegossauro: { filhote: 0.50, jovem: 0.72, adulto: 0.96, alfa: 1.10 }
   };
   const PX_PER_WORLD_SCALE = 58; // referência de largura visual por 1.0 de escala no mapa
 
-  const dinoPngImages = new Map(); // nome do arquivo -> HTMLImageElement carregado
+  const dinoPngImages = new Map(); // chave/arquivo -> HTMLImageElement carregado
   const dinoPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const DINO_SLEEP_FILES = Object.keys(DINO_STRIP_DEFS);
+  const dinoSleepPngImages = new Map();
+  const dinoSleepPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const NPC_STYLE_TO_FILE = {
+    helena:   'npc_cientista',
+    nurse:    'npc_medica',
+    merchant: 'npc_comerciante'
+  };
+  const NPC_PNG_FILES = ['npc_cientista', 'npc_medica', 'npc_comerciante'];
+  const npcPngImages = new Map();
+  const npcPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const CAMP_PNG_FILES = [
+    'camp_cabin', 'camp_lab', 'camp_clinic', 'camp_shop',
+    'tenda_grande', 'poste_lanterna', 'camp_tent_small',
+    'camp_crates', 'camp_barrels', 'camp_firewood', 'camp_sign', 'camp_fence'
+  ];
+  const campPngImages = new Map();
+  const campPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const OBJECT_PNG_FILES = [
+    'campfire_lit', 'campfire_out', 'rock_large', 'rock_medium',
+    'fossil_skeleton', 'fossil_ammonite', 'amber_vein', 'dino_nest'
+  ];
+  const objectPngImages = new Map();
+  const objectPngStatus = { requested: 0, loaded: 0, failed: [] };
 
   const PLANT_PNG_DIR = './assets/sprites/plants/';
   const PLANT_PNG_FILES = [
@@ -2061,64 +2102,107 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   }
 
   function listDinoPngFiles() {
-    const files = Object.keys(DINO_STRIP_DEFS).map((k) => k);
+    const files = Object.entries(DINO_STRIP_DEFS).map(([k, def]) => def[5] || k);
     files.push('trex_filhote', 'trex_jovem', 'trex_adulto');
     files.push('triceratops_filhote', 'triceratops_jovem', 'triceratops_adulto');
     files.push('estegossauro_filhote', 'estegossauro_jovem', 'estegossauro_adulto');
     return files;
   }
 
-  // Pré-carrega todos os PNGs de dinossauros (26) e plantas/pedras/troncos (28). Nunca rejeita; falhas usam fallback procedural.
+  // Pré-carrega todos os PNGs de dinossauros, dinos deitados, plantas, NPCs, acampamento e objetos. Nunca rejeita; falhas usam fallback procedural.
   async function preloadSpriteAssets() {
     const dinoFiles = listDinoPngFiles();
     dinoPngStatus.requested = dinoFiles.length;
     dinoPngStatus.loaded = 0;
     dinoPngStatus.failed = [];
 
+    dinoSleepPngStatus.requested = DINO_SLEEP_FILES.length;
+    dinoSleepPngStatus.loaded = 0;
+    dinoSleepPngStatus.failed = [];
+
     plantPngStatus.requested = PLANT_PNG_FILES.length;
     plantPngStatus.loaded = 0;
     plantPngStatus.failed = [];
 
-    const [dinoResults, plantResults] = await Promise.all([
+    npcPngStatus.requested = NPC_PNG_FILES.length;
+    npcPngStatus.loaded = 0;
+    npcPngStatus.failed = [];
+
+    campPngStatus.requested = CAMP_PNG_FILES.length;
+    campPngStatus.loaded = 0;
+    campPngStatus.failed = [];
+
+    objectPngStatus.requested = OBJECT_PNG_FILES.length;
+    objectPngStatus.loaded = 0;
+    objectPngStatus.failed = [];
+
+    const [dinoResults, sleepResults, plantResults, npcResults, campResults, objResults] = await Promise.all([
       Promise.all(dinoFiles.map((name) => loadImageSafe(`${DINO_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
-      Promise.all(PLANT_PNG_FILES.map((name) => loadImageSafe(`${PLANT_PNG_DIR}${name}.png`).then((r) => ({ name, ...r }))))
+      Promise.all(DINO_SLEEP_FILES.map((name) => loadImageSafe(`${DINO_SLEEP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(PLANT_PNG_FILES.map((name) => loadImageSafe(`${PLANT_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(NPC_PNG_FILES.map((name) => loadImageSafe(`${NPC_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(CAMP_PNG_FILES.map((name) => loadImageSafe(`${CAMP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(OBJECT_PNG_FILES.map((name) => loadImageSafe(`${OBJECT_PNG_DIR}${name}.png`).then((r) => ({ name, ...r }))))
     ]);
 
-    for (const r of dinoResults) {
-      if (r.ok) {
-        dinoPngImages.set(r.name, r.img);
-        dinoPngStatus.loaded += 1;
-      } else {
-        dinoPngStatus.failed.push(r.name);
+    const applyBatch = (results, targetMap, statusObj) => {
+      for (const r of results) {
+        if (r.ok) {
+          targetMap.set(r.name, r.img);
+          statusObj.loaded += 1;
+        } else {
+          statusObj.failed.push(r.name);
+        }
       }
-    }
-    for (const r of plantResults) {
-      if (r.ok) {
-        plantPngImages.set(r.name, r.img);
-        plantPngStatus.loaded += 1;
-      } else {
-        plantPngStatus.failed.push(r.name);
-      }
-    }
+    };
+    applyBatch(dinoResults, dinoPngImages, dinoPngStatus);
+    applyBatch(sleepResults, dinoSleepPngImages, dinoSleepPngStatus);
+    applyBatch(plantResults, plantPngImages, plantPngStatus);
+    applyBatch(npcResults, npcPngImages, npcPngStatus);
+    applyBatch(campResults, campPngImages, campPngStatus);
+    applyBatch(objResults, objectPngImages, objectPngStatus);
+
     return {
       dinos: { ...dinoPngStatus, failed: [...dinoPngStatus.failed] },
-      plants: { ...plantPngStatus, failed: [...plantPngStatus.failed] }
+      dinosSleep: { ...dinoSleepPngStatus, failed: [...dinoSleepPngStatus.failed] },
+      plants: { ...plantPngStatus, failed: [...plantPngStatus.failed] },
+      npcs: { ...npcPngStatus, failed: [...npcPngStatus.failed] },
+      camp: { ...campPngStatus, failed: [...campPngStatus.failed] },
+      objects: { ...objectPngStatus, failed: [...objectPngStatus.failed] }
     };
   }
 
   function getDinoPngStatus() {
-    return { ...dinoPngStatus, failed: [...dinoPngStatus.failed] };
+    return {
+      ...dinoPngStatus,
+      failed: [...dinoPngStatus.failed],
+      sleepLoaded: dinoSleepPngStatus.loaded,
+      sleepRequested: dinoSleepPngStatus.requested,
+      npcsLoaded: npcPngStatus.loaded,
+      campLoaded: campPngStatus.loaded,
+      objectsLoaded: objectPngStatus.loaded
+    };
   }
 
   function getPlantPngStatus() {
     return { ...plantPngStatus, failed: [...plantPngStatus.failed] };
   }
 
-  // Descreve a fonte PNG de um estágio (ou null => fallback procedural).
+  // Descreve a fonte PNG de um estágio (prioriza tira animada de 4 quadros; fallback para quadro estático ou procedural).
   function getDinoPngSource(speciesId) {
     const sp = SPECIES_MAP[speciesId];
     if (!sp) return null;
     const key = sp.speciesKey;
+    const strip = DINO_STRIP_DEFS[key];
+    const stripFile = strip ? (strip[5] || key) : null;
+    const stripImg = stripFile ? dinoPngImages.get(stripFile) : null;
+    if (strip && stripImg) {
+      const over = STRIP_STAGE_MUL_OVERRIDE[key] || {};
+      return {
+        img: stripImg, frames: 4, fw: strip[0], fh: strip[1], ax: strip[2], ay: strip[3],
+        align: strip[4], mul: over[sp.stage] ?? STRIP_STAGE_MUL[sp.stage] ?? 1, singleFrame: false
+      };
+    }
     const stageDefs = DINO_STAGE_DEFS[key];
     if (stageDefs) {
       const stageName = sp.stage === 'alfa' ? 'adulto' : sp.stage;
@@ -2130,14 +2214,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         align: 'terrestrial', mul: 1, singleFrame: true
       };
     }
-    const strip = DINO_STRIP_DEFS[key];
-    const img = strip ? dinoPngImages.get(key) : null;
-    if (!img) return null;
-    const over = STRIP_STAGE_MUL_OVERRIDE[key] || {};
-    return {
-      img, frames: 4, fw: strip[0], fh: strip[1], ax: strip[2], ay: strip[3],
-      align: strip[4], mul: over[sp.stage] ?? STRIP_STAGE_MUL[sp.stage] ?? 1, singleFrame: false
-    };
+    return null;
   }
 
   function hasDinoPng(speciesId) {
@@ -2436,7 +2513,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
-  // Sprite de mapa em alta resolução suave (3× = 192px, zero efeito pixelado) com 4 quadros no spriteCache (60 FPS)
+  // Sprite de mapa em alta resolução (4 quadros no spriteCache, 60 FPS)
   function getDinoMapSprite(speciesId, variant = null, walkFrame = 0) {
     if (hasDinoPng(speciesId)) {
       return getDinoPngFrame(speciesId, variant, getDinoPngMapFrameIndex(speciesId, walkFrame));
@@ -2450,6 +2527,47 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     spriteCacheStats.misses += 1;
     const cv = renderDinoCanvas(speciesId, 'front', variant, 192, f, true);
     spriteCache.set(key, cv);
+    return cv;
+  }
+
+  // Sprite deitado / dormindo (assets/sprites/dinos_deitados/<speciesKey>.png), alinhado pela base, com variantes Albina/Melânica em spriteCache
+  function getDinoSleepSprite(speciesId, variant = null) {
+    const sp = SPECIES_MAP[speciesId];
+    if (!sp) return null;
+    const keyName = sp.speciesKey;
+    const img = dinoSleepPngImages.get(keyName);
+    if (!img) return null;
+    const cacheKey = `png_sleep_${speciesId}_${variant || 'normal'}`;
+    if (spriteCache.has(cacheKey)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(cacheKey);
+    }
+    spriteCacheStats.misses += 1;
+
+    const sw = img.naturalWidth;
+    const sh = img.naturalHeight;
+    let cv = makeOffscreen(sw, sh);
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, 0, 0);
+    if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
+
+    const over = STRIP_STAGE_MUL_OVERRIDE[keyName] || {};
+    const mul = over[sp.stage] ?? STRIP_STAGE_MUL[sp.stage] ?? 1;
+    let ax = Math.round(sw * 0.50);
+    let ay = Math.max(1, sh - 2);
+    if (Math.abs(mul - 1) > 0.001) {
+      const dw = Math.max(1, Math.round(sw * mul));
+      const dh = Math.max(1, Math.round(sh * mul));
+      cv = crispResample(cv, dw, dh);
+      ax = Math.round(ax * (dw / sw));
+      ay = Math.max(1, dh - 2);
+    }
+
+    const align = AQUATIC.has(keyName) ? 'aquatic' : 'terrestrial';
+    tagPngCanvas(cv, { align, singleFrame: true }, sp, ax, ay);
+    cv._sleepPng = true;
+    spriteCache.set(cacheKey, cv);
     return cv;
   }
 
@@ -2935,8 +3053,25 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
-  function getCharacterSprite(style, dir, frame) {
+  function getCharacterSprite(style, dir, frame = 0) {
     if (style === 'player') return getExplorerActionSprite(null, dir, frame, false);
+    const npcFile = NPC_STYLE_TO_FILE[style];
+    const npcImg = npcFile ? npcPngImages.get(npcFile) : null;
+    if (npcImg) {
+      // Folha 384×52 (8 quadros de 48×52 alinhados pelos pés em y=50): 0..1 baixo, 2..3 cima, 4..5 esq, 6..7 dir
+      const dirBase = dir === 'up' ? 2 : dir === 'left' ? 4 : dir === 'right' ? 6 : 0;
+      const col = dirBase + (Math.abs(frame | 0) & 1);
+      const key = `char_png_${npcFile}_c${col}`;
+      if (spriteCache.has(key)) return spriteCache.get(key);
+      const cv = makeOffscreen(48, 52);
+      const c = cv.getContext('2d');
+      c.imageSmoothingEnabled = false;
+      c.drawImage(npcImg, col * 48, 0, 48, 52, 0, 0, 48, 52);
+      cv._pngNpc = true;
+      cv._footY = 50;
+      spriteCache.set(key, cv);
+      return cv;
+    }
     const key = `char_${style}_${dir}_${frame}`;
     if (spriteCache.has(key)) return spriteCache.get(key);
     const cv = drawCharacterCanvas(style, dir, frame);
@@ -4151,6 +4286,23 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
      - Fallback automático para o desenho procedural caso algum PNG falhe
      ======================================================================== */
   const PLANT_SCALE_STEPS = [0.85, 0.92, 1.00, 1.08, 1.15];
+  // Multiplicadores base de escala por categoria de vegetação, pedras, tocos e troncos:
+  // - tocos: 55% | troncos caídos: 62% | pedras: 70% | arbustos de frutas: 70%
+  // - samambaias e matos rasteiros: 65% | taboas: 78% | palmeiras: +10% (1.10x) | árvores grandes: 1.00x
+  const PLANT_KIND_BASE_SCALE = {
+    stump:        0.55,
+    fallen_log:   0.62,
+    boulder:      0.70,
+    river_rock:   0.70,
+    berry_bush:   0.70,
+    flower_bush:  0.72,
+    fern_ground:  0.65,
+    grass_tuft:   0.65,
+    succulent:    0.65,
+    mushrooms:    0.65,
+    reeds:        0.78,
+    tree_palm:    1.10
+  };
 
   function themeToBiomeGroup(theme) {
     if (theme === 'canyon' || theme === 'arid' || theme === 'desert') return 'arid';
@@ -4447,7 +4599,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
     const withVines = biomeGroup === 'lush' && (theme === 'forest' || theme === 'swamp') &&
       (kind === 'tree_willow' || (kind === 'tree_giant' && (subSlot & 1) === 1));
-    const cacheKey = `plt_${pngName}_${biomeGroup}_s${scaleIdx}_${flipX ? 'f' : 'n'}${withVines ? '_v' : ''}`;
+    const kindBaseScale = PLANT_KIND_BASE_SCALE[kind] ?? 1.0;
+    const sc = Math.round(PLANT_SCALE_STEPS[scaleIdx] * kindBaseScale * 1000) / 1000;
+    const cacheKey = `plt_${pngName}_${biomeGroup}_sc${Math.round(sc * 100)}_${flipX ? 'f' : 'n'}${withVines ? '_v' : ''}`;
     if (spriteCache.has(cacheKey)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(cacheKey);
@@ -4486,10 +4640,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       recolorFoliageBiomeCanvas(baseCv, biomeGroup, pngName);
     }
 
-    const sc = PLANT_SCALE_STEPS[scaleIdx];
     let outCv = baseCv;
     if (Math.abs(sc - 1) > 0.001) {
-      outCv = crispResample(baseCv, Math.round(baseCv.width * sc), Math.round(baseCv.height * sc));
+      outCv = crispResample(baseCv, Math.max(1, Math.round(baseCv.width * sc)), Math.max(1, Math.round(baseCv.height * sc)));
     }
     if (flipX) {
       const fl = makeOffscreen(outCv.width, outCv.height);
@@ -4523,7 +4676,54 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
+  // Retorna PNG de estrutura/objeto do Acampamento Base (objetos_base.jpeg) cacheado em spriteCache, ou null (fallback procedural)
+  const CAMP_KIND_TO_PNG = {
+    camp_cabin:      { map: 'camp', name: 'camp_cabin' },
+    camp_lab:        { map: 'camp', name: 'camp_lab' },
+    camp_clinic:     { map: 'camp', name: 'camp_clinic' },
+    camp_shop:       { map: 'camp', name: 'camp_shop' },
+    tenda_grande:    { map: 'camp', name: 'tenda_grande' },
+    camp_tent:       { map: 'camp', name: 'tenda_grande' },
+    camp_tent_small: { map: 'camp', name: 'camp_tent_small' },
+    poste_lanterna:  { map: 'camp', name: 'poste_lanterna' },
+    camp_lamp:       { map: 'camp', name: 'poste_lanterna' },
+    camp_crates:     { map: 'camp', name: 'camp_crates' },
+    camp_barrels:    { map: 'camp', name: 'camp_barrels' },
+    camp_firewood:   { map: 'camp', name: 'camp_firewood' },
+    camp_sign:       { map: 'camp', name: 'camp_sign' },
+    camp_fence:      { map: 'camp', name: 'camp_fence' },
+    camp_fire_lit:   { map: 'obj',  name: 'campfire_lit' },
+    camp_fire_out:   { map: 'obj',  name: 'campfire_out' }
+  };
+
+  function getCampPropPngCanvas(kind, flipX = false) {
+    const entry = CAMP_KIND_TO_PNG[kind];
+    if (!entry) return null;
+    const img = entry.map === 'obj' ? objectPngImages.get(entry.name) : campPngImages.get(entry.name);
+    if (!img) return null;
+    const cacheKey = `camp_png_${entry.name}_${flipX ? 'f' : 'n'}`;
+    if (spriteCache.has(cacheKey)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(cacheKey);
+    }
+    spriteCacheStats.misses += 1;
+    const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    if (flipX) {
+      c.translate(cv.width, 0);
+      c.scale(-1, 1);
+    }
+    c.drawImage(img, 0, 0);
+    cv._pngCamp = true;
+    cv._pngName = entry.name;
+    spriteCache.set(cacheKey, cv);
+    return cv;
+  }
+
   function getNaturePropSprite(kind, v = 0, theme = 'valley') {
+    const campCv = getCampPropPngCanvas(kind, Boolean(v & 1) && (kind === 'camp_crates' || kind === 'camp_barrels' || kind === 'camp_firewood'));
+    if (campCv) return campCv;
     const biomeGroup = themeToBiomeGroup(theme);
     const pngName = resolvePlantPngName(kind, Math.abs(v | 0), biomeGroup, Math.abs(v | 0) & 7);
     if (pngName && plantPngImages.has(pngName)) {
@@ -6998,6 +7198,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     drawSpriteFit,
     getDinoSprite,
     getDinoMapSprite,
+    getDinoSleepSprite,
     preloadSpriteAssets,
     getDinoPngStatus,
     getPlantPngStatus,
@@ -7006,6 +7207,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     prewarmCommonDinoSprites,
     prewarmPlantBiomeVariants,
     getPlantPropVariant,
+    getCampPropPngCanvas,
     getDinoIconUrl,
     getExplorerActionSprite,
     getExplorerPortrait,

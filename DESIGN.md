@@ -33,7 +33,7 @@ Console de expedição paleontológica em **pixel art 16-bit**, **HTML5/CSS3/JS 
 - Concluir os 3 passos concede **`+50 CR` e `+2 Âmbar`**. Não reaparece após dispensar, concluir ou carregar um save com progresso.
 
 ## 3. Ciclo Dia/Noite, Escuridão Real e Automação da Lanterna
-- **Ciclo contínuo (~6 min / `360s`):** Dia → Entardecer → **Noite escura real** (até **74%** de opacidade em offscreen canvas, sem `shadowBlur`) → Amanhecer.
+- **Ciclo contínuo (10 min / `600s` — 5 min de dia `300s` + 5 min de noite `300s`):** Dia → Entardecer → **Noite escura real** (até **74%** de opacidade em offscreen canvas, sem `shadowBlur`) → Amanhecer.
 - **Lanterna (`L`):** inicia desligada de dia (`lanternOn: false`), **acende automaticamente** ao entrar na fase `night` e sincroniza `HUD`, `☰ Opções` e menu mobile. Se desligada manualmente durante a noite, não reacende sozinha no mesmo ciclo noturno.
 - **Outras fontes de luz:** lampiões, janelas e fogueira do Acampamento `(0, 0)`, fogueira portátil, lava, cristais de âmbar, cratera de meteoro e a passiva **Aura Luminosa** do companheiro.
 
@@ -62,5 +62,5 @@ Console de expedição paleontológica em **pixel art 16-bit**, **HTML5/CSS3/JS 
   - `js/minimap.js`: mini-chunks, marcadores de POIs, minimapa 1:1 dinâmico e mapa expandido (`M`).
   - `js/modals.js`: telas de título/inicial e modais DinoDex, Laboratório, Equipe & Cercado, Loja e Save & Backup.
 - **6 APIs globais expostas em `window`:** `window.__dinodexWeather`, `window.__dinodexEcology`, `window.__dinodexWorldEvents`, `window.__dinodexCamp`, `window.__dinodexSprites` e `window.__dinodexField`.
-- **Save (`dinodex_save_v3`, `version: 6`, `worldVersion: 6`):** limpa chaves antigas (`dinodex_save_v1`, `dinodex_save_v2`, `dinodex_*`), salva automaticamente de forma contínua e em `visibilitychange` (`document.hidden === true`) e `pagehide`, e exige confirmação em **Nova Expedição** quando há save válido.
-- **PWA (GitHub Pages):** caminhos relativos `./` em `index.html`, `manifest.webmanifest`, `sw.js` e imports ES; Service Worker *Network-First* com precache de **14 ativos** sob `CACHE_NAME = 'dinodex-cache-v52'`.
+- **Save (`dinodex_save_v4`, `version: 6`, `worldVersion: 6`):** limpa chaves antigas (`dinodex_save_v1`, `dinodex_save_v2`, `dinodex_save_v3`, `dinodex_*`), salva automaticamente de forma contínua e em `visibilitychange` (`document.hidden === true`) e `pagehide`, e exige confirmação em **Nova Expedição** quando há save válido.
+- **PWA (GitHub Pages):** caminhos relativos `./` em `index.html`, `manifest.webmanifest`, `sw.js` e imports ES; Service Worker *Network-First* com precache de **159 ativos** sob `CACHE_NAME = 'dinodex-cache-v56'`.
