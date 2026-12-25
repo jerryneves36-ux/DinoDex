@@ -869,13 +869,14 @@ import { createModalsSystem } from './js/modals.js';
     if (isInCampBounds(tx, ty)) {
       const struct = CAMP_STRUCT_MAP.get(`${tx},${ty}`);
       const onCentralPlaza = Math.abs(tx) <= 2 && Math.abs(ty) <= 2;
-      const onNSRoad = Math.abs(tx) <= 1 && ty >= -4 && ty <= 8;
+      const onNSRoad = Math.abs(tx) <= 1 && ty >= -4 && ty <= 3;
+      const onSouthExitRoad = Math.abs(tx) <= 1 && ty >= 7 && ty <= 8;
       const onEWRoad = Math.abs(ty) <= 1 && tx >= -11 && tx <= 11;
       const onLabSpur = (tx >= -8 && tx <= -2 && ty === -2) || (tx >= -8 && tx <= -6 && ty === -3);
       const onShopSpur = (tx >= 2 && tx <= 8 && ty === -2) || (tx >= 6 && tx <= 8 && ty === -3);
       const onClinicSpur = (tx >= -8 && tx <= -4 && ty === 4) || (tx >= -8 && tx <= -6 && ty === 1);
       const onRestSpur = (tx >= 4 && tx <= 7 && ty === 1) || (tx >= 4 && tx <= 5 && ty >= 2 && ty <= 4);
-      const onPath = onCentralPlaza || onNSRoad || onEWRoad || onLabSpur || onShopSpur || onClinicSpur || onRestSpur;
+      const onPath = onCentralPlaza || onNSRoad || onSouthExitRoad || onEWRoad || onLabSpur || onShopSpur || onClinicSpur || onRestSpur;
       const isBorder = Math.abs(tx) === 11 || Math.abs(ty) === 8;
       const gateOpen = Math.abs(tx) <= 1 || Math.abs(ty) <= 1;
       if (struct) {
@@ -6032,16 +6033,10 @@ import { createModalsSystem } from './js/modals.js';
       }
     };
 
-    // 1. Camada de chão limpo (pasto suave + entrada de terra no portão + cercas laterais; ZERO objetos improvisados)
+    // 1. Camada de chão limpo (cercas laterais sem retângulo semi-transparente no portão nem filtro sobre a grama)
     const groundCv = makeOffscreen(W, H);
     const gc = groundCv.getContext('2d');
     gc.imageSmoothingEnabled = false;
-    gc.fillStyle = 'rgba(76, 132, 62, 0.22)';
-    gc.fillRect(ox + 3, oy + 2, zw - 6, zh - 4);
-
-    // Entrada de terra batida no portão aberto largo (64px)
-    gc.fillStyle = 'rgba(194, 156, 106, 0.56)';
-    gc.fillRect(gateX1 + 4, oy - 8, (gateX2 - gateX1) - 8, 22);
 
     // Cercas laterais (Oeste e Leste)
     drawSide(gc, ox + 3, oy, oy + zh);
@@ -9127,37 +9122,66 @@ import { createModalsSystem } from './js/modals.js';
         const isCampTent = p.kind === 'tenda_grande' || p.kind === 'camp_tent' || p.kind === 'camp_tent_small';
         const isCampLamp = p.kind === 'poste_lanterna' || p.kind === 'camp_lamp';
         const isCampDecor = p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out';
+        const isCampFireLit = p.kind === 'camp_fire_lit';
         const plantSpr = (isTreeProp || isLowFloraProp || isRockOrLogProp)
           ? getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty)
           : null;
-        const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || p.kind === 'camp_fire_lit')
+        const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || isCampFireLit)
           ? getNaturePropSprite(p.kind, p.v || 0, 'valley')
           : null;
+        // Pivot da base: postes em sy+30 (último pixel visível y=43); fogueira com caldeirão em sy+28 para Y-sorting exato (Explorador atrás em y=-1, na frente em y=1)
+        const lampFootX = sx + Math.round((TILE_SIZE - (campSpr ? campSpr.width : 19)) / 2) + 5;
         const propSortY = (plantSpr && plantSpr._groundMat)
           ? (sy + 14)
-          : (isCampBuilding || isCampTent)
+          : (isCampBuilding || isCampTent || isCampLamp)
             ? (sy + 30)
-            : (sy + 29);
+            : isCampFireLit
+              ? (sy + 28)
+              : (sy + 29);
         const propShadow = isTreeProp && plantSpr
-          ? [sx + 16, sy + 28, Math.max(10, Math.min(28, Math.round(plantSpr.width * 0.24))), 6]
+          ? [sx + 16, sy + 28, Math.max(10, Math.min(28, Math.round(plantSpr.width * 0.24))), 6, 0, true]
           : isRockOrLogProp && plantSpr
             ? [
                 sx + 16,
                 sy + (p.kind === 'stump' ? 27 : 28),
-                Math.max(8, Math.min(22, Math.round(plantSpr.width * 0.42))),
-                p.kind === 'stump' ? 3 : 4
+                Math.max(8, Math.min(22, Math.round(plantSpr.width * 0.44))),
+                p.kind === 'stump' ? 3 : 4,
+                0,
+                true
               ]
             : (p.kind === 'berry_bush' || p.kind === 'flower_bush') && plantSpr
-              ? [sx + 16, sy + 28, Math.max(8, Math.round(plantSpr.width * 0.36)), 3]
+              ? [sx + 16, sy + 28, Math.max(8, Math.round(plantSpr.width * 0.38)), 4, 0, true]
               : isCampBuilding && campSpr
-                ? [sx + 16, sy + 30, Math.round(campSpr.width * 0.44), 8]
+                ? [sx + 16, sy + 30, Math.round(campSpr.width * 0.46), 8, 0, true]
                 : isCampTent && campSpr
-                  ? [sx + 16, sy + 30, Math.round(campSpr.width * 0.42), 6]
+                  ? [
+                      sx + 16,
+                      sy + (p.kind === 'camp_tent_small' ? 27 : 28),
+                      Math.round(campSpr.width * 0.43),
+                      p.kind === 'camp_tent_small' ? 7 : 8,
+                      0,
+                      true
+                    ]
                   : isCampLamp
-                    ? [sx + 14, sy + 29, 7, 3]
-                    : (isCampDecor && p.kind !== 'camp_fire_out' && campSpr)
-                      ? [sx + 16, sy + 29, Math.max(8, Math.round(campSpr.width * 0.38)), 4]
-                      : null;
+                    ? [lampFootX, sy + 30, 8, 3.5, 0, true]
+                    : isCampFireLit && campSpr
+                      ? [sx + 16, sy + 27, 20, 6, 0, true]
+                      : (isCampDecor && campSpr)
+                        ? [
+                            sx + 16,
+                            sy + (p.kind === 'camp_barrels' ? 29 : 29),
+                            p.kind === 'camp_sign'
+                              ? 10
+                              : p.kind === 'camp_fire_out'
+                                ? 18
+                                : p.kind === 'camp_barrels'
+                                  ? 18
+                                  : Math.max(14, Math.round(campSpr.width * 0.45)),
+                            p.kind === 'camp_sign' ? 3.5 : p.kind === 'camp_barrels' ? 5.5 : 5,
+                            0,
+                            true
+                          ]
+                        : [sx + 16, sy + 29, 14, 4, 0, true];
 
         actors.push({
           y: propSortY,
@@ -9263,11 +9287,12 @@ import { createModalsSystem } from './js/modals.js';
               const oy = TILE_SIZE - spr.height + 3;
               ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (p.kind === 'camp_fire_lit') {
-              const pulse = 0.24 + 0.10 * Math.sin(animTick * 8);
-              pixelEllipse(ctx, sx + 16, sy + 26, 20, 7, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 2;
+              // Ancora o último pixel visível da base das pedras (y=47 em campfire_lit.png 50×50) em sy+28 (footY da fogueira)
+              const oy = 30 - spr.height;
+              const pulse = 0.22 + 0.09 * Math.sin(animTick * 8);
+              pixelEllipse(ctx, sx + 16, sy + 25, 19, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
               ctx.drawImage(spr, sx + ox, sy + oy);
               // Brasas e vapor discreto subindo da fogueira com caldeirão
               const eY = sy + oy + 18 - Math.round((animTick * 14) % 14);
@@ -9279,14 +9304,16 @@ import { createModalsSystem } from './js/modals.js';
             } else if (isCampLamp) {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 1;
+              // Pivot exato no último pixel visível da base de poste_lanterna.png (sem margem transparente inferior) em sy+30
+              const oy = 30 - spr.height;
               ctx.drawImage(spr, sx + ox, sy + oy);
               const lPulse = 0.20 + 0.08 * Math.sin(animTick * 6 + p.tx);
               pixelEllipse(ctx, sx + ox + 13, sy + oy + 15, 10, 10, `rgba(255, 224, 130, ${lPulse.toFixed(2)})`);
             } else if (isCampDecor) {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + (p.kind === 'camp_fire_out' ? 1 : 2);
+              // camp_barrels foi aparado sem margem inferior (29px): ancora o último pixel em sy+30; demais têm 2px de margem inferior -> oy = 32 - height
+              const oy = p.kind === 'camp_barrels' ? (30 - spr.height) : (TILE_SIZE - spr.height);
               ctx.drawImage(spr, sx + ox, sy + oy);
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
@@ -9371,19 +9398,27 @@ import { createModalsSystem } from './js/modals.js';
       if (rec.flashT > 0) rec.flashT = Math.max(0, rec.flashT - dt);
     }
 
-    // 2c. Fogueira Portátil acesa no mundo aberto (com chamas animadas e brasas)
+    // 2c. Fogueira Portátil acesa no mundo aberto (com sombra de contato, chamas animadas e brasas)
     if (state.activeCampfire) {
       const cfX = state.activeCampfire.x * TILE_SIZE;
       const cfY = state.activeCampfire.y * TILE_SIZE;
       if (cfX >= camX - 48 && cfX <= camX + viewW + 48 && cfY >= camY - 48 && cfY <= camY + viewH + 48) {
+        const cfSpr = getNaturePropSprite('camp_fire_lit', 0, 'valley');
         actors.push({
-          y: cfY + 30,
+          y: cfY + 28,
+          shadow: [cfX + 16, cfY + 27, 20, 6, 0, true],
           draw: () => {
-            const pulse = 0.24 + 0.10 * Math.sin(animTick * 8);
-            pixelEllipse(ctx, cfX + 16, cfY + 26, 17, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
-            ctx.drawImage(getObjectTile(17, frame), cfX, cfY - 2);
+            const pulse = 0.22 + 0.09 * Math.sin(animTick * 8);
+            pixelEllipse(ctx, cfX + 16, cfY + 25, 19, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
+            if (cfSpr && cfSpr._pngCamp) {
+              const ox = Math.round((TILE_SIZE - cfSpr.width) / 2);
+              const oy = 30 - cfSpr.height;
+              ctx.drawImage(cfSpr, cfX + ox, cfY + oy);
+            } else {
+              ctx.drawImage(getObjectTile(17, frame), cfX, cfY - 2);
+            }
             // Brasas suaves subindo
-            const eY = cfY + 6 - Math.round(((animTick * 18) % 16));
+            const eY = cfY - 2 - Math.round(((animTick * 18) % 16));
             ctx.fillStyle = '#FFE488';
             ctx.fillRect(cfX + 15 + Math.round(Math.sin(animTick * 6) * 3), eY, 2, 2);
           }
@@ -9423,7 +9458,7 @@ import { createModalsSystem } from './js/modals.js';
       const npcDrawY = npcSpr._pngNpc ? (ny + 30 - (npcSpr._footY || 50)) : (ny - 13);
       actors.push({
         y: ny + 30,
-        shadow: [nx + 16, ny + 30, 12, 4],
+        shadow: [nx + 16, ny + 30, 13, 4.5, 0, true],
         draw: () => ctx.drawImage(npcSpr, nx - 8, npcDrawY)
       });
     }
@@ -9505,7 +9540,7 @@ import { createModalsSystem } from './js/modals.js';
         const cdMoving = Boolean(cd._isActuallyMoving);
         actors.push({
           y: cfy,
-          shadow: [cfx, cfy, Math.round((cdSleeping ? 16 : 13) * cd.scale * cdWide), Math.max(3, Math.round(4.5 * cd.scale))],
+          shadow: [cfx, cfy, Math.round((cdSleeping ? 22 : 16) * cd.scale * cdWide), Math.max(4, Math.round((cdSleeping ? 6.2 : 5.2) * cd.scale)), 0, true],
           draw: () => {
             drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null, cd.walkAnimPhase ?? 0);
             if (cdSleeping) {
@@ -9559,14 +9594,14 @@ import { createModalsSystem } from './js/modals.js';
         const wildCell = (!isFlyer && !isAqua) ? getWorldTileData(Math.floor(d.x), Math.floor(d.y)) : null;
         const wildInWater = Boolean(wildCell && (isShallowWaterCell(wildCell) || isDeepWaterCell(wildCell)));
         const wildWide = spWild.speciesKey === 'braquiossauro' ? 1.05 : 1;
-        const shRx = Math.round((isFlyer ? 13 : 14) * d.scale * wildWide);
-        const shRy = Math.max(3, Math.round((isFlyer ? 4.5 : 5) * d.scale));
         const isMoving = Boolean(d._isActuallyMoving);
         const isSleeping = d.aiState === 'sleep' || d.aiState === 'rest';
+        const shRx = Math.round((isFlyer ? 13 : isSleeping ? 21 : 16) * d.scale * wildWide);
+        const shRy = Math.max(3.5, Math.round((isFlyer ? 4.5 : isSleeping ? 6.0 : 5.4) * d.scale));
         const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
         actors.push({
           y: fy,
-          shadow: (isAqua || wildInWater) ? null : [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0],
+          shadow: (isAqua || wildInWater) ? null : [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0, !isFlyer],
           draw: () => {
             const drinkDip = d.aiState === 'drink'
               ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3.5)
@@ -9822,7 +9857,7 @@ import { createModalsSystem } from './js/modals.js';
         }
         actors.push({
           y: footY - 1,
-          shadow: (compInShallow || isAquaComp) ? null : [footX, footY, Math.round((isFlyer ? 9 : 14) * compScale), Math.max(3, Math.round((isFlyer ? 3 : 4.5) * compScale))],
+          shadow: (compInShallow || isAquaComp) ? null : [footX, footY, Math.round((isFlyer ? 9 : 15) * compScale), Math.max(3.5, Math.round((isFlyer ? 3 : 5) * compScale)), 0, !isFlyer],
           draw: () => {
             if (isAquaComp && !compInShallow) {
               // Pequena poça cristalina sob companheiro aquático em terra (para nunca parecer andando como bípede)
@@ -9881,7 +9916,7 @@ import { createModalsSystem } from './js/modals.js';
     const pFootY = Math.round(py * TILE_SIZE) + 31;
     actors.push({
       y: py * TILE_SIZE + 30,
-      shadow: playerInShallow ? null : [pFootX, pFootY, isStealthNow ? 11 : 13, 4],
+      shadow: playerInShallow ? null : [pFootX, pFootY, isStealthNow ? 12 : 14, 4.5, 0, true],
       draw: () => {
         const spr = getExplorerActionSprite(activeAction, drawDir, walkFrame, isSprinting && explorerState.actionTimer <= 0, isStealthNow && explorerState.actionTimer <= 0);
         const drawX = Math.round(px * TILE_SIZE) - 8;
@@ -9921,12 +9956,12 @@ import { createModalsSystem } from './js/modals.js';
       }
     });
 
-    // Y-sorting para profundidade 2.5D + sombras projetadas longas, direcionais e silhueta de asas para pterossauros
+    // Y-sorting para profundidade 2.5D + sombra elíptica de contato centrada nos pés (rgba(0,0,0,0.32)) + projeção suave e silhueta de asas para pterossauros
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) {
       if (!a.shadow) continue;
-      const [sx, sy, rx, ry, flyerDir] = a.shadow;
-      const sRx = Math.round(rx * (1.12 * timeInfo.shadowScaleX));
+      const [sx, sy, rx, ry, flyerDir, centeredContact] = a.shadow;
+      const sRx = Math.round(rx * (centeredContact ? (1.0 + timeInfo.shadowScaleX * 0.06) : (1.12 * timeInfo.shadowScaleX)));
       const sOffX = Math.round(4 + timeInfo.shadowStretchX * 0.65);
       if (flyerDir) {
         // Sombra alada nítida no chão sob Pteranodon / Quetzalcoatlus planando (estilo REF6ED4004.jpg)
@@ -9935,7 +9970,7 @@ import { createModalsSystem } from './js/modals.js';
         ctx.save();
         ctx.translate(cxS, cyS);
         ctx.scale(flyerDir, 1);
-        ctx.fillStyle = 'rgba(12, 22, 12, 0.28)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
         ctx.beginPath();
         ctx.moveTo(sRx * 0.7, 0);
         ctx.lineTo(sRx * 0.1, -ry * 1.45);
@@ -9948,9 +9983,15 @@ import { createModalsSystem } from './js/modals.js';
         ctx.closePath();
         ctx.fill();
         ctx.restore();
+      } else if (centeredContact) {
+        // Sombra de contato centrada exatamente sob a base/pés (rgba(0,0,0,0.33)) + leve penumbra externa suave
+        const shContact = getOvalShadowSprite(rx, ry, 0.34);
+        const shSoft = getOvalShadowSprite(sRx + 2, ry + 1, 0.16);
+        ctx.drawImage(shSoft, Math.round(sx + Math.round(sOffX * 0.22) - shSoft.width / 2), Math.round(sy + 1 - shSoft.height / 2));
+        ctx.drawImage(shContact, Math.round(sx - shContact.width / 2), Math.round(sy + 1 - shContact.height / 2));
       } else {
-        const shOuter = getOvalShadowSprite(sRx + 2, ry + 1, 0.22);
-        const shSpr = getOvalShadowSprite(sRx, ry, 0.40);
+        const shOuter = getOvalShadowSprite(sRx + 2, ry + 1, 0.20);
+        const shSpr = getOvalShadowSprite(sRx, ry, 0.33);
         ctx.drawImage(shOuter, Math.round(sx + sOffX - shOuter.width / 2), Math.round(sy + 1 - shOuter.height / 2));
         ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy + 1 - shSpr.height / 2));
       }

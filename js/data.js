@@ -756,9 +756,9 @@ export const CAMP_STRUCTURES = [
   { x: -1, y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
   { x: 0,  y: -4, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
   { x: 1,  y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
-  { x: -3, y: -4, propKind: 'camp_firewood', v: 0, action: null, label: '', name: 'Pilha de Lenha' },
+  { x: -4, y: -4, propKind: 'camp_firewood', v: 0, action: null, label: '', name: 'Pilha de Lenha' },
   { x: 2,  y: -4, propKind: 'camp_crates',   v: 0, action: null, label: '', name: 'Caixotes de Suprimentos' },
-  { x: -2, y: -3, propKind: 'poste_lanterna', v: 0, action: null, label: '', name: 'Poste com Lampião' },
+  { x: -3, y: -4, propKind: 'poste_lanterna', v: 0, action: null, label: '', name: 'Poste com Lampião' },
 
   // 2. Laboratório DinoDex (Noroeste: base 3×1 em x=-8..-6, y=-3; Dra. Helena em (-7, -2))
   { x: -8, y: -3, propKind: 'camp_blocker', action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
@@ -790,11 +790,11 @@ export const CAMP_STRUCTURES = [
   { x: 5,  y: 4,  propKind: 'camp_firewood',   v: 1, action: null,       label: '', name: 'Pilha de Lenha' },
   { x: 5,  y: 3,  propKind: 'camp_barrels',    v: 1, action: null,       label: '', name: 'Barris de Água' },
 
-  // 6. Pátio Central Aberto (0, 0) — Fogueira acesa com caldeirão, pilha de lenha, placa de madeira e postes com lampião bem espaçados
+  // 6. Pátio Central Aberto (0, 0) — Fogueira acesa com caldeirão, pilha de lenha, placa de madeira e postes com lampião fora do caminho da cabana
   { x: 0,  y: 0,  propKind: 'camp_fire_lit',  v: 0, action: 'campfire', label: 'E: 🔥 Fogueira com Caldeirão', name: 'Fogueira Central' },
   { x: 2,  y: 0,  propKind: 'camp_firewood',  v: 0, action: 'campfire', label: 'E: 🔥 Lenha da Fogueira', name: 'Pilha de Lenha' },
-  { x: -2, y: -2, propKind: 'poste_lanterna', v: 0, action: null,       label: '', name: 'Poste com Lampião' },
-  { x: 2,  y: -2, propKind: 'poste_lanterna', v: 0, action: null,       label: '', name: 'Poste com Lampião' },
+  { x: -3, y: -1, propKind: 'poste_lanterna', v: 0, action: null,       label: '', name: 'Poste com Lampião' },
+  { x: 3,  y: -1, propKind: 'poste_lanterna', v: 0, action: null,       label: '', name: 'Poste com Lampião' },
   { x: -4, y: 2,  propKind: 'poste_lanterna', v: 0, action: null,       label: '', name: 'Poste com Lampião' },
   { x: -2, y: 2,  propKind: 'camp_sign',      v: 0, action: 'sign',     label: 'E: Placa do Acampamento', name: 'Placa de Madeira' },
 
@@ -805,12 +805,12 @@ export const CAMP_STRUCTURES = [
 // Fontes fixas de luz noturna da Vila (fogueira com caldeirão, postes com lampião espalhados e janelas das construções)
 export const CAMP_NIGHT_LIGHTS = [
   { x: 0.5,  y: 0.4,  r: 152, str: 0.96, glowR: 92,  rgb: [255, 168, 66],  alpha: 0.36, flicker: true },  // Fogueira Central com Caldeirão
-  { x: -1.5, y: -2.2, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião NW
-  { x: 2.5,  y: -2.2, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião NE
-  { x: -3.5, y: 1.8,  r: 110, str: 0.88, glowR: 62,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Poste Lampião SW
-  { x: 4.5,  y: 1.8,  r: 114, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião SE / Tendas
-  { x: -1.5, y: -3.2, r: 96,  str: 0.85, glowR: 54,  rgb: [255, 214, 118], alpha: 0.24, flicker: false }, // Poste Lampião Cabana
-  { x: -4.5, y: -2.2, r: 96,  str: 0.85, glowR: 54,  rgb: [255, 214, 118], alpha: 0.24, flicker: false }, // Poste Lampião Lab
+  { x: -2.6, y: -1.1, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião NW
+  { x: 3.4,  y: -1.1, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião NE
+  { x: -3.6, y: 1.9,  r: 110, str: 0.88, glowR: 62,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Poste Lampião SW
+  { x: 4.4,  y: 1.9,  r: 114, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião SE / Tendas
+  { x: -2.6, y: -4.1, r: 98,  str: 0.86, glowR: 56,  rgb: [255, 214, 118], alpha: 0.25, flicker: false }, // Poste Lampião Cabana
+  { x: -4.6, y: -2.1, r: 96,  str: 0.85, glowR: 54,  rgb: [255, 214, 118], alpha: 0.24, flicker: false }, // Poste Lampião Lab
   { x: 0.5,  y: -4.2, r: 126, str: 0.90, glowR: 76,  rgb: [255, 216, 122], alpha: 0.28, flicker: true },  // Janelas/Lampião Cabana
   { x: -6.5, y: -3.1, r: 116, str: 0.88, glowR: 68,  rgb: [194, 244, 214], alpha: 0.24, flicker: false }, // Laboratório + Terminal
   { x: -6.5, y: 2.9,  r: 116, str: 0.88, glowR: 68,  rgb: [255, 224, 140], alpha: 0.26, flicker: false }, // Clínica

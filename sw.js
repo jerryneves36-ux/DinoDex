@@ -1,5 +1,5 @@
 /* Service Worker offline do DinoDex (compatível com GitHub Pages) */
-const CACHE_NAME = 'dinodex-cache-v56';
+const CACHE_NAME = 'dinodex-cache-v57';
 
 const PRECACHE_ASSETS = [
   './',

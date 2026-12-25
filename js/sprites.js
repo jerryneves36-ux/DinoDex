@@ -14,22 +14,24 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const ovalShadowCache = new Map();
   const spriteCacheStats = { hits: 0, misses: 0 };
 
-  function getOvalShadowSprite(rx, ry, alpha = 0.28) {
-    const qRx = Math.max(4, Math.round(rx / 2) * 2);
-    const qRy = Math.max(2, Math.round(ry / 2) * 2);
-    const key = `sh_${qRx}_${qRy}_${Math.round(alpha * 100)}`;
+  function getOvalShadowSprite(rx, ry, alpha = 0.32) {
+    const qRx = Math.max(4, Math.round(rx));
+    const qRy = Math.max(2, Math.round(ry));
+    const key = `sh2_${qRx}_${qRy}_${Math.round(alpha * 100)}`;
     if (ovalShadowCache.has(key)) return ovalShadowCache.get(key);
     const w = qRx * 2 + 4;
     const h = qRy * 2 + 4;
     const cv = makeOffscreen(w, h);
     const c = cv.getContext('2d');
-    c.fillStyle = `rgba(14, 24, 16, ${(alpha * 0.62).toFixed(2)})`;
+    const aOuter = Math.min(0.45, alpha * 0.56);
+    const aInner = Math.min(0.55, alpha * 0.44);
+    c.fillStyle = `rgba(0, 0, 0, ${aOuter.toFixed(3)})`;
     c.beginPath();
     c.ellipse(w / 2, h / 2, qRx, qRy, 0, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = `rgba(12, 20, 14, ${(alpha * 0.58).toFixed(2)})`;
+    c.fillStyle = `rgba(0, 0, 0, ${aInner.toFixed(3)})`;
     c.beginPath();
-    c.ellipse(w / 2, h / 2, Math.max(2, qRx * 0.68), Math.max(1.5, qRy * 0.68), 0, 0, Math.PI * 2);
+    c.ellipse(w / 2, h / 2, Math.max(2.5, qRx * 0.72), Math.max(1.5, qRy * 0.72), 0, 0, Math.PI * 2);
     c.fill();
     ovalShadowCache.set(key, cv);
     return cv;
