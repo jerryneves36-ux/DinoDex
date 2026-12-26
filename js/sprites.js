@@ -2119,6 +2119,53 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const mountainPngImages = new Map();
   const mountainPngStatus = { requested: 0, loaded: 0, failed: [] };
 
+  const RUINAS_AMBAR_DIR = './assets/sprites/ruinas_ambar/';
+  const RUINA_PNG_FILES = [
+    'ruina_arco', 'ruina_muro', 'ruina_pilar', 'ruina_coluna', 'ruina_degraus', 'ruina_escombros'
+  ];
+  const AMBAR_PNG_FILES = [
+    'ambar_veio_rocha', 'ambar_afloramento', 'ambar_mosquito', 'ambar_aglomerado', 'ambar_pepita', 'ambar_cristal'
+  ];
+  const RUINAS_AMBAR_FILES = [...RUINA_PNG_FILES, ...AMBAR_PNG_FILES];
+  const ruinasAmbarPngImages = new Map();
+  const ruinasAmbarPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const NINHOS_OVOS_DIR = './assets/sprites/ninhos_ovos/';
+  const NINHOS_OVOS_FILES = [
+    'ninho_floresta', 'ninho_deserto', 'ninho_pantano', 'ninho_gelo', 'ninho_vulcao',
+    'ovo_verde', 'ovo_listrado', 'ovo_vermelho', 'ovo_eclodindo', 'ovo_casca', 'ovo_dourado'
+  ];
+  const ninhosOvosPngImages = new Map();
+  const ninhosOvosPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const VILA_ASTECA_DIR = './assets/sprites/vila_asteca/';
+  const VILA_ASTECA_FILES = [
+    'asteca_casa', 'asteca_oca', 'asteca_templo_menor', 'asteca_mercado', 'asteca_plantacao',
+    'asteca_piramide', 'asteca_totem', 'asteca_fonte', 'asteca_estatua_tri', 'asteca_estatua_raptor',
+    'asteca_cabeca', 'asteca_obelisco_fogo', 'asteca_braseiro', 'asteca_suprimentos',
+    'npc_asteca_1', 'npc_asteca_2', 'npc_asteca_3'
+  ];
+  const vilaAstecaPngImages = new Map();
+  const vilaAstecaPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const VILAS_BIOMAS_DIR = './assets/sprites/vilas_biomas/';
+  const VILAS_BIOMAS_FILES = [
+    'oasis_tenda', 'oasis_casa', 'oasis_bazar', 'oasis_poco', 'oasis_jarros', 'oasis_placa',
+    'glacial_iglu', 'glacial_cabana', 'glacial_fogueira', 'glacial_lenha', 'glacial_treno', 'glacial_poste',
+    'cinza_forja', 'cinza_bigorna', 'cinza_ferramentas', 'cinza_minerio', 'cinza_barris', 'cinza_braseiro'
+  ];
+  const vilasBiomasPngImages = new Map();
+  const vilasBiomasPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const NPCS_VILAS_DIR = './assets/sprites/npcs_vilas/';
+  const NPCS_VILAS_FILES = [
+    'npc_oasis_1', 'npc_oasis_2', 'npc_oasis_3',
+    'npc_glacial_1', 'npc_glacial_2', 'npc_glacial_3',
+    'npc_cinza_1', 'npc_cinza_2', 'npc_cinza_3'
+  ];
+  const npcsVilasPngImages = new Map();
+  const npcsVilasPngStatus = { requested: 0, loaded: 0, failed: [] };
+
   const OBJECT_PNG_FILES = [
     'campfire_lit', 'campfire_out', 'rock_large', 'rock_medium',
     'fossil_skeleton', 'fossil_ammonite', 'amber_vein', 'dino_nest'
@@ -2215,6 +2262,26 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     mountainPngStatus.loaded = 0;
     mountainPngStatus.failed = [];
 
+    ruinasAmbarPngStatus.requested = RUINAS_AMBAR_FILES.length;
+    ruinasAmbarPngStatus.loaded = 0;
+    ruinasAmbarPngStatus.failed = [];
+
+    ninhosOvosPngStatus.requested = NINHOS_OVOS_FILES.length;
+    ninhosOvosPngStatus.loaded = 0;
+    ninhosOvosPngStatus.failed = [];
+
+    vilaAstecaPngStatus.requested = VILA_ASTECA_FILES.length;
+    vilaAstecaPngStatus.loaded = 0;
+    vilaAstecaPngStatus.failed = [];
+
+    vilasBiomasPngStatus.requested = VILAS_BIOMAS_FILES.length;
+    vilasBiomasPngStatus.loaded = 0;
+    vilasBiomasPngStatus.failed = [];
+
+    npcsVilasPngStatus.requested = NPCS_VILAS_FILES.length;
+    npcsVilasPngStatus.loaded = 0;
+    npcsVilasPngStatus.failed = [];
+
     objectPngStatus.requested = OBJECT_PNG_FILES.length;
     objectPngStatus.loaded = 0;
     objectPngStatus.failed = [];
@@ -2228,7 +2295,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     explorerPngStatus.failed = [];
     explorerPngImage = null;
 
-    const [dinoResults, sleepResults, plantResults, npcResults, campResults, propResults, mountainResults, objResults, terrainResults, explorerResult] = await Promise.all([
+    const [
+      dinoResults, sleepResults, plantResults, npcResults, campResults, propResults, mountainResults,
+      ruinasAmbarResults, ninhosOvosResults, vilaAstecaResults, vilasBiomasResults, npcsVilasResults,
+      objResults, terrainResults, explorerResult
+    ] = await Promise.all([
       Promise.all(dinoFiles.map((name) => loadImageSafe(`${DINO_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(DINO_SLEEP_FILES.map((name) => loadImageSafe(`${DINO_SLEEP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(PLANT_PNG_FILES.map((name) => loadImageSafe(`${PLANT_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
@@ -2236,6 +2307,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       Promise.all(CAMP_PNG_FILES.map((name) => loadImageSafe(`${CAMP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(PROP_PNG_FILES.map((name) => loadImageSafe(`${PROP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(MOUNTAIN_PNG_FILES.map((name) => loadImageSafe(`${MOUNTAIN_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(RUINAS_AMBAR_FILES.map((name) => loadImageSafe(`${RUINAS_AMBAR_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(NINHOS_OVOS_FILES.map((name) => loadImageSafe(`${NINHOS_OVOS_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(VILA_ASTECA_FILES.map((name) => loadImageSafe(`${VILA_ASTECA_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(VILAS_BIOMAS_FILES.map((name) => loadImageSafe(`${VILAS_BIOMAS_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(NPCS_VILAS_FILES.map((name) => loadImageSafe(`${NPCS_VILAS_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(OBJECT_PNG_FILES.map((name) => loadImageSafe(`${OBJECT_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(TERRAIN_PNG_FILES.map((name) => loadImageSafe(`${TERRAIN_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       loadImageSafe(EXPLORER_PNG_PATH)
@@ -2258,6 +2334,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     applyBatch(campResults, campPngImages, campPngStatus);
     applyBatch(propResults, propPngImages, propPngStatus);
     applyBatch(mountainResults, mountainPngImages, mountainPngStatus);
+    applyBatch(ruinasAmbarResults, ruinasAmbarPngImages, ruinasAmbarPngStatus);
+    applyBatch(ninhosOvosResults, ninhosOvosPngImages, ninhosOvosPngStatus);
+    applyBatch(vilaAstecaResults, vilaAstecaPngImages, vilaAstecaPngStatus);
+    applyBatch(vilasBiomasResults, vilasBiomasPngImages, vilasBiomasPngStatus);
+    applyBatch(npcsVilasResults, npcsVilasPngImages, npcsVilasPngStatus);
     applyBatch(objResults, objectPngImages, objectPngStatus);
     applyBatch(terrainResults, terrainPngImages, terrainPngStatus);
 
@@ -2279,6 +2360,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       camp: { ...campPngStatus, failed: [...campPngStatus.failed] },
       props: { ...propPngStatus, failed: [...propPngStatus.failed] },
       montanhas: { ...mountainPngStatus, failed: [...mountainPngStatus.failed] },
+      ruinasAmbar: { ...ruinasAmbarPngStatus, failed: [...ruinasAmbarPngStatus.failed] },
+      ninhosOvos: { ...ninhosOvosPngStatus, failed: [...ninhosOvosPngStatus.failed] },
+      vilaAsteca: { ...vilaAstecaPngStatus, failed: [...vilaAstecaPngStatus.failed] },
+      vilasBiomas: { ...vilasBiomasPngStatus, failed: [...vilasBiomasPngStatus.failed] },
+      npcsVilas: { ...npcsVilasPngStatus, failed: [...npcsVilasPngStatus.failed] },
       objects: { ...objectPngStatus, failed: [...objectPngStatus.failed] },
       terrain: { ...terrainPngStatus, failed: [...terrainPngStatus.failed] },
       explorer: { ...explorerPngStatus, failed: [...explorerPngStatus.failed] }
@@ -2299,6 +2385,21 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       montanhasLoaded: mountainPngStatus.loaded,
       montanhasRequested: mountainPngStatus.requested,
       montanhasFailed: [...mountainPngStatus.failed],
+      ruinasAmbarLoaded: ruinasAmbarPngStatus.loaded,
+      ruinasAmbarRequested: ruinasAmbarPngStatus.requested,
+      ruinasAmbarFailed: [...ruinasAmbarPngStatus.failed],
+      ninhosOvosLoaded: ninhosOvosPngStatus.loaded,
+      ninhosOvosRequested: ninhosOvosPngStatus.requested,
+      ninhosOvosFailed: [...ninhosOvosPngStatus.failed],
+      vilaAstecaLoaded: vilaAstecaPngStatus.loaded,
+      vilaAstecaRequested: vilaAstecaPngStatus.requested,
+      vilaAstecaFailed: [...vilaAstecaPngStatus.failed],
+      vilasBiomasLoaded: vilasBiomasPngStatus.loaded,
+      vilasBiomasRequested: vilasBiomasPngStatus.requested,
+      vilasBiomasFailed: [...vilasBiomasPngStatus.failed],
+      npcsVilasLoaded: npcsVilasPngStatus.loaded,
+      npcsVilasRequested: npcsVilasPngStatus.requested,
+      npcsVilasFailed: [...npcsVilasPngStatus.failed],
       objectsLoaded: objectPngStatus.loaded,
       terrainLoaded: terrainPngStatus.loaded,
       terrainRequested: terrainPngStatus.requested,
@@ -5279,9 +5380,232 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
-  // Retorna PNG de objeto de campo (objetos_base.jpeg: pedras de mineração, fósseis, veio de âmbar, ninho e fogueira) adaptado por bioma em spriteCache
+  // Ruínas antigas (L1 de ruinas_ambar.jpeg) com leve recoloração por bioma via spriteCache
+  function getRuinPropCanvas(v = 0, theme = 'valley', flipX = false) {
+    const biomeGroup = themeToBiomeGroup(theme);
+    const idx = ((Math.abs(v | 0) % RUINA_PNG_FILES.length) + RUINA_PNG_FILES.length) % RUINA_PNG_FILES.length;
+    const pngName = RUINA_PNG_FILES[idx];
+    const img = ruinasAmbarPngImages.get(pngName);
+    if (!img) return null;
+    const cacheKey = `ruin_png_${pngName}_${biomeGroup}_${flipX ? 'f' : 'n'}`;
+    if (spriteCache.has(cacheKey)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(cacheKey);
+    }
+    spriteCacheStats.misses += 1;
+
+    const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
+    const c = cv.getContext('2d', { willReadFrequently: biomeGroup !== 'lush' });
+    c.imageSmoothingEnabled = false;
+    if (flipX) {
+      c.translate(cv.width, 0);
+      c.scale(-1, 1);
+    }
+    c.drawImage(img, 0, 0);
+
+    if (biomeGroup !== 'lush') {
+      const idata = c.getImageData(0, 0, cv.width, cv.height);
+      const d = idata.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 128) continue;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const lum = r * 0.299 + g * 0.587 + b * 0.114;
+        if (lum < 44) continue;
+        const isVine = g > r * 1.04 && g > b * 1.08;
+        if (biomeGroup === 'arid') {
+          if (isVine) {
+            d[i] = Math.min(255, Math.round(lum * 1.05));
+            d[i + 1] = Math.min(255, Math.round(lum * 0.96));
+            d[i + 2] = Math.round(lum * 0.54);
+          } else {
+            d[i] = Math.min(255, Math.round(r * 1.12 + 8));
+            d[i + 1] = Math.min(255, Math.round(g * 1.00));
+            d[i + 2] = Math.max(0, Math.round(b * 0.80 - 4));
+          }
+        } else if (biomeGroup === 'volcano') {
+          const dark = lum * 0.62;
+          d[i] = Math.max(20, Math.round(dark * 0.96 + r * 0.08));
+          d[i + 1] = Math.max(19, Math.round(dark * 0.94 + g * 0.06));
+          d[i + 2] = Math.max(24, Math.round(dark * 1.04 + b * 0.08));
+        } else if (biomeGroup === 'snow') {
+          const cool = lum * 0.96;
+          d[i] = Math.min(255, Math.round(cool * 0.86 + 10));
+          d[i + 1] = Math.min(255, Math.round(cool * 0.94 + 16));
+          d[i + 2] = Math.min(255, Math.round(cool * 1.06 + 24));
+        }
+      }
+      if (biomeGroup === 'snow') applyTopFrostHighlight(d, cv.width, cv.height, 0.82);
+      c.putImageData(idata, 0, 0);
+    }
+
+    cv._pngObj = true;
+    cv._pngRuin = true;
+    cv._pngName = pngName;
+    spriteCache.set(cacheKey, cv);
+    return cv;
+  }
+
+  // Retorna PNG de estrutura/objeto das 4 vilas (vila_asteca / vilas_biomas / camp) cacheado 1:1 em spriteCache
+  function getVillagePropPngCanvas(pngName) {
+    if (!pngName) return null;
+    if (CAMP_KIND_TO_PNG[pngName]) return getCampPropPngCanvas(pngName, false);
+    const img = vilaAstecaPngImages.get(pngName) || vilasBiomasPngImages.get(pngName);
+    if (!img) return null;
+    const cacheKey = `vlg_png_${pngName}`;
+    if (spriteCache.has(cacheKey)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(cacheKey);
+    }
+    spriteCacheStats.misses += 1;
+    const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, 0, 0);
+    cv._pngVillage = true;
+    cv._pngName = pngName;
+    spriteCache.set(cacheKey, cv);
+    return cv;
+  }
+
+  // Retorna sprite 48×52 alinhado pelos pés de um morador de vila (npcs_vilas / vila_asteca: 3 direções -> 4 direções com espelhamento)
+  function getVillageNpcSprite(npcKey, dir = 'down') {
+    const img = npcsVilasPngImages.get(npcKey) || vilaAstecaPngImages.get(npcKey);
+    if (!img) return getCharacterSprite('scout', dir, 0);
+    const dKey = (dir === 'up' || dir === 'left' || dir === 'right') ? dir : 'down';
+    const cacheKey = `vnpc_${npcKey}_${dKey}`;
+    if (spriteCache.has(cacheKey)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(cacheKey);
+    }
+    spriteCacheStats.misses += 1;
+    const fw = Math.round(img.naturalWidth / 3);
+    const fh = img.naturalHeight;
+    const frameIdx = dKey === 'up' ? 2 : (dKey === 'down' ? 0 : 1);
+    const flipX = dKey === 'left';
+    const cv = makeOffscreen(fw, fh);
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    if (flipX) {
+      c.translate(fw, 0);
+      c.scale(-1, 1);
+    }
+    c.drawImage(img, frameIdx * fw, 0, fw, fh, 0, 0, fw, fh);
+    cv._pngNpc = true;
+    spriteCache.set(cacheKey, cv);
+    return cv;
+  }
+
+  function getEggPngCanvas(eggName = 'ovo_verde') {
+    const img = ninhosOvosPngImages.get(eggName) || ninhosOvosPngImages.get('ovo_verde');
+    if (!img) return null;
+    const cacheKey = `egg_png_${eggName}`;
+    if (spriteCache.has(cacheKey)) return spriteCache.get(cacheKey);
+    const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, 0, 0);
+    spriteCache.set(cacheKey, cv);
+    return cv;
+  }
+
+  // Retorna PNG de objeto de campo (ruinas_ambar, ninhos_ovos, objetos_base) adaptado por bioma em spriteCache
   function getFieldObjectPngCanvas(kind, v = 0, theme = 'valley') {
     const biomeGroup = themeToBiomeGroup(theme);
+
+    if (kind === 'ancient_ruins' || kind === 'ruin_prop') {
+      return getRuinPropCanvas(v, theme, Boolean((v | 0) & 8));
+    }
+
+    // L2 de ruinas_ambar.jpeg: substitui os veios de âmbar antigos + pepita coletável
+    if (kind === 'amber_node' || kind === 'amber_crater') {
+      const veinNames = ['ambar_veio_rocha', 'ambar_afloramento', 'ambar_mosquito', 'ambar_aglomerado', 'ambar_cristal'];
+      const pickName = kind === 'amber_crater'
+        ? 'ambar_mosquito'
+        : veinNames[Math.abs(v | 0) % veinNames.length];
+      const img = ruinasAmbarPngImages.get(pickName);
+      if (img) {
+        const flipX = Boolean((v | 0) & 4);
+        const cacheKey = `ra_amber_${pickName}_${flipX ? 'f' : 'n'}`;
+        if (spriteCache.has(cacheKey)) { spriteCacheStats.hits += 1; return spriteCache.get(cacheKey); }
+        spriteCacheStats.misses += 1;
+        const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
+        const c = cv.getContext('2d');
+        c.imageSmoothingEnabled = false;
+        if (flipX) { c.translate(cv.width, 0); c.scale(-1, 1); }
+        c.drawImage(img, 0, 0);
+        cv._pngObj = true;
+        cv._pngName = pickName;
+        spriteCache.set(cacheKey, cv);
+        return cv;
+      }
+    }
+
+    if (kind === 'amber_nugget') {
+      const img = ruinasAmbarPngImages.get('ambar_pepita') || ruinasAmbarPngImages.get('ambar_cristal');
+      if (img) {
+        const flipX = Boolean((v | 0) & 1);
+        const cacheKey = `ra_nugget_${flipX ? 'f' : 'n'}`;
+        if (spriteCache.has(cacheKey)) { spriteCacheStats.hits += 1; return spriteCache.get(cacheKey); }
+        spriteCacheStats.misses += 1;
+        let base = makeOffscreen(img.naturalWidth, img.naturalHeight);
+        const bc = base.getContext('2d', { willReadFrequently: true });
+        bc.imageSmoothingEnabled = false;
+        bc.drawImage(img, 0, 0);
+        let cv = crispResample(base, Math.max(16, Math.round(img.naturalWidth * 0.68)), Math.max(16, Math.round(img.naturalHeight * 0.68)));
+        if (flipX) {
+          const fl = makeOffscreen(cv.width, cv.height);
+          const fc = fl.getContext('2d');
+          fc.imageSmoothingEnabled = false;
+          fc.translate(cv.width, 0); fc.scale(-1, 1); fc.drawImage(cv, 0, 0);
+          cv = fl;
+        }
+        cv._pngObj = true;
+        cv._pngName = 'ambar_pepita';
+        spriteCache.set(cacheKey, cv);
+        return cv;
+      }
+    }
+
+    // L1 de ninhos_ovos.jpeg: ninhos selvagens por bioma (com variante de ovo dourado quando v >= 10!)
+    if (kind === 'nest') {
+      const nestFile = theme === 'canyon'
+        ? 'ninho_deserto'
+        : theme === 'swamp'
+          ? 'ninho_pantano'
+          : theme === 'snow'
+            ? 'ninho_gelo'
+            : theme === 'volcano'
+              ? 'ninho_vulcao'
+              : 'ninho_floresta';
+      const img = ninhosOvosPngImages.get(nestFile);
+      if (img) {
+        const hasGolden = (v | 0) >= 10;
+        const flipX = Boolean((v | 0) & 1);
+        const cacheKey = `nest_bio_${nestFile}_${hasGolden ? 'gold' : 'std'}_${flipX ? 'f' : 'n'}`;
+        if (spriteCache.has(cacheKey)) { spriteCacheStats.hits += 1; return spriteCache.get(cacheKey); }
+        spriteCacheStats.misses += 1;
+        const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
+        const c = cv.getContext('2d');
+        c.imageSmoothingEnabled = false;
+        if (flipX) { c.translate(cv.width, 0); c.scale(-1, 1); }
+        c.drawImage(img, 0, 0);
+        if (hasGolden) {
+          const gEgg = ninhosOvosPngImages.get('ovo_dourado');
+          if (gEgg) {
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            const ew = Math.max(9, Math.round(gEgg.naturalWidth * 0.52));
+            const eh = Math.max(11, Math.round(gEgg.naturalHeight * 0.52));
+            c.drawImage(gEgg, Math.round((cv.width - ew) / 2), Math.max(1, Math.round(cv.height * 0.14)), ew, eh);
+          }
+        }
+        cv._pngObj = true;
+        cv._pngName = nestFile;
+        cv._goldenNest = hasGolden;
+        spriteCache.set(cacheKey, cv);
+        return cv;
+      }
+    }
+
     let objName = null;
     let scale = 1.0;
     let flipX = false;
@@ -5289,34 +5613,34 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
     if (kind === 'amber_node' || kind === 'amber_crater') {
       objName = 'amber_vein';
-      scale = 0.65; // Veios/depósitos de âmbar reduzidos a ~65% (34×33px)
+      scale = 0.65;
       flipX = Boolean((v | 0) & 1);
     } else if (kind === 'amber_rock') {
       objName = ((v | 0) & 1) === 0 ? 'rock_large' : 'rock_medium';
-      scale = 0.65; // Pedras/rochas de âmbar reduzidas a ~65%
+      scale = 0.65;
       flipX = Boolean((v | 0) & 2);
       recolorRock = true;
     } else if (kind === 'mining_rock_large') {
       objName = 'rock_large';
-      scale = 0.65; // Pedras/rochas grandes reduzidas a ~65% (40×33px)
+      scale = 0.65;
       flipX = Boolean((v | 0) & 1);
       recolorRock = true;
     } else if (kind === 'mining_rock_medium') {
       objName = 'rock_medium';
-      scale = 0.65; // Pedras/rochas médias reduzidas a ~65% (29×23px)
+      scale = 0.65;
       flipX = Boolean((v | 0) & 1);
       recolorRock = true;
     } else if (kind === 'giant_skeleton') {
       objName = ((v | 0) & 1) === 0 ? 'fossil_skeleton' : 'fossil_ammonite';
-      scale = 0.65; // Fósseis reduzidos a ~65% (43×38 / 38×34px)
+      scale = 0.65;
       flipX = Boolean((v | 0) & 4);
     } else if (kind === 'dig_spot') {
       objName = ((v | 0) & 1) === 0 ? 'fossil_ammonite' : 'fossil_skeleton';
-      scale = 0.44; // Pontos de escavação proporcionais (~68% do tamanho anterior)
+      scale = 0.44;
       flipX = Boolean((v | 0) & 2);
     } else if (kind === 'nest') {
       objName = 'dino_nest';
-      scale = 0.60; // Ninhos selvagens reduzidos a ~60% (32×22px)
+      scale = 0.60;
       flipX = Boolean((v | 0) & 1);
     }
     if (!objName) return null;
@@ -7851,6 +8175,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     prewarmPlantBiomeVariants,
     getPlantPropVariant,
     getMountainPropVariant,
+    getRuinPropCanvas,
+    getVillagePropPngCanvas,
+    getVillageNpcSprite,
+    getEggPngCanvas,
     getCampPropPngCanvas,
     getDinoIconUrl,
     getExplorerActionSprite,

@@ -132,6 +132,11 @@ export function createMinimapSystem(deps) {
         mc.fillStyle = '#33140A'; mc.fillRect(mx - 4, my - 4, 8, 8);
         mc.fillStyle = '#FF8A4C'; mc.fillRect(mx - 2, my - 2, 4, 4);
         mc.fillStyle = '#FFF4A8'; mc.fillRect(mx - 1, my - 1, 2, 2);
+      } else if (m.type === 'village') {
+        mc.fillStyle = '#181412'; mc.fillRect(mx - 5, my - 4, 10, 9);
+        mc.fillStyle = '#F2A93B'; mc.fillRect(mx - 4, my - 3, 8, 3);
+        mc.fillStyle = '#FFF0C2'; mc.fillRect(mx - 3, my, 6, 4);
+        mc.fillStyle = '#7A421E'; mc.fillRect(mx - 1, my + 1, 2, 3);
       } else if (m.type === 'rare') {
         mc.fillStyle = '#0D2630'; mc.fillRect(mx - 4, my - 4, 8, 8);
         mc.fillStyle = '#7CF5FF'; mc.fillRect(mx - 3, my - 1, 6, 2); mc.fillRect(mx - 1, my - 3, 2, 6);

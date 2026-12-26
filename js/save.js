@@ -2,8 +2,8 @@
    DinoDex • Módulo de Persistência e Save (ES Module nativo)
    ========================================================================== */
 
-export const SAVE_KEY = 'dinodex_save_v6';
-export const LEGACY_SAVE_KEYS = ['dinodex_save_v1', 'dinodex_save_v2', 'dinodex_save_v3', 'dinodex_save_v4', 'dinodex_save_v5'];
+export const SAVE_KEY = 'dinodex_save_v7';
+export const LEGACY_SAVE_KEYS = ['dinodex_save_v1', 'dinodex_save_v2', 'dinodex_save_v3', 'dinodex_save_v4', 'dinodex_save_v5', 'dinodex_save_v6'];
 
 export function createSaveSystem({
   SPECIES_MAP,

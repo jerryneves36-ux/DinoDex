@@ -838,6 +838,158 @@ export const CAMP_PEN = {
   gateTilesX: [-1, 0, 1]
 };
 
+// Definições das 4 Vilas dos Biomas (geração determinística, >= 50 tiles entre si, raio seguro sem predadores)
+export const VILLAGE_DEFS = [
+  {
+    id: 'vila_asteca',
+    name: 'Vila Asteca',
+    targetBiomes: ['forest', 'meadow'],
+    minDist: 38,
+    maxDist: 120,
+    groundTile: 2,
+    borderGroundTile: 24,
+    clearRadius: 10,
+    safeRadius: 16,
+    loreTitle: 'Totem da Vila Asteca',
+    loreLines: [
+      'Vila Asteca — Guardiões da Selva Antiga.',
+      'Erguida em torno da pirâmide de pedra, esta aldeia convive em harmonia com Triceratops e Parassaurolofos pacíficos. O braseiro central restaura a força de qualquer explorador.'
+    ],
+    healMessage: '🔥 O Braseiro Sagrado da Vila Asteca aqueceu sua equipe! HP e PP 100% restaurados.',
+    structures: [
+      { dx: 0,  dy: -4, png: 'asteca_piramide',      spanX: [-2, 2], action: null, label: '' },
+      { dx: -6, dy: -2, png: 'asteca_casa',          spanX: [-1, 1], action: null, label: '' },
+      { dx: 6,  dy: -2, png: 'asteca_templo_menor',  spanX: [-1, 1], action: null, label: '' },
+      { dx: -6, dy: 3,  png: 'asteca_oca',           spanX: [-1, 1], action: null, label: '' },
+      { dx: 5,  dy: 3,  png: 'asteca_mercado',       spanX: [-1, 1], action: null, label: '' },
+      { dx: 6,  dy: 6,  png: 'asteca_plantacao',     spanX: [-1, 1], action: null, label: '' },
+      { dx: 0,  dy: 0,  png: 'asteca_fonte',         spanX: [-1, 0], action: null, label: '' },
+      { dx: -2, dy: 0,  png: 'asteca_braseiro',      spanX: [0, 0],  action: 'village_heal', label: 'E: 🔥 Braseiro Sagrado (Curar)', light: true },
+      { dx: 2,  dy: 0,  png: 'asteca_totem',         spanX: [0, 0],  action: 'village_lore', label: 'E: 🗿 Totem da Vila Asteca' },
+      { dx: -3, dy: -2, png: 'asteca_estatua_tri',   spanX: [-1, 0], action: null, label: '' },
+      { dx: 3,  dy: -2, png: 'asteca_estatua_raptor',spanX: [0, 1],  action: null, label: '' },
+      { dx: 0,  dy: 4,  png: 'asteca_obelisco_fogo', spanX: [0, 0],  action: 'village_heal', label: 'E: 🔥 Obelisco do Fogo (Curar)', light: true },
+      { dx: -3, dy: 5,  png: 'asteca_suprimentos',   spanX: [-1, 0], action: null, label: '' }
+    ],
+    ambientDinos: [
+      { speciesId: 2,  dx: -4, dy: 1 }, // Triceratops Jovem pacífico
+      { speciesId: 33, dx: 3,  dy: 5 }  // Parassaurolofo Adulto pacífico
+    ],
+    npcs: [
+      { id: 'asteca_1', name: 'Xamã Itzli',      sprite: 'npc_asteca_1', dx: -1, dy: 2,  lines: ['Bem-vindo à Vila Asteca! Nossos braseiros curam sua equipe gratuitamente.', 'Ninhos escondidos na selva às vezes guardam raros ovos dourados.'] },
+      { id: 'asteca_2', name: 'Artesã Xochitl',  sprite: 'npc_asteca_2', dx: 3,  dy: 2,  lines: ['Nossos Triceratops e Parassaurolofos adoram pastar perto da fonte.', 'Se avistar ruínas antigas cobertas de cipós, explore-as em busca de âmbar!'] },
+      { id: 'asteca_3', name: 'Guardião Tlaloc', sprite: 'npc_asteca_3', dx: -3, dy: -1, lines: ['Os predadores da selva respeitam o raio sagrado da nossa aldeia.', 'Descanse aqui antes de avançar para os biomas mais distantes!'] }
+    ]
+  },
+  {
+    id: 'oasis_areia',
+    name: 'Oásis de Areia',
+    targetBiomes: ['canyon'],
+    minDist: 42,
+    maxDist: 145,
+    groundTile: 29,
+    borderGroundTile: 11,
+    clearRadius: 10,
+    safeRadius: 16,
+    loreTitle: 'Placa do Oásis de Areia',
+    loreLines: [
+      'Oásis de Areia — Entreposto dos Cânions de Âmbar.',
+      'Caravanas ergueram tendas ao redor do poço de água fresca e das palmeiras. Aqui mercadores trocam histórias sobre pepitas e cristais de âmbar perdidos nas dunas.'
+    ],
+    healMessage: '🔥 A Fogueira do Oásis e a água fresca do poço restauraram 100% da sua equipe!',
+    structures: [
+      { dx: -4, dy: -3, png: 'oasis_tenda',   spanX: [-1, 1], action: null, label: '' },
+      { dx: 4,  dy: -3, png: 'oasis_casa',    spanX: [-1, 1], action: null, label: '' },
+      { dx: 4,  dy: 3,  png: 'oasis_bazar',   spanX: [-1, 1], action: null, label: '' },
+      { dx: 0,  dy: 0,  png: 'oasis_poco',    spanX: [-1, 0], action: null, label: '' },
+      { dx: -3, dy: 2,  png: 'oasis_jarros',  spanX: [-1, 0], action: null, label: '' },
+      { dx: 2,  dy: 0,  png: 'oasis_placa',   spanX: [0, 0],  action: 'village_lore', label: 'E: 🪧 Placa do Oásis' },
+      { dx: -2, dy: 0,  png: 'camp_fire_lit', spanX: [0, 0],  action: 'village_heal', label: 'E: 🔥 Fogueira do Oásis (Curar)', light: true },
+      { dx: -6, dy: -4, propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
+      { dx: 7,  dy: -4, propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
+      { dx: -6, dy: 4,  propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
+      { dx: 7,  dy: 4,  propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
+      { dx: 0,  dy: -5, propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] }
+    ],
+    ambientDinos: [
+      { speciesId: 2, dx: -4, dy: 4 } // Triceratops pacífico do Oásis
+    ],
+    npcs: [
+      { id: 'oasis_1', name: 'Ancião Samir',    sprite: 'npc_oasis_1', dx: 0,  dy: 2,  lines: ['A sombra das palmeiras protege o Oásis de Areia contra o calor dos cânions.', 'Aproxime-se da fogueira sempre que precisar curar seus dinossauros.'] },
+      { id: 'oasis_2', name: 'Mercadora Layla', sprite: 'npc_oasis_2', dx: 2,  dy: 3,  lines: ['Os veios de âmbar no deserto agora escondem pepitas brilhantes no solo!', 'Dizem que ninhos na areia têm chance de abrigar um ovo dourado raríssimo.'] },
+      { id: 'oasis_3', name: 'Guia Tariq',      sprite: 'npc_oasis_3', dx: -2, dy: -2, lines: ['Nosso Triceratops carrega os fardos da caravana sem medo das tempestades.', 'Nenhum predador ousa cruzar o perímetro seguro do Oásis.'] }
+    ]
+  },
+  {
+    id: 'refugio_glacial',
+    name: 'Refúgio Glacial',
+    targetBiomes: ['snow'],
+    minDist: 74,
+    maxDist: 175,
+    groundTile: 33,
+    borderGroundTile: 33,
+    clearRadius: 10,
+    safeRadius: 16,
+    loreTitle: 'Marco do Refúgio Glacial',
+    loreLines: [
+      'Refúgio Glacial — Posto Avançado da Tundra Nevada.',
+      'Mantido aceso dia e noite por exploradores polares, o Refúgio oferece calor na fogueira central, abrigo de lenha e proteção contra as nevascas e predadores do gelo.'
+    ],
+    healMessage: '🔥 A Fogueira Glacial aqueceu sua expedição! Toda a equipe foi curada (100% HP/PP).',
+    structures: [
+      { dx: -4, dy: -3, png: 'glacial_cabana',   spanX: [-1, 1], action: null, label: '', light: true },
+      { dx: 4,  dy: -3, png: 'glacial_iglu',     spanX: [-1, 1], action: null, label: '' },
+      { dx: 0,  dy: 0,  png: 'glacial_fogueira', spanX: [-1, 0], action: 'village_heal', label: 'E: 🔥 Fogueira Glacial (Curar)', light: true },
+      { dx: -5, dy: 2,  png: 'glacial_lenha',    spanX: [-1, 1], action: null, label: '' },
+      { dx: 4,  dy: 3,  png: 'glacial_treno',    spanX: [-1, 1], action: null, label: '' },
+      { dx: -2, dy: -1, png: 'glacial_poste',    spanX: [0, 0],  action: null, label: '', light: true },
+      { dx: 3,  dy: 0,  png: 'glacial_poste',    spanX: [0, 0],  action: null, label: '', light: true },
+      { dx: 2,  dy: 2,  png: 'camp_sign',        spanX: [0, 0],  action: 'village_lore', label: 'E: 🪧 Marco do Refúgio Glacial' }
+    ],
+    ambientDinos: [],
+    npcs: [
+      { id: 'glacial_1', name: 'Ancião Boreas',     sprite: 'npc_glacial_1', dx: -1, dy: 2,  lines: ['O vento cortante da Tundra não atravessa a chama da nossa fogueira central.', 'Interaja com a fogueira acesa para recuperar toda a sua equipe.'] },
+      { id: 'glacial_2', name: 'Lenhadora Freya',   sprite: 'npc_glacial_2', dx: -3, dy: 3,  lines: ['Empilhamos lenha seca sob o telhado para manter o Refúgio sempre aquecido.', 'Observe os ninhos de neve nas clareiras — ovos gelados sobrevivem ao frio!'] },
+      { id: 'glacial_3', name: 'Explorador Kael',   sprite: 'npc_glacial_3', dx: 2,  dy: -1, lines: ['Nosso trenó traz suprimentos das expedições pelo gelo.', 'Dentro do Refúgio Glacial você está a salvo dos Alossauros e T-Rex da tundra.'] }
+    ]
+  },
+  {
+    id: 'ferreiro_cinza',
+    name: 'Ferreiro da Cinza',
+    targetBiomes: ['volcano'],
+    minDist: 74,
+    maxDist: 175,
+    groundTile: 13,
+    borderGroundTile: 13,
+    clearRadius: 10,
+    safeRadius: 16,
+    loreTitle: 'Marco do Ferreiro da Cinza',
+    loreLines: [
+      'Ferreiro da Cinza — Forja das Terras Vulcânicas.',
+      'Ferreiros e mineradores aproveitam o calor das fendas de magma para forjar picaretas resistentes e extrair minérios incandescentes longe dos grandes carnívoros.'
+    ],
+    healMessage: '🔥 O Braseiro da Forja revitalizou sua equipe! HP e PP 100% restaurados.',
+    structures: [
+      { dx: -4, dy: -3, png: 'cinza_forja',       spanX: [-1, 1], action: null, label: '', light: true },
+      { dx: 3,  dy: -3, png: 'cinza_bigorna',     spanX: [-1, 1], action: null, label: '', light: true },
+      { dx: -4, dy: 2,  png: 'cinza_ferramentas', spanX: [-1, 0], action: null, label: '' },
+      { dx: 4,  dy: 2,  png: 'cinza_barris',      spanX: [-1, 0], action: null, label: '' },
+      { dx: 0,  dy: 0,  png: 'cinza_braseiro',    spanX: [0, 0],  action: 'village_heal', label: 'E: 🔥 Braseiro da Forja (Curar)', light: true },
+      { dx: 2,  dy: 0,  png: 'camp_sign',         spanX: [0, 0],  action: 'village_lore', label: 'E: 🪧 Marco do Ferreiro da Cinza' },
+      { dx: 5,  dy: -1, png: 'cinza_minerio',     spanX: [0, 1],  action: 'village_mine', label: 'E: ⛏ Minério Incandescente' },
+      { dx: -6, dy: -1, propKind: 'amber_rock', theme: 'volcano', spanX: [0, 0] },
+      { dx: -5, dy: 4,  propKind: 'amber_rock', theme: 'volcano', spanX: [0, 0] },
+      { dx: 5,  dy: 4,  propKind: 'boulder',    theme: 'volcano', spanX: [0, 0] }
+    ],
+    ambientDinos: [],
+    npcs: [
+      { id: 'cinza_1', name: 'Mestre Brasa',    sprite: 'npc_cinza_1', dx: -1, dy: -1, lines: ['Nenhuma bigorna do continente supera o calor vulcânico da nossa forja!', 'Use o braseiro do pátio para curar sua equipe antes de enfrentar os Alfas.'] },
+      { id: 'cinza_2', name: 'Aprendiz Téo',    sprite: 'npc_cinza_2', dx: 2,  dy: 2,  lines: ['As rochas escuras ao redor da oficina guardam fragmentos valiosos de âmbar.', 'Pode usar sua picareta nas pedras de mineração do pátio!'] },
+      { id: 'cinza_3', name: 'Mineradora Kora', sprite: 'npc_cinza_3', dx: -2, dy: 3,  lines: ['Mantenha a calma na chuva de cinzas: a forja mantém os predadores afastados.', 'Já vi ninhos de pedra fumegante com ovos vulcânicos nos arredores.'] }
+    ]
+  }
+];
+
 export const WEATHER_DEFS = {
   clear:      { id: 'clear',      label: '⛅ Limpo',        cls: 'weather-clear',     severe: false, stealthBonus: 0,    drainMult: 1.0  },
   drizzle:    { id: 'drizzle',    label: '🌦 Garoa',        cls: 'weather-drizzle',   severe: false, stealthBonus: 0.12, drainMult: 1.0  },

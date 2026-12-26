@@ -18,7 +18,7 @@ import {
   MAX_ACTIVE_WILD_DINOS, FOSSIL_COST, CHUNK_SIZE,
   TYPES, TYPE_CHART, getTypeMultiplier, VARIANT_META, ITEMS, MOVES,
   SPECIES_LIST, SPECIES_MAP, TOTAL_SPECIES_COUNT, STARTER_IDS, LAB_RECIPES,
-  BIOME_DEFS, CAMP_STRUCTURES, CAMP_NIGHT_LIGHTS, CAMP_NPCS, CAMP_STRUCT_MAP, CAMP_PEN,
+  BIOME_DEFS, CAMP_STRUCTURES, CAMP_NIGHT_LIGHTS, CAMP_NPCS, CAMP_STRUCT_MAP, CAMP_PEN, VILLAGE_DEFS,
   WEATHER_DEFS, WEATHER_CLASSES, BIOME_WEATHER_POOLS, WEATHER_TARGETS, normalizeWeatherId,
   MINIMAP_COLORS, WILD_POOLS
 } from './js/data.js';
@@ -38,7 +38,8 @@ import { createModalsSystem } from './js/modals.js';
     AQUATIC, FLYING, SEMI_AQUATIC,
     drawSpriteFit, getDinoSprite, getDinoMapSprite, getDinoSleepSprite, prewarmCommonDinoSprites, getDinoIconUrl,
     preloadSpriteAssets, getDinoPngStatus, getPlantPngStatus, hasDinoPng, getScaledPngSprite,
-    prewarmPlantBiomeVariants, getPlantPropVariant, getMountainPropVariant, getCampPropPngCanvas,
+    prewarmPlantBiomeVariants, getPlantPropVariant, getMountainPropVariant, getRuinPropCanvas,
+    getVillagePropPngCanvas, getVillageNpcSprite, getEggPngCanvas, getCampPropPngCanvas,
     getExplorerActionSprite, getExplorerPortrait, getCharacterSprite,
     pick, tileCache, getGroundTile, getTerrainTransitionPng,
     getNaturePropSprite, getObjectTile
@@ -145,9 +146,129 @@ import { createModalsSystem } from './js/modals.js';
     return BIOME_DEFS[getBiomeAt(tx, ty)] || BIOME_DEFS.meadow;
   }
 
+  /* ---- Geração Determinística das 4 Vilas dos Biomas (>= 52 tiles entre si, longe da base, terreno plano/seco) ---- */
+  let cachedVillageSeed = null;
+  let cachedVillages = [];
+  let cachedVillageTileMap = new Map();
+  const villageNpcStateMap = new Map();
+  const villageDinoStateMap = new Map();
+
+  function getWorldVillages(seed = getWorldSeed()) {
+    if (cachedVillageSeed === seed && cachedVillages.length === VILLAGE_DEFS.length) {
+      return cachedVillages;
+    }
+    cachedVillageSeed = seed;
+    cachedVillages = [];
+    cachedVillageTileMap = new Map();
+    villageNpcStateMap.clear();
+    villageDinoStateMap.clear();
+
+    const MIN_VILLAGE_DIST = 54; // Garante 45–60+ tiles entre quaisquer duas vilas
+    const isFarFromOthers = (x, y) => {
+      if (Math.hypot(x, y) < 36) return false;
+      for (const v of cachedVillages) {
+        if (Math.hypot(x - v.x, y - v.y) < MIN_VILLAGE_DIST) return false;
+      }
+      return true;
+    };
+
+    for (let vi = 0; vi < VILLAGE_DEFS.length; vi++) {
+      const def = VILLAGE_DEFS[vi];
+      let found = null;
+      const angleOff = hashInt2(vi + 11, vi * 17 + 3, seed + 4409) * Math.PI * 2;
+
+      // 1a passada: busca anéis no bioma alvo preferindo áreas fora do centro de rios
+      for (let rad = def.minDist; rad <= def.maxDist && !found; rad += 4) {
+        const steps = 32;
+        for (let ai = 0; ai < steps; ai++) {
+          const ang = angleOff + (ai / steps) * Math.PI * 2;
+          const cx = Math.round(Math.cos(ang) * rad);
+          const cy = Math.round(Math.sin(ang) * rad);
+          if (!isFarFromOthers(cx, cy)) continue;
+          const b = getBiomeAt(cx, cy);
+          if (!def.targetBiomes.includes(b)) continue;
+          // Evita centro de rios principais quando possível
+          const rf = fbm2D(cx * 0.024, cy * 0.024, seed + 701, 3);
+          if (b !== 'volcano' && Math.abs(rf - 0.5) * 2 < 0.14) continue;
+          found = { x: cx, y: cy, biome: b };
+          break;
+        }
+      }
+      // 2a passada (fallback ampliado até 240 tiles caso seed rara)
+      if (!found) {
+        for (let rad = def.minDist; rad <= 240 && !found; rad += 6) {
+          for (let ai = 0; ai < 36; ai++) {
+            const ang = angleOff + (ai / 36) * Math.PI * 2;
+            const cx = Math.round(Math.cos(ang) * rad);
+            const cy = Math.round(Math.sin(ang) * rad);
+            if (!isFarFromOthers(cx, cy)) continue;
+            const b = getBiomeAt(cx, cy);
+            if (def.targetBiomes.includes(b)) {
+              found = { x: cx, y: cy, biome: b };
+              break;
+            }
+          }
+        }
+      }
+      // 3a passada (garantia absoluta determinística em quadrantes separados)
+      if (!found) {
+        const quadAng = angleOff + (vi * Math.PI * 0.5);
+        const rad = Math.max(def.minDist, 58 + vi * 24);
+        const cx = Math.round(Math.cos(quadAng) * rad);
+        const cy = Math.round(Math.sin(quadAng) * rad);
+        found = { x: cx, y: cy, biome: def.targetBiomes[0] };
+      }
+
+      const vObj = {
+        id: def.id,
+        x: found.x,
+        y: found.y,
+        biome: found.biome,
+        def
+      };
+      cachedVillages.push(vObj);
+
+      // Mapeia todas as estruturas e bloqueadores de base (colisão restrita estritamente à base)
+      for (const st of def.structures) {
+        const sx = vObj.x + st.dx;
+        const sy = vObj.y + st.dy;
+        const span = st.spanX || [0, 0];
+        for (let bx = span[0]; bx <= span[1]; bx++) {
+          const tx = sx + bx;
+          const key = `${tx},${sy}`;
+          const isBlocker = bx !== 0;
+          if (!isBlocker || !cachedVillageTileMap.has(key)) {
+            cachedVillageTileMap.set(key, { village: vObj, struct: st, isBlocker });
+          }
+        }
+      }
+    }
+    return cachedVillages;
+  }
+
+  function getVillageNearClearance(tx, ty, seed = getWorldSeed()) {
+    const list = getWorldVillages(seed);
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      if (Math.hypot(tx - v.x, ty - v.y) <= v.def.clearRadius) return v;
+    }
+    return null;
+  }
+
+  function isInVillageSafeZone(tx, ty, seed = getWorldSeed()) {
+    const list = getWorldVillages(seed);
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      if (Math.hypot(tx - v.x, ty - v.y) <= v.def.safeRadius) return v;
+    }
+    return null;
+  }
+
   // Amostra pura (sem recursão) para saber se (tx, ty) faz parte do campo de água (rio ou lago)
   function sampleWaterMask(tx, ty, seed) {
-    if (isInCampBounds(tx, ty) || isInCampPenClearance(tx, ty)) return { water: false, river: false, lake: false, frozen: false };
+    if (isInCampBounds(tx, ty) || isInCampPenClearance(tx, ty) || getVillageNearClearance(tx, ty, seed)) {
+      return { water: false, river: false, lake: false, frozen: false };
+    }
     const dist = Math.hypot(tx, ty);
     if (dist < 14.5) return { water: false, river: false, lake: false, frozen: false };
     const biome = getBiomeAt(tx, ty);
@@ -203,6 +324,7 @@ import { createModalsSystem } from './js/modals.js';
   function isMountainZoneBlocked(tx, ty, seed) {
     if (Math.hypot(tx, ty) < 18.5) return true; // Protege toda a Vila do Acampamento Base, estradas e Cercado
     if (isInCampBounds(tx, ty) || isInCampPenClearance(tx, ty)) return true;
+    if (isInVillageSafeZone(tx, ty, seed)) return true; // Mantém vilas dos biomas e seu entorno 100% livres de montanhas
     const biome = getBiomeAt(tx, ty);
     if (biome === 'camp') return true;
     if (biome === 'volcano') {
@@ -337,6 +459,53 @@ import { createModalsSystem } from './js/modals.js';
     // Faixa de proteção ao redor do Cercado Expandido (impede árvores ou obstáculos colados na cerca)
     if (isInCampPenClearance(tx, ty)) {
       return { ground: 0, biome: 'meadow', solid: false, prop: null, water: false, shallow: false };
+    }
+
+    // 1b. Vilas dos Biomas (Vila Asteca, Oásis de Areia, Refúgio Glacial, Ferreiro da Cinza): terreno plano/seco sem árvores, pedras ou fósseis aleatórios dentro!
+    const nearVillage = getVillageNearClearance(tx, ty, seed);
+    if (nearVillage) {
+      const vd = nearVillage.def;
+      const dV = Math.hypot(tx - nearVillage.x, ty - nearVillage.y);
+      const vGround = dV <= 6.2 ? vd.groundTile : vd.borderGroundTile;
+      const vBiome = nearVillage.biome;
+      const vTheme = (BIOME_DEFS[vBiome] && BIOME_DEFS[vBiome].theme) || 'valley';
+      const vEntry = cachedVillageTileMap.get(`${tx},${ty}`);
+      if (vEntry) {
+        const st = vEntry.struct;
+        if (st.propKind) {
+          if ((st.propKind === 'amber_rock' || st.propKind === 'boulder') && isPropBrokenAt(tx, ty)) {
+            return { ground: vGround, biome: vBiome, solid: false, prop: null, water: false, shallow: false, villageId: vd.id };
+          }
+          return {
+            ground: vGround, biome: vBiome, solid: true,
+            prop: {
+              kind: st.propKind, tx, ty,
+              v: Math.abs(tx * 3 + ty) % 3,
+              theme: st.theme || vTheme,
+              villageId: vd.id,
+              action: st.action || null,
+              label: st.label || '',
+              light: Boolean(st.light)
+            },
+            water: false, shallow: false, villageId: vd.id
+          };
+        }
+        return {
+          ground: vGround, biome: vBiome, solid: true,
+          prop: {
+            kind: vEntry.isBlocker ? 'village_blocker' : 'village_prop',
+            tx, ty,
+            png: st.png,
+            villageId: vd.id,
+            action: st.action || null,
+            label: st.label || '',
+            light: Boolean(st.light),
+            theme: vTheme
+          },
+          water: false, shallow: false, villageId: vd.id
+        };
+      }
+      return { ground: vGround, biome: vBiome, solid: false, prop: null, water: false, shallow: false, villageId: vd.id };
     }
 
     const theme = BIOME_DEFS[biome].theme;
@@ -506,21 +675,50 @@ import { createModalsSystem } from './js/modals.js';
       };
     }
 
-    // 5. Cristais de âmbar RAROS e ESPARSOS apenas no solo plano transitável do Cânion (máx. 1 por área 11×11, nunca em grade nem sobre penhascos!)
+    // 4b. Ruínas antigas espalhadas (L1 de ruinas_ambar.jpeg, com leve recoloração por bioma via spriteCache e colisão só na base)
+    if (dist >= 17) {
+      const rCell = 18;
+      const rcx = Math.floor(tx / rCell);
+      const rcy = Math.floor(ty / rCell);
+      if (hashInt2(rcx, rcy, seed + 6421) < 0.44) {
+        const rx = rcx * rCell + 3 + Math.floor(hashInt2(rcx, rcy, seed + 6449) * (rCell - 6));
+        const ry = rcy * rCell + 3 + Math.floor(hashInt2(rcx, rcy, seed + 6469) * (rCell - 6));
+        if (tx === rx && ty === ry) {
+          const rIdx = Math.floor(hashInt2(rx, ry, seed + 6491) * 6) % 6;
+          const flipBit = hashInt2(rx, ry, seed + 6521) < 0.5 ? 0 : 8;
+          return { ground, biome, solid: true, prop: { kind: 'ruin_prop', tx, ty, v: rIdx | flipBit, theme }, water: false, shallow: false };
+        }
+      }
+    }
+
+    // 5. Veios de âmbar (L2 de ruinas_ambar.jpeg) e pepitas coletáveis no Cânion e arredores
     if (biome === 'canyon' && dist >= 14) {
       const aCell = 11;
       const acx = Math.floor(tx / aCell);
       const acy = Math.floor(ty / aCell);
-      if (hashInt2(acx, acy, seed + 919) < 0.52) {
+      if (hashInt2(acx, acy, seed + 919) < 0.56) {
         const ax = acx * aCell + 2 + Math.floor(hashInt2(acx, acy, seed + 929) * (aCell - 4));
         const ay = acy * aCell + 2 + Math.floor(hashInt2(acx, acy, seed + 941) * (aCell - 4));
         if (tx === ax && ty === ay) {
           const key = `${tx},${ty}`;
           const mined = isPropBrokenAt(tx, ty) || (state.minedAmber && state.minedAmber.includes(key));
           if (!mined) {
-            return { ground, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key }, amberKey: key, water: false, shallow: false };
+            const aVar = Math.floor(hashInt2(tx, ty, seed + 953) * 10);
+            return { ground, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key, v: aVar, theme }, amberKey: key, water: false, shallow: false };
           }
         }
+      }
+      // Pepita/fragmento coletável de âmbar (ambar_pepita.png) no solo do Cânion
+      if (hashInt2(tx, ty, seed + 959) < 0.0105) {
+        const nKey = `${tx},${ty}`;
+        if (!isPropBrokenAt(tx, ty)) {
+          return { ground, biome, solid: false, prop: { kind: 'amber_nugget', tx, ty, key: nKey, v: (rSub * 2) | 0, theme }, nuggetKey: nKey, water: false, shallow: false };
+        }
+      }
+    } else if (dist >= 16 && (biome === 'volcano' || biome === 'forest') && hashInt2(tx, ty, seed + 959) < 0.0024) {
+      const nKey = `${tx},${ty}`;
+      if (!isPropBrokenAt(tx, ty)) {
+        return { ground, biome, solid: false, prop: { kind: 'amber_nugget', tx, ty, key: nKey, v: (rSub * 2) | 0, theme }, nuggetKey: nKey, water: false, shallow: false };
       }
     }
 
@@ -533,13 +731,29 @@ import { createModalsSystem } from './js/modals.js';
       }
     }
 
-    // 5c. Ninhos com Ovos em clareiras (vigiados por um adulto da espécie do bioma)
+    // 5c. Ninhos selvagens por bioma (L1 de ninhos_ovos.jpeg) com 16% de chance de Ovo Dourado raro!
     const cluster = fbm2D(tx * 0.11, ty * 0.11, seed + 223, 2);
     const v = (rSub * 5) | 0;
-    if (dist >= 13 && biome !== 'volcano' && cluster < 0.45 && hashInt2(tx, ty, seed + 983) < 0.0055) {
-      const nestPool = biome === 'forest' ? [37, 39] : biome === 'swamp' ? [17, 20] : biome === 'canyon' ? [13, 27] : [3, 11, 33];
+    if (dist >= 13 && cluster < 0.48 && hashInt2(tx, ty, seed + 983) < 0.0062) {
+      const nestPool = biome === 'forest'
+        ? [37, 39, 41]
+        : biome === 'swamp'
+          ? [17, 20, 35]
+          : biome === 'canyon'
+            ? [13, 27, 15]
+            : biome === 'snow'
+              ? [11, 27, 42]
+              : biome === 'volcano'
+                ? [22, 44, 45]
+                : [3, 11, 33];
       const guardSpeciesId = nestPool[(hashInt2(tx, ty, seed + 991) * nestPool.length) | 0];
-      return { ground, biome, solid: true, prop: { kind: 'nest', tx, ty, v, theme, guardSpeciesId }, nestGuardId: guardSpeciesId, water: false, shallow: false };
+      const hasGoldenEgg = hashInt2(tx, ty, seed + 1409) < 0.16;
+      const nestV = (hasGoldenEgg ? 10 : 0) + (v & 3);
+      return {
+        ground, biome, solid: true,
+        prop: { kind: 'nest', tx, ty, v: nestV, theme, guardSpeciesId, hasGoldenEgg },
+        nestGuardId: guardSpeciesId, water: false, shallow: false
+      };
     }
 
     // 5d. Pontos de coleta natural: Frutas & Brotos de Samambaia (Pradarias e Floresta Densa)
@@ -762,7 +976,7 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   const BREAKABLE_RESOURCE_PROPS = new Set([
-    'boulder', 'amber_rock', 'amber_node', 'dig_spot', 'giant_skeleton', 'amber_crater'
+    'boulder', 'amber_rock', 'amber_node', 'amber_nugget', 'dig_spot', 'giant_skeleton', 'amber_crater'
   ]);
 
   function isPropBrokenAt(tx, ty) {
@@ -901,7 +1115,7 @@ import { createModalsSystem } from './js/modals.js';
   ]);
   const SOLID_OBJECT_PROPS = new Set([
     'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'stump', 'nest', 'struct', 'river_rock',
-    'mountain', 'mountain_blocker',
+    'mountain', 'mountain_blocker', 'ruin_prop', 'village_prop', 'village_blocker',
     'ancient_ruins', 'giant_skeleton', 'meteor_crater',
     'camp_cabin', 'camp_clinic', 'camp_lab', 'camp_shop',
     'camp_tent', 'tenda_grande', 'camp_tent_small', 'camp_blocker',
@@ -912,7 +1126,7 @@ import { createModalsSystem } from './js/modals.js';
   ]);
   const WALKABLE_LOW_FLORA = new Set([
     'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'mushrooms', 'footprints', 'dig_spot', 'fish_spot',
-    'hot_spring', 'amber_crater'
+    'amber_nugget', 'hot_spring', 'amber_crater'
   ]);
 
   function isShallowWaterCell(cell) {
@@ -945,6 +1159,11 @@ import { createModalsSystem } from './js/modals.js';
   function clearWorldChunks() {
     chunkCache.clear();
     miniChunkCache.clear();
+    cachedVillageSeed = null;
+    cachedVillages = [];
+    cachedVillageTileMap = new Map();
+    villageNpcStateMap.clear();
+    villageDinoStateMap.clear();
   }
 
   function isTileSolidWorld(tx, ty) {
@@ -2112,7 +2331,8 @@ import { createModalsSystem } from './js/modals.js';
       if (requireOffscreen && !isTileOffscreen(tx, ty, 1)) continue;
 
       const cell = chunk.cells[ly][lx];
-      if (cell.biome === 'camp') continue;
+      if (cell.biome === 'camp' || cell.villageId) continue;
+      if (getVillageNearClearance(tx, ty, seed)) continue;
 
       const tier = pickStageTier(dist, cell.biome, rng, !chunkHasSpecial);
 
@@ -2137,6 +2357,8 @@ import { createModalsSystem } from './js/modals.js';
       const isFlyer = FLYING.has(sp.speciesKey);
       const isAqua  = AQUATIC.has(sp.speciesKey);
       const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
+      // Raio seguro das 4 vilas dos biomas: ZERO spawn de predadores ou Alfas dentro de safeRadius!
+      if ((PREDATOR_TERRITORIAL.has(sp.speciesKey) || sp.stage === 'alfa') && isInVillageSafeZone(tx, ty, seed)) continue;
 
       if (!isFlyer) {
         if (!canDinoStandAt(sp.speciesKey, tx + 0.5, ty + 0.5, getDinoFootRadius(speciesId))) continue;
@@ -2391,7 +2613,8 @@ import { createModalsSystem } from './js/modals.js';
     const lx = 3 + Math.floor(hashInt2(cx + 19, cy - 11, seed + 101) * (CHUNK_SIZE - 6));
     const ly = 3 + Math.floor(hashInt2(cx - 23, cy + 29, seed + 211) * (CHUNK_SIZE - 6));
     const cell = cells[ly] && cells[ly][lx];
-    if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp') return;
+    if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp' || cell.villageId) return;
+    if (getVillageNearClearance(ox + lx, oy + ly, seed)) return;
     if (cell.ground === 14) return;
     if (cell.prop && (cell.prop.kind === 'mountain' || cell.prop.kind === 'mountain_blocker')) return;
 
@@ -3208,7 +3431,10 @@ import { createModalsSystem } from './js/modals.js';
         const ny = d.y + stepDy;
         const distCamp = Math.hypot(nx, ny);
         const blockedByCamp = distCamp < 13.5 || isInCampBounds(Math.floor(nx), Math.floor(ny));
-        const blockedByTerrain = !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
+        const seedW = getWorldSeed();
+        const isHostileDino = d.isPredator || sp.stage === 'alfa';
+        const blockedByVillage = Boolean(isHostileDino ? isInVillageSafeZone(nx, ny, seedW) : getVillageNearClearance(nx, ny, seedW));
+        const blockedByTerrain = blockedByVillage || !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
 
         const recordWildTrackStep = (movedDist) => {
           if (isFlyer || isAqua || movedDist <= 0.0001) return;
@@ -5416,6 +5642,305 @@ import { createModalsSystem } from './js/modals.js';
     return list;
   }
 
+  /* ---- Moradores Patrulheiros, Fauna Pacífica e Interações das 4 Vilas dos Biomas ---- */
+  function ensureVillageRuntimeEntities(vlg) {
+    for (const npcDef of vlg.def.npcs) {
+      if (!villageNpcStateMap.has(npcDef.id)) {
+        const hx = vlg.x + npcDef.dx;
+        const hy = vlg.y + npcDef.dy;
+        villageNpcStateMap.set(npcDef.id, {
+          id: npcDef.id,
+          villageId: vlg.id,
+          name: npcDef.name,
+          sprite: npcDef.sprite,
+          lines: npcDef.lines,
+          homeX: hx,
+          homeY: hy,
+          x: hx,
+          y: hy,
+          dir: 'down',
+          state: 'idle',
+          timer: 2.0 + Math.random() * 3.0,
+          targetX: hx,
+          targetY: hy,
+          talkPause: 0,
+          walkPhase: 0
+        });
+      }
+    }
+    for (let di = 0; di < (vlg.def.ambientDinos || []).length; di++) {
+      const dd = vlg.def.ambientDinos[di];
+      const key = `${vlg.id}_dino_${di}`;
+      if (!villageDinoStateMap.has(key)) {
+        const hx = vlg.x + dd.dx + 0.5;
+        const hy = vlg.y + dd.dy + 0.5;
+        const sc = getDinoVisualScale(dd.speciesId);
+        villageDinoStateMap.set(key, {
+          id: key,
+          villageId: vlg.id,
+          speciesId: dd.speciesId,
+          variant: null,
+          homeX: hx,
+          homeY: hy,
+          x: hx,
+          y: hy,
+          vx: 0,
+          vy: 0,
+          faceRight: di % 2 === 0,
+          aiState: 'idle',
+          aiTimer: 2.0 + Math.random() * 2.5,
+          phase: di * 1.7 + 0.5,
+          scale: Math.min(1.42, sc),
+          footRadius: getDinoFootRadius(dd.speciesId),
+          walkAnimPhase: 0
+        });
+      }
+    }
+  }
+
+  function isVillageNpcOccupying(tx, ty, ignoreId = null) {
+    for (const vn of villageNpcStateMap.values()) {
+      if (ignoreId && vn.id === ignoreId) continue;
+      if (Math.round(vn.x) === tx && Math.round(vn.y) === ty) return true;
+    }
+    return false;
+  }
+
+  function findFacingVillageNpc(px, py, fx, fy) {
+    let best = null;
+    let bestDist = 1.45;
+    for (const vn of villageNpcStateMap.values()) {
+      const df = Math.hypot(vn.x - fx, vn.y - fy);
+      const dp = Math.hypot(vn.x - px, vn.y - py);
+      if (df < 0.85 || (dp < 1.35 && df < 1.15)) {
+        const score = df * 0.7 + dp * 0.3;
+        if (score < bestDist) {
+          bestDist = score;
+          best = vn;
+        }
+      }
+    }
+    return best;
+  }
+
+  function faceNpcTowardPlayer(vn) {
+    const dx = state.player.x - vn.x;
+    const dy = state.player.y - vn.y;
+    if (Math.abs(dx) > Math.abs(dy)) vn.dir = dx >= 0 ? 'right' : 'left';
+    else vn.dir = dy >= 0 ? 'down' : 'up';
+    vn.state = 'idle';
+    vn.talkPause = 4.5;
+    vn.timer = 2.5 + Math.random() * 2.5;
+  }
+
+  function updateVillageEntities(dt, px, py, timeInfo) {
+    const activeNpcs = [];
+    const activeDinos = [];
+    if (!state.started) return { npcs: activeNpcs, dinos: activeDinos };
+    const villages = getWorldVillages(getWorldSeed());
+    const isNight = timeInfo && timeInfo.phase === 'night';
+
+    for (const vlg of villages) {
+      const distV = Math.hypot(px - vlg.x, py - vlg.y);
+      if (distV > 34) continue;
+      ensureVillageRuntimeEntities(vlg);
+
+      // Descoberta automática da vila no minimapa ao se aproximar
+      if (distV < 14) {
+        const discKey = `village:${vlg.id}`;
+        if (!Array.isArray(state.discoveredPois)) state.discoveredPois = [];
+        if (!state.discoveredPois.includes(discKey)) {
+          state.discoveredPois.push(discKey);
+          registerPoiMarker('village', vlg.x, vlg.y, vlg.def.name);
+          Sound.scan();
+          showToast(`🏡 Vila descoberta: ${vlg.def.name}! Marcada no mapa (M).`);
+          saveGame(true);
+        } else {
+          registerPoiMarker('village', vlg.x, vlg.y, vlg.def.name);
+        }
+      }
+
+      // 1. Patrulha suave dos 3 moradores (2–4 tiles ao redor do ponto inicial, pausa de 2–5s)
+      for (const npcDef of vlg.def.npcs) {
+        const vn = villageNpcStateMap.get(npcDef.id);
+        if (!vn) continue;
+        if (vn.talkPause > 0) {
+          vn.talkPause = Math.max(0, vn.talkPause - dt);
+          activeNpcs.push(vn);
+          continue;
+        }
+        if (vn.state === 'idle') {
+          vn.timer -= dt;
+          if (vn.timer <= 0) {
+            let picked = false;
+            for (let att = 0; att < 10; att++) {
+              const distStep = 2 + Math.floor(Math.random() * 3); // 2 a 4 tiles
+              const ang = Math.random() * Math.PI * 2;
+              const tx = Math.round(vn.homeX + Math.cos(ang) * distStep);
+              const ty = Math.round(vn.homeY + Math.sin(ang) * distStep);
+              if (Math.hypot(tx - vlg.x, ty - vlg.y) > 7.5) continue;
+              if (tx === state.player.x && ty === state.player.y) continue;
+              if (isTileSolidWorld(tx, ty) || isVillageNpcOccupying(tx, ty, vn.id)) continue;
+              vn.targetX = tx;
+              vn.targetY = ty;
+              vn.state = 'walk';
+              picked = true;
+              break;
+            }
+            if (!picked) vn.timer = 2.0 + Math.random() * 3.0;
+          }
+        } else if (vn.state === 'walk') {
+          const dx = vn.targetX - vn.x;
+          const dy = vn.targetY - vn.y;
+          const rem = Math.hypot(dx, dy);
+          if (rem < 0.08) {
+            vn.x = vn.targetX;
+            vn.y = vn.targetY;
+            vn.state = 'idle';
+            vn.timer = 2.0 + Math.random() * 3.0; // Pausa 2–5s
+          } else {
+            const spd = 1.32;
+            const step = Math.min(rem, spd * dt);
+            const nx = vn.x + (dx / rem) * step;
+            const ny = vn.y + (dy / rem) * step;
+            const ntx = Math.round(nx);
+            const nty = Math.round(ny);
+            const blocked = (ntx === state.player.x && nty === state.player.y)
+              || isTileSolidWorld(ntx, nty)
+              || isVillageNpcOccupying(ntx, nty, vn.id);
+            if (blocked) {
+              vn.state = 'idle';
+              vn.timer = 2.0 + Math.random() * 3.0;
+            } else {
+              vn.x = nx;
+              vn.y = ny;
+              vn.walkPhase += dt * 7.5;
+              if (Math.abs(dx) >= Math.abs(dy)) vn.dir = dx >= 0 ? 'right' : 'left';
+              else vn.dir = dy >= 0 ? 'down' : 'up';
+            }
+          }
+        }
+        activeNpcs.push(vn);
+      }
+
+      // 2. Fauna pacífica da vila (Triceratops / Parassaurolofo na Vila Asteca e Oásis de Areia)
+      for (let di = 0; di < (vlg.def.ambientDinos || []).length; di++) {
+        const key = `${vlg.id}_dino_${di}`;
+        const vd = villageDinoStateMap.get(key);
+        if (!vd) continue;
+        vd._prevX = vd.x;
+        vd._prevY = vd.y;
+        if (isNight) {
+          vd.aiState = 'sleep';
+          vd.vx = 0;
+          vd.vy = 0;
+        } else {
+          vd.aiTimer -= dt;
+          if (vd.aiTimer <= 0) {
+            if (vd.aiState === 'walk') {
+              vd.aiState = 'idle';
+              vd.aiTimer = 2.2 + Math.random() * 2.8;
+              vd.vx = 0;
+              vd.vy = 0;
+            } else {
+              const ang = Math.random() * Math.PI * 2;
+              const tx = vd.homeX + Math.cos(ang) * (1.2 + Math.random() * 2.2);
+              const ty = vd.homeY + Math.sin(ang) * (1.2 + Math.random() * 2.2);
+              const ddx = tx - vd.x;
+              const ddy = ty - vd.y;
+              const ddLen = Math.hypot(ddx, ddy) || 1;
+              vd.vx = (ddx / ddLen) * 0.55;
+              vd.vy = (ddy / ddLen) * 0.55;
+              vd.aiState = 'walk';
+              vd.aiTimer = 1.4 + Math.random() * 1.8;
+            }
+          }
+          if (vd.aiState === 'walk') {
+            const nx = vd.x + vd.vx * dt;
+            const ny = vd.y + vd.vy * dt;
+            if (Math.hypot(nx - vd.homeX, ny - vd.homeY) < 4.2 && !isTileSolidWorld(Math.floor(nx), Math.floor(ny))) {
+              vd.x = nx;
+              vd.y = ny;
+              if (Math.abs(vd.vx) > 0.02) vd.faceRight = vd.vx > 0;
+              vd.walkAnimPhase += dt * 4.8;
+            } else {
+              vd.aiState = 'idle';
+              vd.aiTimer = 1.8;
+              vd.vx = 0;
+              vd.vy = 0;
+            }
+          }
+        }
+        vd._realSpeed = Math.hypot(vd.x - vd._prevX, vd.y - vd._prevY) / Math.max(0.001, dt);
+        vd._isActuallyMoving = vd.aiState === 'walk' && vd._realSpeed > 0.04;
+        activeDinos.push(vd);
+      }
+    }
+    return { npcs: activeNpcs, dinos: activeDinos };
+  }
+
+  function collectAmberNuggetAt(tx, ty) {
+    addCappedResource('fragments', 1);
+    state.credits = (state.credits || 0) + 15;
+    removeBreakablePropAt(tx, ty, { amber: true });
+    const ax = tx * TILE_SIZE + 16;
+    const ay = ty * TILE_SIZE + 18;
+    for (let i = 0; i < 6; i++) {
+      stepFx.push({
+        kind: 'sparkle',
+        x: ax + (Math.random() - 0.5) * 12,
+        y: ay + (Math.random() - 0.5) * 6,
+        vx: (Math.random() - 0.5) * 44,
+        vy: -24 - Math.random() * 20,
+        t: 0,
+        dur: 0.36 + Math.random() * 0.14,
+        col: i % 2 === 0 ? '#FFE270' : '#F2A224'
+      });
+    }
+    Sound.fossil();
+    explorerState.triggerMood('happy', 1.8);
+    updateTopHud();
+    showToast('✦ Pepita de Âmbar coletada! +1 Fragmento de Âmbar e +15 CR.');
+    saveGame(true);
+  }
+
+  function interactVillageProp(prop) {
+    const vlg = getWorldVillages(getWorldSeed()).find((v) => v.id === prop.villageId);
+    if (!vlg) return false;
+    if (prop.action === 'village_heal') {
+      healFullParty();
+      explorerState.restoreEnergy();
+      explorerState.triggerMood('happy', 2.4);
+      showToast(vlg.def.healMessage);
+      saveGame(true);
+      return true;
+    }
+    if (prop.action === 'village_lore') {
+      Sound.ui();
+      startDialogue(vlg.def.loreTitle, vlg.def.loreLines);
+      return true;
+    }
+    if (prop.action === 'village_mine') {
+      const mKey = `vmine:${prop.tx},${prop.ty}`;
+      if (!Array.isArray(state.lootedPois)) state.lootedPois = [];
+      if (state.lootedPois.includes(mKey)) {
+        Sound.ui();
+        showToast('⛏ Minério da forja já lapidado hoje. Use as rochas vulcânicas ao redor!');
+        return true;
+      }
+      state.lootedPois.push(mKey);
+      addCappedResource('fragments', 1);
+      state.credits = (state.credits || 0) + 35;
+      Sound.fossil();
+      explorerState.triggerAction('dig', 0.45);
+      updateTopHud();
+      showToast('⛏ Minério Incandescente extraído na forja! +1 Âmbar ✦ e +35 CR.');
+      saveGame(true);
+      return true;
+    }
+    return false;
+  }
+
   function findNearbyCampDino(px, py, fx, fy) {
     if (Math.hypot(px, py) > 14) return null;
     const list = Array.from(campDinoMap.values());
@@ -5966,11 +6491,26 @@ import { createModalsSystem } from './js/modals.js';
       return;
     }
 
+    // 1b. Moradores das 4 Vilas dos Biomas (viram imediatamente para o Explorador ao conversar!)
+    const villageNpc = findFacingVillageNpc(state.player.x, state.player.y, fx, fy);
+    if (villageNpc) {
+      faceNpcTowardPlayer(villageNpc);
+      Sound.ui();
+      startDialogue(villageNpc.name, villageNpc.lines);
+      return;
+    }
+
     // 2. Estruturas interativas do Acampamento Base
     const struct = CAMP_STRUCT_MAP.get(`${fx},${fy}`);
     if (struct) {
       triggerCampAction(struct.action);
       return;
+    }
+
+    // 2-vilas. Estruturas interativas das 4 Vilas (Fogueira/Braseiro de cura, Placa/Totem de lore, Minério)
+    const vCell = getWorldTileData(fx, fy);
+    if (vCell && vCell.prop && vCell.prop.villageId && vCell.prop.action) {
+      if (interactVillageProp(vCell.prop)) return;
     }
 
     // 2-cabana. Fallback na varanda da Cabana/Barraca (y=-2, x=-1..3): permite abrir com E independente da direção
@@ -5995,9 +6535,17 @@ import { createModalsSystem } from './js/modals.js';
       return;
     }
 
-    // 3. Cristal de âmbar minerável à frente
+    // 3. Cristal de âmbar minerável ou pepita de âmbar coletável (sob os pés ou à frente)
     const underCell = getWorldTileData(state.player.x, state.player.y);
     const cell = getWorldTileData(fx, fy);
+    if (underCell && (underCell.nuggetKey || (underCell.prop && underCell.prop.kind === 'amber_nugget'))) {
+      collectAmberNuggetAt(state.player.x, state.player.y);
+      return;
+    }
+    if (cell && (cell.nuggetKey || (cell.prop && cell.prop.kind === 'amber_nugget'))) {
+      collectAmberNuggetAt(fx, fy);
+      return;
+    }
     if (cell && (cell.amberKey || (cell.prop && cell.prop.kind === 'amber_node'))) {
       mineAmberAt(fx, fy);
       return;
@@ -6256,10 +6804,14 @@ import { createModalsSystem } from './js/modals.js';
     const isStealth = explorerState.isStealth();
     const eggs = Array.isArray(state.incubatingEggs) ? state.incubatingEggs : [];
 
-    if (title) title.textContent = `🥚 Ninho de ${sp.speciesName}`;
+    if (title) title.textContent = nestProp.hasGoldenEgg
+      ? `✨ Ninho com Ovo Dourado (${sp.speciesName})`
+      : `🥚 Ninho de ${sp.speciesName}`;
     if (sub) sub.textContent = isStealth
       ? 'Modo Furtivo ativo: você pode escanear sem enfurecer os adultos!'
-      : 'Cuidado: coletar um ovo alerta os adultos próximos.';
+      : nestProp.hasGoldenEgg
+        ? 'Raro! Este ninho guarda um Ovo Dourado com chance garantida de variante cromática!'
+        : 'Cuidado: coletar um ovo alerta os adultos próximos.';
 
     body.innerHTML = '';
     const info = document.createElement('div');
@@ -6321,8 +6873,11 @@ import { createModalsSystem } from './js/modals.js';
       if (!Array.isArray(state.incubatingEggs)) state.incubatingEggs = [];
       if (!Array.isArray(state.lootedPois)) state.lootedPois = [];
       const babyId = getBabyStageId(sp.id);
+      const isGolden = Boolean(nestProp.hasGoldenEgg);
       const varRoll = Math.random();
-      const variant = varRoll < CHROMATIC_RATE ? (Math.random() < 0.5 ? 'albino' : 'melanico') : null;
+      const variant = isGolden
+        ? (Math.random() < 0.5 ? 'albino' : 'melanico')
+        : (varRoll < CHROMATIC_RATE ? (Math.random() < 0.5 ? 'albino' : 'melanico') : null);
       const curCycle = state.dayCycles || 0;
       state.incubatingEggs.push({
         id: `egg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -6330,16 +6885,20 @@ import { createModalsSystem } from './js/modals.js';
         speciesName: sp.speciesName,
         collectedCycle: curCycle,
         readyCycle: curCycle + 1,
-        variant
+        variant,
+        golden: isGolden
       });
+      if (isGolden) state.credits = (state.credits || 0) + 80;
       state.lootedPois.push(nestKey);
       markSeen(babyId);
       const alerted = alertAdultsNearNest(sp.speciesKey, nestProp.tx, nestProp.ty);
       Sound.fossil();
       updateTopHud();
-      showToast(alerted > 0
-        ? `🥚 Ovo de ${sp.speciesName} coletado! ⚠ Adultos próximos estão furiosos — leve ao Acampamento (0,0)!`
-        : `🥚 Ovo de ${sp.speciesName} coletado! Leve à Cabana (0,0) para chocar após 1 ciclo dia/noite.`);
+      showToast(isGolden
+        ? `✨ Ovo Dourado de ${sp.speciesName} coletado! (+80 CR · variante cromática garantida na incubadora!)`
+        : alerted > 0
+          ? `🥚 Ovo de ${sp.speciesName} coletado! ⚠ Adultos próximos estão furiosos — leve ao Acampamento (0,0)!`
+          : `🥚 Ovo de ${sp.speciesName} coletado! Leve à Cabana (0,0) para chocar após 1 ciclo dia/noite.`);
       saveGame(true);
       dlg.close();
     });
@@ -6644,6 +7203,7 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     if (CAMP_NPCS.some((n) => n.x === nx && n.y === ny)) return;
+    if (isVillageNpcOccupying(nx, ny)) return;
     const nextCell = getWorldTileData(nx, ny);
     if (nextCell && nextCell.amberKey) {
       // Encostar no cristal de âmbar aplica 1 golpe ritmado (com cooldown de 0.34s para nunca quebrar instantaneamente ao segurar a seta)
@@ -8195,6 +8755,7 @@ import { createModalsSystem } from './js/modals.js';
         if (p.kind === 'ancient_ruins' || p.kind === 'giant_skeleton') {
           if (state.started && Math.hypot(px - p.tx, py - p.ty) < 8.5) discoverPoiAt(p.kind, p.tx, p.ty);
         }
+        if (p.kind === 'village_blocker' || p.kind === 'mountain_blocker') continue;
         if (p.kind === 'dig_spot') {
           const spr = getNaturePropSprite('dig_spot', p.v, p.theme);
           const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
@@ -8223,13 +8784,16 @@ import { createModalsSystem } from './js/modals.js';
         const isLowFloraProp = LOW_FLORA_SET.has(p.kind);
         const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump';
         const isMountainProp = p.kind === 'mountain';
+        const isVillageProp = p.kind === 'village_prop';
+        const isRuinProp = p.kind === 'ruin_prop';
+        const isAmberNugget = p.kind === 'amber_nugget';
         const isCampBuilding = p.kind === 'camp_cabin' || p.kind === 'camp_clinic' || p.kind === 'camp_lab' || p.kind === 'camp_shop';
         const isCampTent = p.kind === 'tenda_grande' || p.kind === 'camp_tent' || p.kind === 'camp_tent_small';
         const isCampLamp = p.kind === 'poste_lanterna' || p.kind === 'camp_lamp';
         const isNewCrateBarrelProp = p.kind === 'prop_crate_single' || p.kind === 'prop_crate_stack' || p.kind === 'prop_barrel_single' || p.kind === 'prop_barrel_pair' || p.kind === 'prop_mixed_stack';
         const isCampDecor = isNewCrateBarrelProp || p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out';
         const isCampFireLit = p.kind === 'camp_fire_lit';
-        const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'giant_skeleton' || p.kind === 'nest' || p.kind === 'ancient_ruins';
+        const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'amber_nugget' || p.kind === 'giant_skeleton' || p.kind === 'nest' || p.kind === 'ancient_ruins';
         const boulderSlot = p.kind === 'boulder' ? ((Math.abs((p.tx * 7 + p.ty * 13 + (p.v || 0)) | 0)) % 3) : 0;
         const plantSpr = (isTreeProp || isLowFloraProp || isRockOrLogProp)
           ? (p.kind === 'boulder' && boulderSlot !== 0
@@ -8237,24 +8801,56 @@ import { createModalsSystem } from './js/modals.js';
               : getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty))
           : null;
         const mountainSpr = isMountainProp ? getMountainPropVariant(p.v || 0, p.theme || 'valley', p.tx, p.ty) : null;
+        const villageSpr = isVillageProp ? getVillagePropPngCanvas(p.png) : null;
+        const ruinSpr = isRuinProp ? getRuinPropCanvas(p.v || 0, p.theme || 'valley', Boolean((p.v || 0) & 8)) : null;
         const fieldSpr = isFieldObj ? getNaturePropSprite(p.kind, p.v || 0, p.theme || 'valley') : null;
         const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || isCampFireLit)
           ? getNaturePropSprite(p.kind, p.v || 0, 'valley')
           : null;
-        // Pivot da base: montanhas em sy+28 (Y-sorting natural ao passar por trás do topo); postes em sy+28; fogueira com caldeirão em sy+22
+        // Pivot da base: montanhas/ruínas/vilas em sy+28..30 (Y-sorting natural ao passar por trás do topo); postes em sy+28; fogueira com caldeirão em sy+22
         const lampFootX = sx + Math.round((TILE_SIZE - (campSpr ? campSpr.width : 19)) / 2) + 6;
         const propSortY = (plantSpr && plantSpr._groundMat)
           ? (sy + 14)
-          : isMountainProp
-            ? (sy + 28)
-            : isCampLamp
-              ? (sy + 28)
-              : (isCampBuilding || isCampTent)
-                ? (sy + 30)
-                : isCampFireLit
-                  ? (sy + 22)
-                  : (sy + 28);
-        const propShadow = isMountainProp && mountainSpr
+          : isAmberNugget
+            ? (sy + 22)
+            : isVillageProp
+              ? ((villageSpr && villageSpr.width > 64) ? (sy + 30) : (sy + 28))
+              : isRuinProp
+                ? (sy + 28)
+                : isMountainProp
+                  ? (sy + 28)
+                  : isCampLamp
+                    ? (sy + 28)
+                    : (isCampBuilding || isCampTent)
+                      ? (sy + 30)
+                      : isCampFireLit
+                        ? (sy + 22)
+                        : (sy + 28);
+        const propShadow = isVillageProp && villageSpr
+          ? (p.png === 'asteca_plantacao'
+              ? null
+              : [
+                  sx + 16,
+                  sy + 28,
+                  Math.max(10, Math.round(villageSpr.width * 0.44)),
+                  Math.max(4.5, Math.min(13, Math.round(villageSpr.height * 0.14))),
+                  0,
+                  true,
+                  0.38
+                ])
+          : isRuinProp && ruinSpr
+            ? [
+                sx + 16,
+                sy + 28,
+                Math.max(10, Math.round(ruinSpr.width * 0.44)),
+                Math.max(4.5, Math.round(ruinSpr.height * 0.15)),
+                0,
+                true,
+                0.36
+              ]
+            : isAmberNugget
+              ? [sx + 16, sy + 24, 8, 3, 0, true, 0.32]
+              : isMountainProp && mountainSpr
           ? [
               sx + 16,
               sy + 28,
@@ -8456,6 +9052,51 @@ import { createModalsSystem } from './js/modals.js';
               ctx.drawImage(spr, sx + ox, sy + oy);
               const lPulse = 0.20 + 0.08 * Math.sin(animTick * 6 + p.tx);
               pixelEllipse(ctx, sx + ox + 13, sy + oy + 15, 10, 10, `rgba(255, 224, 130, ${lPulse.toFixed(2)})`);
+            } else if (isVillageProp && villageSpr) {
+              const spr = villageSpr;
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = 30 - spr.height;
+              if (p.light) {
+                const vPulse = 0.18 + 0.08 * Math.sin(animTick * 7 + p.tx + p.ty);
+                pixelEllipse(ctx, sx + 16, sy + 24, Math.min(22, Math.round(spr.width * 0.45)), 6, `rgba(255, 168, 56, ${vPulse.toFixed(2)})`);
+              }
+              ctx.drawImage(spr, sx + ox, sy + oy);
+              if (p.light) {
+                const eY = sy + oy + Math.round(spr.height * 0.35) - Math.round((animTick * 12 + p.tx * 5) % 12);
+                ctx.fillStyle = frame ? '#FFE488' : '#FFA636';
+                ctx.fillRect(sx + 15 + Math.round(Math.sin(animTick * 5 + p.tx) * 2.5), eY, 2, 2);
+              }
+            } else if (isRuinProp && ruinSpr) {
+              const spr = ruinSpr;
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = 30 - spr.height;
+              ctx.drawImage(spr, sx + ox, sy + oy);
+            } else if (isAmberNugget) {
+              const aSpr = fieldSpr || getNaturePropSprite('amber_node', 0, p.theme || 'valley');
+              const ox = Math.round((TILE_SIZE - aSpr.width) / 2);
+              const oy = 25 - aSpr.height;
+              const pulseN = 0.22 + 0.12 * Math.sin(animTick * 5.2 + p.tx + p.ty);
+              pixelEllipse(ctx, sx + 16, sy + 23, 9, 3.2, `rgba(255, 206, 82, ${pulseN.toFixed(2)})`);
+              ctx.drawImage(aSpr, sx + ox, sy + oy);
+              if (pulseN > 0.28) {
+                ctx.fillStyle = '#FFF6BE';
+                ctx.fillRect(sx + 15, sy + oy + 2, 2, 2);
+              }
+            } else if (p.kind === 'nest') {
+              const spr = fieldSpr || getNaturePropSprite('nest', p.v, p.theme);
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = TILE_SIZE - spr.height + 2;
+              ctx.drawImage(spr, sx + ox, sy + oy);
+              if (p.hasGoldenEgg) {
+                const gp = 0.5 + 0.5 * Math.sin(animTick * 5.5 + p.tx * 1.3 + p.ty);
+                const gx = sx + 16 + Math.round(Math.sin(animTick * 2.2 + p.tx) * 3);
+                const gy = sy + oy + 4 - Math.round(gp * 4);
+                ctx.fillStyle = `rgba(255, 232, 118, ${(0.45 + gp * 0.5).toFixed(2)})`;
+                ctx.fillRect(gx - 2, gy, 5, 1);
+                ctx.fillRect(gx, gy - 2, 1, 5);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(gx, gy, 1, 1);
+              }
             } else if (isMountainProp && mountainSpr) {
               const spr = mountainSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
@@ -8716,6 +9357,41 @@ import { createModalsSystem } from './js/modals.js';
           }
         });
       }
+    }
+
+    // 3c. Moradores patrulheiros e fauna pacífica das 4 Vilas dos Biomas
+    const { npcs: villageNpcs, dinos: villageDinos } = updateVillageEntities(dt, px, py, timeInfo);
+    for (const vn of villageNpcs) {
+      const vnx = Math.round(vn.x * TILE_SIZE);
+      const vny = Math.round(vn.y * TILE_SIZE);
+      if (vnx < camX - 64 || vnx > camX + viewW + 64 || vny < camY - 64 || vny > camY + viewH + 64) continue;
+      const vSpr = getVillageNpcSprite(vn.sprite, vn.dir) || getCharacterSprite('npc_merchant', vn.dir, 0);
+      const isWalking = vn.state === 'walk';
+      const walkBob = isWalking ? Math.round(Math.abs(Math.sin(vn.walkPhase)) * 2.5) : 0;
+      const drawX = vnx + Math.round((TILE_SIZE - vSpr.width) / 2);
+      const drawY = vSpr._pngVillageNpc
+        ? (vny + 30 - vSpr.height - walkBob)
+        : (vny - 13 - walkBob);
+      actors.push({
+        y: vny + 29,
+        shadow: [vnx + 16, vny + 28, 14, 5, 0, true, 0.39],
+        draw: () => ctx.drawImage(vSpr, drawX, drawY)
+      });
+    }
+    for (const vd of villageDinos) {
+      const vfx = vd.x * TILE_SIZE;
+      const vfy = vd.y * TILE_SIZE + 12;
+      if (vfx < camX - 170 || vfx > camX + viewW + 170 || vfy < camY - 170 || vfy > camY + viewH + 170) continue;
+      const vdMoving = Boolean(vd._isActuallyMoving);
+      const vdSleeping = vd.aiState === 'sleep' && !vdMoving;
+      actors.push({
+        y: vfy,
+        shadow: [vfx, vfy - 1, Math.max(6, Math.round((vdSleeping ? 21 : 16) * vd.scale)), Math.max(2.6, Math.round((vdSleeping ? 6.2 : 5.2) * vd.scale)), 0, true],
+        draw: () => {
+          drawWorldDino(vd.speciesId, vd.variant, vfx, vfy, vd.faceRight, vd.scale, vd.phase, vdMoving, 0.72, vdSleeping ? 'sleep' : null, vd.walkAnimPhase ?? 0);
+          if (vdSleeping) drawSleepingZzz(vfx, vfy, vd.scale, vd.faceRight, vd.phase);
+        }
+      });
     }
 
     // 4. Dinossauros vivos andando, pastando, dormindo em grupo com vigia, protegendo filhotes, rugindo, fugindo, caçando ou migrando para água rasa
@@ -9371,11 +10047,18 @@ import { createModalsSystem } from './js/modals.js';
           }
         }
         for (const p of ch.props) {
-          if (p.kind !== 'amber_node' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock' && p.kind !== 'amber_crater') continue;
+          if (p.light) {
+            const pxS = p.tx * TILE_SIZE + 16 - camX;
+            const pyS = p.ty * TILE_SIZE + 14 - camY;
+            const vPulse = 0.90 + 0.10 * Math.sin(animTick * 6.5 + p.tx + p.ty);
+            cutRadial(pxS, pyS, 148 * vPulse, 0.92);
+            continue;
+          }
+          if (p.kind !== 'amber_node' && p.kind !== 'amber_nugget' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock' && p.kind !== 'amber_crater') continue;
           const pxS = p.tx * TILE_SIZE + 16 - camX;
           const pyS = p.ty * TILE_SIZE + 16 - camY;
           const aPulse = 0.90 + 0.10 * Math.sin(animTick * 4.5 + p.tx + p.ty);
-          cutRadial(pxS, pyS, (p.kind === 'dig_spot' ? 32 : 48) * aPulse, p.kind === 'dig_spot' ? 0.40 : 0.54);
+          cutRadial(pxS, pyS, (p.kind === 'dig_spot' || p.kind === 'amber_nugget' ? 32 : 48) * aPulse, p.kind === 'dig_spot' ? 0.40 : 0.54);
         }
       }
       if (compGlowPos && compGlowPos.variant === 'aura') {
@@ -9447,11 +10130,18 @@ import { createModalsSystem } from './js/modals.js';
           }
         }
         for (const p of ch.props) {
-          if (p.kind !== 'amber_node' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock' && p.kind !== 'amber_crater') continue;
+          if (p.light) {
+            const pxS = p.tx * TILE_SIZE + 16 - camX;
+            const pyS = p.ty * TILE_SIZE + 14 - camY;
+            const vPulse = 0.88 + 0.12 * Math.sin(animTick * 6.5 + p.tx + p.ty);
+            drawSoftGlow(pxS, pyS, 86 * vPulse, 255, 178, 76, 0.36);
+            continue;
+          }
+          if (p.kind !== 'amber_node' && p.kind !== 'amber_nugget' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock' && p.kind !== 'amber_crater') continue;
           const pxS = p.tx * TILE_SIZE + 16 - camX;
           const pyS = p.ty * TILE_SIZE + 16 - camY;
           const aPulse = 0.86 + 0.14 * Math.sin(animTick * 4.5 + p.tx + p.ty);
-          drawSoftGlow(pxS, pyS, (p.kind === 'dig_spot' ? 24 : 36) * aPulse, 255, 206, 78, 0.28);
+          drawSoftGlow(pxS, pyS, (p.kind === 'dig_spot' || p.kind === 'amber_nugget' ? 24 : 36) * aPulse, 255, 206, 78, 0.28);
         }
       }
       if (compGlowPos && compGlowPos.variant === 'aura') {
@@ -9517,8 +10207,17 @@ import { createModalsSystem } from './js/modals.js';
         : null;
 
       const nearbyCampDino = findNearbyCampDino(state.player.x, state.player.y, fx, fy);
+      const facingVillageNpc = findFacingVillageNpc(state.player.x, state.player.y, fx, fy);
+      const villageActionProp = (cell && cell.prop && cell.prop.villageId && cell.prop.action) ? cell.prop : null;
+      const hasAmberNugget = Boolean(
+        (underCell && (underCell.nuggetKey || (underCell.prop && underCell.prop.kind === 'amber_nugget'))) ||
+        (cell && (cell.nuggetKey || (cell.prop && cell.prop.kind === 'amber_nugget')))
+      );
       let label = '';
       if (hasMeteor) label = 'E: ☄ Meteoro';
+      else if (facingVillageNpc) label = `E: 💬 ${facingVillageNpc.name}`;
+      else if (villageActionProp) label = villageActionProp.label || 'E: Interagir';
+      else if (hasAmberNugget) label = 'E: ✦ Pepita de Âmbar';
       else if (nearbyCampDino) label = `E: 🦖 ${SPECIES_MAP[nearbyCampDino.speciesId].speciesName}`;
       else if (poiProp && poiProp.kind === 'giant_skeleton') label = 'E: ⛏ Esqueleto';
       else if (poiProp && poiProp.kind === 'ancient_ruins') label = 'E: 🏛 Ruínas';
@@ -9529,7 +10228,7 @@ import { createModalsSystem } from './js/modals.js';
       else if (nearCampfire) label = 'E: 🔥 Fogueira';
       else if (forageKind === 'fish') label = 'E: Pescar';
       else if (forageKind === 'berries') label = 'E: Colher';
-      else if (hasNest) label = 'E: 🥚 Ninho';
+      else if (hasNest) label = (cell && cell.prop && cell.prop.hasGoldenEgg) ? 'E: ✨ Ninho Dourado' : 'E: 🥚 Ninho';
       else if (stealthScan) label = 'E: 🔍 Escanear';
       else if (hasChop) label = 'E: 🪓 Machado';
       else if (hasBoulder) label = 'E: ⛏ Quebrar Pedra';
@@ -11554,6 +12253,115 @@ import { createModalsSystem } from './js/modals.js';
         encounterCooldown = 30;
         updateTopHud();
         return { x: tx, y: ty, dir };
+      },
+      getVillagesAudit: (includeWorldScan = false) => {
+        const seed = getWorldSeed();
+        const villages = getWorldVillages(seed);
+        let minPairDist = Infinity;
+        for (let i = 0; i < villages.length; i++) {
+          for (let j = i + 1; j < villages.length; j++) {
+            const d = Math.hypot(villages[i].x - villages[j].x, villages[i].y - villages[j].y);
+            if (d < minPairDist) minPairDist = d;
+          }
+        }
+        const details = villages.map((v) => {
+          const distBase = Math.hypot(v.x, v.y);
+          let wetCount = 0;
+          let strayProps = 0;
+          if (includeWorldScan) {
+            const r = v.clearRadius || 9;
+            for (let dy = -r; dy <= r; dy++) {
+              for (let dx = -r; dx <= r; dx++) {
+                if (Math.hypot(dx, dy) > r) continue;
+                const c = sampleWorldTile(v.x + dx, v.y + dy);
+                if (c.water || c.shallow || c.lava) wetCount++;
+                if (c.prop && !c.prop.villageId) strayProps++;
+              }
+            }
+          }
+          return {
+            id: v.id,
+            name: v.def.name,
+            biome: v.biome,
+            x: v.x,
+            y: v.y,
+            distBase: Math.round(distBase * 10) / 10,
+            safeRadius: v.safeRadius,
+            wetCount,
+            strayProps,
+            npcsCount: v.def.npcs.length,
+            ambientDinos: (v.def.ambientDinos || []).length
+          };
+        });
+        let predatorsInSafeZone = 0;
+        for (const d of getActiveWildDinos()) {
+          const sp = SPECIES_MAP[d.speciesId];
+          if (sp && (sp.role === 'predator' || sp.role === 'apex') && isInVillageSafeZone(d.x, d.y)) {
+            predatorsInSafeZone++;
+          }
+        }
+        let ruinsSample = 0;
+        let nuggetsSample = 0;
+        let nestsSample = 0;
+        let goldenNestsSample = 0;
+        if (includeWorldScan) {
+          for (let ty = -80; ty <= 80; ty += 2) {
+            for (let tx = -80; tx <= 80; tx += 2) {
+              const c = sampleWorldTile(tx, ty);
+              if (!c || !c.prop) continue;
+              if (c.prop.kind === 'ruin_prop') ruinsSample++;
+              else if (c.prop.kind === 'amber_nugget') nuggetsSample++;
+              else if (c.prop.kind === 'nest') {
+                nestsSample++;
+                if (c.prop.hasGoldenEgg) goldenNestsSample++;
+              }
+            }
+          }
+        }
+        return {
+          count: villages.length,
+          minPairDist: Math.round(minPairDist * 10) / 10,
+          predatorsInSafeZone,
+          ruinsSample,
+          nuggetsSample,
+          nestsSample,
+          goldenNestsSample,
+          villages: details,
+          activeVillageNpcs: Array.from(villageNpcStateMap.values()).map((n) => ({
+            id: n.id, name: n.name, x: Math.round(n.x * 10) / 10, y: Math.round(n.y * 10) / 10, dir: n.dir, state: n.state
+          }))
+        };
+      },
+      teleportToVillage: (villageId) => {
+        const vlg = getWorldVillages(getWorldSeed()).find((v) => v.id === villageId);
+        if (!vlg) return { ok: false };
+        let tx = vlg.x;
+        let ty = vlg.y + 3;
+        const { cx, cy } = worldToChunk(tx, ty);
+        ensureActiveChunks(cx, cy);
+        if (isTileSolidWorld(tx, ty)) {
+          for (let r = 1; r <= 5; r++) {
+            let found = false;
+            for (const [dx, dy] of [[0, r], [r, 0], [-r, 0], [0, -r], [r, r], [-r, r]]) {
+              if (!isTileSolidWorld(vlg.x + dx, vlg.y + dy)) {
+                tx = vlg.x + dx;
+                ty = vlg.y + dy;
+                found = true;
+                break;
+              }
+            }
+            if (found) break;
+          }
+        }
+        state.player.x = tx;
+        state.player.y = ty;
+        state.player.dir = 'up';
+        moveState.moving = false;
+        companion.reset('world', tx, ty);
+        camera.snap = true;
+        encounterCooldown = 30;
+        updateTopHud();
+        return { ok: true, id: vlg.id, name: vlg.def.name, x: tx, y: ty, centerX: vlg.x, centerY: vlg.y };
       },
       placeScaleShowcaseNearPlayer: () => {
         // Posiciona toco, tronco caído, pedra, arbusto de frutas, samambaia, mato rasteiro, taboa, árvore grande e palmeira (+10%) lado a lado perto do Explorador
