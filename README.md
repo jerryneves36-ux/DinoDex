@@ -29,4 +29,4 @@ Jogo **sandbox 16-bit de exploração livre em mundo aberto infinito**, feito em
 ## Executar localmente e publicar
 1. **Local:** sirva a raiz via HTTP (necessário para módulos ES), por exemplo: `python -m http.server 8080` ou `npx serve .` e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). `manifest.webmanifest`, `sw.js` e imports ES usam caminhos relativos (`./`).
-   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v57`**, com **159 ativos** em `PRECACHE_ASSETS`).
+   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v59`**, com **158 ativos** em `PRECACHE_ASSETS`).

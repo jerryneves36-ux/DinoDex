@@ -207,7 +207,7 @@ export function createSaveSystem({
       choppedTrees: (parsed.choppedTrees && typeof parsed.choppedTrees === 'object' && !Array.isArray(parsed.choppedTrees)) ? parsed.choppedTrees : {},
       brokenProps: Array.isArray(parsed.brokenProps) ? parsed.brokenProps.map(String) : [],
       activeCampfire: (parsed.activeCampfire && typeof parsed.activeCampfire.x === 'number' && typeof parsed.activeCampfire.y === 'number')
-        ? { x: Math.round(parsed.activeCampfire.x), y: Math.round(parsed.activeCampfire.y) }
+        ? { x: Math.round(parsed.activeCampfire.x), y: Math.round(parsed.activeCampfire.y), lit: parsed.activeCampfire.lit !== false }
         : null,
       minedAmber: Array.isArray(parsed.minedAmber) ? parsed.minedAmber : [],
       dugSpots: Array.isArray(parsed.dugSpots) ? parsed.dugSpots : [],

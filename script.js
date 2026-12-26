@@ -40,7 +40,7 @@ import { createModalsSystem } from './js/modals.js';
     preloadSpriteAssets, getDinoPngStatus, getPlantPngStatus, hasDinoPng, getScaledPngSprite,
     prewarmPlantBiomeVariants, getPlantPropVariant, getCampPropPngCanvas,
     getExplorerActionSprite, getExplorerPortrait, getCharacterSprite,
-    pick, tileCache, getGroundTile, getCliffPalette, getCliffWallTile, getCliffStairsTile,
+    pick, tileCache, getGroundTile, getTerrainTransitionPng, getCliffPalette, getCliffWallTile, getCliffStairsTile,
     getNaturePropSprite, getObjectTile
   } = createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP });
 
@@ -1603,23 +1603,26 @@ import { createModalsSystem } from './js/modals.js';
       return sampleWorldTile(ox + lx, oy + ly);
     };
 
+    const worldSeed = getWorldSeed();
+    const tileVariantAt = (wx, wy) => Math.floor(hashInt2(wx, wy, worldSeed + 1907) * 16) & 15;
+
     const getLowerNeighborBg = (nb, fallbackCell) => {
       const ref = nb || fallbackCell;
-      if (!ref) return '#5E932F';
-      if (ref.lava || ref.ground === 14) return '#D85A26';
+      if (!ref) return '#739345';
+      if (ref.lava || ref.ground === 14) return '#AF4B28';
       if (ref.water) {
-        if (ref.shallow) return ref.biome === 'swamp' ? '#3A7068' : '#4794B5';
-        return ref.biome === 'swamp' ? '#2B544F' : '#28648A';
+        if (ref.shallow) return ref.biome === 'swamp' ? '#3E7A6C' : '#4C9DB8';
+        return ref.biome === 'swamp' ? '#2B5850' : '#315F7F';
       }
       if (ref.ground === 34) return '#92CFE2';
-      if (ref.ground === 24) return '#2D5A24';
-      if (ref.ground === 19) return '#3A5E47';
-      if (ref.ground === 29) return '#C9A568';
-      if (ref.ground === 2)  return '#B2824A';
-      if (ref.ground === 11) return '#BA8852';
-      if (ref.ground === 13) return '#3B363F';
-      if (ref.ground === 33) return '#DCECF6';
-      return '#5E932F';
+      if (ref.ground === 24) return '#425E2C';
+      if (ref.ground === 19) return '#6E6945';
+      if (ref.ground === 29) return '#E6C891';
+      if (ref.ground === 2)  return '#9B8656';
+      if (ref.ground === 11) return '#A87D4E';
+      if (ref.ground === 13 || ref.ground === 26) return '#4D4441';
+      if (ref.ground === 33) return '#DCE9EF';
+      return '#739345';
     };
 
     for (let ly = 0; ly < CHUNK_SIZE; ly++) {
@@ -1629,20 +1632,47 @@ import { createModalsSystem } from './js/modals.js';
         const ty = oy + ly;
         const px = lx * TILE_SIZE;
         const py = ly * TILE_SIZE;
-        const v = Math.abs((tx * 17 + ty * 31) % 3);
-        c.drawImage(getGroundTile(cell.ground, frame, v), px, py);
+        const vHash = tileVariantAt(tx, ty);
+        const v = vHash % 3;
+        c.drawImage(getGroundTile(cell.ground, frame, vHash), px, py);
 
-        // 0. Variação orgânica contínua de luz solar dourada e sombra de nuvem (elimina sensação de grade repetitiva)
+        // Helper rápido que copia sub-retângulo da textura PNG real do terreno vizinho (elimina barras escuras e quinas 90° em lava, água, neve e penhascos)
+        const paintNbGround = (nb, dxOff, dyOff, locX, locY, rw, rh, alpha = 1) => {
+          const x0 = Math.max(0, locX);
+          const y0 = Math.max(0, locY);
+          const x1 = Math.min(32, locX + rw);
+          const y1 = Math.min(32, locY + rh);
+          if (x1 <= x0 || y1 <= y0) return;
+          const refG = (nb && !nb.water && nb.ground !== 14)
+            ? nb.ground
+            : (cell.biome === 'volcano' ? 13 : cell.biome === 'snow' ? 33 : cell.biome === 'canyon' ? 11 : 0);
+          const nbSpr = getGroundTile(refG, frame, tileVariantAt(tx + dxOff, ty + dyOff));
+          if (alpha < 0.999) {
+            c.save();
+            c.globalAlpha = alpha;
+            c.drawImage(nbSpr, x0, y0, x1 - x0, y1 - y0, px + x0, py + y0, x1 - x0, y1 - y0);
+            c.restore();
+          } else {
+            c.drawImage(nbSpr, x0, y0, x1 - x0, y1 - y0, px + x0, py + y0, x1 - x0, y1 - y0);
+          }
+        };
+
+        // 0. Variação orgânica contínua de luz solar e sombra de nuvem amostrada em sub-blocos 8×8 (suave, sem bordas quadradas de 32×32)
         if (!cell.water && cell.ground !== 14) {
-          const sunPatch = fbm2D(tx * 0.13, ty * 0.13, getWorldSeed() + 311, 2);
-          if (sunPatch > 0.57) {
-            const a = Math.min(0.14, (sunPatch - 0.57) * 0.42);
-            c.fillStyle = `rgba(255, 226, 128, ${a.toFixed(3)})`;
-            c.fillRect(px, py, 32, 32);
-          } else if (sunPatch < 0.41) {
-            const a = Math.min(0.15, (0.41 - sunPatch) * 0.45);
-            c.fillStyle = `rgba(18, 36, 20, ${a.toFixed(3)})`;
-            c.fillRect(px, py, 32, 32);
+          const seedSun = getWorldSeed() + 311;
+          for (let sy8 = 0; sy8 < 32; sy8 += 8) {
+            for (let sx8 = 0; sx8 < 32; sx8 += 8) {
+              const sunPatch = fbm2D((tx + sx8 / 32) * 0.13, (ty + sy8 / 32) * 0.13, seedSun, 2);
+              if (sunPatch > 0.60) {
+                const a = Math.min(0.065, (sunPatch - 0.60) * 0.22);
+                c.fillStyle = `rgba(255, 228, 136, ${a.toFixed(3)})`;
+                c.fillRect(px + sx8, py + sy8, 8, 8);
+              } else if (sunPatch < 0.39) {
+                const a = Math.min(0.070, (0.39 - sunPatch) * 0.24);
+                c.fillStyle = `rgba(18, 36, 20, ${a.toFixed(3)})`;
+                c.fillRect(px + sx8, py + sy8, 8, 8);
+              }
+            }
           }
         }
 
@@ -1657,18 +1687,7 @@ import { createModalsSystem } from './js/modals.js';
         const nDR = neighborGround(lx + 1, ly + 1);
 
         const isWaterOrBridge = (nb) => Boolean(nb && (nb.water || nb.ground === 34 || nb.ground === 6 || nb.ground === 31));
-        const landTintOf = (nb) => {
-          if (!nb) return '#759244';
-          if (nb.ground === 33) return '#DAEBF5';
-          if (nb.ground === 34) return '#92CFE2';
-          if (nb.ground === 29) return '#B89462';
-          if (nb.ground === 2) return '#A88252';
-          if (nb.ground === 19) return '#3A5E47';
-          if (nb.ground === 24) return '#3B6330';
-          if (nb.ground === 11) return '#B28454';
-          if (nb.ground === 13) return '#38343B';
-          return '#6A8B3C';
-        };
+        const landTintOf = (nb) => getLowerNeighborBg(nb, cell);
 
         // 1a. Estacas de madeira e âncoras de corda nas extremidades das pontes pênseis (4 estacas por ponte!)
         if (cell.ground === 6 || cell.ground === 31) {
@@ -2040,157 +2059,142 @@ import { createModalsSystem } from './js/modals.js';
           const openL = !isWaterOrBridge(nL);
           const openR = !isWaterOrBridge(nR);
 
-          const drawOrganicShore = (side, nb) => {
-            const outerCol = isIce ? (nb && nb.ground === 33 ? '#DAEBF5' : landTintOf(nb)) : landTintOf(nb);
+          const drawOrganicShore = (side, nb, dxOff, dyOff) => {
             const wetCol = wetTintFor(nb);
             for (let i = 0; i < 32; i += 2) {
               const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
               const d = isIce
-                ? Math.max(4, 7 + Math.round(Math.sin(gCoord * 0.14) * 2.4 + Math.cos(gCoord * 0.29) * 1.2))
-                : Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.15) * 2));
+                ? Math.max(5, 8 + Math.round(Math.sin(gCoord * 0.14) * 2.5 + Math.cos(gCoord * 0.29) * 1.3))
+                : Math.max(5, 7 + Math.round(Math.sin(gCoord * 0.15) * 2.2 + Math.cos(gCoord * 0.31) * 1.0));
               if (isIce) {
-                // Transição suave neve/terra → geada dithered → gelo translúcido (zero linha azul dura!)
                 const dith1 = (((tx + ty + (i >> 1)) & 1) === 0);
                 if (side === 'u') {
-                  c.fillStyle = outerCol; c.fillRect(px + i, py, 2, Math.max(2, d - 3));
+                  paintNbGround(nb, dxOff, dyOff, i, 0, 2, Math.max(2, d - 3));
                   c.fillStyle = wetCol;   c.fillRect(px + i, py + d - 3, 2, 3);
-                  if (dith1) { c.fillStyle = foamSoftCol; c.fillRect(px + i, py + d, 2, 2); }
-                  else { c.fillStyle = 'rgba(182, 226, 244, 0.45)'; c.fillRect(px + i, py + d, 2, 2); }
-                  if (!dith1) { c.fillStyle = 'rgba(218, 242, 252, 0.34)'; c.fillRect(px + i, py + d + 2, 2, 2); }
+                  c.fillStyle = dith1 ? foamSoftCol : 'rgba(182, 226, 244, 0.45)';
+                  c.fillRect(px + i, py + d, 2, 2);
                 } else if (side === 'd') {
-                  c.fillStyle = outerCol; c.fillRect(px + i, py + 32 - Math.max(2, d - 3), 2, Math.max(2, d - 3));
+                  paintNbGround(nb, dxOff, dyOff, i, 32 - Math.max(2, d - 3), 2, Math.max(2, d - 3));
                   c.fillStyle = wetCol;   c.fillRect(px + i, py + 32 - d, 2, 3);
-                  if (dith1) { c.fillStyle = foamSoftCol; c.fillRect(px + i, py + 30 - d, 2, 2); }
-                  else { c.fillStyle = 'rgba(182, 226, 244, 0.45)'; c.fillRect(px + i, py + 30 - d, 2, 2); }
-                  if (!dith1) { c.fillStyle = 'rgba(218, 242, 252, 0.34)'; c.fillRect(px + i, py + 28 - d, 2, 2); }
+                  c.fillStyle = dith1 ? foamSoftCol : 'rgba(182, 226, 244, 0.45)';
+                  c.fillRect(px + i, py + 30 - d, 2, 2);
                 } else if (side === 'l') {
-                  c.fillStyle = outerCol; c.fillRect(px, py + i, Math.max(2, d - 3), 2);
+                  paintNbGround(nb, dxOff, dyOff, 0, i, Math.max(2, d - 3), 2);
                   c.fillStyle = wetCol;   c.fillRect(px + d - 3, py + i, 3, 2);
-                  if (dith1) { c.fillStyle = foamSoftCol; c.fillRect(px + d, py + i, 2, 2); }
-                  else { c.fillStyle = 'rgba(182, 226, 244, 0.45)'; c.fillRect(px + d, py + i, 2, 2); }
-                  if (!dith1) { c.fillStyle = 'rgba(218, 242, 252, 0.34)'; c.fillRect(px + d + 2, py + i, 2, 2); }
+                  c.fillStyle = dith1 ? foamSoftCol : 'rgba(182, 226, 244, 0.45)';
+                  c.fillRect(px + d, py + i, 2, 2);
                 } else if (side === 'r') {
-                  c.fillStyle = outerCol; c.fillRect(px + 32 - Math.max(2, d - 3), py + i, Math.max(2, d - 3), 2);
+                  paintNbGround(nb, dxOff, dyOff, 32 - Math.max(2, d - 3), i, Math.max(2, d - 3), 2);
                   c.fillStyle = wetCol;   c.fillRect(px + 32 - d, py + i, 3, 2);
-                  if (dith1) { c.fillStyle = foamSoftCol; c.fillRect(px + 30 - d, py + i, 2, 2); }
-                  else { c.fillStyle = 'rgba(182, 226, 244, 0.45)'; c.fillRect(px + 30 - d, py + i, 2, 2); }
-                  if (!dith1) { c.fillStyle = 'rgba(218, 242, 252, 0.34)'; c.fillRect(px + 28 - d, py + i, 2, 2); }
+                  c.fillStyle = dith1 ? foamSoftCol : 'rgba(182, 226, 244, 0.45)';
+                  c.fillRect(px + 30 - d, py + i, 2, 2);
                 }
                 continue;
               }
               if (side === 'u') {
-                // Transição terra → água ao norte (2.5D Ref. 3): borda orgânica + barranco + ESPUMA BRANCA CONTÍNUA + sombra gradual
-                const bankCol = isSwamp ? '#2D4A32' : (nb && nb.biome === 'canyon' ? '#925A2E' : '#80522A');
-                const bankDark = isSwamp ? '#16291D' : (nb && nb.biome === 'canyon' ? '#4F2B14' : '#402512');
+                const bankCol = isSwamp ? '#2D4A32' : (nb && nb.biome === 'canyon' ? '#925A2E' : '#7C5430');
+                const bankDark = isSwamp ? '#16291D' : (nb && nb.biome === 'canyon' ? '#4F2B14' : '#402816');
                 const bankH = Math.max(2, d - 4);
-                c.fillStyle = outerCol;  c.fillRect(px + i, py, 2, bankH);
-                c.fillStyle = isSwamp ? '#1F4228' : (nb && nb.biome === 'canyon' ? '#B27C44' : '#467422');
-                c.fillRect(px + i, py + bankH, 2, 1);
-                c.fillStyle = bankCol;   c.fillRect(px + i, py + bankH + 1, 2, 2);
-                c.fillStyle = bankDark;  c.fillRect(px + i, py + bankH + 3, 2, 2);
-                c.fillStyle = shoreLineCol; c.fillRect(px + i, py + bankH + 5, 2, 1);
-                // Sombra escura forte logo abaixo da margem norte para profundidade imediata
-                c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.50)' : 'rgba(6, 26, 44, 0.46)';
-                c.fillRect(px + i, py + bankH + 6, 2, 3);
-                c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.28)' : 'rgba(6, 26, 44, 0.26)';
-                c.fillRect(px + i, py + bankH + 9, 2, 3);
-                c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.12)' : 'rgba(6, 26, 44, 0.12)';
-                c.fillRect(px + i, py + bankH + 12, 2, 3);
-                // Linha fina e CONTÍNUA de espuma branca acompanhando toda a borda (sem buracos!)
+                paintNbGround(nb, dxOff, dyOff, i, 0, 2, bankH);
+                c.fillStyle = bankCol;   c.fillRect(px + i, py + bankH, 2, 2);
+                c.fillStyle = bankDark;  c.fillRect(px + i, py + bankH + 2, 2, 2);
+                c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.42)' : 'rgba(6, 26, 44, 0.38)';
+                c.fillRect(px + i, py + bankH + 5, 2, 3);
+                c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.18)' : 'rgba(6, 26, 44, 0.18)';
+                c.fillRect(px + i, py + bankH + 8, 2, 3);
                 const pulseH = (((tx + (i >> 1) + frame) % 5) === 0) ? 2 : 1;
-                c.fillStyle = isSwamp ? 'rgba(216, 248, 232, 0.78)' : 'rgba(248, 254, 255, 0.92)';
-                c.fillRect(px + i, py + bankH + 5, 2, pulseH);
+                c.fillStyle = isSwamp ? 'rgba(216, 248, 232, 0.78)' : 'rgba(248, 254, 255, 0.90)';
+                c.fillRect(px + i, py + bankH + 4, 2, pulseH);
               } else if (side === 'd') {
-                c.fillStyle = outerCol;     c.fillRect(px + i, py + 32 - Math.max(1, d - 3), 2, Math.max(1, d - 3));
+                paintNbGround(nb, dxOff, dyOff, i, 32 - Math.max(1, d - 3), 2, Math.max(1, d - 3));
                 c.fillStyle = wetCol;       c.fillRect(px + i, py + 32 - d, 2, 3);
-                c.fillStyle = 'rgba(6, 26, 44, 0.24)';
+                c.fillStyle = 'rgba(6, 26, 44, 0.22)';
                 c.fillRect(px + i, py + 29 - d, 2, 2);
-                c.fillStyle = shoreLineCol; c.fillRect(px + i, py + 31 - d, 2, 1);
                 const pulseH = (((tx + (i >> 1) + frame) % 5) === 0) ? 2 : 1;
-                c.fillStyle = isSwamp ? 'rgba(214, 246, 230, 0.72)' : 'rgba(248, 254, 255, 0.88)';
+                c.fillStyle = isSwamp ? 'rgba(214, 246, 230, 0.72)' : 'rgba(248, 254, 255, 0.86)';
                 c.fillRect(px + i, py + 31 - d - pulseH + 1, 2, pulseH);
               } else if (side === 'l') {
-                c.fillStyle = outerCol;     c.fillRect(px, py + i, Math.max(1, d - 3), 2);
+                paintNbGround(nb, dxOff, dyOff, 0, i, Math.max(1, d - 3), 2);
                 c.fillStyle = wetCol;       c.fillRect(px + d - 3, py + i, 3, 2);
-                c.fillStyle = 'rgba(6, 26, 44, 0.26)';
+                c.fillStyle = 'rgba(6, 26, 44, 0.22)';
                 c.fillRect(px + d + 1, py + i, 2, 2);
-                c.fillStyle = shoreLineCol; c.fillRect(px + d, py + i, 1, 2);
                 const pulseW = (((ty + (i >> 1) + frame) % 5) === 0) ? 2 : 1;
-                c.fillStyle = isSwamp ? 'rgba(214, 246, 230, 0.72)' : 'rgba(248, 254, 255, 0.88)';
+                c.fillStyle = isSwamp ? 'rgba(214, 246, 230, 0.72)' : 'rgba(248, 254, 255, 0.86)';
                 c.fillRect(px + d, py + i, pulseW, 2);
               } else if (side === 'r') {
-                c.fillStyle = outerCol;     c.fillRect(px + 32 - Math.max(1, d - 3), py + i, Math.max(1, d - 3), 2);
+                paintNbGround(nb, dxOff, dyOff, 32 - Math.max(1, d - 3), i, Math.max(1, d - 3), 2);
                 c.fillStyle = wetCol;       c.fillRect(px + 32 - d, py + i, 3, 2);
-                c.fillStyle = 'rgba(6, 26, 44, 0.24)';
+                c.fillStyle = 'rgba(6, 26, 44, 0.22)';
                 c.fillRect(px + 29 - d, py + i, 2, 2);
-                c.fillStyle = shoreLineCol; c.fillRect(px + 31 - d, py + i, 1, 2);
                 const pulseW = (((ty + (i >> 1) + frame) % 5) === 0) ? 2 : 1;
-                c.fillStyle = isSwamp ? 'rgba(214, 246, 230, 0.72)' : 'rgba(248, 254, 255, 0.88)';
+                c.fillStyle = isSwamp ? 'rgba(214, 246, 230, 0.72)' : 'rgba(248, 254, 255, 0.86)';
                 c.fillRect(px + 31 - d - pulseW + 1, py + i, pulseW, 2);
               }
             }
           };
-          if (openU) drawOrganicShore('u', nU);
-          if (openD) drawOrganicShore('d', nD);
-          if (openL) drawOrganicShore('l', nL);
-          if (openR) drawOrganicShore('r', nR);
+          if (openU) drawOrganicShore('u', nU, 0, -1);
+          if (openD) drawOrganicShore('d', nD, 0, 1);
+          if (openL) drawOrganicShore('l', nL, -1, 0);
+          if (openR) drawOrganicShore('r', nR, 1, 0);
 
-          // Cantos externos arredondados (R=16) — com dithering de neve/geada no gelo e zero quinas de 90°!
-          const roundShoreOuter = (cxOff, cyOff, nbRef) => {
-            const R = 16;
-            const outerCol = isIce ? (nbRef && nbRef.ground === 33 ? '#DAEBF5' : landTintOf(nbRef)) : landTintOf(nbRef);
+          // Cantos externos arredondados amplos (R=18) usando a textura PNG real do solo vizinho (zero quinas 90°!)
+          const roundShoreOuter = (cxOff, cyOff, nbRef, dxOff, dyOff) => {
+            const R = 18;
             const wetCol = wetTintFor(nbRef);
             for (let dy = 0; dy < R; dy++) {
               for (let dx = 0; dx < R; dx++) {
-                const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.25 + dy * 0.25) * (isIce ? 1.0 : 0.7);
+                const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.24 + dy * 0.24) * 0.9;
                 const dist = Math.hypot(R - dx, R - dy) + wob;
-                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                const lxSub = cxOff === 0 ? dx : 31 - dx;
+                const lySub = cyOff === 0 ? dy : 31 - dy;
+                const rx = px + lxSub;
+                const ry = py + lySub;
                 if (isIce) {
-                  if (dist > R + 0.2) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 2.8) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 5.2 && (((rx + ry) & 1) === 0)) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
+                  if (dist > R - 0.6) paintNbGround(nbRef, dxOff, dyOff, lxSub, lySub, 1, 1);
+                  else if (dist > R - 3.2) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 5.4 && (((rx + ry) & 1) === 0)) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
                 } else {
-                  if (dist > R + 0.3) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 4.1) { c.fillStyle = isSwamp ? 'rgba(216, 248, 232, 0.78)' : 'rgba(248, 254, 255, 0.90)'; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 5.8) { c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.30)' : 'rgba(6, 26, 44, 0.28)'; c.fillRect(rx, ry, 1, 1); }
+                  if (dist > R - 0.6) paintNbGround(nbRef, dxOff, dyOff, lxSub, lySub, 1, 1);
+                  else if (dist > R - 3.0) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 4.4) { c.fillStyle = isSwamp ? 'rgba(216, 248, 232, 0.78)' : 'rgba(248, 254, 255, 0.88)'; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 6.0) { c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.26)' : 'rgba(6, 26, 44, 0.24)'; c.fillRect(rx, ry, 1, 1); }
                 }
               }
             }
           };
-          if (openU && openL) roundShoreOuter(0, 0, nU);
-          if (openU && openR) roundShoreOuter(1, 0, nU);
-          if (openD && openL) roundShoreOuter(0, 1, nD);
-          if (openD && openR) roundShoreOuter(1, 1, nD);
+          if (openU && openL) roundShoreOuter(0, 0, nU || nL, 0, -1);
+          if (openU && openR) roundShoreOuter(1, 0, nU || nR, 0, -1);
+          if (openD && openL) roundShoreOuter(0, 1, nD || nL, 0, 1);
+          if (openD && openR) roundShoreOuter(1, 1, nD || nR, 0, 1);
 
-          // Cantos internos côncavos (2 faces são água/gelo e a diagonal é terra → curva suave r=11..12)
-          const roundShoreInner = (cxOff, cyOff, nbDiag) => {
-            const r = isIce ? 12 : 11;
-            const outerCol = isIce ? (nbDiag && nbDiag.ground === 33 ? '#DAEBF5' : landTintOf(nbDiag)) : landTintOf(nbDiag);
+          // Cantos internos côncavos (r=13) usando a textura PNG real da diagonal de terra
+          const roundShoreInner = (cxOff, cyOff, nbDiag, dxOff, dyOff) => {
+            const r = 13;
             const wetCol = wetTintFor(nbDiag);
             for (let dy = 0; dy < r; dy++) {
               for (let dx = 0; dx < r; dx++) {
                 const d = Math.hypot(dx, dy);
-                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
+                const lxSub = cxOff === 0 ? dx : 31 - dx;
+                const lySub = cyOff === 0 ? dy : 31 - dy;
+                const rx = px + lxSub;
+                const ry = py + lySub;
                 if (isIce) {
-                  if (d < r - 5.6) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
+                  if (d < r - 5.4) paintNbGround(nbDiag, dxOff, dyOff, lxSub, lySub, 1, 1);
                   else if (d < r - 2.8) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
                   else if (d < r && (((rx + ry) & 1) === 0)) { c.fillStyle = foamSoftCol; c.fillRect(rx, ry, 1, 1); }
                 } else {
-                  if (d < r - 5.4) { c.fillStyle = outerCol; c.fillRect(rx, ry, 1, 1); }
+                  if (d < r - 5.2) paintNbGround(nbDiag, dxOff, dyOff, lxSub, lySub, 1, 1);
                   else if (d < r - 2.6) { c.fillStyle = wetCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r - 1.1) { c.fillStyle = isSwamp ? 'rgba(216, 248, 232, 0.78)' : 'rgba(248, 254, 255, 0.90)'; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r + 0.4) { c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.30)' : 'rgba(6, 26, 44, 0.28)'; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 1.1) { c.fillStyle = isSwamp ? 'rgba(216, 248, 232, 0.78)' : 'rgba(248, 254, 255, 0.88)'; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r + 0.4) { c.fillStyle = isSwamp ? 'rgba(4, 18, 14, 0.26)' : 'rgba(6, 26, 44, 0.24)'; c.fillRect(rx, ry, 1, 1); }
                 }
               }
             }
           };
-          if (!openU && !openL && !isWaterOrBridge(nUL)) roundShoreInner(0, 0, nUL);
-          if (!openU && !openR && !isWaterOrBridge(nUR)) roundShoreInner(1, 0, nUR);
-          if (!openD && !openL && !isWaterOrBridge(nDL)) roundShoreInner(0, 1, nDL);
-          if (!openD && !openR && !isWaterOrBridge(nDR)) roundShoreInner(1, 1, nDR);
+          if (!openU && !openL && !isWaterOrBridge(nUL)) roundShoreInner(0, 0, nUL, -1, -1);
+          if (!openU && !openR && !isWaterOrBridge(nUR)) roundShoreInner(1, 0, nUR, 1, -1);
+          if (!openD && !openL && !isWaterOrBridge(nDL)) roundShoreInner(0, 1, nDL, -1, 1);
+          if (!openD && !openR && !isWaterOrBridge(nDR)) roundShoreInner(1, 1, nDR, 1, 1);
 
           // Vegetação subaquática discreta na água rasa (perto da margem, translúcida e limpa)
           if (!isIce && cell.shallow && !openU && !cell.prop) {
@@ -2234,86 +2238,90 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
         } else if (cell.ground === 14) {
-          // Poças de lava arredondadas (zero retângulos!): margem de rocha basáltica escurecida/derretida + halo quente suave
+          // Poças e rios de lava 100% arredondados usando a textura real do basalto/solo vizinho (ZERO faixa escura reta na ponta inferior e zero quinas 90°!)
           const isLava = (nb) => Boolean(nb && nb.ground === 14);
-          const basaltCol = '#38343B';
-          const crustDark = '#241B20';
-          const crustHot = '#5B2218';
+          const crustDark = 'rgba(48, 34, 30, 0.80)';
+          const crustHot = 'rgba(116, 38, 22, 0.88)';
           const magmaEdge = '#F07820';
           const magmaGlow = '#FFC94A';
-          const magmaHalo = 'rgba(255, 162, 56, 0.34)';
+          const magmaHalo = 'rgba(255, 162, 56, 0.32)';
           const openU = !isLava(nU);
           const openD = !isLava(nD);
           const openL = !isLava(nL);
           const openR = !isLava(nR);
 
-          const drawLavaBank = (side) => {
+          const drawLavaBank = (side, nb, dxOff, dyOff) => {
             for (let i = 0; i < 32; i += 2) {
               const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-              const d = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.17) * 1.8 + Math.cos(gCoord * 0.09) * 0.8));
+              const d = Math.max(5, 7 + Math.round(Math.sin(gCoord * 0.17) * 2.0 + Math.cos(gCoord * 0.29) * 1.0));
+              const bankOut = Math.max(2, d - 3);
               if (side === 'u') {
-                c.fillStyle = basaltCol; c.fillRect(px + i, py, 2, Math.max(1, d - 3));
+                paintNbGround(nb, dxOff, dyOff, i, 0, 2, bankOut);
                 c.fillStyle = crustDark; c.fillRect(px + i, py + d - 3, 2, 2);
                 c.fillStyle = crustHot;  c.fillRect(px + i, py + d - 1, 2, 2);
                 c.fillStyle = magmaEdge; c.fillRect(px + i, py + d + 1, 2, 1);
                 c.fillStyle = magmaHalo; c.fillRect(px + i, py + d + 2, 2, 2);
               } else if (side === 'd') {
-                c.fillStyle = basaltCol; c.fillRect(px + i, py + 32 - Math.max(1, d - 3), 2, Math.max(1, d - 3));
+                paintNbGround(nb, dxOff, dyOff, i, 32 - bankOut, 2, bankOut);
                 c.fillStyle = crustDark; c.fillRect(px + i, py + 32 - d + 1, 2, 2);
                 c.fillStyle = crustHot;  c.fillRect(px + i, py + 32 - d - 1, 2, 2);
-                c.fillStyle = magmaGlow; c.fillRect(px + i, py + 31 - d - 1, 2, 1);
-                c.fillStyle = magmaHalo; c.fillRect(px + i, py + 29 - d - 1, 2, 2);
+                c.fillStyle = magmaGlow; c.fillRect(px + i, py + 30 - d, 2, 1);
+                c.fillStyle = magmaHalo; c.fillRect(px + i, py + 28 - d, 2, 2);
               } else if (side === 'l') {
-                c.fillStyle = basaltCol; c.fillRect(px, py + i, Math.max(1, d - 3), 2);
+                paintNbGround(nb, dxOff, dyOff, 0, i, bankOut, 2);
                 c.fillStyle = crustDark; c.fillRect(px + d - 3, py + i, 2, 2);
                 c.fillStyle = crustHot;  c.fillRect(px + d - 1, py + i, 2, 2);
                 c.fillStyle = magmaEdge; c.fillRect(px + d + 1, py + i, 1, 2);
                 c.fillStyle = magmaHalo; c.fillRect(px + d + 2, py + i, 2, 2);
               } else if (side === 'r') {
-                c.fillStyle = basaltCol; c.fillRect(px + 32 - Math.max(1, d - 3), py + i, Math.max(1, d - 3), 2);
+                paintNbGround(nb, dxOff, dyOff, 32 - bankOut, i, bankOut, 2);
                 c.fillStyle = crustDark; c.fillRect(px + 32 - d + 1, py + i, 2, 2);
                 c.fillStyle = crustHot;  c.fillRect(px + 32 - d - 1, py + i, 2, 2);
-                c.fillStyle = magmaEdge; c.fillRect(px + 31 - d - 1, py + i, 1, 2);
-                c.fillStyle = magmaHalo; c.fillRect(px + 29 - d - 1, py + i, 2, 2);
+                c.fillStyle = magmaEdge; c.fillRect(px + 30 - d, py + i, 1, 2);
+                c.fillStyle = magmaHalo; c.fillRect(px + 28 - d, py + i, 2, 2);
               }
             }
           };
-          if (openU) drawLavaBank('u');
-          if (openD) drawLavaBank('d');
-          if (openL) drawLavaBank('l');
-          if (openR) drawLavaBank('r');
+          if (openU) drawLavaBank('u', nU, 0, -1);
+          if (openD) drawLavaBank('d', nD, 0, 1);
+          if (openL) drawLavaBank('l', nL, -1, 0);
+          if (openR) drawLavaBank('r', nR, 1, 0);
 
-          // Cantos externos arredondados (R=16) expondo basalto vulcânico fora da curva
-          const roundLavaCorner = (cxOff, cyOff) => {
-            const R = 16;
+          // Cantos externos amplos (R=18) revelando exatamente os pixels do tile_volcanic_rock vizinho (zero barra escura!)
+          const roundLavaCorner = (cxOff, cyOff, nbRef, dxOff, dyOff) => {
+            const R = 18;
             for (let dy = 0; dy < R; dy++) {
               for (let dx = 0; dx < R; dx++) {
-                const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.25 + dy * 0.25) * 0.7;
+                const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.24 + dy * 0.24) * 0.85;
                 const dist = Math.hypot(R - dx, R - dy) + wob;
-                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (dist > R + 0.2) { c.fillStyle = basaltCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 1.8) { c.fillStyle = crustDark; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 3.6) { c.fillStyle = crustHot; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 4.8) { c.fillStyle = magmaEdge; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 6.2) { c.fillStyle = magmaHalo; c.fillRect(rx, ry, 1, 1); }
+                const lxSub = cxOff === 0 ? dx : 31 - dx;
+                const lySub = cyOff === 0 ? dy : 31 - dy;
+                const rx = px + lxSub;
+                const ry = py + lySub;
+                if (dist > R - 0.6) paintNbGround(nbRef, dxOff, dyOff, lxSub, lySub, 1, 1);
+                else if (dist > R - 2.3) { c.fillStyle = crustDark; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 4.0) { c.fillStyle = crustHot; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 5.2) { c.fillStyle = magmaEdge; c.fillRect(rx, ry, 1, 1); }
+                else if (dist > R - 6.6) { c.fillStyle = magmaHalo; c.fillRect(rx, ry, 1, 1); }
               }
             }
           };
-          if (openU && openL) roundLavaCorner(0, 0);
-          if (openU && openR) roundLavaCorner(1, 0);
-          if (openD && openL) roundLavaCorner(0, 1);
-          if (openD && openR) roundLavaCorner(1, 1);
+          if (openU && openL) roundLavaCorner(0, 0, nU || nL, 0, -1);
+          if (openU && openR) roundLavaCorner(1, 0, nU || nR, 0, -1);
+          if (openD && openL) roundLavaCorner(0, 1, nD || nL, 0, 1);
+          if (openD && openR) roundLavaCorner(1, 1, nD || nR, 0, 1);
 
-          // Cantos internos côncavos arredondados quando duas faces são lava e a diagonal não é lava
-          const roundLavaInner = (cxOff, cyOff) => {
-            const r = 11;
+          // Cantos internos côncavos (r=13) revelando o solo real da diagonal
+          const roundLavaInner = (cxOff, cyOff, nbDiag, dxOff, dyOff) => {
+            const r = 13;
             for (let dy = 0; dy < r; dy++) {
               for (let dx = 0; dx < r; dx++) {
                 const d = Math.hypot(dx, dy);
-                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (d < r - 5.2) { c.fillStyle = basaltCol; c.fillRect(rx, ry, 1, 1); }
+                const lxSub = cxOff === 0 ? dx : 31 - dx;
+                const lySub = cyOff === 0 ? dy : 31 - dy;
+                const rx = px + lxSub;
+                const ry = py + lySub;
+                if (d < r - 5.2) paintNbGround(nbDiag, dxOff, dyOff, lxSub, lySub, 1, 1);
                 else if (d < r - 3.4) { c.fillStyle = crustDark; c.fillRect(rx, ry, 1, 1); }
                 else if (d < r - 1.6) { c.fillStyle = crustHot; c.fillRect(rx, ry, 1, 1); }
                 else if (d < r - 0.3) { c.fillStyle = magmaEdge; c.fillRect(rx, ry, 1, 1); }
@@ -2321,10 +2329,10 @@ import { createModalsSystem } from './js/modals.js';
               }
             }
           };
-          if (!openU && !openL && !isLava(nUL)) roundLavaInner(0, 0);
-          if (!openU && !openR && !isLava(nUR)) roundLavaInner(1, 0);
-          if (!openD && !openL && !isLava(nDL)) roundLavaInner(0, 1);
-          if (!openD && !openR && !isLava(nDR)) roundLavaInner(1, 1);
+          if (!openU && !openL && !isLava(nUL)) roundLavaInner(0, 0, nUL, -1, -1);
+          if (!openU && !openR && !isLava(nUR)) roundLavaInner(1, 0, nUR, 1, -1);
+          if (!openD && !openL && !isLava(nDL)) roundLavaInner(0, 1, nDL, -1, 1);
+          if (!openD && !openR && !isLava(nDR)) roundLavaInner(1, 1, nDR, 1, 1);
         } else if (cell.cliffWall || cell.cliffStairs) {
           // Parede vertical de penhasco 2.5D multi-nível (1–3 tiles, 8 variantes orgânicas) ou Rampa/Escada natural deitada (2–3 tiles) pré-renderizada no tileCache
           const cBiome = cell.cliffBiome || cell.biome;
@@ -2348,26 +2356,24 @@ import { createModalsSystem } from './js/modals.js';
             const maxBotCurve = (leftOpen && rightOpen) ? 3 : 4;
             const baseSideRec = (leftOpen && rightOpen) ? 1 : 2;
             if (leftOpen) {
-              const leftBg = getLowerNeighborBg(nL, cell);
-              // Recorte suave inclinado/arredondado na lateral esquerda alinhado com a quina frontal do platô acima
+              // Recorte suave inclinado/arredondado na lateral esquerda revelando a textura real do solo inferior
               for (let y = 0; y < 32; y += 2) {
                 const topCurve = isWallTop && y < 12 ? Math.round(((12 - y) / 12) * maxTopCurve) : 0;
                 const botCurve = isWallBot && y > 20 ? Math.round(((y - 20) / 12) * maxBotCurve) : 0;
                 const rec = baseSideRec + Math.max(topCurve, botCurve);
-                c.fillStyle = leftBg;    c.fillRect(px, py + y, rec, 2);
-                c.fillStyle = cp.crack;  c.fillRect(px + rec, py + y, 1, 2);
+                paintNbGround(nL, -1, 0, 0, y, rec, 2);
+                c.fillStyle = 'rgba(32, 22, 16, 0.58)'; c.fillRect(px + rec, py + y, 1, 2);
                 c.fillStyle = cp.rockHi; c.fillRect(px + rec + 1, py + y, 2, 2);
               }
             }
             if (rightOpen) {
-              const rightBg = getLowerNeighborBg(nR, cell);
-              // Recorte suave inclinado/arredondado na lateral direita alinhado com a quina frontal do platô acima
+              // Recorte suave inclinado/arredondado na lateral direita revelando a textura real do solo inferior
               for (let y = 0; y < 32; y += 2) {
                 const topCurve = isWallTop && y < 12 ? Math.round(((12 - y) / 12) * maxTopCurve) : 0;
                 const botCurve = isWallBot && y > 20 ? Math.round(((y - 20) / 12) * maxBotCurve) : 0;
                 const rec = baseSideRec + Math.max(topCurve, botCurve);
-                c.fillStyle = rightBg;   c.fillRect(px + 32 - rec, py + y, rec, 2);
-                c.fillStyle = cp.crack;  c.fillRect(px + 31 - rec, py + y, 1, 2);
+                paintNbGround(nR, 1, 0, 32 - rec, y, rec, 2);
+                c.fillStyle = 'rgba(32, 22, 16, 0.58)'; c.fillRect(px + 31 - rec, py + y, 1, 2);
                 c.fillStyle = cp.rockSh; c.fillRect(px + 29 - rec, py + y, 2, 2);
               }
             }
@@ -2525,59 +2531,6 @@ import { createModalsSystem } from './js/modals.js';
           if (nL.water || nL.ground === 34) drawWetApron('l', nL.ground === 34);
           if (nR.water || nR.ground === 34) drawWetApron('r', nR.ground === 34);
 
-          // Transição orgânica suave entre solos secos distintos (Floresta, Pradaria, Areia e Terra batida — sem linhas retas!)
-          if ((cell.elev || 0) === 0 && !cell.cliffWall && !cell.cliffStairs) {
-            const dryPrio = (g) => (g === 24 ? 4 : g === 0 ? 3 : g === 2 ? 2 : g === 29 ? 1 : 0);
-            const dryCol = (g) => (g === 24 ? '#2D5A24' : g === 0 ? '#5E932F' : g === 2 ? '#B87F43' : g === 29 ? '#D9AA5A' : null);
-            const dryHi  = (g) => (g === 24 ? '#468432' : g === 0 ? '#84BA40' : g === 2 ? '#D4A060' : g === 29 ? '#F0CE84' : null);
-            const myP = dryPrio(cell.ground);
-            const blendDryEdge = (side, nb) => {
-              if (!nb || nb.water || nb.lava || nb.cliffWall || nb.cliffStairs || (nb.elev || 0) !== 0) return;
-              const nP = dryPrio(nb.ground);
-              if (!myP || !nP || nP <= myP) return;
-              const col = dryCol(nb.ground);
-              const hi = dryHi(nb.ground);
-              for (let i = 0; i < 32; i += 2) {
-                const gc = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-                const wv = Math.max(2, 4 + Math.round(Math.sin(gc * 0.19) * 2.2 + Math.cos(gc * 0.43) * 1.1));
-                c.fillStyle = col;
-                if (side === 'u') c.fillRect(px + i, py, 2, wv);
-                else if (side === 'd') c.fillRect(px + i, py + 32 - wv, 2, wv);
-                else if (side === 'l') c.fillRect(px, py + i, wv, 2);
-                else if (side === 'r') c.fillRect(px + 32 - wv, py + i, wv, 2);
-                // Tufinho orgânico espaçado suavizando ainda mais a costura
-                if (((i + tx * 3 + ty * 5) % 6) === 0) {
-                  c.fillStyle = hi;
-                  if (side === 'u') c.fillRect(px + i, py + wv - 1, 2, 1);
-                  else if (side === 'd') c.fillRect(px + i, py + 32 - wv, 2, 1);
-                  else if (side === 'l') c.fillRect(px + wv - 1, py + i, 1, 2);
-                  else if (side === 'r') c.fillRect(px + 32 - wv, py + i, 1, 2);
-                }
-              }
-            };
-            blendDryEdge('u', nU);
-            blendDryEdge('d', nD);
-            blendDryEdge('l', nL);
-            blendDryEdge('r', nR);
-          }
-
-          // Pedrinha ocasional bem esparsa em caminhos de terra batida e margens (>90% menos pedrinhas para solo limpo)
-          if (cell.ground === 2 || cell.ground === 29) {
-            const stoneHash = hashInt2(tx, ty, 7717);
-            if (stoneHash < 0.08) {
-              const sx = px + 6 + ((Math.abs(tx * 17 + ty * 29)) % 18);
-              const sy = py + 6 + ((Math.abs(tx * 23 + ty * 13)) % 18);
-              const sw = 4;
-              const sh = 3;
-              c.fillStyle = 'rgba(46, 36, 24, 0.28)';
-              c.fillRect(sx, sy + sh - 1, sw + 1, 1);
-              c.fillStyle = '#7E7C70';
-              c.fillRect(sx, sy, sw, sh);
-              c.fillStyle = '#B8B5A4';
-              c.fillRect(sx + 1, sy, sw - 2, 1);
-            }
-          }
-
           // Saia/avanço inclinado na saída da rampa sul (nU.cliffStairs) e sombra projetada 2.5D em 3 níveis na base das paredes
           const myElev = cell.elev || 0;
           if (nU && nU.cliffStairs && (nU.stairDir || 'south') === 'south' && (nU.cliffBaseElev || 0) === myElev) {
@@ -2623,142 +2576,146 @@ import { createModalsSystem } from './js/modals.js';
             c.fillStyle = `rgba(255, 250, 224, ${elevBoost})`;
             c.fillRect(px, py, 32, 32);
 
-            const isSameOrAbove = (nb) => Boolean(nb && !nb.cliffWall && !nb.cliffStairs && (nb.elev || 0) >= myElev);
+            const isHigherWallOrStair = (nb) => Boolean(nb && (nb.cliffWall || nb.cliffStairs) && (nb.cliffTopElev || 1) > myElev);
+            const isSameOrAbove = (nb) => Boolean(nb && ((!nb.cliffWall && !nb.cliffStairs && (nb.elev || 0) >= myElev) || isHigherWallOrStair(nb)));
             const dropU = !isSameOrAbove(nU) && !(nU && nU.cliffStairs && nU.stairDir === 'north' && nU.cliffTopElev === myElev);
             const dropL = !isSameOrAbove(nL) && !(nL && nL.cliffStairs && nL.stairDir === 'west' && nL.cliffTopElev === myElev);
             const dropR = !isSameOrAbove(nR) && !(nR && nR.cliffStairs && nR.stairDir === 'east' && nR.cliffTopElev === myElev);
-            const dropD = Boolean(nD && (nD.cliffWall || (nD.cliffStairs && (nD.stairDir || 'south') === 'south') || (nD.elev || 0) < myElev));
-            const lowerBgU = getLowerNeighborBg(nU, cell);
-            const lowerBgL = getLowerNeighborBg(nL, cell);
-            const lowerBgR = getLowerNeighborBg(nR, cell);
-
+            const dropD = Boolean(nD && !isHigherWallOrStair(nD) && (nD.cliffWall || (nD.cliffStairs && (nD.stairDir || 'south') === 'south') || (nD.elev || 0) < myElev));
+            const softCrack = 'rgba(34, 24, 18, 0.58)';
             if (dropU) {
               for (let i = 0; i < 32; i += 2) {
                 const wob = Math.round(Math.sin((tx * 32 + i) * 0.17) * 1.4);
                 const rY = Math.max(2, 3 + wob);
-                c.fillStyle = lowerBgU;  c.fillRect(px + i, py, 2, Math.max(1, rY - 1));
-                c.fillStyle = cp.crack;  c.fillRect(px + i, py + rY - 1, 2, 1);
+                paintNbGround(nU, 0, -1, i, 0, 2, Math.max(1, rY - 1));
+                c.fillStyle = softCrack; c.fillRect(px + i, py + rY - 1, 2, 1);
                 c.fillStyle = cp.rockSh; c.fillRect(px + i, py + rY, 2, 2);
-                c.fillStyle = cp.topHi;  c.fillRect(px + i, py + rY + 2, 2, 2);
+                c.fillStyle = cp.topHi;  c.fillRect(px + i, py + rY + 2, 2, 1);
               }
             }
             if (dropL) {
               for (let i = 0; i < 32; i += 2) {
                 const wob = Math.round(Math.sin((ty * 32 + i) * 0.17) * 1.3);
                 const rX = Math.max(2, 3 + wob);
-                c.fillStyle = lowerBgL;   c.fillRect(px, py + i, Math.max(1, rX - 1), 2);
-                c.fillStyle = cp.crack;   c.fillRect(px + rX - 1, py + i, 1, 2);
+                paintNbGround(nL, -1, 0, 0, i, Math.max(1, rX - 1), 2);
+                c.fillStyle = softCrack;  c.fillRect(px + rX - 1, py + i, 1, 2);
                 c.fillStyle = cp.rockMid; c.fillRect(px + rX, py + i, 2, 2);
-                c.fillStyle = cp.topHi;   c.fillRect(px + rX + 2, py + i, 2, 2);
+                c.fillStyle = cp.topHi;   c.fillRect(px + rX + 2, py + i, 1, 2);
               }
             }
             if (dropR) {
               for (let i = 0; i < 32; i += 2) {
                 const wob = Math.round(Math.sin((ty * 32 + i) * 0.17 + 1.1) * 1.3);
                 const rX = Math.max(2, 3 + wob);
-                c.fillStyle = lowerBgR;  c.fillRect(px + 33 - rX, py + i, Math.max(1, rX - 1), 2);
-                c.fillStyle = cp.crack;  c.fillRect(px + 32 - rX, py + i, 1, 2);
+                paintNbGround(nR, 1, 0, 33 - rX, i, Math.max(1, rX - 1), 2);
+                c.fillStyle = softCrack; c.fillRect(px + 32 - rX, py + i, 1, 2);
                 c.fillStyle = cp.rockSh; c.fillRect(px + 30 - rX, py + i, 2, 2);
-                c.fillStyle = cp.topSh;  c.fillRect(px + 28 - rX, py + i, 2, 2);
+                c.fillStyle = cp.topSh;  c.fillRect(px + 29 - rX, py + i, 1, 2);
               }
             }
-            if (dropD && nD && nD.cliffWall) {
-              c.fillStyle = cp.topHi;
-              c.fillRect(px, py + 30, 32, 2);
-            } else if (dropD && nD && !nD.cliffStairs) {
-              // Borda sul orgânica discreta quando há queda de altitude sem parede vertical imediatamente abaixo
-              const lowerBgD = getLowerNeighborBg(nD, cell);
+            if (dropD && nD && !nD.cliffWall && !nD.cliffStairs) {
               for (let i = 0; i < 32; i += 2) {
                 const wob = Math.round(Math.sin((tx * 32 + i) * 0.19) * 0.8);
                 const bY = 28 + wob;
                 c.fillStyle = cp.topSh;  c.fillRect(px + i, py + bY, 2, 1);
                 c.fillStyle = cp.rockSh; c.fillRect(px + i, py + bY + 1, 2, 2);
-                c.fillStyle = cp.crack;  c.fillRect(px + i, py + bY + 3, 2, 1);
+                c.fillStyle = softCrack; c.fillRect(px + i, py + bY + 3, 2, 1);
                 if (bY + 4 < 32) {
-                  c.fillStyle = lowerBgD;
-                  c.fillRect(px + i, py + bY + 4, 2, 32 - (bY + 4));
+                  paintNbGround(nD, 0, 1, i, bY + 4, 2, 32 - (bY + 4));
                 }
               }
             }
 
-            // Cantos EXTERNOS CONVEXOS arredondados (R=10 na frente alinhado ao recuo do cliffWall, R=12 atrás!)
-            const roundPlateauOuter = (cxOff, cyOff, isFrontCorner, bgCol) => {
-              const R = isFrontCorner ? 10 : 12;
+            // Cantos EXTERNOS CONVEXOS arredondados (R=12 na frente, R=14 atrás) usando a textura PNG real do solo inferior
+            const roundPlateauOuter = (cxOff, cyOff, isFrontCorner, nbRef, dxOff, dyOff) => {
+              const R = isFrontCorner ? 11 : 14;
               for (let dy = 0; dy < R; dy++) {
                 for (let dx = 0; dx < R; dx++) {
                   const wob = Math.sin(tx * 5 + ty * 7 + dx * 0.26 + dy * 0.26) * 0.5;
                   const dist = Math.hypot(R - dx, R - dy) + wob;
-                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                  if (dist > R + 0.2) { c.fillStyle = bgCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 1.1) { c.fillStyle = cp.crack; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 2.8) { c.fillStyle = isFrontCorner ? cp.topSh : (cxOff === 0 ? cp.rockMid : cp.rockSh); c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 4.4) { c.fillStyle = cp.topHi; c.fillRect(rx, ry, 1, 1); }
+                  const lxSub = cxOff === 0 ? dx : 31 - dx;
+                  const lySub = cyOff === 0 ? dy : 31 - dy;
+                  const rx = px + lxSub;
+                  const ry = py + lySub;
+                  if (dist > R + 0.2) paintNbGround(nbRef, dxOff, dyOff, lxSub, lySub, 1, 1);
+                  else if (dist > R - 1.0) { c.fillStyle = softCrack; c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 2.6) { c.fillStyle = isFrontCorner ? cp.topSh : (cxOff === 0 ? cp.rockMid : cp.rockSh); c.fillRect(rx, ry, 1, 1); }
+                  else if (dist > R - 3.8) { c.fillStyle = cp.topHi; c.fillRect(rx, ry, 1, 1); }
                 }
               }
             };
-            // Cantos INTERNOS CÔNCAVOS arredondados (r=10 — curvas suaves em "L" entre platôs usando cor real do vizinho diagonal!)
-            const roundPlateauInner = (cxOff, cyOff, bgCol) => {
-              const r = 10;
+            // Cantos INTERNOS CÔNCAVOS arredondados (r=11) usando a textura PNG real do vizinho diagonal
+            const roundPlateauInner = (cxOff, cyOff, nbDiag, dxOff, dyOff) => {
+              const r = 11;
               for (let dy = 0; dy < r; dy++) {
                 for (let dx = 0; dx < r; dx++) {
                   const d = Math.hypot(dx, dy);
-                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                  if (d < r - 4.8) { c.fillStyle = bgCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r - 3.6) { c.fillStyle = cp.crack; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r - 1.6) { c.fillStyle = cyOff === 1 ? cp.rockSh : cp.topHi; c.fillRect(rx, ry, 1, 1); }
+                  const lxSub = cxOff === 0 ? dx : 31 - dx;
+                  const lySub = cyOff === 0 ? dy : 31 - dy;
+                  const rx = px + lxSub;
+                  const ry = py + lySub;
+                  if (d < r - 4.8) paintNbGround(nbDiag, dxOff, dyOff, lxSub, lySub, 1, 1);
+                  else if (d < r - 3.7) { c.fillStyle = softCrack; c.fillRect(rx, ry, 1, 1); }
+                  else if (d < r - 1.9) { c.fillStyle = cyOff === 1 ? cp.rockSh : cp.topHi; c.fillRect(rx, ry, 1, 1); }
                 }
               }
             };
             const isStairAttached = (nb) => Boolean(nb && nb.cliffStairs && nb.cliffTopElev === myElev);
-            if (dropU && dropL) roundPlateauOuter(0, 0, false, getLowerNeighborBg(nUL || nL || nU, cell));
-            if (dropU && dropR) roundPlateauOuter(1, 0, false, getLowerNeighborBg(nUR || nR || nU, cell));
-            if (dropD && dropL && !isStairAttached(nD)) roundPlateauOuter(0, 1, true, getLowerNeighborBg(nDL || nL || nD, cell));
-            if (dropD && dropR && !isStairAttached(nD)) roundPlateauOuter(1, 1, true, getLowerNeighborBg(nDR || nR || nD, cell));
-            if (!dropU && !dropL && !isSameOrAbove(nUL) && !isStairAttached(nU) && !isStairAttached(nL) && !isStairAttached(nUL)) roundPlateauInner(0, 0, getLowerNeighborBg(nUL, cell));
-            if (!dropU && !dropR && !isSameOrAbove(nUR) && !isStairAttached(nU) && !isStairAttached(nR) && !isStairAttached(nUR)) roundPlateauInner(1, 0, getLowerNeighborBg(nUR, cell));
-            if (!dropD && !dropL && !isSameOrAbove(nDL) && !isStairAttached(nD) && !isStairAttached(nL) && !isStairAttached(nDL)) roundPlateauInner(0, 1, getLowerNeighborBg(nDL, cell));
-            if (!dropD && !dropR && !isSameOrAbove(nDR) && !isStairAttached(nD) && !isStairAttached(nR) && !isStairAttached(nDR)) roundPlateauInner(1, 1, getLowerNeighborBg(nDR, cell));
+            if (dropU && dropL) roundPlateauOuter(0, 0, false, nUL || nL || nU, -1, -1);
+            if (dropU && dropR) roundPlateauOuter(1, 0, false, nUR || nR || nU, 1, -1);
+            if (dropD && dropL && !isStairAttached(nD)) roundPlateauOuter(0, 1, true, nDL || nL || nD, -1, 1);
+            if (dropD && dropR && !isStairAttached(nD)) roundPlateauOuter(1, 1, true, nDR || nR || nD, 1, 1);
+            if (!dropU && !dropL && !isSameOrAbove(nUL) && !isStairAttached(nU) && !isStairAttached(nL) && !isStairAttached(nUL)) roundPlateauInner(0, 0, nUL, -1, -1);
+            if (!dropU && !dropR && !isSameOrAbove(nUR) && !isStairAttached(nU) && !isStairAttached(nR) && !isStairAttached(nUR)) roundPlateauInner(1, 0, nUR, 1, -1);
+            if (!dropD && !dropL && !isSameOrAbove(nDL) && !isStairAttached(nD) && !isStairAttached(nL) && !isStairAttached(nDL)) roundPlateauInner(0, 1, nDL, -1, 1);
+            if (!dropD && !dropR && !isSameOrAbove(nDR) && !isStairAttached(nD) && !isStairAttached(nR) && !isStairAttached(nDR)) roundPlateauInner(1, 1, nDR, 1, 1);
           }
 
-          // Suaviza transições orgânicas entre TODOS os biomas (grama, bosque, pântano, areia, cânion, neve, gelo e basalto — zero grade!)
-          const blendColorOf = (g) => {
-            if (g === 0) return '#6A8B3C';
-            if (g === 24) return '#3B6330';
-            if (g === 19) return '#3A5E47';
-            if (g === 29) return '#C2A675';
-            if (g === 2) return '#AD8754';
-            if (g === 11) return '#B28454';
-            if (g === 13) return '#38343B';
-            if (g === 33) return '#DAEBF5';
-            if (g === 34) return '#92CFE2';
-            if (g === 5) return '#8C6646';
-            if (g === 32) return '#38343C';
-            if (g === 35) return '#5D768A';
-            return null;
+          // Transições orgânicas suaves entre TODOS os terrenos secos (neve, grama, bosque, pântano, areia, terra, cânion e basalto — zero quinas de 90°!)
+          const groundBlendPrio = (g) => {
+            if (g === 33) return 9; // Neve avança suavemente sobre bordas adjacentes
+            if (g === 24) return 8; // Floresta
+            if (g === 0 || g === 28) return 7; // Grama
+            if (g === 19) return 6; // Pântano
+            if (g === 2)  return 5; // Trilha de terra
+            if (g === 29) return 4; // Areia
+            if (g === 11) return 3; // Solo de cânion
+            if (g === 13 || g === 26) return 2; // Basalto vulcânico
+            return 0;
           };
-          const drawSoftBorder = (nb, side) => {
-            if (!nb || nb.ground === cell.ground || nb.water || nb.ground === 14 || nb.cliffWall || nb.cliffStairs) return;
-            if ((nb.elev || 0) !== (cell.elev || 0)) return;
-            const col = blendColorOf(nb.ground);
-            if (!col) return;
-            if (nb.ground !== 5 && nb.ground !== 32 && nb.ground !== 35 && nb.ground > cell.ground) return;
-            c.fillStyle = col;
+          const myBlendP = groundBlendPrio(cell.ground);
+          const canBlendFrom = (nb) => Boolean(
+            nb && nb.ground !== cell.ground && !nb.water && nb.ground !== 14 && nb.ground !== 34 &&
+            !nb.cliffWall && !nb.cliffStairs && (nb.elev || 0) === (cell.elev || 0) &&
+            groundBlendPrio(nb.ground) > myBlendP
+          );
+
+          const drawSoftBorder = (nb, side, dxOff, dyOff) => {
+            if (!canBlendFrom(nb)) return;
             for (let i = 0; i < 32; i += 2) {
               const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-              const w = Math.max(3, 6 + Math.round(Math.sin(gCoord * 0.17) * 2.5 + Math.cos(gCoord * 0.31) * 1.2));
-              if (side === 'u') c.fillRect(px + i, py, 2, w);
-              if (side === 'd') c.fillRect(px + i, py + 32 - w, 2, w);
-              if (side === 'l') c.fillRect(px, py + i, w, 2);
-              if (side === 'r') c.fillRect(px + 32 - w, py + i, w, 2);
+              const w = Math.max(4, 7 + Math.round(Math.sin(gCoord * 0.17) * 2.6 + Math.cos(gCoord * 0.33) * 1.3));
+              const wCore = Math.max(2, w - 3);
+              if (side === 'u') {
+                paintNbGround(nb, dxOff, dyOff, i, 0, 2, wCore, 0.92);
+                paintNbGround(nb, dxOff, dyOff, i, wCore, 2, 3, 0.45);
+              } else if (side === 'd') {
+                paintNbGround(nb, dxOff, dyOff, i, 32 - wCore, 2, wCore, 0.92);
+                paintNbGround(nb, dxOff, dyOff, i, 32 - wCore - 3, 2, 3, 0.45);
+              } else if (side === 'l') {
+                paintNbGround(nb, dxOff, dyOff, 0, i, wCore, 2, 0.92);
+                paintNbGround(nb, dxOff, dyOff, wCore, i, 3, 2, 0.45);
+              } else if (side === 'r') {
+                paintNbGround(nb, dxOff, dyOff, 32 - wCore, i, wCore, 2, 0.92);
+                paintNbGround(nb, dxOff, dyOff, 32 - wCore - 3, i, 3, 2, 0.45);
+              }
             }
-            // Tufos de grama e pedrinhas avançando organicamente sobre a borda entre grama e terra/areia
-            if (nb.ground === 0 || nb.ground === 24 || nb.ground === 19) {
-              const tuftDark = nb.ground === 0 ? '#4B6F2B' : nb.ground === 24 ? '#264720' : '#264434';
-              const tuftHi = nb.ground === 0 ? '#9DC054' : nb.ground === 24 ? '#588C40' : '#588262';
+            // Tufinhos de grama ou flocos de neve avançando na borda para acabamento pixel-art artesanal
+            if (nb.ground === 0 || nb.ground === 24 || nb.ground === 33) {
+              const tuftDark = nb.ground === 33 ? 'rgba(164, 198, 222, 0.65)' : nb.ground === 24 ? '#264720' : '#4B6F2B';
+              const tuftHi   = nb.ground === 33 ? '#F7FCFF' : nb.ground === 24 ? '#588C40' : '#9DC054';
               for (let i = 3; i < 29; i += 6) {
-                const h = 3 + (Math.abs(tx * 7 + ty * 11 + i) % 3);
+                const h = 2 + (Math.abs(tx * 7 + ty * 11 + i) % 3);
                 c.fillStyle = tuftDark;
                 if (side === 'u') { c.fillRect(px + i, py + 4, 2, h); c.fillStyle = tuftHi; c.fillRect(px + i, py + 3, 1, 2); }
                 if (side === 'd') { c.fillRect(px + i, py + 28 - h, 2, h); c.fillStyle = tuftHi; c.fillRect(px + i, py + 27 - h, 1, 2); }
@@ -2766,39 +2723,53 @@ import { createModalsSystem } from './js/modals.js';
                 if (side === 'r') { c.fillRect(px + 28 - h, py + i, h, 2); c.fillStyle = tuftHi; c.fillRect(px + 27 - h, py + i, 2, 1); }
               }
             }
-            if ((cell.ground === 2 || cell.ground === 29 || nb.ground === 2 || nb.ground === 29) && ((Math.abs(tx * 13 + ty * 7) % 16) === 0)) {
-              const pOff = 8 + (Math.abs(tx * 5 + ty * 17) % 14);
-              const pebX = side === 'l' ? px + 4 : side === 'r' ? px + 24 : px + pOff;
-              const pebY = side === 'u' ? py + 4 : side === 'd' ? py + 25 : py + pOff;
-              c.fillStyle = '#6C685C'; c.fillRect(pebX, pebY, 3, 2);
-              c.fillStyle = '#CFCAB6'; c.fillRect(pebX + 1, pebY, 1, 1);
-            }
           };
-          const drawSoftCorner = (nbA, nbB, cxOff, cyOff) => {
-            if (!nbA || !nbB || nbA.ground !== nbB.ground || nbA.ground === cell.ground || nbA.water || nbA.ground === 14 || nbA.cliffWall || nbA.cliffStairs || nbB.cliffWall || nbB.cliffStairs) return;
-            if ((nbA.elev || 0) !== (cell.elev || 0) || (nbB.elev || 0) !== (cell.elev || 0)) return;
-            const col = blendColorOf(nbA.ground);
-            if (!col) return;
-            if (nbA.ground !== 5 && nbA.ground !== 32 && nbA.ground !== 35 && nbA.ground > cell.ground) return;
-            const R = 14;
-            c.fillStyle = col;
+          // Cantos externos convexos (R=16) onde 2 faces vizinhas têm terreno de maior prioridade
+          const drawSoftCorner = (nbA, nbB, cxOff, cyOff, dxOff, dyOff) => {
+            if (!canBlendFrom(nbA) || !canBlendFrom(nbB) || nbA.ground !== nbB.ground) return;
+            const R = 16;
             for (let dy = 0; dy < R; dy += 2) {
               for (let dx = 0; dx < R; dx += 2) {
-                if (Math.hypot(R - dx, R - dy) < R - 1) continue;
-                const rx = cxOff === 0 ? px + dx : px + 30 - dx;
-                const ry = cyOff === 0 ? py + dy : py + 30 - dy;
-                c.fillRect(rx, ry, 2, 2);
+                const dist = Math.hypot(R - dx, R - dy);
+                if (dist < R - 2.5) continue;
+                const lxSub = cxOff === 0 ? dx : 30 - dx;
+                const lySub = cyOff === 0 ? dy : 30 - dy;
+                paintNbGround(nbA, dxOff, dyOff, lxSub, lySub, 2, 2, dist > R + 0.5 ? 0.92 : 0.48);
               }
             }
           };
-          drawSoftBorder(nU, 'u');
-          drawSoftBorder(nD, 'd');
-          drawSoftBorder(nL, 'l');
-          drawSoftBorder(nR, 'r');
-          drawSoftCorner(nU, nL, 0, 0);
-          drawSoftCorner(nU, nR, 1, 0);
-          drawSoftCorner(nD, nL, 0, 1);
-          drawSoftCorner(nD, nR, 1, 1);
+          // Cantos internos côncavos (r=11) onde apenas a diagonal tem terreno de maior prioridade (elimina degraus de 90° na neve/areia/trilhas!)
+          const drawSoftInnerCorner = (nbA, nbB, nbDiag, cxOff, cyOff, dxOff, dyOff) => {
+            if (canBlendFrom(nbA) || canBlendFrom(nbB) || !canBlendFrom(nbDiag)) return;
+            const r = 11;
+            for (let dy = 0; dy < r; dy += 2) {
+              for (let dx = 0; dx < r; dx += 2) {
+                const d = Math.hypot(dx, dy);
+                if (d > r - 1.5) continue;
+                const lxSub = cxOff === 0 ? dx : 30 - dx;
+                const lySub = cyOff === 0 ? dy : 30 - dy;
+                paintNbGround(nbDiag, dxOff, dyOff, lxSub, lySub, 2, 2, d < r - 4.5 ? 0.88 : 0.42);
+              }
+            }
+          };
+          drawSoftBorder(nU, 'u', 0, -1);
+          drawSoftBorder(nD, 'd', 0, 1);
+          drawSoftBorder(nL, 'l', -1, 0);
+          drawSoftBorder(nR, 'r', 1, 0);
+          drawSoftCorner(nU, nL, 0, 0, 0, -1);
+          drawSoftCorner(nU, nR, 1, 0, 0, -1);
+          drawSoftCorner(nD, nL, 0, 1, 0, 1);
+          drawSoftCorner(nD, nR, 1, 1, 0, 1);
+          drawSoftInnerCorner(nU, nL, nUL, 0, 0, -1, -1);
+          drawSoftInnerCorner(nU, nR, nUR, 1, 0, 1, -1);
+          drawSoftInnerCorner(nD, nL, nDL, 0, 1, -1, 1);
+          drawSoftInnerCorner(nD, nR, nDR, 1, 1, 1, 1);
+
+          // 1d. Fissuras incandescentes PNG de terrenos.jpeg sobre o basalto (recortadas apenas no brilho de magma, sem borda retangular 32×32)
+          if (cell.ground === 13 && !cell.prop && hashInt2(tx, ty, getWorldSeed() + 6101) < 0.095) {
+            const crackSpr = getTerrainTransitionPng(((tx + ty) & 1) === 0 ? 'volcanic_crack_a' : 'volcanic_crack_b', (tx + ty) & 3, false, 'magma_only');
+            if (crackSpr) c.drawImage(crackSpr, px, py);
+          }
         }
 
         // 2. Decoração orgânica limpa do solo (redução >85% de pedrinhas e pontinhos repetidos; ZERO flores em neve ou gelo!)
@@ -5208,7 +5179,14 @@ import { createModalsSystem } from './js/modals.js';
     const inCamp = isInCampBounds(state.player.x, state.player.y);
 
     if (nearExisting || inCamp) {
-      Sound.campfire();
+      if (nearExisting && state.activeCampfire.lit === false) {
+        state.activeCampfire.lit = true;
+        Sound.campfire();
+        showToast('🔥 Fogueira de pedras reacendida!');
+        saveGame(true);
+      } else {
+        Sound.campfire();
+      }
       openCampfireModal(false);
       return;
     }
@@ -5229,7 +5207,7 @@ import { createModalsSystem } from './js/modals.js';
     const placeY = (frontCell && !frontCell.solid && !frontCell.water && !frontCell.lava) ? fy : state.player.y;
 
     state.wood -= woodCost;
-    state.activeCampfire = { x: placeX, y: placeY };
+    state.activeCampfire = { x: placeX, y: placeY, lit: true };
     for (let i = 0; i < 10; i++) {
       stepFx.push({
         kind: 'sparkle',
@@ -5451,6 +5429,26 @@ import { createModalsSystem } from './js/modals.js';
       openDinoDexModal();
     });
     gRest.appendChild(btnDex);
+
+    // Permite alternar a fogueira portátil de campo entre acesa (campfire_lit.png) e apagada (campfire_out.png)
+    const nearPortableFire = state.activeCampfire && !isInCampBounds(state.player.x, state.player.y) &&
+      Math.hypot(state.activeCampfire.x - state.player.x, state.activeCampfire.y - state.player.y) <= 2.6;
+    if (nearPortableFire) {
+      const isLit = state.activeCampfire.lit !== false;
+      const btnToggleFire = document.createElement('button');
+      btnToggleFire.type = 'button';
+      btnToggleFire.id = 'btn-toggle-portable-fire';
+      btnToggleFire.className = `retro-btn ${isLit ? 'retro-btn-neutral' : 'retro-btn-amber'}`;
+      btnToggleFire.textContent = isLit ? '🪨 Apagar Fogueira' : '🔥 Acender Fogueira';
+      btnToggleFire.addEventListener('click', () => {
+        state.activeCampfire.lit = !isLit;
+        Sound.campfire();
+        showToast(state.activeCampfire.lit ? '🔥 Fogueira acesa!' : '🪨 Fogueira apagada (anel de pedras preservado).');
+        saveGame(true);
+        renderCampfireModal();
+      });
+      gRest.appendChild(btnToggleFire);
+    }
     body.appendChild(secRest);
 
     // 1b. Culinária Simples na Fogueira (Fruta Assada e Cogumelo Grelhado)
@@ -9096,7 +9094,9 @@ import { createModalsSystem } from './js/modals.js';
         if (p.kind === 'dig_spot') {
           const spr = getNaturePropSprite('dig_spot', p.v, p.theme);
           const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
-          drawBreakableWithFx(spr, sx - 1, sy, mineRec, sx + 3, sy - 4, false);
+          const dxS = sx + Math.round((TILE_SIZE - spr.width) / 2);
+          const dyS = sy + Math.round((TILE_SIZE - spr.height) / 2);
+          drawBreakableWithFx(spr, dxS, dyS, mineRec, sx + 3, sy - 4, false);
           // Brilho cintilante dourado indicando ponto de escavação interativo
           const pulse = 0.5 + 0.5 * Math.sin(animTick * 5.2 + p.tx * 1.7 + p.ty * 1.3);
           const gx = sx + 16;
@@ -9123,65 +9123,83 @@ import { createModalsSystem } from './js/modals.js';
         const isCampLamp = p.kind === 'poste_lanterna' || p.kind === 'camp_lamp';
         const isCampDecor = p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out';
         const isCampFireLit = p.kind === 'camp_fire_lit';
+        const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'giant_skeleton' || p.kind === 'nest' || p.kind === 'ancient_ruins';
+        const boulderSlot = p.kind === 'boulder' ? ((Math.abs((p.tx * 7 + p.ty * 13 + (p.v || 0)) | 0)) % 3) : 0;
         const plantSpr = (isTreeProp || isLowFloraProp || isRockOrLogProp)
-          ? getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty)
+          ? (p.kind === 'boulder' && boulderSlot !== 0
+              ? getNaturePropSprite('boulder', boulderSlot + ((p.tx + p.ty) & 1) * 3, p.theme || 'valley')
+              : getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty))
           : null;
+        const fieldSpr = isFieldObj ? getNaturePropSprite(p.kind, p.v || 0, p.theme || 'valley') : null;
         const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || isCampFireLit)
           ? getNaturePropSprite(p.kind, p.v || 0, 'valley')
           : null;
-        // Pivot da base: postes em sy+30 (último pixel visível y=43); fogueira com caldeirão em sy+28 para Y-sorting exato (Explorador atrás em y=-1, na frente em y=1)
-        const lampFootX = sx + Math.round((TILE_SIZE - (campSpr ? campSpr.width : 19)) / 2) + 5;
+        // Pivot da base: postes em sy+28 (último pixel visível dentro da sombra); fogueira com caldeirão em sy+22 para Y-sorting exato com Explorador (atrás em y=-1, na frente em y=0/1 sem flutuar sobre a panela)
+        const lampFootX = sx + Math.round((TILE_SIZE - (campSpr ? campSpr.width : 19)) / 2) + 6;
         const propSortY = (plantSpr && plantSpr._groundMat)
           ? (sy + 14)
-          : (isCampBuilding || isCampTent || isCampLamp)
-            ? (sy + 30)
-            : isCampFireLit
-              ? (sy + 28)
-              : (sy + 29);
+          : isCampLamp
+            ? (sy + 28)
+            : (isCampBuilding || isCampTent)
+              ? (sy + 30)
+              : isCampFireLit
+                ? (sy + 22)
+                : (sy + 28);
         const propShadow = isTreeProp && plantSpr
-          ? [sx + 16, sy + 28, Math.max(10, Math.min(28, Math.round(plantSpr.width * 0.24))), 6, 0, true]
+          ? [sx + 16, sy + 27, Math.max(12, Math.min(30, Math.round(plantSpr.width * 0.27))), 6.5, 0, true]
           : isRockOrLogProp && plantSpr
             ? [
                 sx + 16,
-                sy + (p.kind === 'stump' ? 27 : 28),
-                Math.max(8, Math.min(22, Math.round(plantSpr.width * 0.44))),
-                p.kind === 'stump' ? 3 : 4,
+                sy + (p.kind === 'stump' ? 26 : 27),
+                Math.max(10, Math.min(24, Math.round(plantSpr.width * 0.48))),
+                p.kind === 'stump' ? 4 : 5,
                 0,
                 true
               ]
             : (p.kind === 'berry_bush' || p.kind === 'flower_bush') && plantSpr
-              ? [sx + 16, sy + 28, Math.max(8, Math.round(plantSpr.width * 0.38)), 4, 0, true]
+              ? [sx + 16, sy + 27, Math.max(10, Math.round(plantSpr.width * 0.42)), 4.8, 0, true]
               : isCampBuilding && campSpr
-                ? [sx + 16, sy + 30, Math.round(campSpr.width * 0.46), 8, 0, true]
+                ? [sx + 16, sy + 29, Math.round(campSpr.width * 0.48), 10, 0, true]
                 : isCampTent && campSpr
                   ? [
                       sx + 16,
-                      sy + (p.kind === 'camp_tent_small' ? 27 : 28),
-                      Math.round(campSpr.width * 0.43),
-                      p.kind === 'camp_tent_small' ? 7 : 8,
+                      sy + 28,
+                      p.kind === 'camp_tent_small' ? 39 : 48,
+                      p.kind === 'camp_tent_small' ? 9.5 : 11,
                       0,
                       true
                     ]
                   : isCampLamp
-                    ? [lampFootX, sy + 30, 8, 3.5, 0, true]
+                    ? [lampFootX, sy + 28, 10, 4.5, 0, true]
                     : isCampFireLit && campSpr
-                      ? [sx + 16, sy + 27, 20, 6, 0, true]
+                      ? [sx + 16, sy + 21, 24, 7.5, 0, true]
                       : (isCampDecor && campSpr)
                         ? [
-                            sx + 16,
-                            sy + (p.kind === 'camp_barrels' ? 29 : 29),
+                            p.kind === 'camp_sign' ? (sx + 15) : (sx + 16),
+                            sy + (p.kind === 'camp_fire_out' ? 26 : p.kind === 'camp_sign' ? 28 : 27),
                             p.kind === 'camp_sign'
-                              ? 10
+                              ? 11
                               : p.kind === 'camp_fire_out'
-                                ? 18
+                                ? 23
                                 : p.kind === 'camp_barrels'
-                                  ? 18
-                                  : Math.max(14, Math.round(campSpr.width * 0.45)),
-                            p.kind === 'camp_sign' ? 3.5 : p.kind === 'camp_barrels' ? 5.5 : 5,
+                                  ? 21
+                                  : p.kind === 'camp_firewood'
+                                    ? 20
+                                    : Math.max(16, Math.round(campSpr.width * 0.48)),
+                            p.kind === 'camp_sign' ? 4.5 : p.kind === 'camp_fire_out' ? 7.5 : 6.5,
                             0,
                             true
                           ]
-                        : [sx + 16, sy + 29, 14, 4, 0, true];
+                        : fieldSpr
+                          ? [
+                              sx + 16,
+                              sy + 28,
+                              Math.max(17, Math.round(fieldSpr.width * 0.46)),
+                              Math.max(6, Math.round(fieldSpr.height * 0.14)),
+                              0,
+                              true
+                            ]
+                          : [sx + 16, sy + 28, 15, 5, 0, true];
 
         actors.push({
           y: propSortY,
@@ -9192,12 +9210,12 @@ import { createModalsSystem } from './js/modals.js';
             } else if (p.kind === 'amber_node') {
               const glow = 0.20 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.09;
               pixelEllipse(ctx, sx + 16, sy + 27, 17, 5, `rgba(246, 198, 86, ${glow.toFixed(2)})`);
-              const aSpr = getNaturePropSprite('amber_node', p.v || 0, p.theme || 'canyon');
+              const aSpr = fieldSpr || getNaturePropSprite('amber_node', p.v || 0, p.theme || 'canyon');
               const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
               drawBreakableWithFx(
                 aSpr,
                 sx + Math.round((TILE_SIZE - aSpr.width) / 2),
-                sy + TILE_SIZE - aSpr.height + 4,
+                sy + TILE_SIZE - aSpr.height + 2,
                 mineRec, sx + 3, sy - 4, true
               );
             } else if (isLowFloraProp) {
@@ -9284,15 +9302,15 @@ import { createModalsSystem } from './js/modals.js';
             } else if (isCampTent) {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 3;
+              const oy = TILE_SIZE - spr.height + 2;
               ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (p.kind === 'camp_fire_lit') {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              // Ancora o último pixel visível da base das pedras (y=47 em campfire_lit.png 50×50) em sy+28 (footY da fogueira)
-              const oy = 30 - spr.height;
+              // Ancora a base das pedras (y=47 em campfire_lit.png 50×50) em sy+22 dentro da sombra de contato, evitando sobrepor a cabeça do Explorador ao sul
+              const oy = 25 - spr.height;
               const pulse = 0.22 + 0.09 * Math.sin(animTick * 8);
-              pixelEllipse(ctx, sx + 16, sy + 25, 19, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
+              pixelEllipse(ctx, sx + 16, sy + 19, 19, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
               ctx.drawImage(spr, sx + ox, sy + oy);
               // Brasas e vapor discreto subindo da fogueira com caldeirão
               const eY = sy + oy + 18 - Math.round((animTick * 14) % 14);
@@ -9304,16 +9322,16 @@ import { createModalsSystem } from './js/modals.js';
             } else if (isCampLamp) {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              // Pivot exato no último pixel visível da base de poste_lanterna.png (sem margem transparente inferior) em sy+30
-              const oy = 30 - spr.height;
+              // Pivot exato no último pixel visível da base de poste_lanterna.png (y=43) pousado em sy+28 dentro da sombra de contato
+              const oy = 29 - spr.height;
               ctx.drawImage(spr, sx + ox, sy + oy);
               const lPulse = 0.20 + 0.08 * Math.sin(animTick * 6 + p.tx);
               pixelEllipse(ctx, sx + ox + 13, sy + oy + 15, 10, 10, `rgba(255, 224, 130, ${lPulse.toFixed(2)})`);
             } else if (isCampDecor) {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              // camp_barrels foi aparado sem margem inferior (29px): ancora o último pixel em sy+30; demais têm 2px de margem inferior -> oy = 32 - height
-              const oy = p.kind === 'camp_barrels' ? (30 - spr.height) : (TILE_SIZE - spr.height);
+              // camp_barrels (0px margem inferior) e demais decorações (2px margem inferior) pousam exatamente em sy+28 dentro da sombra
+              const oy = p.kind === 'camp_barrels' ? (29 - spr.height) : (31 - spr.height);
               ctx.drawImage(spr, sx + ox, sy + oy);
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
@@ -9398,29 +9416,34 @@ import { createModalsSystem } from './js/modals.js';
       if (rec.flashT > 0) rec.flashT = Math.max(0, rec.flashT - dt);
     }
 
-    // 2c. Fogueira Portátil acesa no mundo aberto (com sombra de contato, chamas animadas e brasas)
+    // 2c. Fogueira Portátil no mundo aberto (alternando entre acesa campfire_lit.png e apagada campfire_out.png conforme o estado!)
     if (state.activeCampfire) {
       const cfX = state.activeCampfire.x * TILE_SIZE;
       const cfY = state.activeCampfire.y * TILE_SIZE;
+      const cfLit = state.activeCampfire.lit !== false;
       if (cfX >= camX - 48 && cfX <= camX + viewW + 48 && cfY >= camY - 48 && cfY <= camY + viewH + 48) {
-        const cfSpr = getNaturePropSprite('camp_fire_lit', 0, 'valley');
+        const cfSpr = getNaturePropSprite(cfLit ? 'camp_fire_lit' : 'camp_fire_out', 0, 'valley');
         actors.push({
-          y: cfY + 28,
-          shadow: [cfX + 16, cfY + 27, 20, 6, 0, true],
+          y: cfLit ? (cfY + 22) : (cfY + 28),
+          shadow: [cfX + 16, cfY + (cfLit ? 21 : 26), cfLit ? 24 : 23, 7.5, 0, true],
           draw: () => {
-            const pulse = 0.22 + 0.09 * Math.sin(animTick * 8);
-            pixelEllipse(ctx, cfX + 16, cfY + 25, 19, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
+            if (cfLit) {
+              const pulse = 0.22 + 0.09 * Math.sin(animTick * 8);
+              pixelEllipse(ctx, cfX + 16, cfY + 19, 19, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
+            }
             if (cfSpr && cfSpr._pngCamp) {
               const ox = Math.round((TILE_SIZE - cfSpr.width) / 2);
-              const oy = 30 - cfSpr.height;
+              const oy = (cfLit ? 25 : 31) - cfSpr.height;
               ctx.drawImage(cfSpr, cfX + ox, cfY + oy);
             } else {
               ctx.drawImage(getObjectTile(17, frame), cfX, cfY - 2);
             }
-            // Brasas suaves subindo
-            const eY = cfY - 2 - Math.round(((animTick * 18) % 16));
-            ctx.fillStyle = '#FFE488';
-            ctx.fillRect(cfX + 15 + Math.round(Math.sin(animTick * 6) * 3), eY, 2, 2);
+            if (cfLit) {
+              // Brasas suaves subindo quando acesa
+              const eY = cfY - 2 - Math.round(((animTick * 18) % 16));
+              ctx.fillStyle = '#FFE488';
+              ctx.fillRect(cfX + 15 + Math.round(Math.sin(animTick * 6) * 3), eY, 2, 2);
+            }
           }
         });
       }
@@ -9457,8 +9480,8 @@ import { createModalsSystem } from './js/modals.js';
       const npcSpr = getCharacterSprite(n.style, npcDir, 0);
       const npcDrawY = npcSpr._pngNpc ? (ny + 30 - (npcSpr._footY || 50)) : (ny - 13);
       actors.push({
-        y: ny + 30,
-        shadow: [nx + 16, ny + 30, 13, 4.5, 0, true],
+        y: ny + 29,
+        shadow: [nx + 16, ny + 28, 15, 5.2, 0, true],
         draw: () => ctx.drawImage(npcSpr, nx - 8, npcDrawY)
       });
     }
@@ -9540,7 +9563,7 @@ import { createModalsSystem } from './js/modals.js';
         const cdMoving = Boolean(cd._isActuallyMoving);
         actors.push({
           y: cfy,
-          shadow: [cfx, cfy, Math.round((cdSleeping ? 22 : 16) * cd.scale * cdWide), Math.max(4, Math.round((cdSleeping ? 6.2 : 5.2) * cd.scale)), 0, true],
+          shadow: [cfx, cfy - 1, Math.round((cdSleeping ? 24 : 18) * cd.scale * cdWide), Math.max(4.5, Math.round((cdSleeping ? 7.0 : 5.8) * cd.scale)), 0, true],
           draw: () => {
             drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null, cd.walkAnimPhase ?? 0);
             if (cdSleeping) {
@@ -9596,12 +9619,12 @@ import { createModalsSystem } from './js/modals.js';
         const wildWide = spWild.speciesKey === 'braquiossauro' ? 1.05 : 1;
         const isMoving = Boolean(d._isActuallyMoving);
         const isSleeping = d.aiState === 'sleep' || d.aiState === 'rest';
-        const shRx = Math.round((isFlyer ? 13 : isSleeping ? 21 : 16) * d.scale * wildWide);
-        const shRy = Math.max(3.5, Math.round((isFlyer ? 4.5 : isSleeping ? 6.0 : 5.4) * d.scale));
+        const shRx = Math.round((isFlyer ? 14 : isSleeping ? 23 : 18) * d.scale * wildWide);
+        const shRy = Math.max(4.0, Math.round((isFlyer ? 4.8 : isSleeping ? 6.8 : 6.0) * d.scale));
         const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
         actors.push({
           y: fy,
-          shadow: (isAqua || wildInWater) ? null : [fx, fy, shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0, !isFlyer],
+          shadow: (isAqua || wildInWater) ? null : [fx, isFlyer ? fy : (fy - 1), shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0, !isFlyer],
           draw: () => {
             const drinkDip = d.aiState === 'drink'
               ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3.5)
@@ -9857,7 +9880,7 @@ import { createModalsSystem } from './js/modals.js';
         }
         actors.push({
           y: footY - 1,
-          shadow: (compInShallow || isAquaComp) ? null : [footX, footY, Math.round((isFlyer ? 9 : 15) * compScale), Math.max(3.5, Math.round((isFlyer ? 3 : 5) * compScale)), 0, !isFlyer],
+          shadow: (compInShallow || isAquaComp) ? null : [footX, footY - 1, Math.round((isFlyer ? 10 : 17) * compScale), Math.max(4.2, Math.round((isFlyer ? 3.5 : 5.8) * compScale)), 0, !isFlyer],
           draw: () => {
             if (isAquaComp && !compInShallow) {
               // Pequena poça cristalina sob companheiro aquático em terra (para nunca parecer andando como bípede)
@@ -9896,36 +9919,40 @@ import { createModalsSystem } from './js/modals.js';
     // Atualiza retrato de expressão na HUD (Neutro / Entusiasmado / Alerta de predador)
     updateExplorerHudPortrait(predatorAlertActive);
 
-    // 6. Personagem Jogador ("O Explorador" — 3 quadros direcionais, corrida, modo furtivo agachado, picareta, machado e lanterna noturna)
+    // 6. Personagem Jogador ("O Explorador" — 4 quadros de caminhada de explorer.png, alinhamento pelos pés, corrida, furtivo e ferramentas)
     const isStealthNow = explorerState.isStealth() && mode === 'EXPLORE';
     const isSprinting = explorerState.isSprinting() && moveState.moving;
     const isNightLantern = state.started && isLanternEnabled() && timeInfo.nightAlpha > 0.14 && mode === 'EXPLORE';
     const activeAction = explorerState.actionTimer > 0
       ? explorerState.action
       : (isNightLantern ? 'lantern' : null);
+    const stepPhase4 = (((moveState.stepCount & 1) * 2) + (moveState.progress >= 0.5 ? 1 : 0)) & 3;
     const walkFrame = (activeAction === 'dig' || activeAction === 'axe')
       ? (Math.floor(animTick * 12) % 2 === 0 ? 1 : 2)
       : activeAction === 'discover'
         ? 0
-        : (moveState.moving ? (1 + ((isSprinting ? Math.floor(animTick * 15) : moveState.stepCount) & 1)) : 0);
+        : (moveState.moving ? (isSprinting ? (Math.floor(animTick * 13) & 3) : stepPhase4) : 0);
     const drawDir = activeAction === 'discover' ? 'down' : state.player.dir;
     const playerCell = getWorldTileData(Math.round(px), Math.round(py));
     const playerInShallow = isShallowWaterCell(playerCell);
     const inCoverStealth = isStealthNow && isPlayerInCover();
     const pFootX = Math.round(px * TILE_SIZE) + 16;
-    const pFootY = Math.round(py * TILE_SIZE) + 31;
+    const pFootY = Math.round(py * TILE_SIZE) + 29;
     actors.push({
-      y: py * TILE_SIZE + 30,
-      shadow: playerInShallow ? null : [pFootX, pFootY, isStealthNow ? 12 : 14, 4.5, 0, true],
+      y: py * TILE_SIZE + 29,
+      shadow: playerInShallow ? null : [pFootX, pFootY - 1, isStealthNow ? 13 : 15, 5.2, 0, true],
       draw: () => {
         const spr = getExplorerActionSprite(activeAction, drawDir, walkFrame, isSprinting && explorerState.actionTimer <= 0, isStealthNow && explorerState.actionTimer <= 0);
         const drawX = Math.round(px * TILE_SIZE) - 8;
-        const drawY = Math.round(py * TILE_SIZE) - 13;
+        const drawY = spr._pngExplorer
+          ? (Math.round(py * TILE_SIZE) + 30 - (spr._footY || 50))
+          : (Math.round(py * TILE_SIZE) - 13);
         ctx.save();
         if (inCoverStealth) ctx.globalAlpha = 0.72; // Camuflado na grama alta / arbustos
         if (playerInShallow) {
           // Desenha o Explorador com botas parcialmente imersas e ondinhas/respingos nos pés
-          ctx.drawImage(spr, 0, 0, 48, 43, drawX, drawY + 3, 48, 43);
+          const clipH = spr._pngExplorer ? 45 : 43;
+          ctx.drawImage(spr, 0, 0, 48, clipH, drawX, drawY + 3, 48, clipH);
           drawWaterRipples(pFootX, pFootY + 1, isSprinting ? 1.24 : 1.0, moveState.moving);
         } else {
           ctx.drawImage(spr, drawX, drawY);
@@ -9984,16 +10011,16 @@ import { createModalsSystem } from './js/modals.js';
         ctx.fill();
         ctx.restore();
       } else if (centeredContact) {
-        // Sombra de contato centrada exatamente sob a base/pés (rgba(0,0,0,0.33)) + leve penumbra externa suave
-        const shContact = getOvalShadowSprite(rx, ry, 0.34);
-        const shSoft = getOvalShadowSprite(sRx + 2, ry + 1, 0.16);
-        ctx.drawImage(shSoft, Math.round(sx + Math.round(sOffX * 0.22) - shSoft.width / 2), Math.round(sy + 1 - shSoft.height / 2));
-        ctx.drawImage(shContact, Math.round(sx - shContact.width / 2), Math.round(sy + 1 - shContact.height / 2));
+        // Sombra elíptica escura e nítida na base (rgba(0,0,0,0.36..0.42)) garantindo contato firme dos pés/base com o chão
+        const shContact = getOvalShadowSprite(rx, ry, 0.41);
+        const shSoft = getOvalShadowSprite(sRx + 2, ry + 1, 0.19);
+        ctx.drawImage(shSoft, Math.round(sx + Math.round(sOffX * 0.18) - shSoft.width / 2), Math.round(sy - shSoft.height / 2));
+        ctx.drawImage(shContact, Math.round(sx - shContact.width / 2), Math.round(sy - shContact.height / 2));
       } else {
-        const shOuter = getOvalShadowSprite(sRx + 2, ry + 1, 0.20);
-        const shSpr = getOvalShadowSprite(sRx, ry, 0.33);
-        ctx.drawImage(shOuter, Math.round(sx + sOffX - shOuter.width / 2), Math.round(sy + 1 - shOuter.height / 2));
-        ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy + 1 - shSpr.height / 2));
+        const shOuter = getOvalShadowSprite(sRx + 2, ry + 1, 0.22);
+        const shSpr = getOvalShadowSprite(sRx, ry, 0.40);
+        ctx.drawImage(shOuter, Math.round(sx + sOffX - shOuter.width / 2), Math.round(sy - shOuter.height / 2));
+        ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy - shSpr.height / 2));
       }
     }
     ctx.imageSmoothingEnabled = false;
@@ -10138,7 +10165,7 @@ import { createModalsSystem } from './js/modals.js';
         cutRadial((-0.5) * TILE_SIZE - camX, 5.2 * TILE_SIZE - camY, 116, 0.56);
       }
 
-      if (state.activeCampfire) {
+      if (state.activeCampfire && state.activeCampfire.lit !== false) {
         const pFireX = state.activeCampfire.x * TILE_SIZE + 16 - camX;
         const pFireY = state.activeCampfire.y * TILE_SIZE + 14 - camY;
         cutRadial(pFireX, pFireY, 152 * firePulse, 0.96);
@@ -12648,7 +12675,19 @@ import { createModalsSystem } from './js/modals.js';
       placePoiAndTerrainShowcase: (mode = 'all') => {
         const px = state.player.x;
         const py = state.player.y;
-        const items = mode === 'biomes'
+        const items = mode === 'etapa4_objects'
+          ? [
+              // Todos os 8 objetos de campo de objetos_base.jpeg em jogo com sombra de contato e Y-sorting
+              { dx: -4, dy: -2, kind: 'amber_rock', v: 0, theme: 'valley' },      // rock_large.png
+              { dx: -2, dy: -2, kind: 'amber_rock', v: 1, theme: 'valley' },      // rock_medium.png
+              { dx:  0, dy: -2, kind: 'amber_node', v: 0, theme: 'valley' },      // amber_vein.png
+              { dx:  2, dy: -2, kind: 'giant_skeleton', v: 0, theme: 'valley' },  // fossil_skeleton.png
+              { dx:  4, dy: -2, kind: 'giant_skeleton', v: 1, theme: 'valley' },  // fossil_ammonite.png
+              { dx: -3, dy:  2, kind: 'nest', v: 0, theme: 'valley' },            // dino_nest.png
+              { dx: -1, dy:  2, kind: 'dig_spot', v: 0, theme: 'valley' },        // ponto de escavação amonite
+              { dx:  3, dy:  2, kind: 'camp_fire_out', v: 0, theme: 'valley' }    // campfire_out.png (fogueira apagada)
+            ]
+          : mode === 'biomes'
           ? [
               // Adaptação por bioma (Planície | Cânion | Vulcão | Neve)
               { dx: -4, dy: -2, kind: 'boulder', v: 0, theme: 'valley' },
@@ -12825,6 +12864,10 @@ import { createModalsSystem } from './js/modals.js';
           }
         }
         return null;
+      },
+      setPortableCampfireForTest: (tx, ty, lit = true) => {
+        state.activeCampfire = (tx === null || ty === null) ? null : { x: tx, y: ty, lit: lit !== false };
+        return state.activeCampfire ? { ...state.activeCampfire } : null;
       },
       setNightModeForTest: (isNight) => {
         // Ajusta dayTimeOffset para dia claro (t=0.20) ou noite plena (t=0.72)
