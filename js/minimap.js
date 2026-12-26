@@ -68,7 +68,7 @@ export function createMinimapSystem(deps) {
     return cv;
   }
 
-  function drawMapOnCanvas(targetCanvas, viewChunksRadius, showCoordsOverlay = false) {
+  function drawMapOnCanvas(targetCanvas, viewChunksRadius, showCoordsOverlay = false, viewCenter = null) {
     const state = deps.getState();
     const animTick = deps.getAnimTick();
     const getActiveWildDinos = deps.getActiveWildDinos;
@@ -88,10 +88,12 @@ export function createMinimapSystem(deps) {
 
     const pxTile = state.player.x + 0.5;
     const pyTile = state.player.y + 0.5;
+    const centerTx = viewCenter ? viewCenter.tx : pxTile;
+    const centerTy = viewCenter ? viewCenter.ty : pyTile;
     const tilesSpanX = viewChunksRadius * 2 * CHUNK_SIZE;
     const scale = w / tilesSpanX; // pixels por tile
-    const toScreenX = (tx) => Math.round(w / 2 + (tx - pxTile) * scale);
-    const toScreenY = (ty) => Math.round(h / 2 + (ty - pyTile) * scale);
+    const toScreenX = (tx) => Math.round(w / 2 + (tx - centerTx) * scale);
+    const toScreenY = (ty) => Math.round(h / 2 + (ty - centerTy) * scale);
 
     // 1. Chunks explorados
     const explored = Array.isArray(state.exploredChunks) ? state.exploredChunks : [];
@@ -191,7 +193,7 @@ export function createMinimapSystem(deps) {
       mc.fillRect(campX - 1, campY + 2, 2, 3);
     } else {
       // Seta + indicador dourado-verde apontando sempre para a Cabana (0, 0) mesmo nos biomas de Neve ou Vulcão
-      const ang = Math.atan2(-pyTile, -pxTile);
+      const ang = Math.atan2(-2 - centerTy, -centerTx);
       const pad = 12;
       const rx = w / 2 - pad;
       const ry = h / 2 - pad;
@@ -218,7 +220,7 @@ export function createMinimapSystem(deps) {
       const mSx = toScreenX(mcEvent.x + 0.5);
       const mSy = toScreenY(mcEvent.y + 0.5);
       if (mSx < 6 || mSx > w - 6 || mSy < 6 || mSy > h - 6) {
-        const angM = Math.atan2(mcEvent.y + 0.5 - pyTile, mcEvent.x + 0.5 - pxTile);
+        const angM = Math.atan2(mcEvent.y + 0.5 - centerTy, mcEvent.x + 0.5 - centerTx);
         const pad = 10;
         const rx = w / 2 - pad;
         const ry = h / 2 - pad;
@@ -239,23 +241,232 @@ export function createMinimapSystem(deps) {
       }
     }
 
-    // 5. Jogador no centro
-    const cx = Math.round(w / 2);
-    const cy = Math.round(h / 2);
-    mc.fillStyle = '#14181C';
-    mc.fillRect(cx - 4, cy - 4, 8, 8);
-    mc.fillStyle = '#FFFFFF';
-    mc.fillRect(cx - 3, cy - 3, 6, 6);
-    mc.fillStyle = '#E8422C';
-    mc.fillRect(cx - 2, cy - 2, 4, 4);
+    // 5. Jogador (na posição real relativa ao centro — permite arrastar o mapa ou centralizar no Acampamento!)
+    const pSx = toScreenX(pxTile);
+    const pSy = toScreenY(pyTile);
+    if (pSx >= 4 && pSx <= w - 4 && pSy >= 4 && pSy <= h - 4) {
+      mc.fillStyle = '#14181C';
+      mc.fillRect(pSx - 4, pSy - 4, 8, 8);
+      mc.fillStyle = '#FFFFFF';
+      mc.fillRect(pSx - 3, pSy - 3, 6, 6);
+      mc.fillStyle = '#E8422C';
+      mc.fillRect(pSx - 2, pSy - 2, 4, 4);
+    } else if (viewCenter) {
+      const angP = Math.atan2(pyTile - centerTy, pxTile - centerTx);
+      const pad = 12;
+      const rx = w / 2 - pad;
+      const ry = h / 2 - pad;
+      const cos = Math.cos(angP);
+      const sin = Math.sin(angP);
+      const tEdge = Math.min(Math.abs(rx / (cos || 0.0001)), Math.abs(ry / (sin || 0.0001)));
+      const ax = w / 2 + cos * tEdge;
+      const ay = h / 2 + sin * tEdge;
+      mc.save();
+      mc.translate(ax, ay);
+      mc.rotate(angP);
+      mc.fillStyle = '#14181C';
+      mc.beginPath(); mc.moveTo(8, 0); mc.lineTo(-4, -5); mc.lineTo(-4, 5); mc.closePath(); mc.fill();
+      mc.fillStyle = '#E8422C';
+      mc.beginPath(); mc.moveTo(6, 0); mc.lineTo(-3, -3.5); mc.lineTo(-3, 3.5); mc.closePath(); mc.fill();
+      mc.restore();
+    }
 
     if (showCoordsOverlay) {
       const distCamp = Math.round(Math.hypot(state.player.x, state.player.y));
-      mc.fillStyle = 'rgba(14, 20, 24, 0.85)';
-      mc.fillRect(8, 8, 224, 22);
+      const zoomPct = Math.round((7.5 / Math.max(0.5, viewChunksRadius)) * 100);
+      mc.fillStyle = 'rgba(14, 20, 24, 0.88)';
+      mc.fillRect(8, 8, 280, 22);
+      mc.strokeStyle = 'rgba(246, 206, 98, 0.45)';
+      mc.lineWidth = 1;
+      mc.strokeRect(8.5, 8.5, 279, 21);
       mc.fillStyle = '#F6CE62';
       mc.font = 'bold 12px monospace';
-      mc.fillText(`Pos (${state.player.x}, ${state.player.y}) · Base: ${distCamp}m`, 14, 23);
+      mc.fillText(`Pos (${state.player.x}, ${state.player.y}) · Base: ${distCamp}m · ${zoomPct}%`, 14, 23);
+    }
+  }
+
+  // Estado interativo do Mapa Expandido (M): zoom, arrastar, pinça mobile, centralização e legenda recolhível
+  const FULLMAP_BASE_RADIUS = 7.5;
+  const fullMapView = {
+    zoom: 1.0,
+    minZoom: 0.5,
+    maxZoom: 4.0,
+    mode: 'player', // 'player' | 'camp' | 'free'
+    centerTx: 0,
+    centerTy: 0,
+    controlsBound: false,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    pointers: new Map(),
+    pinchStartDist: 0,
+    pinchStartZoom: 1.0
+  };
+
+  function getFullMapCenter() {
+    const state = deps.getState();
+    if (fullMapView.mode === 'player') {
+      return { tx: state.player.x + 0.5, ty: state.player.y + 0.5 };
+    }
+    if (fullMapView.mode === 'camp') {
+      return { tx: 0.5, ty: -1.5 };
+    }
+    return { tx: fullMapView.centerTx, ty: fullMapView.centerTy };
+  }
+
+  function redrawFullMap() {
+    const cv = document.getElementById('fullmap-canvas');
+    if (!cv) return;
+    const radius = FULLMAP_BASE_RADIUS / fullMapView.zoom;
+    const center = getFullMapCenter();
+    drawMapOnCanvas(cv, radius, true, center);
+    const zoomLabel = document.getElementById('map-zoom-label');
+    if (zoomLabel) zoomLabel.textContent = `${Math.round(fullMapView.zoom * 100)}%`;
+    const btnP = document.getElementById('btn-map-center-player');
+    const btnC = document.getElementById('btn-map-center-camp');
+    if (btnP) btnP.classList.toggle('active', fullMapView.mode === 'player');
+    if (btnC) btnC.classList.toggle('active', fullMapView.mode === 'camp');
+  }
+
+  function setFullMapZoom(nextZoom) {
+    const clamped = Math.max(fullMapView.minZoom, Math.min(fullMapView.maxZoom, Math.round(nextZoom * 100) / 100));
+    if (Math.abs(clamped - fullMapView.zoom) < 0.005) return;
+    fullMapView.zoom = clamped;
+    redrawFullMap();
+  }
+
+  function centerFullMapOn(target) {
+    const state = deps.getState();
+    if (target === 'camp') {
+      fullMapView.mode = 'camp';
+      fullMapView.centerTx = 0.5;
+      fullMapView.centerTy = -1.5;
+    } else {
+      fullMapView.mode = 'player';
+      fullMapView.centerTx = state.player.x + 0.5;
+      fullMapView.centerTy = state.player.y + 0.5;
+    }
+    redrawFullMap();
+  }
+
+  function ensureFullMapControlsBound() {
+    if (fullMapView.controlsBound) return;
+    fullMapView.controlsBound = true;
+    const Sound = deps.Sound;
+    const cv = document.getElementById('fullmap-canvas');
+    const btnIn = document.getElementById('btn-map-zoom-in');
+    const btnOut = document.getElementById('btn-map-zoom-out');
+    const btnPlayer = document.getElementById('btn-map-center-player');
+    const btnCamp = document.getElementById('btn-map-center-camp');
+    const btnLegend = document.getElementById('btn-map-legend-toggle');
+    const legendPanel = document.getElementById('map-legend-panel');
+
+    if (btnIn) {
+      btnIn.addEventListener('click', () => {
+        Sound.ui();
+        setFullMapZoom(fullMapView.zoom * 1.35);
+      });
+    }
+    if (btnOut) {
+      btnOut.addEventListener('click', () => {
+        Sound.ui();
+        setFullMapZoom(fullMapView.zoom / 1.35);
+      });
+    }
+    if (btnPlayer) {
+      btnPlayer.addEventListener('click', () => {
+        Sound.ui();
+        centerFullMapOn('player');
+      });
+    }
+    if (btnCamp) {
+      btnCamp.addEventListener('click', () => {
+        Sound.ui();
+        centerFullMapOn('camp');
+      });
+    }
+    if (btnLegend && legendPanel) {
+      btnLegend.addEventListener('click', () => {
+        const willOpen = legendPanel.classList.contains('hidden');
+        legendPanel.classList.toggle('hidden', !willOpen);
+        btnLegend.setAttribute('aria-expanded', String(willOpen));
+        btnLegend.classList.toggle('active', willOpen);
+        Sound.ui();
+      });
+    }
+
+    if (cv) {
+      // Zoom via scroll do mouse no PC
+      cv.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.22 : (1 / 1.22);
+        setFullMapZoom(fullMapView.zoom * factor);
+      }, { passive: false });
+
+      // Arrastar (mouse/touch) e pinça (2 dedos no mobile)
+      const getPinchDist = () => {
+        const pts = Array.from(fullMapView.pointers.values());
+        if (pts.length < 2) return 0;
+        return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      };
+
+      cv.addEventListener('pointerdown', (e) => {
+        cv.setPointerCapture(e.pointerId);
+        fullMapView.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fullMapView.pointers.size === 1) {
+          const c = getFullMapCenter();
+          fullMapView.centerTx = c.tx;
+          fullMapView.centerTy = c.ty;
+          fullMapView.dragging = true;
+          fullMapView.lastX = e.clientX;
+          fullMapView.lastY = e.clientY;
+          cv.classList.add('dragging');
+        } else if (fullMapView.pointers.size === 2) {
+          fullMapView.dragging = false;
+          fullMapView.pinchStartDist = Math.max(12, getPinchDist());
+          fullMapView.pinchStartZoom = fullMapView.zoom;
+        }
+      });
+
+      cv.addEventListener('pointermove', (e) => {
+        if (!fullMapView.pointers.has(e.pointerId)) return;
+        fullMapView.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (fullMapView.pointers.size === 2 && fullMapView.pinchStartDist > 0) {
+          const dist = getPinchDist();
+          if (dist > 8) {
+            setFullMapZoom(fullMapView.pinchStartZoom * (dist / fullMapView.pinchStartDist));
+          }
+          return;
+        }
+
+        if (fullMapView.dragging && fullMapView.pointers.size === 1) {
+          const dxPx = e.clientX - fullMapView.lastX;
+          const dyPx = e.clientY - fullMapView.lastY;
+          fullMapView.lastX = e.clientX;
+          fullMapView.lastY = e.clientY;
+          if (Math.abs(dxPx) + Math.abs(dyPx) > 0.5) {
+            const rect = cv.getBoundingClientRect();
+            const radius = FULLMAP_BASE_RADIUS / fullMapView.zoom;
+            const tilesPerCssPx = (radius * 2 * CHUNK_SIZE) / Math.max(120, rect.width);
+            fullMapView.mode = 'free';
+            fullMapView.centerTx -= dxPx * tilesPerCssPx;
+            fullMapView.centerTy -= dyPx * tilesPerCssPx;
+            redrawFullMap();
+          }
+        }
+      });
+
+      const endPointer = (e) => {
+        fullMapView.pointers.delete(e.pointerId);
+        if (fullMapView.pointers.size < 2) fullMapView.pinchStartDist = 0;
+        if (fullMapView.pointers.size === 0) {
+          fullMapView.dragging = false;
+          cv.classList.remove('dragging');
+        }
+      };
+      cv.addEventListener('pointerup', endPointer);
+      cv.addEventListener('pointercancel', endPointer);
     }
   }
 
@@ -300,7 +511,7 @@ export function createMinimapSystem(deps) {
     drawMapOnCanvas(mcEl, viewRadius, false);
     const mapDialog = document.getElementById('modal-map');
     if (mapDialog && mapDialog.open) {
-      drawMapOnCanvas(document.getElementById('fullmap-canvas'), 7.5, true);
+      redrawFullMap();
     }
   }
 
@@ -315,15 +526,17 @@ export function createMinimapSystem(deps) {
       Sound.back();
       return;
     }
+    ensureFullMapControlsBound();
     const sub = document.getElementById('map-subtitle');
     const exploredCount = Array.isArray(state.exploredChunks) ? state.exploredChunks.length : 0;
     const poiCount = Array.isArray(state.poiMarkers) ? state.poiMarkers.length : 0;
     if (sub) {
-      sub.textContent = `${exploredCount} setores descobertos · ${poiCount} marcadores · Seta verde indica o Acampamento (0, 0)`;
+      sub.textContent = `${exploredCount} setores descobertos · ${poiCount} marcadores · Arraste para navegar e use +/- ou scroll para zoom`;
     }
+    fullMapView.mode = 'player';
     Sound.ui();
     dlg.showModal();
-    drawMapOnCanvas(document.getElementById('fullmap-canvas'), 7.5, true);
+    redrawFullMap();
   }
 
   return {
@@ -337,6 +550,9 @@ export function createMinimapSystem(deps) {
     updateMinimapVisibility,
     syncMinimapCanvasSize,
     renderMinimap,
-    openMapModal
+    openMapModal,
+    setFullMapZoom,
+    centerFullMapOn,
+    getFullMapState: () => ({ zoom: fullMapView.zoom, mode: fullMapView.mode, center: getFullMapCenter() })
   };
 }

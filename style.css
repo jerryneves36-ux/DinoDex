@@ -1461,11 +1461,177 @@ html.is-fullscreen .minimap-widget {
   flex: 1 1 auto;
 }
 
-/* DinoDex Cards */
+/* Barra de progresso, busca e agrupamento por espécie da DinoDex */
+.dinodex-dialog {
+  width: min(820px, calc(100vw - 20px));
+}
+
+.dex-top-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #E9DEC0;
+  border-bottom: 2px solid #A89A78;
+}
+
+.dex-progress-wrap {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dex-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-retro);
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #1F2A2E;
+}
+
+.dex-progress-track {
+  width: 100%;
+  height: 11px;
+  background: #232C30;
+  border: 2px solid var(--border-dark);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.dex-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3D9B5C 0%, #63CC78 60%, #F2C94C 100%);
+  transition: width 0.25s ease;
+}
+
+.dex-search-wrap {
+  flex: 1 1 210px;
+  max-width: 300px;
+}
+
+.dex-search-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  background: #FFFDF6;
+  color: var(--ink);
+  border: 2px solid var(--border-dark);
+  border-radius: 5px;
+  font-family: var(--font-retro);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.dex-search-input:focus {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+/* DinoDex Agrupamento por Espécie e Cards */
 .dinodex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dex-species-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dex-species-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  background: #243036;
+  color: #F6EFE0;
+  border: 2px solid var(--border-dark);
+  border-radius: 5px;
+  font-family: var(--font-retro);
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.dex-species-header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: #F6CE62;
+}
+
+.dex-species-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
   gap: 10px;
+}
+
+.eco-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1.5px solid #1C2326;
+  font-family: var(--font-retro);
+  font-size: 0.70rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.eco-badge-herbivoro {
+  background: #2F6E43;
+  color: #ECFFF0;
+}
+
+.eco-badge-carnivoro {
+  background: #8B3429;
+  color: #FFF0EC;
+}
+
+.eco-badge-onivoro {
+  background: #7A5824;
+  color: #FFF6DC;
+}
+
+.eco-badge-loco {
+  background: #2E4D61;
+  color: #E5F6FF;
+}
+
+.dex-growth-inline {
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dex-growth-inline-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #2A4F38;
+}
+
+.growth-mini-track {
+  width: 100%;
+  height: 7px;
+  background: #2A3236;
+  border: 1.5px solid #182024;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.growth-mini-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #49B86B 0%, #9EE37D 100%);
+  transition: width 0.2s ease;
 }
 
 .dex-card {
@@ -2250,19 +2416,70 @@ html.is-fullscreen .minimap-widget {
 }
 
 .map-dialog {
-  width: min(560px, calc(100vw - 20px));
+  width: min(600px, calc(100vw - 20px));
 }
 
 .map-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
+}
+
+.map-toolbar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.map-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.map-ctrl-btn {
+  min-height: 32px;
+  padding: 4px 9px;
+  background: #FAF4E3;
+  color: #182126;
+  border: 2px solid var(--border-dark);
+  border-radius: 4px;
+  font-family: var(--font-retro);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.map-ctrl-btn:hover {
+  background: #FFFDF5;
+}
+
+.map-ctrl-btn.active {
+  background: var(--jungle);
+  color: #FFFFFF;
+}
+
+.map-zoom-readout {
+  min-width: 44px;
+  text-align: center;
+  font-family: var(--font-retro);
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #1C262B;
+  background: #ECE2C6;
+  border: 2px solid #96896E;
+  border-radius: 4px;
+  padding: 4px 5px;
 }
 
 .fullmap-frame {
   width: 100%;
-  background: #101619;
+  background: #0D1317;
   border: 3px solid var(--border-dark);
   border-radius: 6px;
   padding: 6px;
@@ -2272,53 +2489,148 @@ html.is-fullscreen .minimap-widget {
 
 #fullmap-canvas {
   width: 100%;
-  max-width: 460px;
+  max-width: 480px;
   height: auto;
   aspect-ratio: 460 / 360;
   display: block;
   image-rendering: pixelated;
+  touch-action: none;
+  cursor: grab;
+}
+
+#fullmap-canvas.dragging {
+  cursor: grabbing;
 }
 
 .map-legend {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  background: #FAF4E3;
-  border: 2px solid var(--border-dark);
-  border-radius: 5px;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #161F24;
+  color: #F4EFE0;
+  border: 2px solid #4A5F69;
+  border-radius: 6px;
   font-size: 0.78rem;
+}
+
+.map-legend.hidden {
+  display: none;
+}
+
+.map-legend-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.map-legend-section + .map-legend-section {
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.map-legend-heading {
+  font-family: var(--font-retro);
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #F6CE62;
 }
 
 .map-legend-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 6px 12px;
 }
 
 .leg-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-weight: 700;
+  color: #F2ECDC;
 }
 
 .leg-sw {
-  width: 11px;
-  height: 11px;
-  border: 1px solid #1C2326;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid #0B1012;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
   border-radius: 2px;
   display: inline-block;
+  flex-shrink: 0;
 }
 
-.leg-dot {
-  width: 9px;
-  height: 9px;
-  border: 1px solid #1C2326;
+.leg-sym {
+  width: 12px;
+  height: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-style: normal;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.leg-sym-player {
+  background: #E8422C;
+  border: 2px solid #FFFFFF;
+  border-radius: 2px;
+}
+
+.leg-sym-camp {
+  background: #4FE38A;
+  clip-path: polygon(50% 0%, 100% 45%, 85% 45%, 85% 100%, 15% 100%, 15% 45%, 0% 45%);
+}
+
+.leg-sym-village {
+  background: #F2A93B;
+  clip-path: polygon(50% 0%, 100% 42%, 85% 42%, 85% 100%, 15% 100%, 15% 42%, 0% 42%);
+}
+
+.leg-sym-nest {
+  background: #FFF2B2;
+  border: 2px solid #6B5624;
   border-radius: 50%;
-  display: inline-block;
+}
+
+.leg-sym-amber {
+  background: #F5AE24;
+  clip-path: polygon(50% 0%, 95% 40%, 75% 100%, 25% 100%, 5% 40%);
+}
+
+.leg-sym-ruins {
+  background: #B8C2C8;
+  border: 1.5px solid #56A364;
+  border-radius: 2px;
+}
+
+.leg-sym-skeleton {
+  background: #F3EBD8;
+  border: 1.5px solid #5B4A36;
+  border-radius: 2px;
+}
+
+.leg-sym-spring {
+  background: #56E0F5;
+  border: 1.5px solid #0F4756;
+  border-radius: 50%;
+}
+
+.leg-sym-meteor {
+  background: #FF8A4C;
+  border: 2px solid #FFF4A8;
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.82);
+}
+
+.leg-sym-rare {
+  color: #7CF5FF;
+  font-weight: 900;
+  text-shadow: 0 0 4px rgba(124, 245, 255, 0.8);
 }
 
 .mini-btn-feed {

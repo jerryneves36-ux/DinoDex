@@ -732,6 +732,76 @@ export const SPECIES_LIST = [
 
 export const SPECIES_MAP = Object.fromEntries(SPECIES_LIST.map((s) => [s.id, s]));
 export const TOTAL_SPECIES_COUNT = new Set(SPECIES_LIST.map((s) => s.speciesKey)).size; // 20 espécies
+
+// Classificação ecológica oficial (sem tipos elementais) e tabela fixa de crescimento biológico por porte (em segundos, sem aleatoriedade)
+export const GROWTH_SECONDS_BY_SIZE = {
+  filhote: { pequeno: 300, medio: 345, grande: 390, gigante: 420 },
+  jovem:   { pequeno: 540, medio: 580, grande: 620, gigante: 660 }
+};
+
+export const SIZE_TIER_LABELS = {
+  pequeno: 'Pequeno',
+  medio:   'Médio',
+  grande:  'Grande',
+  gigante: 'Gigante'
+};
+
+export const DIET_LABELS = {
+  herbivoro: '🌿 Herbívoro',
+  carnivoro: '🥩 Carnívoro',
+  onivoro:   '🍎 Onívoro'
+};
+
+export const LOCOMOTION_LABELS = {
+  terrestre: '🐾 Terrestre',
+  aquatico:  '🌊 Aquático',
+  voador:    '🪶 Voador'
+};
+
+export const SPECIES_ECO = {
+  compsognato:       { sizeTier: 'pequeno', diet: 'carnivoro', locomotion: 'terrestre', biomeHint: 'Floresta Densa e Pradarias' },
+  velociraptor:      { sizeTier: 'pequeno', diet: 'carnivoro', locomotion: 'terrestre', biomeHint: 'Pradarias, Floresta e Cânions' },
+  dilofossauro:      { sizeTier: 'pequeno', diet: 'carnivoro', locomotion: 'terrestre', biomeHint: 'Floresta Densa e Pântanos' },
+  anquilossauro:     { sizeTier: 'medio',   diet: 'herbivoro', locomotion: 'terrestre', biomeHint: 'Cânions de Âmbar e Pradarias' },
+  paquicefalossauro: { sizeTier: 'medio',   diet: 'onivoro',   locomotion: 'terrestre', biomeHint: 'Cânions de Âmbar e Tundra' },
+  pteranodon:        { sizeTier: 'medio',   diet: 'carnivoro', locomotion: 'voador',    biomeHint: 'Cânions de Âmbar e Rios' },
+  ictiossauro:       { sizeTier: 'medio',   diet: 'carnivoro', locomotion: 'aquatico',  biomeHint: 'Rios, Lagos e Tundra' },
+  triceratops:       { sizeTier: 'grande',  diet: 'herbivoro', locomotion: 'terrestre', biomeHint: 'Pradarias e Floresta Densa' },
+  estegossauro:      { sizeTier: 'grande',  diet: 'herbivoro', locomotion: 'terrestre', biomeHint: 'Pradarias e Bosques' },
+  parassaurolofo:    { sizeTier: 'grande',  diet: 'herbivoro', locomotion: 'terrestre', biomeHint: 'Pradarias e Margens de Rios' },
+  iguanodonte:       { sizeTier: 'grande',  diet: 'herbivoro', locomotion: 'terrestre', biomeHint: 'Pradarias e Floresta Densa' },
+  baryonyx:          { sizeTier: 'grande',  diet: 'carnivoro', locomotion: 'aquatico',  biomeHint: 'Rios, Lagos e Pântanos' },
+  alossauro:         { sizeTier: 'grande',  diet: 'carnivoro', locomotion: 'terrestre', biomeHint: 'Cânions e Terras Vulcânicas' },
+  carnotauro:        { sizeTier: 'grande',  diet: 'carnivoro', locomotion: 'terrestre', biomeHint: 'Cânions de Âmbar e Vulcão' },
+  plesiossauro:      { sizeTier: 'grande',  diet: 'carnivoro', locomotion: 'aquatico',  biomeHint: 'Rios, Lagos e Pântanos' },
+  braquiossauro:     { sizeTier: 'gigante', diet: 'herbivoro', locomotion: 'terrestre', biomeHint: 'Rios, Lagos e Pradarias' },
+  espinossauro:      { sizeTier: 'gigante', diet: 'carnivoro', locomotion: 'aquatico',  biomeHint: 'Rios, Lagos e Pântanos' },
+  trex:              { sizeTier: 'gigante', diet: 'carnivoro', locomotion: 'terrestre', biomeHint: 'Terras Vulcânicas e Cânions' },
+  giganotossauro:    { sizeTier: 'gigante', diet: 'carnivoro', locomotion: 'terrestre', biomeHint: 'Terras Vulcânicas' },
+  quetzalcoatlus:    { sizeTier: 'gigante', diet: 'carnivoro', locomotion: 'voador',    biomeHint: 'Cânions e Tundra Nevada' }
+};
+
+export function getSpeciesEco(speciesKeyOrId) {
+  const key = typeof speciesKeyOrId === 'number'
+    ? (SPECIES_MAP[speciesKeyOrId] && SPECIES_MAP[speciesKeyOrId].speciesKey)
+    : speciesKeyOrId;
+  return SPECIES_ECO[key] || { sizeTier: 'medio', diet: 'herbivoro', locomotion: 'terrestre', biomeHint: 'Mundo Aberto' };
+}
+
+export function getGrowthDurationSeconds(speciesId) {
+  const sp = SPECIES_MAP[speciesId];
+  if (!sp || !sp.evolveTo) return 0;
+  const eco = getSpeciesEco(sp.speciesKey);
+  const table = sp.stage === 'jovem' ? GROWTH_SECONDS_BY_SIZE.jovem : GROWTH_SECONDS_BY_SIZE.filhote;
+  return table[eco.sizeTier] || 345;
+}
+
+export function formatDurationShort(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r === 0 ? `${m}m` : `${m}m${String(r).padStart(2, '0')}s`;
+}
 export const STARTER_IDS = [1, 4, 7];
 export const LAB_RECIPES = [
   { speciesId: 30, tag: 'Fóssil Alado', note: 'Pterossauro ancestral que cresce até Quetzalcoatlus [Alfa Adulto].' },

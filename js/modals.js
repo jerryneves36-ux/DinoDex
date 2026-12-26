@@ -3,8 +3,10 @@
    ========================================================================== */
 
 import {
-  CHROMATIC_RATE, FOSSIL_COST, TYPES, VARIANT_META, ITEMS,
-  SPECIES_LIST, SPECIES_MAP, TOTAL_SPECIES_COUNT, STARTER_IDS, LAB_RECIPES
+  CHROMATIC_RATE, FOSSIL_COST, VARIANT_META, ITEMS,
+  SPECIES_LIST, SPECIES_MAP, TOTAL_SPECIES_COUNT, STARTER_IDS, LAB_RECIPES,
+  SIZE_TIER_LABELS, DIET_LABELS, LOCOMOTION_LABELS,
+  getSpeciesEco, getGrowthDurationSeconds, formatDurationShort
 } from './data.js';
 
 export function createModalsSystem(deps) {
@@ -43,6 +45,7 @@ export function createModalsSystem(deps) {
     grid.innerHTML = '';
     STARTER_IDS.forEach((id) => {
       const sp = SPECIES_MAP[id];
+      const eco = getSpeciesEco(sp.speciesKey);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `starter-option${selectedStarterId === id ? ' selected' : ''}`;
@@ -52,8 +55,8 @@ export function createModalsSystem(deps) {
         <img src="${getDinoIconUrl(id)}" alt="${sp.name}">
         <div>
           <div class="starter-name">${sp.speciesName} [${sp.stageLabel}]</div>
-          <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
-          <span class="stage-badge">${getSizeCategory(id)}</span>
+          <span class="eco-badge eco-badge-${eco.diet}">${DIET_LABELS[eco.diet]}</span>
+          <span class="stage-badge">${SIZE_TIER_LABELS[eco.sizeTier]}</span>
           <div class="starter-stats">Habitat: ${sp.habitat}</div>
         </div>
       `;
@@ -89,8 +92,37 @@ export function createModalsSystem(deps) {
   }
 
   let currentDexFilter = 'all';
+  let currentDexSearch = '';
+  let dexSearchBound = false;
+
+  const normalizeSearchText = (str) => String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+
+  function getDinoGrowthSec(d) {
+    if (!d) return 0;
+    if (typeof d.growthSec === 'number' && Number.isFinite(d.growthSec)) return Math.max(0, d.growthSec);
+    const sp = SPECIES_MAP[d.speciesId];
+    const total = getGrowthDurationSeconds(d.speciesId);
+    if (total > 0 && sp && sp.growthThreshold && d.growth > 0) {
+      return Math.min(total, (d.growth / sp.growthThreshold) * total);
+    }
+    return 0;
+  }
 
   function openDinoDexModal() {
+    if (!dexSearchBound) {
+      dexSearchBound = true;
+      const searchEl = document.getElementById('dinodex-search');
+      if (searchEl) {
+        searchEl.addEventListener('input', () => {
+          currentDexSearch = searchEl.value || '';
+          renderDinoDex();
+        });
+      }
+    }
     renderDinoDex();
     document.getElementById('modal-dinodex').showModal();
   }
@@ -99,54 +131,179 @@ export function createModalsSystem(deps) {
     let state = deps.getState();
     const list = document.getElementById('dinodex-list');
     const summary = document.getElementById('dinodex-summary');
-    const speciesCount = new Set(state.dexCaught.map((id) => SPECIES_MAP[id].speciesKey)).size;
-    const variantTotal = Object.values(state.dexVariants || {}).reduce((acc, arr) => acc + arr.length, 0);
-    summary.textContent = `${state.dexCaught.length}/${SPECIES_LIST.length} estágios · ${speciesCount}/${TOTAL_SPECIES_COUNT} espécies · ${variantTotal} cromáticos ✦`;
+    const progText = document.getElementById('dinodex-progress-text');
+    const progCount = document.getElementById('dinodex-progress-count');
+    const progFill = document.getElementById('dinodex-progress-fill');
 
-    list.innerHTML = '';
+    const caughtSet = new Set(state.dexCaught || []);
+    const seenSet = new Set(state.dexSeen || []);
+    const speciesCount = new Set((state.dexCaught || []).map((id) => SPECIES_MAP[id] && SPECIES_MAP[id].speciesKey).filter(Boolean)).size;
+    const seenSpeciesCount = new Set((state.dexSeen || []).map((id) => SPECIES_MAP[id] && SPECIES_MAP[id].speciesKey).filter(Boolean)).size;
+    const variantTotal = Object.values(state.dexVariants || {}).reduce((acc, arr) => acc + arr.length, 0);
+    const pctStages = Math.round((caughtSet.size / Math.max(1, SPECIES_LIST.length)) * 100);
+
+    summary.textContent = `${caughtSet.size}/${SPECIES_LIST.length} estágios · ${speciesCount}/${TOTAL_SPECIES_COUNT} espécies catalogadas · ${variantTotal} cromáticos ✦`;
+    if (progText) progText.textContent = `Progresso da DinoDex: ${pctStages}% (${caughtSet.size}/${SPECIES_LIST.length} estágios)`;
+    if (progCount) progCount.textContent = `${speciesCount}/${TOTAL_SPECIES_COUNT} espécies · ${seenSpeciesCount} avistadas`;
+    if (progFill) progFill.style.width = `${pctStages}%`;
+
+    // Mapeia exemplares atuais (Equipe + Cercado) por speciesId para exibir barra discreta de crescimento real na DinoDex
+    const ownedBestGrowth = new Map();
+    const allOwned = [...(state.party || []), ...(state.storage || [])];
+    for (const d of allOwned) {
+      const g = getDinoGrowthSec(d);
+      const prev = ownedBestGrowth.get(d.speciesId);
+      if (prev === undefined || g > prev) ownedBestGrowth.set(d.speciesId, g);
+    }
+
+    const q = normalizeSearchText(currentDexSearch);
     const filtered = SPECIES_LIST.filter((s) => {
-      if (currentDexFilter === 'all') return true;
-      if (currentDexFilter === 'variant') return (state.dexVariants?.[s.id]?.length || 0) > 0;
-      return s.type === currentDexFilter;
+      const eco = getSpeciesEco(s.speciesKey);
+      const seen = seenSet.has(s.id) || caughtSet.has(s.id);
+      if (currentDexFilter === 'variant') {
+        if ((state.dexVariants?.[s.id]?.length || 0) === 0) return false;
+      } else if (currentDexFilter === 'discovered') {
+        if (!seen) return false;
+      } else if (currentDexFilter === 'herbivoro' || currentDexFilter === 'carnivoro' || currentDexFilter === 'onivoro') {
+        if (eco.diet !== currentDexFilter) return false;
+      } else if (currentDexFilter === 'terrestre' || currentDexFilter === 'aquatico' || currentDexFilter === 'voador') {
+        if (eco.locomotion !== currentDexFilter) return false;
+      }
+      if (q) {
+        const hay = normalizeSearchText(`${s.speciesName} ${s.stageLabel} ${s.habitat} ${eco.biomeHint}`);
+        // Só permite achar por nome se já foi avistado ou se a busca bater no bioma/nome conhecido
+        if (!seen) {
+          const hintHay = normalizeSearchText(eco.biomeHint);
+          if (!hintHay.includes(q)) return false;
+        } else if (!hay.includes(q)) {
+          return false;
+        }
+      }
+      return true;
     });
 
+    list.innerHTML = '';
     if (filtered.length === 0) {
-      list.innerHTML = '<p>Nenhuma variante cromática ✦ capturada ainda. Explore o mundo aberto — Terras Vulcânicas possuem chance elevada de variantes Melânicas ✦!</p>';
+      const emptyMsg = currentDexFilter === 'variant'
+        ? 'Nenhuma variante cromática ✦ catalogada ainda. Explore o mundo aberto e ninhos dourados para encontrar Albinos e Melânicos!'
+        : currentDexFilter === 'discovered'
+          ? 'Nenhum estágio avistado corresponde aos filtros atuais. Explore os biomas e use Escanear (C + E)!'
+          : 'Nenhuma espécie encontrada para a busca/filtro atual.';
+      list.innerHTML = `<p>${emptyMsg}</p>`;
       return;
     }
 
-    filtered.forEach((sp) => {
-      const seen = state.dexSeen.includes(sp.id);
-      const caught = state.dexCaught.includes(sp.id);
-      const variants = state.dexVariants?.[sp.id] || [];
-      const previewVariant = (currentDexFilter === 'variant' && variants[0]) ? variants[0] : (variants[0] && caught ? variants[0] : null);
-      const nextSp = sp.evolveTo ? SPECIES_MAP[sp.evolveTo] : null;
-      const evoNote = nextSp ? `Crescimento natural: ${sp.stageLabel} → ${nextSp.stageLabel}` : 'Estágio adulto/alfa completo';
-      const variantBadges = variants.map((v) => `<span class="variant-badge ${VARIANT_META[v].badgeClass}">✦ ${VARIANT_META[v].label}</span>`).join('');
+    // Agrupa por espécie e ordena alfabeticamente pelo nome da espécie (estágios em ordem biológica Filhote → Jovem → Adulto/Alfa)
+    const stageRank = { filhote: 0, jovem: 1, adulto: 2, alfa: 3 };
+    const groupsMap = new Map();
+    for (const sp of filtered) {
+      if (!groupsMap.has(sp.speciesKey)) {
+        groupsMap.set(sp.speciesKey, { speciesKey: sp.speciesKey, speciesName: sp.speciesName, items: [] });
+      }
+      groupsMap.get(sp.speciesKey).items.push(sp);
+    }
+    const groups = Array.from(groupsMap.values()).sort((a, b) => a.speciesName.localeCompare(b.speciesName, 'pt-BR'));
 
-      const dexOrder = SPECIES_LIST.indexOf(sp) + 1;
-      const card = document.createElement('article');
-      card.className = `dex-card${seen ? '' : ' unseen'}`;
-      card.innerHTML = `
-        <div class="dex-sprite-wrap">
-          <img src="${getDinoIconUrl(sp.id, previewVariant)}" alt="${seen ? sp.name : 'Espécie não encontrada'}">
-        </div>
-        <div class="dex-info">
-          <div class="dex-name-row">
-            <span class="dex-name">#${String(dexOrder).padStart(2, '0')} ${seen ? `${sp.speciesName} [${sp.stageLabel}]` : '???'}</span>
-            <span>${caught ? '★' : seen ? '○' : ''}</span>
-          </div>
-          <div class="dex-meta">
-            <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
-            <span class="stage-badge">${sp.stageLabel} · ${getSizeCategory(sp.id)}</span>
-            ${variantBadges}
-          </div>
-          <p class="dex-desc"><strong>Habitat:</strong> ${(seen || caught) ? sp.habitat : '???'}</p>
-          <p class="dex-desc">${seen ? sp.desc : 'Explore os biomas do mundo infinito para avistar e catalogar esta espécie.'}</p>
-          <p class="dex-desc"><strong>${seen ? evoNote : 'Crescimento biológico revelado ao avistar ou capturar.'}</strong></p>
-        </div>
+    groups.forEach((grp) => {
+      grp.items.sort((a, b) => (stageRank[a.stage] ?? 9) - (stageRank[b.stage] ?? 9));
+      const allLine = SPECIES_LIST.filter((s) => s.speciesKey === grp.speciesKey);
+      const lineDiscovered = allLine.filter((s) => seenSet.has(s.id) || caughtSet.has(s.id)).length;
+      const lineCaught = allLine.filter((s) => caughtSet.has(s.id)).length;
+      const anyLineSeen = lineDiscovered > 0;
+      const eco = getSpeciesEco(grp.speciesKey);
+
+      const section = document.createElement('section');
+      section.className = 'dex-species-group';
+
+      const head = document.createElement('div');
+      head.className = 'dex-species-header';
+      head.innerHTML = `
+        <span>${anyLineSeen ? grp.speciesName : '??? (Espécie não descoberta)'}</span>
+        <span class="dex-species-header-meta">
+          <span>${SIZE_TIER_LABELS[eco.sizeTier]}</span>
+          <span>·</span>
+          <span>${lineCaught}/${allLine.length} catalogados</span>
+        </span>
       `;
-      list.appendChild(card);
+      section.appendChild(head);
+
+      const cardsWrap = document.createElement('div');
+      cardsWrap.className = 'dex-species-cards';
+
+      grp.items.forEach((sp) => {
+        const seen = seenSet.has(sp.id) || caughtSet.has(sp.id);
+        const caught = caughtSet.has(sp.id);
+        const variants = state.dexVariants?.[sp.id] || [];
+        const previewVariant = (currentDexFilter === 'variant' && variants[0]) ? variants[0] : (variants[0] && caught ? variants[0] : null);
+        const nextSp = sp.evolveTo ? SPECIES_MAP[sp.evolveTo] : null;
+        const totalGrowSec = getGrowthDurationSeconds(sp.id);
+        const evoNote = nextSp && totalGrowSec > 0
+          ? `${sp.stageLabel} → ${nextSp.stageLabel} em ${formatDurationShort(totalGrowSec)}`
+          : 'Maturidade biológica completa';
+        const variantBadges = variants.map((v) => `<span class="variant-badge ${VARIANT_META[v].badgeClass}">✦ ${VARIANT_META[v].label}</span>`).join('');
+
+        // Barra discreta de crescimento real se o jogador possui exemplar deste estágio
+        let growthBarHtml = '';
+        if (seen && nextSp && totalGrowSec > 0 && ownedBestGrowth.has(sp.id)) {
+          const curSec = Math.min(totalGrowSec, ownedBestGrowth.get(sp.id));
+          const pct = Math.min(100, Math.round((curSec / totalGrowSec) * 100));
+          const remSec = Math.max(0, Math.ceil(totalGrowSec - curSec));
+          growthBarHtml = `
+            <div class="dex-growth-inline">
+              <div class="dex-growth-inline-label">Crescimento atual: ${pct}% (restam ${formatDurationShort(remSec)})</div>
+              <div class="growth-mini-track"><div class="growth-mini-fill" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }
+
+        const card = document.createElement('article');
+        card.className = `dex-card${seen ? '' : ' unseen'}`;
+        if (seen) {
+          card.innerHTML = `
+            <div class="dex-sprite-wrap">
+              <img src="${getDinoIconUrl(sp.id, previewVariant)}" alt="${sp.name}">
+            </div>
+            <div class="dex-info">
+              <div class="dex-name-row">
+                <span class="dex-name">${sp.speciesName} [${sp.stageLabel}]</span>
+                <span title="${caught ? 'Catalogado' : 'Avistado'}">${caught ? '★' : '○'}</span>
+              </div>
+              <div class="dex-meta">
+                <span class="stage-badge">${sp.stageLabel}</span>
+                <span class="stage-badge">${SIZE_TIER_LABELS[eco.sizeTier]}</span>
+                <span class="eco-badge eco-badge-${eco.diet}">${DIET_LABELS[eco.diet]}</span>
+                <span class="eco-badge eco-badge-loco">${LOCOMOTION_LABELS[eco.locomotion]}</span>
+                ${variantBadges}
+              </div>
+              <p class="dex-desc"><strong>Habitat:</strong> ${sp.habitat}</p>
+              <p class="dex-desc"><strong>Crescimento:</strong> ${evoNote}</p>
+              <p class="dex-desc">${sp.desc}</p>
+              ${growthBarHtml}
+            </div>
+          `;
+        } else {
+          card.innerHTML = `
+            <div class="dex-sprite-wrap">
+              <img src="${getDinoIconUrl(sp.id, null)}" alt="Espécie não descoberta">
+            </div>
+            <div class="dex-info">
+              <div class="dex-name-row">
+                <span class="dex-name">??? [${sp.stageLabel}]</span>
+                <span></span>
+              </div>
+              <div class="dex-meta">
+                <span class="stage-badge">Não descoberto</span>
+              </div>
+              <p class="dex-desc"><strong>Dica de bioma:</strong> ${eco.biomeHint}</p>
+              <p class="dex-desc">Explore o bioma indicado e escaneie ou capture para revelar porte, dieta e crescimento.</p>
+            </div>
+          `;
+        }
+        cardsWrap.appendChild(card);
+      });
+
+      section.appendChild(cardsWrap);
+      list.appendChild(section);
     });
   }
 
@@ -165,13 +322,14 @@ export function createModalsSystem(deps) {
 
     LAB_RECIPES.forEach((rec) => {
       const sp = SPECIES_MAP[rec.speciesId];
+      const eco = getSpeciesEco(sp.speciesKey);
       const row = document.createElement('div');
       row.className = 'shop-row';
       row.innerHTML = `
         <div class="shop-row-left">
           <img src="${getDinoIconUrl(sp.id)}" alt="${sp.name}">
           <div>
-            <h3>${sp.speciesName} [${sp.stageLabel}] <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span></h3>
+            <h3>${sp.speciesName} [${sp.stageLabel}] <span class="eco-badge eco-badge-${eco.diet}">${DIET_LABELS[eco.diet]}</span> <span class="stage-badge">${SIZE_TIER_LABELS[eco.sizeTier]}</span></h3>
             <p><strong>${rec.tag}:</strong> ${rec.note}</p>
           </div>
         </div>
@@ -208,7 +366,7 @@ export function createModalsSystem(deps) {
     document.getElementById('modal-lab').close();
     startDialogue('Dra. Helena', [
       `Extração concluída! ${formatDinoDisplayName(revived)} foi revivido do âmbar ancestral e ${dest}`,
-      'Ele já foi catalogado na sua DinoDex. Explore e enfrente outros dinossauros para acompanhá-lo crescer até o estágio Alfa Adulto!'
+      'Ele já foi catalogado na sua DinoDex. Explore e acompanhe o crescimento biológico até o estágio Adulto/Alfa!'
     ]);
   }
 
@@ -248,14 +406,18 @@ export function createModalsSystem(deps) {
       }
       state.party.forEach((d, idx) => {
         const sp = SPECIES_MAP[d.speciesId];
+        const eco = getSpeciesEco(sp.speciesKey);
         const nextSp = sp.evolveTo ? SPECIES_MAP[sp.evolveTo] : null;
         const hpPct = Math.round((d.hp / d.maxHp) * 100);
         const hpClass = hpPct > 50 ? '' : hpPct > 22 ? ' mid' : ' low';
-        const growthPct = nextSp && sp.growthThreshold
-          ? Math.min(100, Math.round(((d.growth || 0) / sp.growthThreshold) * 100))
+        const totalGrowSec = getGrowthDurationSeconds(d.speciesId);
+        const curGrowSec = Math.min(totalGrowSec, getDinoGrowthSec(d));
+        const growthPct = nextSp && totalGrowSec > 0
+          ? Math.min(100, Math.round((curGrowSec / totalGrowSec) * 100))
           : 100;
-        const growthLabel = nextSp
-          ? `Crescimento: ${sp.stageLabel} → ${nextSp.stageLabel}`
+        const remSec = Math.max(0, Math.ceil(totalGrowSec - curGrowSec));
+        const growthLabel = nextSp && totalGrowSec > 0
+          ? `Crescimento (${sp.stageLabel} → ${nextSp.stageLabel}): ${growthPct}% · restam ${formatDurationShort(remSec)}`
           : 'Maturidade biológica completa';
         const varHtml = d.variant ? `<span class="variant-badge ${VARIANT_META[d.variant].badgeClass}">✦ ${VARIANT_META[d.variant].label}</span>` : '';
         const passive = idx === 0 ? getCompanionPassive(d) : null;
@@ -268,8 +430,8 @@ export function createModalsSystem(deps) {
             <img src="${getDinoIconUrl(d.speciesId, d.variant)}" alt="${sp.name}">
             <div>
               <strong>${formatDinoDisplayName(d)}</strong> ${idx === 0 ? '(Líder)' : ''}<br>
-              <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
-              <span class="stage-badge">${getSizeCategory(d.speciesId)}</span>
+              <span class="eco-badge eco-badge-${eco.diet}">${DIET_LABELS[eco.diet]}</span>
+              <span class="stage-badge">${SIZE_TIER_LABELS[eco.sizeTier]}</span>
               ${varHtml}
               ${passiveHtml}
             </div>
@@ -359,6 +521,20 @@ export function createModalsSystem(deps) {
       }
       state.storage.forEach((d, idx) => {
         const sp = SPECIES_MAP[d.speciesId];
+        const eco = getSpeciesEco(sp.speciesKey);
+        const nextSp = sp.evolveTo ? SPECIES_MAP[sp.evolveTo] : null;
+        const totalGrowSec = getGrowthDurationSeconds(d.speciesId);
+        const curGrowSec = Math.min(totalGrowSec, getDinoGrowthSec(d));
+        const growthPct = nextSp && totalGrowSec > 0
+          ? Math.min(100, Math.round((curGrowSec / totalGrowSec) * 100))
+          : 100;
+        const remSec = Math.max(0, Math.ceil(totalGrowSec - curGrowSec));
+        const growthHtml = nextSp && totalGrowSec > 0
+          ? `<div class="dex-growth-inline">
+              <div class="dex-growth-inline-label">Crescimento (${sp.stageLabel} → ${nextSp.stageLabel}): ${growthPct}% · restam ${formatDurationShort(remSec)}</div>
+              <div class="growth-mini-track"><div class="growth-mini-fill" style="width:${growthPct}%"></div></div>
+            </div>`
+          : `<div class="dex-growth-inline"><div class="dex-growth-inline-label">Maturidade biológica completa</div></div>`;
         const varHtml = d.variant ? `<span class="variant-badge ${VARIANT_META[d.variant].badgeClass}">✦ ${VARIANT_META[d.variant].label}</span>` : '';
         const card = document.createElement('article');
         card.className = 'party-card';
@@ -367,11 +543,12 @@ export function createModalsSystem(deps) {
             <img src="${getDinoIconUrl(d.speciesId, d.variant)}" alt="${sp.name}">
             <div>
               <strong>${formatDinoDisplayName(d)}</strong><br>
-              <span class="type-badge type-${sp.type}">${TYPES[sp.type].label}</span>
-              <span class="stage-badge">${getSizeCategory(d.speciesId)}</span>
+              <span class="eco-badge eco-badge-${eco.diet}">${DIET_LABELS[eco.diet]}</span>
+              <span class="stage-badge">${SIZE_TIER_LABELS[eco.sizeTier]}</span>
               ${varHtml}
             </div>
           </div>
+          ${growthHtml}
           <div class="party-card-actions"></div>
         `;
         const actions = card.querySelector('.party-card-actions');

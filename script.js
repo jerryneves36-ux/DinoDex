@@ -18,6 +18,7 @@ import {
   MAX_ACTIVE_WILD_DINOS, FOSSIL_COST, CHUNK_SIZE,
   TYPES, TYPE_CHART, getTypeMultiplier, VARIANT_META, ITEMS, MOVES,
   SPECIES_LIST, SPECIES_MAP, TOTAL_SPECIES_COUNT, STARTER_IDS, LAB_RECIPES,
+  SIZE_TIER_LABELS, DIET_LABELS, LOCOMOTION_LABELS, getSpeciesEco, getGrowthDurationSeconds, formatDurationShort,
   BIOME_DEFS, CAMP_STRUCTURES, CAMP_NIGHT_LIGHTS, CAMP_NPCS, CAMP_STRUCT_MAP, CAMP_PEN, VILLAGE_DEFS,
   WEATHER_DEFS, WEATHER_CLASSES, BIOME_WEATHER_POOLS, WEATHER_TARGETS, normalizeWeatherId,
   MINIMAP_COLORS, WILD_POOLS
@@ -3752,11 +3753,8 @@ import { createModalsSystem } from './js/modals.js';
   };
 
   function getSizeCategory(speciesId) {
-    const sc = getDinoBaseScale(speciesId);
-    if (sc < 0.95) return 'Pequeno';
-    if (sc < 1.45) return 'Médio';
-    if (sc < 2.15) return 'Grande';
-    return 'Colossal';
+    const eco = getSpeciesEco(speciesId);
+    return SIZE_TIER_LABELS[eco.sizeTier] || 'Médio';
   }
 
   function calcStats(speciesId) {
@@ -3784,6 +3782,7 @@ import { createModalsSystem } from './js/modals.js';
       uid: `d_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       speciesId,
       growth: 0,
+      growthSec: 0,
       hp: stats.maxHp,
       maxHp: stats.maxHp,
       atk: stats.atk,
@@ -4554,30 +4553,76 @@ import { createModalsSystem } from './js/modals.js';
     };
   }
 
-  // Crescimento biológico do companheiro por exploração (passos/descobertas) além de batalhas e frutas
-  function grantCompanionExploreGrowth(amount = 1, sourceLabel = 'exploração') {
-    const lead = getActiveLeadCompanion();
-    if (!lead) return;
-    const sp = SPECIES_MAP[lead.speciesId];
-    if (!sp || !sp.evolveTo || !sp.growthThreshold) return;
-    lead.growth = (lead.growth || 0) + amount;
-    if (lead.growth >= sp.growthThreshold) {
+  // Crescimento biológico fixo por porte (sem aleatoriedade):
+  //  Filhote → Jovem: Pequenos 300s (5m), Médios 345s (5m45s), Grandes 390s (6m30s), Gigantes 420s (7m)
+  //  Jovem → Adulto/Alfa: Pequenos 540s (9m), Médios 580s (9m40s), Grandes 620s (10m20s), Gigantes 660s (11m)
+  function getDinoGrowthSecSafe(dino) {
+    if (!dino) return 0;
+    if (typeof dino.growthSec === 'number' && Number.isFinite(dino.growthSec)) return Math.max(0, dino.growthSec);
+    const sp = SPECIES_MAP[dino.speciesId];
+    const needed = getGrowthDurationSeconds(dino.speciesId);
+    if (needed > 0 && sp && sp.growthThreshold && dino.growth > 0) {
+      dino.growthSec = Math.min(needed, (dino.growth / sp.growthThreshold) * needed);
+      return dino.growthSec;
+    }
+    dino.growthSec = 0;
+    return 0;
+  }
+
+  function advanceDinoGrowth(dino, deltaSec, sourceLabel = 'tempo', isLead = false) {
+    if (!dino || deltaSec <= 0) return false;
+    const sp = SPECIES_MAP[dino.speciesId];
+    if (!sp || !sp.evolveTo) return false;
+    const needed = getGrowthDurationSeconds(dino.speciesId);
+    if (needed <= 0) return false;
+
+    const cur = getDinoGrowthSecSafe(dino) + deltaSec;
+    dino.growthSec = cur;
+    if (sp.growthThreshold) {
+      dino.growth = Math.min(sp.growthThreshold, (cur / needed) * sp.growthThreshold);
+    }
+
+    if (cur >= needed) {
       const nextId = sp.evolveTo;
       const wasBaby = sp.stage === 'filhote';
-      lead.speciesId = nextId;
-      lead.growth = 0;
-      lead.moves = buildMovesFor(nextId);
-      recalcDino(lead, true);
-      markCaught(nextId, lead.variant);
-      companion.notifyLeaderChanged();
+      dino.speciesId = nextId;
+      dino.growthSec = 0;
+      dino.growth = 0;
+      dino.moves = buildMovesFor(nextId);
+      recalcDino(dino, true);
+      markCaught(nextId, dino.variant);
+      if (isLead || (getActiveLeadCompanion() && getActiveLeadCompanion().uid === dino.uid)) {
+        companion.notifyLeaderChanged();
+      }
+      if (typeof syncCampDinos === 'function') syncCampDinos();
       explorerState.triggerMood('happy', 3.4);
       Sound.evolve();
       updateTopHud();
-      const pass = getCompanionPassive(lead);
+      const pass = isLead ? getCompanionPassive(dino) : null;
       const passTxt = (wasBaby && pass && pass.active) ? ` Desbloqueou ${pass.name}!` : '';
-      showToast(`✦ Companheiro cresceu por ${sourceLabel}! Agora é ${formatDinoDisplayName(lead)}!${passTxt}`);
+      showToast(`✦ Crescimento concluído (${sourceLabel})! Tornou-se ${formatDinoDisplayName(dino)}!${passTxt}`);
       saveGame(true);
+      return true;
     }
+    return false;
+  }
+
+  function updateDinoGrowthTimers(dt) {
+    if (!state.started || mode !== 'EXPLORE' || dt <= 0) return;
+    const lead = getActiveLeadCompanion();
+    for (const d of (state.party || [])) {
+      advanceDinoGrowth(d, dt, 'crescimento natural', Boolean(lead && lead.uid === d.uid));
+    }
+    for (const d of (state.storage || [])) {
+      advanceDinoGrowth(d, dt, 'crescimento no cercado', false);
+    }
+  }
+
+  // Crescimento biológico do companheiro por exploração (bônus fixo determinístico em segundos)
+  function grantCompanionExploreGrowth(amount = 1, sourceLabel = 'exploração') {
+    const lead = getActiveLeadCompanion();
+    if (!lead) return;
+    advanceDinoGrowth(lead, Math.max(1, amount) * 15, sourceLabel, true);
   }
 
   // Fogueira Portátil (F): consome 2 Madeiras (ou reabre se já estiver perto), cura, avança ciclo dia/noite e aprimora equipamentos
@@ -6104,14 +6149,30 @@ import { createModalsSystem } from './js/modals.js';
     const inst = state.party.find((d) => d.uid === campDino.uid) || state.storage.find((d) => d.uid === campDino.uid);
     if (!inst) return;
     const sp = SPECIES_MAP[inst.speciesId];
+    const eco = getSpeciesEco(sp.speciesKey);
+    const nextSp = sp.evolveTo ? SPECIES_MAP[sp.evolveTo] : null;
+    const totalGrowSec = getGrowthDurationSeconds(inst.speciesId);
+    const curGrowSec = Math.min(totalGrowSec, getDinoGrowthSecSafe(inst));
+    const growthPct = nextSp && totalGrowSec > 0 ? Math.min(100, Math.round((curGrowSec / totalGrowSec) * 100)) : 100;
+    const remSec = Math.max(0, Math.ceil(totalGrowSec - curGrowSec));
 
     if (title) title.textContent = `🦖 ${formatDinoDisplayName(inst)}`;
-    if (sub) sub.textContent = `Área Natural do Acampamento · HP ${inst.hp}/${inst.maxHp}`;
+    if (sub) sub.textContent = `Área Natural · ${SIZE_TIER_LABELS[eco.sizeTier]} · ${DIET_LABELS[eco.diet]} · HP ${inst.hp}/${inst.maxHp}`;
     body.innerHTML = '';
 
     const info = document.createElement('div');
     info.className = 'nest-info-box';
-    info.textContent = `${sp.speciesName} está descansando em segurança na Área Natural do Acampamento Base. Você pode chamá-lo como companheiro ativo ou fazer um carinho!`;
+    info.innerHTML = `
+      <div>${sp.speciesName} está descansando em segurança no Cercado Natural do Acampamento Base.</div>
+      <div class="dex-growth-inline" style="margin-top:8px">
+        <div class="dex-growth-inline-label">${
+          nextSp && totalGrowSec > 0
+            ? `Crescimento (${sp.stageLabel} → ${nextSp.stageLabel}): ${growthPct}% · restam ${formatDurationShort(remSec)} (total ${formatDurationShort(totalGrowSec)})`
+            : 'Maturidade biológica completa (Adulto/Alfa)'
+        }</div>
+        <div class="growth-mini-track"><div class="growth-mini-fill" style="width:${growthPct}%"></div></div>
+      </div>
+    `;
     body.appendChild(info);
 
     const actions = document.createElement('div');
@@ -6518,29 +6579,20 @@ import { createModalsSystem } from './js/modals.js';
     const item = ITEMS[foodId];
     if (!item || item.kind !== 'food' || (state.bag[foodId] || 0) <= 0) return;
     const sp = SPECIES_MAP[dino.speciesId];
-    const isCarn = CARNIVORE_DIET.has(sp.speciesKey);
-    const preferred = (foodId === 'fish' && isCarn) || (foodId === 'berries' && !isCarn);
-    const growthGain = preferred ? 2 : 1;
+    const eco = getSpeciesEco(sp.speciesKey);
+    const isCarn = eco.diet === 'carnivoro';
+    const isOmni = eco.diet === 'onivoro';
+    const preferred = isOmni || (foodId === 'fish' && isCarn) || (foodId === 'berries' && !isCarn);
+    const growthBonusSec = preferred ? 45 : 20;
 
     state.bag[foodId] -= 1;
     dino.hp = Math.min(dino.maxHp, dino.hp + item.heal);
     Sound.eat();
 
-    if (sp.evolveTo && sp.growthThreshold) {
-      dino.growth = (dino.growth || 0) + growthGain;
-      if (dino.growth >= sp.growthThreshold) {
-        const nextId = sp.evolveTo;
-        dino.speciesId = nextId;
-        dino.growth = 0;
-        dino.moves = buildMovesFor(nextId);
-        recalcDino(dino, true);
-        markCaught(nextId, dino.variant);
-        explorerState.triggerMood('happy', 3.0);
-        Sound.evolve();
-        updateTopHud();
-        showToast(`Crescimento natural! Tornou-se ${formatDinoDisplayName(dino)}!`);
-      } else {
-        showToast(`${sp.speciesName} adorou ${item.short}${preferred ? ' (dieta ideal!)' : ''}! Crescimento avançou.`);
+    if (sp.evolveTo && getGrowthDurationSeconds(dino.speciesId) > 0) {
+      const grew = advanceDinoGrowth(dino, growthBonusSec, 'alimentação', Boolean(getActiveLeadCompanion() && getActiveLeadCompanion().uid === dino.uid));
+      if (!grew) {
+        showToast(`${sp.speciesName} adorou ${item.short}${preferred ? ' (dieta ideal!)' : ''}! +${growthBonusSec}s de crescimento.`);
       }
     } else {
       showToast(`${sp.speciesName} recuperou +${item.heal} HP com ${item.short}!`);
@@ -7792,12 +7844,16 @@ import { createModalsSystem } from './js/modals.js';
         const curSp = SPECIES_MAP[pDino.speciesId];
         let shouldGrow = false;
 
-        if (curSp.evolveTo && curSp.growthThreshold) {
-          pDino.growth = (pDino.growth || 0) + enemyBio.growthYield;
-          if (pDino.growth >= curSp.growthThreshold) {
+        if (curSp.evolveTo && getGrowthDurationSeconds(pDino.speciesId) > 0) {
+          const needed = getGrowthDurationSeconds(pDino.speciesId);
+          pDino.growthSec = getDinoGrowthSecSafe(pDino) + 30;
+          if (curSp.growthThreshold) {
+            pDino.growth = Math.min(curSp.growthThreshold, (pDino.growthSec / needed) * curSp.growthThreshold);
+          }
+          if (pDino.growthSec >= needed) {
             shouldGrow = true;
           } else {
-            gainMsgs.push(`${formatDinoDisplayName(pDino)} se fortaleceu com o encontro e está amadurecendo!`);
+            gainMsgs.push(`${formatDinoDisplayName(pDino)} se fortaleceu com o encontro (+30s de crescimento)!`);
           }
         }
 
@@ -7857,6 +7913,7 @@ import { createModalsSystem } from './js/modals.js';
       if (!battle) return;
       dino.speciesId = newId;
       dino.growth = 0;
+      dino.growthSec = 0;
       dino.moves = buildMovesFor(newId);
       recalcDino(dino, true);
       markCaught(newId, dino.variant);
@@ -8943,8 +9000,9 @@ import { createModalsSystem } from './js/modals.js';
       if (explorerState.moodTimer === 0) explorerState.mood = 'neutral';
     }
 
-    // Atualiza IA dos dinossauros vivos nos chunks ativos
+    // Atualiza IA dos dinossauros vivos nos chunks ativos e avança crescimento fixo por porte (Equipe + Cercado)
     updateWildDinos(dt, px, py);
+    updateDinoGrowthTimers(dt);
 
     ctx.fillStyle = '#131B16';
     ctx.fillRect(0, 0, viewW, viewH);
@@ -11748,11 +11806,28 @@ import { createModalsSystem } from './js/modals.js';
       return;
     }
     if (isAnyDialogOpen()) {
-      const mapDlg = document.getElementById('modal-map');
-      if (e.code === 'KeyM' && mapDlg && mapDlg.open) {
-        e.preventDefault();
-        openMapModal();
+      const targetTag = e.target && e.target.tagName;
+      if (targetTag === 'INPUT' || targetTag === 'TEXTAREA') {
+        if (e.code === 'Escape') handleActionB();
         return;
+      }
+      const mapDlg = document.getElementById('modal-map');
+      if (mapDlg && mapDlg.open) {
+        if (e.code === 'KeyM') {
+          e.preventDefault();
+          openMapModal();
+          return;
+        }
+        if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
+          e.preventDefault();
+          minimapSystem.setFullMapZoom(minimapSystem.getFullMapState().zoom * 1.35);
+          return;
+        }
+        if (e.key === '-' || e.code === 'NumpadSubtract') {
+          e.preventDefault();
+          minimapSystem.setFullMapZoom(minimapSystem.getFullMapState().zoom / 1.35);
+          return;
+        }
       }
       const fireDlg = document.getElementById('modal-campfire');
       if (e.code === 'KeyF' && fireDlg && fireDlg.open) {
@@ -12774,6 +12849,24 @@ import { createModalsSystem } from './js/modals.js';
           shockwaveActive: Boolean(worldEventsState.meteorShockwave),
           audioMuted: Sound.isMuted(),
           audioVolume: Math.round(Sound.getVolume() * 100)
+        };
+      },
+      auditV65: () => {
+        const growthSample = {
+          pequeno_f: getGrowthDurationSeconds(4),  // Velociraptor Filhote -> 300
+          pequeno_j: getGrowthDurationSeconds(5),  // Velociraptor Jovem -> 540
+          medio_f:   getGrowthDurationSeconds(12), // Anquilossauro Filhote -> 345
+          grande_f:  getGrowthDurationSeconds(1),  // Triceratops Filhote -> 390
+          grande_j:  getGrowthDurationSeconds(2),  // Triceratops Jovem -> 620
+          gigante_f: getGrowthDurationSeconds(21), // T-Rex Filhote -> 420
+          gigante_j: getGrowthDurationSeconds(22)  // T-Rex Jovem -> 660
+        };
+        const lead = getActiveLeadCompanion();
+        return {
+          growthSample,
+          fullMap: minimapSystem.getFullMapState(),
+          leadGrowthSec: lead ? Math.round((lead.growthSec || 0) * 10) / 10 : null,
+          leadNeededSec: lead ? getGrowthDurationSeconds(lead.speciesId) : null
         };
       },
       placeScaleShowcaseNearPlayer: () => {

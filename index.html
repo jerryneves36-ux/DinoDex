@@ -277,55 +277,90 @@
     <div class="dialog-header">
       <div>
         <h2 id="map-title">Mapa de Exploração</h2>
-        <p id="map-subtitle" class="dialog-subtitle">Regiões descobertas · Seta indica direção do Acampamento (0, 0)</p>
+        <p id="map-subtitle" class="dialog-subtitle">Arraste para navegar · Use +/- ou scroll para zoom</p>
       </div>
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar Mapa">✕</button>
     </div>
     <div class="dialog-body map-body">
+      <div class="map-toolbar" role="toolbar" aria-label="Controles do mapa">
+        <div class="map-toolbar-group">
+          <button id="btn-map-zoom-out" class="map-ctrl-btn" type="button" title="Diminuir zoom (-)" aria-label="Diminuir zoom">−</button>
+          <span id="map-zoom-label" class="map-zoom-readout" aria-live="polite">100%</span>
+          <button id="btn-map-zoom-in" class="map-ctrl-btn" type="button" title="Aumentar zoom (+)" aria-label="Aumentar zoom">+</button>
+        </div>
+        <div class="map-toolbar-group">
+          <button id="btn-map-center-player" class="map-ctrl-btn active" type="button" title="Centralizar no Explorador">🧭 Explorador</button>
+          <button id="btn-map-center-camp" class="map-ctrl-btn" type="button" title="Centralizar no Acampamento Base (0, 0)">🏕 Acampamento</button>
+          <button id="btn-map-legend-toggle" class="map-ctrl-btn active" type="button" aria-expanded="true" aria-controls="map-legend-panel">📋 Legenda</button>
+        </div>
+      </div>
       <div class="fullmap-frame">
         <canvas id="fullmap-canvas" width="460" height="360" aria-label="Mapa de exploração expandido"></canvas>
       </div>
-      <div class="map-legend">
-        <div class="map-legend-group">
-          <strong>Biomas:</strong>
-          <span class="leg-item"><i class="leg-sw" style="background:#4B9A46"></i>Pradarias</span>
-          <span class="leg-item"><i class="leg-sw" style="background:#265F33"></i>Floresta Densa</span>
-          <span class="leg-item"><i class="leg-sw" style="background:#2E7A74"></i>Rios/Pântanos</span>
-          <span class="leg-item"><i class="leg-sw" style="background:#B88552"></i>Cânions</span>
-          <span class="leg-item"><i class="leg-sw" style="background:#D8EEFA"></i>Tundra Nevada</span>
-          <span class="leg-item"><i class="leg-sw" style="background:#543B42"></i>Vulcânico</span>
+      <div id="map-legend-panel" class="map-legend">
+        <div class="map-legend-section">
+          <strong class="map-legend-heading">Biomas</strong>
+          <div class="map-legend-group">
+            <span class="leg-item"><i class="leg-sw" style="background:#56B24E"></i>Pradarias</span>
+            <span class="leg-item"><i class="leg-sw" style="background:#266837"></i>Floresta Densa</span>
+            <span class="leg-item"><i class="leg-sw" style="background:#2A8C9E"></i>Rios e Pântanos</span>
+            <span class="leg-item"><i class="leg-sw" style="background:#C8894B"></i>Cânions de Âmbar</span>
+            <span class="leg-item"><i class="leg-sw" style="background:#DCEFF9"></i>Tundra Nevada</span>
+            <span class="leg-item"><i class="leg-sw" style="background:#6B3A42"></i>Terras Vulcânicas</span>
+          </div>
         </div>
-        <div class="map-legend-group">
-          <strong>Marcadores:</strong>
-          <span class="leg-item"><i class="leg-dot" style="background:#4FE38A"></i>Acampamento (0,0)</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#FFF2B2"></i>Ninho</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#F5AE24"></i>Âmbar / Cratera</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#B8C2C8"></i>Ruínas</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#F3EBD8"></i>Esqueleto</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#56E0F5"></i>Fonte Termal</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#FF8A4C"></i>Meteoro</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#7CF5FF"></i>Raro ✦</span>
+        <div class="map-legend-section">
+          <strong class="map-legend-heading">Marcadores e Vilas</strong>
+          <div class="map-legend-group">
+            <span class="leg-item"><i class="leg-sym leg-sym-player"></i>Explorador</span>
+            <span class="leg-item"><i class="leg-sym leg-sym-camp"></i>Acampamento (0,0)</span>
+            <span class="leg-item"><i class="leg-sym leg-sym-village"></i>4 Vilas (Asteca · Oásis · Glacial · Cinza)</span>
+            <span class="leg-item"><i class="leg-sym leg-sym-nest"></i>Ninho</span>
+            <span class="leg-item"><i class="leg-sym leg-sym-amber"></i>Âmbar / Cratera</span>
+            <span class="leg-item"><i class="leg-sym leg-sym-ruins"></i>Ruínas</span>
+            <span class="leg-item"><i class="leg-sym leg-sym-skeleton"></i>Esqueleto</span>
+            <span class="leg-item"><i class="leg-sym leg-sym-spring"></i>Fonte Termal</span>
+            <span class="leg-item"><i class="leg-sym leg-sym-meteor"></i>Meteoro</span>
+            <span class="leg-item"><i class="leg-sym leg-sym-rare">✦</i>Raro</span>
+          </div>
         </div>
       </div>
     </div>
   </dialog>
 
-  <!-- Modal DinoDex -->
-  <dialog id="modal-dinodex" class="retro-dialog" aria-labelledby="dinodex-title">
+  <!-- Modal DinoDex (Catálogo Ecológico sem tipos elementais) -->
+  <dialog id="modal-dinodex" class="retro-dialog dinodex-dialog" aria-labelledby="dinodex-title">
     <div class="dialog-header">
       <div>
         <h2 id="dinodex-title">DinoDex — Catálogo Ecológico</h2>
-        <p id="dinodex-summary" class="dialog-subtitle">0/46 estágios catalogados · 0/20 espécies</p>
+        <p id="dinodex-summary" class="dialog-subtitle">0/47 estágios catalogados · 0/20 espécies</p>
       </div>
       <button class="dialog-close" data-close-dialog type="button" aria-label="Fechar DinoDex">✕</button>
     </div>
-    <div class="dialog-filters" role="group" aria-label="Filtrar por tipo elemental">
+    <div class="dex-top-controls">
+      <div class="dex-progress-wrap" aria-label="Progresso da DinoDex">
+        <div class="dex-progress-meta">
+          <span id="dinodex-progress-text">Progresso ecológico: 0%</span>
+          <span id="dinodex-progress-count">0/20 espécies</span>
+        </div>
+        <div class="dex-progress-track">
+          <div id="dinodex-progress-fill" class="dex-progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="dex-search-wrap">
+        <input id="dinodex-search" class="dex-search-input" type="search" placeholder="🔎 Buscar espécie por nome..." aria-label="Buscar espécie na DinoDex" autocomplete="off">
+      </div>
+    </div>
+    <div class="dialog-filters" role="group" aria-label="Filtros ecológicos da DinoDex">
       <button class="filter-chip active" data-dex-filter="all" type="button">Todos</button>
-      <button class="filter-chip" data-dex-filter="planta" type="button">Planta</button>
-      <button class="filter-chip" data-dex-filter="fogo" type="button">Fogo</button>
-      <button class="filter-chip" data-dex-filter="agua" type="button">Água</button>
-      <button class="filter-chip" data-dex-filter="rocha" type="button">Rocha</button>
+      <button class="filter-chip" data-dex-filter="herbivoro" type="button">🌿 Herbívoro</button>
+      <button class="filter-chip" data-dex-filter="carnivoro" type="button">🥩 Carnívoro</button>
+      <button class="filter-chip" data-dex-filter="onivoro" type="button">🍎 Onívoro</button>
+      <button class="filter-chip" data-dex-filter="terrestre" type="button">🐾 Terrestre</button>
+      <button class="filter-chip" data-dex-filter="aquatico" type="button">🌊 Aquático</button>
+      <button class="filter-chip" data-dex-filter="voador" type="button">🪶 Voador</button>
       <button class="filter-chip" data-dex-filter="variant" type="button">✦ Cromáticos</button>
+      <button class="filter-chip" data-dex-filter="discovered" type="button">👁 Avistados</button>
     </div>
     <div id="dinodex-list" class="dialog-body dinodex-list"></div>
   </dialog>
