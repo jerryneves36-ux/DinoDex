@@ -1,5 +1,5 @@
 /* Service Worker offline do DinoDex (compatível com GitHub Pages) */
-const CACHE_NAME = 'dinodex-cache-v66';
+const CACHE_NAME = 'dinodex-cache-v67';
 
 const PRECACHE_ASSETS = [
   './',
@@ -76,11 +76,13 @@ const PRECACHE_ASSETS = [
   './assets/sprites/dinos_deitados/triceratops.png',
   './assets/sprites/dinos_deitados/velociraptor.png',
   './assets/sprites/explorer/explorer.png',
-  './assets/sprites/montanhas/montanha_01.png',
-  './assets/sprites/montanhas/montanha_02.png',
-  './assets/sprites/montanhas/montanha_03.png',
-  './assets/sprites/montanhas/montanha_04.png',
-  './assets/sprites/montanhas/montanha_05.png',
+  './assets/sprites/montanhas/cordilheira_larga.png',
+  './assets/sprites/montanhas/cordilheira_macico.png',
+  './assets/sprites/montanhas/cordilheira_media.png',
+  './assets/sprites/montanhas/pico_01.png',
+  './assets/sprites/montanhas/pico_02.png',
+  './assets/sprites/montanhas/pico_03.png',
+  './assets/sprites/montanhas/pico_04.png',
   './assets/sprites/ninhos_ovos/ninho_deserto.png',
   './assets/sprites/ninhos_ovos/ninho_floresta.png',
   './assets/sprites/ninhos_ovos/ninho_gelo.png',

@@ -90,7 +90,7 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   function isInCampBounds(tx, ty) {
-    return Math.abs(tx) <= 11 && ty >= -8 && ty <= 9;
+    return Math.abs(tx) <= 13 && ty >= -9 && ty <= 10;
   }
 
   // Cercado Principal Expandido (Área Natural dos Dinossauros) na parte sul da Vila (+55.6% área interna)
@@ -296,9 +296,9 @@ import { createModalsSystem } from './js/modals.js';
     return false;
   }
 
-  /* ---- Formações Rochosas e Montanhas Sólidas (assets/sprites/montanhas/) — Mapa 100% plano e contínuo ---- */
+  /* ---- Montanhas Grandes e Cordilheiras Sólidas (assets/sprites/montanhas/) — Mapa 100% plano e contínuo ---- */
   function isMountainZoneBlocked(tx, ty, seed) {
-    if (Math.hypot(tx, ty) < 18.5) return true; // Protege toda a Vila do Acampamento Base, estradas e Cercado
+    if (Math.hypot(tx, ty) < 22.5) return true; // Protege toda a Vila do Acampamento Base expandida, estradas e Cercado
     if (isInCampBounds(tx, ty) || isInCampPenClearance(tx, ty)) return true;
     if (isInVillageSafeZone(tx, ty, seed)) return true; // Mantém vilas dos biomas e seu entorno 100% livres de montanhas
     const biome = getBiomeAt(tx, ty);
@@ -310,10 +310,10 @@ import { createModalsSystem } from './js/modals.js';
       const wm = sampleWaterMask(tx, ty, seed);
       if (wm.water || wm.frozen) return true;
       const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
-      if (Math.abs(riverField - 0.5) * 2 < 0.175) return true; // Mantém margens de rios e pontes livres
+      if (Math.abs(riverField - 0.5) * 2 < 0.185) return true; // Mantém margens de rios livres
       if (biome !== 'canyon') {
         const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
-        if (lakeNoise > 0.705) return true; // Mantém margens de lagos livres
+        if (lakeNoise > 0.70) return true; // Mantém margens de lagos livres
       }
       if (biome === 'meadow') {
         const trailField = fbm2D(tx * 0.032, ty * 0.032, seed + 1237, 2);
@@ -323,53 +323,74 @@ import { createModalsSystem } from './js/modals.js';
     return false;
   }
 
-  // Distribui deterministicamente montanhas e formações rochosas sólidas em macro-células 16×16 (sem sobreposição e sem bloquear caminhos).
-  // A colisão fica restrita estritamente à linha de base (dy === 0), permitindo Y-sorting natural ao passar por trás do topo!
+  // Largura física da base (halfSpan em tiles) para os 7 novos sprites grandes:
+  // 0: pico_01 (160x148 -> 5 tiles) | 1: pico_02 (198x184 -> 7 tiles) | 2: pico_03 (244x228 -> 7 tiles)
+  // 3: pico_04 (288x230 -> 9 tiles) | 4: cordilheira_media (208x109 -> 7 tiles)
+  // 5: cordilheira_larga (320x147 -> 11 tiles) | 6: cordilheira_macico (448x224 -> 13 tiles)
+  const MOUNTAIN_HALF_SPANS = [2, 3, 3, 4, 3, 5, 6];
+
+  // Distribui deterministicamente montanhas grandes e cordilheiras em macro-células 26×26 (sem sobreposição e sem bloquear caminhos).
+  // A colisão fica concentrada na base do paredão, mantendo todo o cume livre atrás para Y-sorting natural!
   function sampleMountainFootprint(tx, ty, seed) {
-    const MCELL = 16;
+    const MCELL = 26;
     const mcx = Math.floor(tx / MCELL);
     const mcy = Math.floor(ty / MCELL);
     const spawnRoll = hashInt2(mcx, mcy, seed + 6191);
-    const ax = mcx * MCELL + 3 + Math.floor(hashInt2(mcx, mcy, seed + 6217) * (MCELL - 6));
-    const ay = mcy * MCELL + 3 + Math.floor(hashInt2(mcx, mcy, seed + 6247) * (MCELL - 6));
+    const ax = mcx * MCELL + 7 + Math.floor(hashInt2(mcx, mcy, seed + 6217) * (MCELL - 14));
+    const ay = mcy * MCELL + 6 + Math.floor(hashInt2(mcx, mcy, seed + 6247) * (MCELL - 10));
 
-    // A linha sólida da montanha fica em ty === ay (base); faixa de 1 tile ao redor (isHalo) fica livre de pedras/árvores para evitar sobreposição nas bordas!
-    if (Math.abs(ty - ay) > 1) return null;
+    // Faixa vertical de interesse (base sólida + halo de folga sem árvores/pedras coladas)
+    if (ty < ay - 3 || ty > ay + 1) return null;
 
     const anchorBiome = getBiomeAt(ax, ay);
     const chance = anchorBiome === 'canyon' || anchorBiome === 'volcano'
-      ? 0.56
+      ? 0.62
       : anchorBiome === 'snow'
-        ? 0.48
+        ? 0.54
         : anchorBiome === 'swamp'
-          ? 0.24
-          : 0.36;
+          ? 0.28
+          : 0.44;
     if (spawnRoll >= chance) return null;
 
-    // Seleciona variedade (montanha_01..05): formações maiores mais comuns em cânions/vulcão/tundra
+    // Seleciona entre os 7 novos sprites (4 picos + 3 cordilheiras horizontais/maciços)
     const sizeRoll = hashInt2(mcx, mcy, seed + 6277);
     let mIdx;
     if (anchorBiome === 'canyon' || anchorBiome === 'volcano' || anchorBiome === 'snow') {
-      mIdx = sizeRoll < 0.14 ? 0 : sizeRoll < 0.32 ? 1 : sizeRoll < 0.54 ? 2 : sizeRoll < 0.80 ? 3 : 4;
+      mIdx = sizeRoll < 0.12 ? 0
+        : sizeRoll < 0.25 ? 1
+        : sizeRoll < 0.40 ? 2
+        : sizeRoll < 0.56 ? 3
+        : sizeRoll < 0.72 ? 4
+        : sizeRoll < 0.87 ? 5
+        : 6;
     } else {
-      mIdx = sizeRoll < 0.20 ? 0 : sizeRoll < 0.44 ? 1 : sizeRoll < 0.68 ? 2 : sizeRoll < 0.88 ? 3 : 4;
+      mIdx = sizeRoll < 0.18 ? 0
+        : sizeRoll < 0.34 ? 1
+        : sizeRoll < 0.48 ? 2
+        : sizeRoll < 0.62 ? 3
+        : sizeRoll < 0.78 ? 4
+        : sizeRoll < 0.91 ? 5
+        : 6;
     }
 
-    // Largura física da base (sempre centrada em ax): 01..02 -> 1 tile; 03..04 -> 3 tiles; 05 (162px) -> 5 tiles
-    const halfSpan = mIdx >= 4 ? 2 : mIdx >= 2 ? 1 : 0;
-    const isFootprint = ty === ay && Math.abs(tx - ax) <= halfSpan;
-    const isHaloBuffer = !isFootprint && Math.abs(ty - ay) <= 1 && Math.abs(tx - ax) <= halfSpan + 1;
+    const halfSpan = MOUNTAIN_HALF_SPANS[mIdx] || 3;
+    const isDeepBase = mIdx === 2 || mIdx === 3 || mIdx >= 5;
+    const onFrontRow = ty === ay && Math.abs(tx - ax) <= halfSpan;
+    const onBackBaseRow = isDeepBase && ty === ay - 1 && Math.abs(tx - ax) <= Math.max(1, halfSpan - 1);
+    const isFootprint = onFrontRow || onBackBaseRow;
+    const isHaloBuffer = !isFootprint && ty >= ay - 2 && ty <= ay + 1 && Math.abs(tx - ax) <= halfSpan + 1;
     if (!isFootprint && !isHaloBuffer) return null;
 
-    // Valida que toda a base da montanha + margem de 1 tile está fora da vila, água, lava e trilhas
+    // Valida que toda a base da montanha + margem ao redor está livre de base, vilas, água, lava e trilhas
     for (let dx = -halfSpan - 1; dx <= halfSpan + 1; dx++) {
       if (isMountainZoneBlocked(ax + dx, ay, seed)) return null;
       if (isMountainZoneBlocked(ax + dx, ay - 1, seed)) return null;
+      if (isMountainZoneBlocked(ax + dx, ay - 2, seed)) return null;
       if (isMountainZoneBlocked(ax + dx, ay + 1, seed)) return null;
     }
 
     return {
-      isAnchor: isFootprint && tx === ax,
+      isAnchor: ty === ay && tx === ax,
       isHalo: isHaloBuffer,
       v: mIdx,
       ax,
@@ -393,15 +414,15 @@ import { createModalsSystem } from './js/modals.js';
     if (isInCampBounds(tx, ty)) {
       const struct = CAMP_STRUCT_MAP.get(`${tx},${ty}`);
       const onCentralPlaza = Math.abs(tx) <= 2 && Math.abs(ty) <= 2;
-      const onNSRoad = Math.abs(tx) <= 1 && ty >= -4 && ty <= 3;
-      const onSouthExitRoad = Math.abs(tx) <= 1 && ty >= CAMP_PEN.maxTileY + 1 && ty <= 9;
-      const onEWRoad = Math.abs(ty) <= 1 && tx >= -11 && tx <= 11;
-      const onLabSpur = (tx >= -8 && tx <= -2 && ty === -2) || (tx >= -8 && tx <= -6 && ty === -3);
-      const onShopSpur = (tx >= 2 && tx <= 8 && ty === -2) || (tx >= 6 && tx <= 8 && ty === -3);
-      const onClinicSpur = (tx >= -8 && tx <= -4 && ty === 4) || (tx >= -8 && tx <= -6 && ty === 1);
-      const onRestSpur = (tx >= 4 && tx <= 7 && ty === 1) || (tx >= 4 && tx <= 5 && ty >= 2 && ty <= 4);
+      const onNSRoad = Math.abs(tx) <= 1 && ty >= -5 && ty <= 3;
+      const onSouthExitRoad = Math.abs(tx) <= 1 && ty >= CAMP_PEN.maxTileY + 1 && ty <= 10;
+      const onEWRoad = Math.abs(ty) <= 1 && tx >= -13 && tx <= 13;
+      const onLabSpur = (tx >= -10 && tx <= -2 && ty === -3) || (tx >= -10 && tx <= -6 && ty === -4);
+      const onShopSpur = (tx >= 2 && tx <= 10 && ty === -3) || (tx >= 6 && tx <= 10 && ty === -4);
+      const onClinicSpur = (tx >= -10 && tx <= -4 && ty === 4) || (tx >= -10 && tx <= -6 && ty === 1);
+      const onRestSpur = (tx >= 4 && tx <= 9 && ty === 1) || (tx >= 4 && tx <= 6 && ty >= 2 && ty <= 5);
       const onPath = onCentralPlaza || onNSRoad || onSouthExitRoad || onEWRoad || onLabSpur || onShopSpur || onClinicSpur || onRestSpur;
-      const isBorder = Math.abs(tx) === 11 || ty === -8 || ty === 9;
+      const isBorder = Math.abs(tx) === 13 || ty === -9 || ty === 10;
       const gateOpen = Math.abs(tx) <= 1 || Math.abs(ty) <= 1;
       if (struct) {
         if (struct.propKind) {
@@ -431,7 +452,7 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     // Faixa de transição segura imediatamente ao redor da Vila (sem rios nem obstáculos bloqueando as 4 saídas)
-    if (dist < 13.8 && (Math.abs(tx) <= 1 || Math.abs(ty) <= 1)) {
+    if (dist < 15.8 && (Math.abs(tx) <= 1 || Math.abs(ty) <= 1)) {
       return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
@@ -603,7 +624,7 @@ import { createModalsSystem } from './js/modals.js';
     else if (biome === 'volcano') ground = 13;
 
     // Caminhos naturais sinuosos de terra batida atravessando os Campos Abertos (meadow)
-    if (biome === 'meadow' && dist >= 13.5) {
+    if (biome === 'meadow' && dist >= 15.5) {
       const trailField = fbm2D(tx * 0.032, ty * 0.032, seed + 1237, 2);
       if (Math.abs(trailField - 0.5) < 0.024) {
         return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false };
@@ -4098,7 +4119,7 @@ import { createModalsSystem } from './js/modals.js';
         const tx = ox + lx;
         const ty = oy + ly;
         const distCamp = Math.hypot(tx, ty);
-        if (distCamp < 12 || !isTileOffscreen(tx, ty, 2)) continue; // Gera apenas fora da tela!
+        if (distCamp < 15.5 || isInCampBounds(tx, ty) || !isTileOffscreen(tx, ty, 2)) continue; // Gera apenas fora da tela e fora da base!
         const cell = ch.cells[ly][lx];
         if (cell.solid || cell.water || (cell.biome !== 'meadow' && cell.biome !== 'forest')) continue;
         if (ch.dinos.some((d) => Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 6.2)) continue;
@@ -8996,7 +9017,8 @@ import { createModalsSystem } from './js/modals.js';
       for (const p of ch.props) {
         const sx = p.tx * TILE_SIZE;
         const sy = p.ty * TILE_SIZE;
-        if (sx < camX - 190 || sx > camX + viewW + 190 || sy < camY - 180 || sy > camY + viewH + 180) continue;
+        // Margem ampliada para suportar cordilheiras/maciços grandes (até 448×230px) sem pop-in nas bordas da tela
+        if (sx < camX - 480 || sx > camX + viewW + 480 || sy < camY - 260 || sy > camY + viewH + 300) continue;
 
         if (p.kind === 'camp_blocker' || p.kind === 'mountain_blocker') continue;
         if (p.kind === 'footprints') {
@@ -9107,7 +9129,7 @@ import { createModalsSystem } from './js/modals.js';
               : isRuinProp
                 ? (sy + 28)
                 : isMountainProp
-                  ? (sy + 28)
+                  ? (sy + 29)
                   : isCampLamp
                     ? (sy + 28)
                     : (isCampBuilding || isCampTent)
@@ -9121,8 +9143,8 @@ import { createModalsSystem } from './js/modals.js';
               : [
                   sx + 16,
                   sy + 29,
-                  Math.max(9, Math.round(villageSpr.width * 0.40)),
-                  Math.max(3.6, Math.min(7.5, Math.round(villageSpr.height * 0.09))),
+                  Math.max(9, Math.round(villageSpr.width * 0.41)),
+                  Math.max(3.6, Math.min(8.5, Math.round(villageSpr.height * 0.075))),
                   0,
                   true,
                   0.22
@@ -9138,25 +9160,25 @@ import { createModalsSystem } from './js/modals.js';
                 0.22
               ]
             : isAmberNugget
-              ? [sx + 16, sy + 24, 7, 2.6, 0, true, 0.20]
+              ? [sx + 16, sy + 24, 6, 2.2, 0, true, 0.22]
               : isMountainProp && mountainSpr
           ? [
               sx + 16,
               sy + 29,
-              Math.max(10, Math.round(mountainSpr.width * 0.40)),
-              Math.max(4.0, Math.min(7.5, Math.round(mountainSpr.height * 0.09))),
+              Math.max(18, Math.round(mountainSpr.width * 0.44)),
+              Math.max(5.0, Math.min(9.5, Math.round(mountainSpr.height * 0.045))),
               0,
               true,
               0.22
             ]
           : isTreeProp && plantSpr
-            ? [sx + 16, sy + 28, Math.max(11, Math.min(26, Math.round(plantSpr.width * 0.25))), 5.2, 0, true, 0.22]
+            ? [sx + 16, sy + 28, Math.max(13, Math.min(34, Math.round(plantSpr.width * 0.24))), 5.5, 0, true, 0.22]
             : isRockOrLogProp && plantSpr
               ? [
                   sx + 16,
                   sy + (p.kind === 'stump' ? 27 : 28),
-                  Math.max(8, Math.min(18, Math.round(plantSpr.width * 0.41))),
-                  p.kind === 'stump' ? 3.2 : Math.max(3.2, Math.round(plantSpr.height * 0.13)),
+                  Math.max(6, Math.min(16, Math.round(plantSpr.width * 0.41))),
+                  p.kind === 'stump' ? 3.0 : Math.max(2.6, Math.round(plantSpr.height * 0.14)),
                   0,
                   true,
                   0.22
@@ -9164,13 +9186,13 @@ import { createModalsSystem } from './js/modals.js';
               : (p.kind === 'berry_bush' || p.kind === 'flower_bush') && plantSpr
                 ? [sx + 16, sy + 28, Math.max(9, Math.round(plantSpr.width * 0.39)), 4.0, 0, true, 0.22]
                 : isCampBuilding && campSpr
-                  ? [sx + 16, sy + 29, Math.round(campSpr.width * 0.41), 6.5, 0, true, 0.22]
+                  ? [sx + 16, sy + 29, Math.round(campSpr.width * 0.42), Math.max(6.0, Math.min(8.5, Math.round(campSpr.height * 0.06))), 0, true, 0.22]
                   : isCampTent && campSpr
                     ? [
                         sx + 16,
                         sy + 29,
-                        p.kind === 'camp_tent_small' ? 34 : 42,
-                        p.kind === 'camp_tent_small' ? 5.8 : 6.8,
+                        Math.round(campSpr.width * 0.42),
+                        Math.max(5.2, Math.min(7.5, Math.round(campSpr.height * 0.095))),
                         0,
                         true,
                         0.22
@@ -9211,13 +9233,13 @@ import { createModalsSystem } from './js/modals.js';
                               ? [
                                   sx + 16,
                                   sy + 28,
-                                  Math.max(9, Math.round(fieldSpr.width * 0.40)),
-                                  Math.max(3.6, Math.round(fieldSpr.height * 0.12)),
+                                  Math.max(7, Math.round(fieldSpr.width * 0.42)),
+                                  Math.max(2.6, Math.round(fieldSpr.height * 0.14)),
                                   0,
                                   true,
                                   0.22
                                 ]
-                              : [sx + 16, sy + 28, 13, 4.2, 0, true, 0.22];
+                              : [sx + 16, sy + 28, 12, 4.0, 0, true, 0.22];
 
         actors.push({
           y: propSortY,
@@ -9226,9 +9248,9 @@ import { createModalsSystem } from './js/modals.js';
             if (p.kind === 'struct') {
               ctx.drawImage(getObjectTile(p.tile, frame), sx, sy - 2);
             } else if (p.kind === 'amber_node' || p.kind === 'amber_rock') {
-              const glow = 0.20 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.09;
-              pixelEllipse(ctx, sx + 16, sy + 27, 12, 4, `rgba(246, 198, 86, ${glow.toFixed(2)})`);
               const aSpr = fieldSpr || getNaturePropSprite(p.kind, p.v || 0, p.theme || 'canyon');
+              const glow = 0.20 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.09;
+              pixelEllipse(ctx, sx + 16, sy + 27, Math.max(8, Math.round(aSpr.width * 0.44)), 3.2, `rgba(246, 198, 86, ${glow.toFixed(2)})`);
               const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
               drawBreakableWithFx(
                 aSpr,
@@ -9306,13 +9328,13 @@ import { createModalsSystem } from './js/modals.js';
               // Base real 0px de margem inferior pousada firmemente sobre a sombra de contato (sy+29)
               const oy = 30 - spr.height;
               ctx.drawImage(spr, sx + ox, sy + oy);
-              // Fumaça animada suave saindo da chaminé de pedra à esquerda da Cabana Principal (camp_cabin.png: x≈26, y≈6)
+              // Fumaça animada suave saindo da chaminé de pedra à esquerda da Cabana Principal (proporcional à escala +24%)
               if (p.kind === 'camp_cabin') {
-                const chimX = spr._pngCamp ? 26 : 100;
+                const chimX = spr._pngCamp ? Math.round(spr.width * 0.19) : 100;
                 for (let si = 0; si < 3; si++) {
                   const sp = (animTick * 0.42 + si * 0.33) % 1;
                   const smx = Math.round(sx + ox + chimX + Math.sin(animTick * 1.4 + si * 2.1) * 3 + sp * 7);
-                  const smy = Math.round(sy + oy + 6 - sp * 18);
+                  const smy = Math.round(sy + oy + 7 - sp * 18);
                   const sz = Math.max(2, Math.round(3 + sp * 3));
                   ctx.fillStyle = `rgba(232, 236, 240, ${(0.44 * (1 - sp)).toFixed(2)})`;
                   ctx.fillRect(smx - (sz >> 1), smy - (sz >> 1), sz, sz);
@@ -9404,12 +9426,12 @@ import { createModalsSystem } from './js/modals.js';
             } else if (p.kind === 'nest') {
               const spr = fieldSpr || getNaturePropSprite('nest', p.v, p.theme);
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 2;
+              const oy = 29 - spr.height;
               ctx.drawImage(spr, sx + ox, sy + oy);
               if (p.hasGoldenEgg) {
                 const gp = 0.5 + 0.5 * Math.sin(animTick * 5.5 + p.tx * 1.3 + p.ty);
-                const gx = sx + 16 + Math.round(Math.sin(animTick * 2.2 + p.tx) * 3);
-                const gy = sy + oy + 4 - Math.round(gp * 4);
+                const gx = sx + 16 + Math.round(Math.sin(animTick * 2.2 + p.tx) * 2.5);
+                const gy = sy + oy + 3 - Math.round(gp * 3);
                 ctx.fillStyle = `rgba(255, 232, 118, ${(0.45 + gp * 0.5).toFixed(2)})`;
                 ctx.fillRect(gx - 2, gy, 5, 1);
                 ctx.fillRect(gx, gy - 2, 1, 5);
@@ -9419,7 +9441,7 @@ import { createModalsSystem } from './js/modals.js';
             } else if (isMountainProp && mountainSpr) {
               const spr = mountainSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              // Alinhado pela base (0px margem inferior em montanha_01..05.png) assentado na sombra de contato em sy+28
+              // Alinhado pela base (0px margem inferior nos novos picos/cordilheiras) assentado na sombra fina em sy+29
               const oy = 30 - spr.height;
               ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (isCampDecor) {
@@ -9433,11 +9455,11 @@ import { createModalsSystem } from './js/modals.js';
               const mineRec = BREAKABLE_RESOURCE_PROPS.has(p.kind) ? mineProgressMap.get(`${p.tx},${p.ty}`) : null;
               if (mineRec) {
                 const ox = Math.round((TILE_SIZE - spr.width) / 2);
-                const oy = TILE_SIZE - spr.height + 2;
+                const oy = 29 - spr.height;
                 drawBreakableWithFx(spr, sx + ox, sy + oy, mineRec, sx + 3, sy - 5, p.kind === 'amber_rock');
               } else {
                 const ox = Math.round((TILE_SIZE - spr.width) / 2);
-                const oy = TILE_SIZE - spr.height + 2;
+                const oy = 29 - spr.height;
                 ctx.drawImage(spr, sx + ox, sy + oy);
               }
             }
@@ -13389,23 +13411,23 @@ import { createModalsSystem } from './js/modals.js';
           mountainBiomes,
           weatherTimer: Number(weatherState.changeTimer.toFixed(1)),
           baseSolidChecks: {
-            tentSmallCenter: checkSolid(9, 4),
-            tentSmallLeft: checkSolid(8, 4),
-            tentSmallRight: checkSolid(10, 4),
-            tentSmallBehind: !checkSolid(9, 3),
-            firewoodCabin: checkSolid(-4, -4),
+            tentSmallCenter: checkSolid(10, 5),
+            tentSmallLeft: checkSolid(9, 5),
+            tentSmallRight: checkSolid(11, 5),
+            tentSmallBehind: !checkSolid(10, 4),
+            firewoodCabin: checkSolid(-4, -5),
             firewoodPlaza: checkSolid(2, 0),
-            firewoodRest: checkSolid(5, 4),
+            firewoodRest: checkSolid(5, 5),
             lampPost1: checkSolid(-3, -1),
             lampPost2: checkSolid(3, -1),
-            lampPost3: checkSolid(4, 2),
+            lampPost3: checkSolid(5, 2),
             campfireLit: checkSolid(0, 0),
-            campfireOut: checkSolid(7, 4),
-            propCrateSingle: checkSolid(-9, -3),
-            propCrateStack: checkSolid(2, -4),
+            campfireOut: checkSolid(7, 5),
+            propCrateSingle: checkSolid(-11, -4),
+            propCrateStack: checkSolid(3, -5),
             propBarrelSingle: checkSolid(5, 3),
-            propBarrelPair: checkSolid(5, -3),
-            propMixedStack: checkSolid(9, -3)
+            propBarrelPair: checkSolid(5, -4),
+            propMixedStack: checkSolid(11, -4)
           }
         };
       },

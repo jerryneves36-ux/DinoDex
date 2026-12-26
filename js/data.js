@@ -820,47 +820,55 @@ export const BIOME_DEFS = {
 };
 
 // Estruturas fixas e interativas da Vila do Acampamento Base (0, 0) padronizadas 100% com objetos_base.jpeg
-// Colisão restrita apenas à linha de base de cada construção para Y-sorting 2.5D natural!
+// Construções ampliadas (+24%) com espaçamento e colisões de base recalculados para zero sobreposição e Y-sorting 2.5D natural!
 export const CAMP_STRUCTURES = [
-  // 1. Cabana Principal (Centro-Norte: base 3×1 em x=-1..1, y=-4; telhado livre atrás em y=-5 para caminhar por trás)
-  { x: -1, y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
-  { x: 0,  y: -4, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
-  { x: 1,  y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
-  { x: -4, y: -4, propKind: 'camp_firewood',    v: 0, action: null, label: '', name: 'Pilha de Lenha' },
-  { x: 2,  y: -4, propKind: 'prop_crate_stack', v: 0, action: null, label: '', name: 'Pilha de Caixas da Cabana' },
-  { x: -3, y: -4, propKind: 'poste_lanterna',   v: 0, action: null, label: '', name: 'Poste com Lampião' },
+  // 1. Cabana Principal (Centro-Norte: base 5×1 em x=-2..2, y=-5; telhado livre atrás para caminhar por trás)
+  { x: -2, y: -5, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+  { x: -1, y: -5, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+  { x: 0,  y: -5, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+  { x: 1,  y: -5, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+  { x: 2,  y: -5, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
+  { x: -4, y: -5, propKind: 'camp_firewood',    v: 0, action: null, label: '', name: 'Pilha de Lenha' },
+  { x: 3,  y: -5, propKind: 'prop_crate_stack', v: 0, action: null, label: '', name: 'Pilha de Caixas da Cabana' },
+  { x: -4, y: -4, propKind: 'poste_lanterna',   v: 0, action: null, label: '', name: 'Poste com Lampião' },
 
-  // 2. Laboratório DinoDex (Noroeste: base 3×1 em x=-8..-6, y=-3; Dra. Helena em (-7, -2))
-  { x: -8, y: -3, propKind: 'camp_blocker',      action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
-  { x: -7, y: -3, propKind: 'camp_lab',          action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
-  { x: -6, y: -3, propKind: 'camp_blocker',      action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
-  { x: -9, y: -3, propKind: 'prop_crate_single', v: 0, action: null, label: '', name: 'Caixa do Laboratório' },
-  { x: -5, y: -2, propKind: 'poste_lanterna',    v: 0, action: null, label: '', name: 'Poste com Lampião' },
+  // 2. Laboratório DinoDex (Noroeste: base 5×1 em x=-10..-6, y=-4; Dra. Helena em (-8, -3))
+  { x: -10, y: -4, propKind: 'camp_blocker',      action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -9,  y: -4, propKind: 'camp_blocker',      action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -8,  y: -4, propKind: 'camp_lab',          action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -7,  y: -4, propKind: 'camp_blocker',      action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -6,  y: -4, propKind: 'camp_blocker',      action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -11, y: -4, propKind: 'prop_crate_single', v: 0, action: null, label: '', name: 'Caixa do Laboratório' },
+  { x: -5,  y: -2, propKind: 'poste_lanterna',    v: 0, action: null, label: '', name: 'Poste com Lampião' },
 
-  // 3. Clínica / Enfermaria (Oeste: base 3×1 em x=-8..-6, y=3; Médica em (-7, 4))
-  { x: -8, y: 3,  propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
-  { x: -7, y: 3,  propKind: 'camp_clinic',  action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
-  { x: -6, y: 3,  propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
-  { x: -9, y: 3,  propKind: 'camp_sign',    v: 0, action: 'sign', label: 'E: Placa da Clínica', name: 'Placa da Clínica' },
+  // 3. Clínica / Enfermaria (Oeste: base 5×1 em x=-10..-6, y=3; Médica em (-8, 4))
+  { x: -10, y: 3, propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+  { x: -9,  y: 3, propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+  { x: -8,  y: 3, propKind: 'camp_clinic',  action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+  { x: -7,  y: 3, propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+  { x: -6,  y: 3, propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
+  { x: -11, y: 3, propKind: 'camp_sign',    v: 0, action: 'sign', label: 'E: Placa da Clínica', name: 'Placa da Clínica' },
 
-  // 4. Loja / Mercado (Leste: base 3×1 em x=6..8, y=-3; Comerciante em (7, -2))
-  { x: 6,  y: -3, propKind: 'camp_blocker',     action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
-  { x: 7,  y: -3, propKind: 'camp_shop',        action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
-  { x: 8,  y: -3, propKind: 'camp_blocker',     action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
-  { x: 5,  y: -3, propKind: 'prop_barrel_pair', v: 0, action: null, label: '', name: 'Par de Barris da Loja' },
-  { x: 9,  y: -3, propKind: 'prop_mixed_stack', v: 0, action: null, label: '', name: 'Pilha Mista da Loja' },
+  // 4. Loja / Mercado (Leste: base 5×1 em x=6..10, y=-4; Comerciante em (8, -3))
+  { x: 6,  y: -4, propKind: 'camp_blocker',     action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 7,  y: -4, propKind: 'camp_blocker',     action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 8,  y: -4, propKind: 'camp_shop',        action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 9,  y: -4, propKind: 'camp_blocker',     action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 10, y: -4, propKind: 'camp_blocker',     action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 5,  y: -4, propKind: 'prop_barrel_pair', v: 0, action: null, label: '', name: 'Par de Barris da Loja' },
+  { x: 11, y: -4, propKind: 'prop_mixed_stack', v: 0, action: null, label: '', name: 'Pilha Mista da Loja' },
 
-  // 5. Área de Tendas & Descanso (Sudeste: tenda_grande aberta com cama + tenda pequena fechada com base sólida 3×1 + fogueira apagada + lenha + barril + poste)
-  { x: 6,  y: 2,  propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
-  { x: 7,  y: 2,  propKind: 'tenda_grande',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
-  { x: 8,  y: 2,  propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
-  { x: 4,  y: 2,  propKind: 'poste_lanterna',     v: 0, action: null,       label: '', name: 'Poste com Lampião' },
-  { x: 8,  y: 4,  propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
-  { x: 9,  y: 4,  propKind: 'camp_tent_small',    v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
-  { x: 10, y: 4,  propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
-  { x: 7,  y: 4,  propKind: 'camp_fire_out',      v: 0, action: 'campfire', label: 'E: 🔥 Fogueira de Pedras / Descansar', name: 'Fogueira de Pedras' },
-  { x: 5,  y: 4,  propKind: 'camp_firewood',      v: 1, action: null,       label: '', name: 'Pilha de Lenha' },
-  { x: 5,  y: 3,  propKind: 'prop_barrel_single', v: 0, action: null,       label: '', name: 'Barril de Água' },
+  // 5. Área de Tendas & Descanso (Sudeste: tenda_grande aberta + tenda pequena fechada espaçadas + fogueira apagada + lenha + barril + poste)
+  { x: 7,  y: 2, propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
+  { x: 8,  y: 2, propKind: 'tenda_grande',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
+  { x: 9,  y: 2, propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
+  { x: 5,  y: 2, propKind: 'poste_lanterna',     v: 0, action: null,       label: '', name: 'Poste com Lampião' },
+  { x: 9,  y: 5, propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
+  { x: 10, y: 5, propKind: 'camp_tent_small',    v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
+  { x: 11, y: 5, propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
+  { x: 7,  y: 5, propKind: 'camp_fire_out',      v: 0, action: 'campfire', label: 'E: 🔥 Fogueira de Pedras / Descansar', name: 'Fogueira de Pedras' },
+  { x: 5,  y: 5, propKind: 'camp_firewood',      v: 1, action: null,       label: '', name: 'Pilha de Lenha' },
+  { x: 5,  y: 3, propKind: 'prop_barrel_single', v: 0, action: null,       label: '', name: 'Barril de Água' },
 
   // 6. Pátio Central Aberto (0, 0) — Fogueira acesa com caldeirão, pilha de lenha, placa de madeira e postes com lampião fora do caminho da cabana
   { x: 0,  y: 0,  propKind: 'camp_fire_lit',  v: 0, action: 'campfire', label: 'E: 🔥 Fogueira com Caldeirão', name: 'Fogueira Central' },
@@ -880,20 +888,20 @@ export const CAMP_NIGHT_LIGHTS = [
   { x: -2.6, y: -1.1, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião NW
   { x: 3.4,  y: -1.1, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião NE
   { x: -3.6, y: 1.9,  r: 110, str: 0.88, glowR: 62,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Poste Lampião SW
-  { x: 4.4,  y: 1.9,  r: 114, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião SE / Tendas
-  { x: -2.6, y: -4.1, r: 98,  str: 0.86, glowR: 56,  rgb: [255, 214, 118], alpha: 0.25, flicker: false }, // Poste Lampião Cabana
+  { x: 5.4,  y: 1.9,  r: 114, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião SE / Tendas
+  { x: -3.6, y: -4.1, r: 98,  str: 0.86, glowR: 56,  rgb: [255, 214, 118], alpha: 0.25, flicker: false }, // Poste Lampião Cabana
   { x: -4.6, y: -2.1, r: 96,  str: 0.85, glowR: 54,  rgb: [255, 214, 118], alpha: 0.24, flicker: false }, // Poste Lampião Lab
-  { x: 0.5,  y: -4.2, r: 126, str: 0.90, glowR: 76,  rgb: [255, 216, 122], alpha: 0.28, flicker: true },  // Janelas/Lampião Cabana
-  { x: -6.5, y: -3.1, r: 116, str: 0.88, glowR: 68,  rgb: [194, 244, 214], alpha: 0.24, flicker: false }, // Laboratório + Terminal
-  { x: -6.5, y: 2.9,  r: 116, str: 0.88, glowR: 68,  rgb: [255, 224, 140], alpha: 0.26, flicker: false }, // Clínica
-  { x: 7.5,  y: -3.1, r: 122, str: 0.90, glowR: 72,  rgb: [255, 212, 116], alpha: 0.28, flicker: false }  // Loja
+  { x: 0.5,  y: -5.2, r: 136, str: 0.90, glowR: 82,  rgb: [255, 216, 122], alpha: 0.28, flicker: true },  // Janelas/Lampião Cabana
+  { x: -7.5, y: -4.1, r: 126, str: 0.88, glowR: 74,  rgb: [194, 244, 214], alpha: 0.24, flicker: false }, // Laboratório + Terminal
+  { x: -7.5, y: 2.9,  r: 126, str: 0.88, glowR: 74,  rgb: [255, 224, 140], alpha: 0.26, flicker: false }, // Clínica
+  { x: 8.5,  y: -4.1, r: 132, str: 0.90, glowR: 78,  rgb: [255, 212, 116], alpha: 0.28, flicker: false }  // Loja
 ];
 
 // Equipe de apoio do Acampamento Base posicionada na frente de sua própria construção
 export const CAMP_NPCS = [
-  { id: 'camp_nurse',    name: 'Centro de Cura',      x: -7, y: 4,  dir: 'down', style: 'nurse',    action: 'heal', label: 'E: Curar' },
-  { id: 'camp_fossil',   name: 'Dra. Helena',         x: -7, y: -2, dir: 'down', style: 'helena',   action: 'lab',  label: 'E: Dra. Helena' },
-  { id: 'camp_merchant', name: 'Loja de Expedição',   x: 7,  y: -2, dir: 'down', style: 'merchant', action: 'shop', label: 'E: Loja' }
+  { id: 'camp_nurse',    name: 'Centro de Cura',      x: -8, y: 4,  dir: 'down', style: 'nurse',    action: 'heal', label: 'E: Curar' },
+  { id: 'camp_fossil',   name: 'Dra. Helena',         x: -8, y: -3, dir: 'down', style: 'helena',   action: 'lab',  label: 'E: Dra. Helena' },
+  { id: 'camp_merchant', name: 'Loja de Expedição',   x: 8,  y: -3, dir: 'down', style: 'merchant', action: 'shop', label: 'E: Loja' }
 ];
 
 export const CAMP_STRUCT_MAP = new Map(CAMP_STRUCTURES.map((s) => [`${s.x},${s.y}`, s]));
@@ -909,17 +917,18 @@ export const CAMP_PEN = {
 };
 
 // Definições das 4 Vilas dos Biomas (geração determinística, >= 50 tiles entre si, raio seguro sem predadores)
+// Espaçamento ampliado para acomodar construções +24% sem sobreposição de bordas!
 export const VILLAGE_DEFS = [
   {
     id: 'vila_asteca',
     name: 'Vila Asteca',
     targetBiomes: ['forest', 'meadow'],
-    minDist: 38,
-    maxDist: 120,
+    minDist: 42,
+    maxDist: 125,
     groundTile: 2,
     borderGroundTile: 24,
-    clearRadius: 10,
-    safeRadius: 16,
+    clearRadius: 12,
+    safeRadius: 18,
     loreTitle: 'Totem da Vila Asteca',
     loreLines: [
       'Vila Asteca — Guardiões da Selva Antiga.',
@@ -927,23 +936,23 @@ export const VILLAGE_DEFS = [
     ],
     healMessage: '🔥 O Braseiro Sagrado da Vila Asteca aqueceu sua equipe! HP e PP 100% restaurados.',
     structures: [
-      { dx: 0,  dy: -4, png: 'asteca_piramide',      spanX: [-2, 2], action: null, label: '' },
-      { dx: -6, dy: -2, png: 'asteca_casa',          spanX: [-1, 1], action: null, label: '' },
-      { dx: 6,  dy: -2, png: 'asteca_templo_menor',  spanX: [-1, 1], action: null, label: '' },
-      { dx: -6, dy: 3,  png: 'asteca_oca',           spanX: [-1, 1], action: null, label: '' },
-      { dx: 5,  dy: 3,  png: 'asteca_mercado',       spanX: [-1, 1], action: null, label: '' },
-      { dx: 6,  dy: 6,  png: 'asteca_plantacao',     spanX: [-1, 1], action: null, label: '' },
+      { dx: 0,  dy: -5, png: 'asteca_piramide',      spanX: [-3, 3], action: null, label: '' },
+      { dx: -7, dy: -2, png: 'asteca_casa',          spanX: [-2, 2], action: null, label: '' },
+      { dx: 7,  dy: -2, png: 'asteca_templo_menor',  spanX: [-2, 2], action: null, label: '' },
+      { dx: -7, dy: 4,  png: 'asteca_oca',           spanX: [-2, 1], action: null, label: '' },
+      { dx: 6,  dy: 4,  png: 'asteca_mercado',       spanX: [-2, 1], action: null, label: '' },
+      { dx: 7,  dy: 7,  png: 'asteca_plantacao',     spanX: [-1, 1], action: null, label: '' },
       { dx: 0,  dy: 0,  png: 'asteca_fonte',         spanX: [-1, 0], action: null, label: '' },
       { dx: -2, dy: 0,  png: 'asteca_braseiro',      spanX: [0, 0],  action: 'village_heal', label: 'E: 🔥 Braseiro Sagrado (Curar)', light: true },
       { dx: 2,  dy: 0,  png: 'asteca_totem',         spanX: [0, 0],  action: 'village_lore', label: 'E: 🗿 Totem da Vila Asteca' },
       { dx: -3, dy: -2, png: 'asteca_estatua_tri',   spanX: [-1, 0], action: null, label: '' },
       { dx: 3,  dy: -2, png: 'asteca_estatua_raptor',spanX: [0, 1],  action: null, label: '' },
       { dx: 0,  dy: 4,  png: 'asteca_obelisco_fogo', spanX: [0, 0],  action: 'village_heal', label: 'E: 🔥 Obelisco do Fogo (Curar)', light: true },
-      { dx: -3, dy: 5,  png: 'asteca_suprimentos',   spanX: [-1, 0], action: null, label: '' }
+      { dx: -3, dy: 6,  png: 'asteca_suprimentos',   spanX: [-1, 0], action: null, label: '' }
     ],
     ambientDinos: [
       { speciesId: 2,  dx: -4, dy: 1 }, // Triceratops Jovem pacífico
-      { speciesId: 33, dx: 3,  dy: 5 }  // Parassaurolofo Adulto pacífico
+      { speciesId: 33, dx: 3,  dy: 6 }  // Parassaurolofo Adulto pacífico
     ],
     npcs: [
       { id: 'asteca_1', name: 'Xamã Itzli',      sprite: 'npc_asteca_1', dx: -1, dy: 2,  lines: ['Bem-vindo à Vila Asteca! Nossos braseiros curam sua equipe gratuitamente.', 'Ninhos escondidos na selva às vezes guardam raros ovos dourados.'] },
@@ -955,12 +964,12 @@ export const VILLAGE_DEFS = [
     id: 'oasis_areia',
     name: 'Oásis de Areia',
     targetBiomes: ['canyon'],
-    minDist: 42,
+    minDist: 44,
     maxDist: 145,
     groundTile: 29,
     borderGroundTile: 11,
-    clearRadius: 10,
-    safeRadius: 16,
+    clearRadius: 12,
+    safeRadius: 18,
     loreTitle: 'Placa do Oásis de Areia',
     loreLines: [
       'Oásis de Areia — Entreposto dos Cânions de Âmbar.',
@@ -968,21 +977,21 @@ export const VILLAGE_DEFS = [
     ],
     healMessage: '🔥 A Fogueira do Oásis e a água fresca do poço restauraram 100% da sua equipe!',
     structures: [
-      { dx: -4, dy: -3, png: 'oasis_tenda',   spanX: [-1, 1], action: null, label: '' },
-      { dx: 4,  dy: -3, png: 'oasis_casa',    spanX: [-1, 1], action: null, label: '' },
-      { dx: 4,  dy: 3,  png: 'oasis_bazar',   spanX: [-1, 1], action: null, label: '' },
+      { dx: -5, dy: -4, png: 'oasis_tenda',   spanX: [-2, 2], action: null, label: '' },
+      { dx: 5,  dy: -4, png: 'oasis_casa',    spanX: [-2, 2], action: null, label: '' },
+      { dx: 5,  dy: 4,  png: 'oasis_bazar',   spanX: [-2, 2], action: null, label: '' },
       { dx: 0,  dy: 0,  png: 'oasis_poco',    spanX: [-1, 0], action: null, label: '' },
       { dx: -3, dy: 2,  png: 'oasis_jarros',  spanX: [-1, 0], action: null, label: '' },
       { dx: 2,  dy: 0,  png: 'oasis_placa',   spanX: [0, 0],  action: 'village_lore', label: 'E: 🪧 Placa do Oásis' },
       { dx: -2, dy: 0,  png: 'camp_fire_lit', spanX: [0, 0],  action: 'village_heal', label: 'E: 🔥 Fogueira do Oásis (Curar)', light: true },
-      { dx: -6, dy: -4, propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
-      { dx: 7,  dy: -4, propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
-      { dx: -6, dy: 4,  propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
-      { dx: 7,  dy: 4,  propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
-      { dx: 0,  dy: -5, propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] }
+      { dx: -8, dy: -5, propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
+      { dx: 8,  dy: -5, propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
+      { dx: -8, dy: 5,  propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
+      { dx: 8,  dy: 5,  propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] },
+      { dx: 0,  dy: -7, propKind: 'tree_palm', theme: 'valley', spanX: [0, 0] }
     ],
     ambientDinos: [
-      { speciesId: 2, dx: -4, dy: 4 } // Triceratops pacífico do Oásis
+      { speciesId: 2, dx: -5, dy: 5 } // Triceratops pacífico do Oásis
     ],
     npcs: [
       { id: 'oasis_1', name: 'Ancião Samir',    sprite: 'npc_oasis_1', dx: 0,  dy: 2,  lines: ['A sombra das palmeiras protege o Oásis de Areia contra o calor dos cânions.', 'Aproxime-se da fogueira sempre que precisar curar seus dinossauros.'] },
@@ -998,8 +1007,8 @@ export const VILLAGE_DEFS = [
     maxDist: 175,
     groundTile: 33,
     borderGroundTile: 33,
-    clearRadius: 10,
-    safeRadius: 16,
+    clearRadius: 12,
+    safeRadius: 18,
     loreTitle: 'Marco do Refúgio Glacial',
     loreLines: [
       'Refúgio Glacial — Posto Avançado da Tundra Nevada.',
@@ -1007,11 +1016,11 @@ export const VILLAGE_DEFS = [
     ],
     healMessage: '🔥 A Fogueira Glacial aqueceu sua expedição! Toda a equipe foi curada (100% HP/PP).',
     structures: [
-      { dx: -4, dy: -3, png: 'glacial_cabana',   spanX: [-1, 1], action: null, label: '', light: true },
-      { dx: 4,  dy: -3, png: 'glacial_iglu',     spanX: [-1, 1], action: null, label: '' },
+      { dx: -5, dy: -4, png: 'glacial_cabana',   spanX: [-2, 2], action: null, label: '', light: true },
+      { dx: 5,  dy: -4, png: 'glacial_iglu',     spanX: [-2, 2], action: null, label: '' },
       { dx: 0,  dy: 0,  png: 'glacial_fogueira', spanX: [-1, 0], action: 'village_heal', label: 'E: 🔥 Fogueira Glacial (Curar)', light: true },
-      { dx: -5, dy: 2,  png: 'glacial_lenha',    spanX: [-1, 1], action: null, label: '' },
-      { dx: 4,  dy: 3,  png: 'glacial_treno',    spanX: [-1, 1], action: null, label: '' },
+      { dx: -6, dy: 3,  png: 'glacial_lenha',    spanX: [-1, 1], action: null, label: '' },
+      { dx: 5,  dy: 4,  png: 'glacial_treno',    spanX: [-1, 1], action: null, label: '' },
       { dx: -2, dy: -1, png: 'glacial_poste',    spanX: [0, 0],  action: null, label: '', light: true },
       { dx: 3,  dy: 0,  png: 'glacial_poste',    spanX: [0, 0],  action: null, label: '', light: true },
       { dx: 2,  dy: 2,  png: 'camp_sign',        spanX: [0, 0],  action: 'village_lore', label: 'E: 🪧 Marco do Refúgio Glacial' }
@@ -1031,8 +1040,8 @@ export const VILLAGE_DEFS = [
     maxDist: 175,
     groundTile: 13,
     borderGroundTile: 13,
-    clearRadius: 10,
-    safeRadius: 16,
+    clearRadius: 12,
+    safeRadius: 18,
     loreTitle: 'Marco do Ferreiro da Cinza',
     loreLines: [
       'Ferreiro da Cinza — Forja das Terras Vulcânicas.',
@@ -1040,16 +1049,16 @@ export const VILLAGE_DEFS = [
     ],
     healMessage: '🔥 O Braseiro da Forja revitalizou sua equipe! HP e PP 100% restaurados.',
     structures: [
-      { dx: -4, dy: -3, png: 'cinza_forja',       spanX: [-1, 1], action: null, label: '', light: true },
-      { dx: 3,  dy: -3, png: 'cinza_bigorna',     spanX: [-1, 1], action: null, label: '', light: true },
-      { dx: -4, dy: 2,  png: 'cinza_ferramentas', spanX: [-1, 0], action: null, label: '' },
-      { dx: 4,  dy: 2,  png: 'cinza_barris',      spanX: [-1, 0], action: null, label: '' },
+      { dx: -5, dy: -4, png: 'cinza_forja',       spanX: [-2, 2], action: null, label: '', light: true },
+      { dx: 4,  dy: -4, png: 'cinza_bigorna',     spanX: [-1, 1], action: null, label: '', light: true },
+      { dx: -5, dy: 3,  png: 'cinza_ferramentas', spanX: [-1, 0], action: null, label: '' },
+      { dx: 5,  dy: 3,  png: 'cinza_barris',      spanX: [-1, 0], action: null, label: '' },
       { dx: 0,  dy: 0,  png: 'cinza_braseiro',    spanX: [0, 0],  action: 'village_heal', label: 'E: 🔥 Braseiro da Forja (Curar)', light: true },
       { dx: 2,  dy: 0,  png: 'camp_sign',         spanX: [0, 0],  action: 'village_lore', label: 'E: 🪧 Marco do Ferreiro da Cinza' },
-      { dx: 5,  dy: -1, png: 'cinza_minerio',     spanX: [0, 1],  action: 'village_mine', label: 'E: ⛏ Minério Incandescente' },
-      { dx: -6, dy: -1, propKind: 'amber_rock', theme: 'volcano', spanX: [0, 0] },
-      { dx: -5, dy: 4,  propKind: 'amber_rock', theme: 'volcano', spanX: [0, 0] },
-      { dx: 5,  dy: 4,  propKind: 'boulder',    theme: 'volcano', spanX: [0, 0] }
+      { dx: 6,  dy: -1, png: 'cinza_minerio',     spanX: [0, 1],  action: 'village_mine', label: 'E: ⛏ Minério Incandescente' },
+      { dx: -7, dy: -1, propKind: 'amber_rock', theme: 'volcano', spanX: [0, 0] },
+      { dx: -6, dy: 5,  propKind: 'amber_rock', theme: 'volcano', spanX: [0, 0] },
+      { dx: 6,  dy: 5,  propKind: 'boulder',    theme: 'volcano', spanX: [0, 0] }
     ],
     ambientDinos: [],
     npcs: [
