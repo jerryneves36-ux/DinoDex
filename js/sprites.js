@@ -573,32 +573,32 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const STAGE_INDEX = { filhote: 0, jovem: 1, adulto: 2, alfa: 3 };
   const SPECIES_SCALE = { compsognato: 0.88, braquiossauro: 1.0, trex: 1, anquilossauro: 0.98 };
 
-  // Escala adulta calibrada dos 20 dinossauros em relação ao Explorador (1.0x)
+  // Escala adulta calibrada dos 20 dinossauros (+28% em relação ao Explorador 1.0x)
   const DINO_ADULT_TARGET_SCALE = {
     // Gigantes
-    braquiossauro:     2.40, // 2.3x–2.5x
-    espinossauro:      1.75, // 1.7x–1.8x
-    giganotossauro:    1.70, // 1.65x–1.75x
-    trex:              1.60, // 1.55x–1.65x
-    quetzalcoatlus:    1.70, // 1.6x–1.8x
+    braquiossauro:     3.05,
+    espinossauro:      2.24,
+    giganotossauro:    2.18,
+    trex:              2.05,
+    quetzalcoatlus:    2.18,
     // Grandes
-    carnotauro:        1.35, // 1.3x–1.4x
-    alossauro:         1.35, // 1.3x–1.4x
-    baryonyx:          1.30, // 1.25x–1.35x
-    iguanodonte:       1.30, // 1.25x–1.35x
-    parassaurolofo:    1.30, // 1.25x–1.35x
-    estegossauro:      1.25, // 1.2x–1.3x
-    triceratops:       1.25, // 1.2x–1.3x
-    plesiossauro:      1.38, // 1.3x–1.45x
+    carnotauro:        1.72,
+    alossauro:         1.72,
+    baryonyx:          1.66,
+    iguanodonte:       1.66,
+    parassaurolofo:    1.66,
+    estegossauro:      1.60,
+    triceratops:       1.60,
+    plesiossauro:      1.76,
     // Médios
-    anquilossauro:     1.10, // 1.05x–1.15x
-    paquicefalossauro: 1.00, // 0.95x–1.05x
-    pteranodon:        1.12, // 1.05x–1.2x
-    ictiossauro:       1.02, // 0.95x–1.1x
+    anquilossauro:     1.40,
+    paquicefalossauro: 1.28,
+    pteranodon:        1.44,
+    ictiossauro:       1.30,
     // Pequenos
-    dilofossauro:      0.90, // 0.85x–0.95x
-    velociraptor:      0.70, // 0.65x–0.75x
-    compsognato:       0.40  // 0.35x–0.45x
+    dilofossauro:      1.15,
+    velociraptor:      0.90,
+    compsognato:       0.52
   };
 
   // Multiplicadores proporcionais por estágio (filhote/jovem proporcionais, adulto = 1.0x, Alfa ampliado com aura)
@@ -609,33 +609,33 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     if (!sp) return 1.0;
     const adultScale = DINO_ADULT_TARGET_SCALE[sp.speciesKey] ?? 1.0;
     const stageMul = (sp.speciesKey === 'compsognato' && sp.stage === 'filhote')
-      ? 0.68
+      ? 0.72
       : (STAGE_SCALE_MUL[sp.stage] ?? 1.0);
     return Math.round(adultScale * stageMul * 100) / 100;
   }
 
-  // Fallback procedural alinhado às mesmas escalas calibradas em relação ao Explorador (1.0x)
+  // Fallback procedural alinhado às mesmas escalas calibradas (+28%) em relação ao Explorador (1.0x)
   const DINO_WORLD_SCALES = {
-    1: 0.68,  2: 0.95,  3: 1.40, // Triceratops (Filhote → Jovem → Alfa)
-    4: 0.38,  5: 0.53,  6: 0.70, // Velociraptor (Filhote → Jovem → Adulto)
-    7: 0.75,  8: 1.05,  9: 1.38, // Plesiossauro (Filhote → Jovem → Adulto)
-    10: 0.68, 47: 0.95, 11: 1.25,// Estegossauro (Filhote → Jovem → Adulto)
-    12: 0.59, 13: 1.10,          // Anquilossauro (Filhote → Adulto)
-    14: 0.60, 15: 1.12,          // Pteranodon (Filhote → Adulto)
-    16: 1.30, 17: 2.40,          // Braquiossauro (Filhote → Adulto Gigante)
-    18: 0.95, 19: 1.33, 20: 1.96,// Espinossauro (Filhote → Jovem → Alfa)
-    21: 0.86, 22: 1.22, 23: 1.79,// T-Rex (Filhote → Jovem → Alfa)
-    24: 0.27, 25: 0.40,          // Compsognato (Filhote → Adulto)
-    26: 0.54, 27: 1.00,          // Paquicefalossauro (Filhote → Adulto)
-    28: 0.55, 29: 1.02,          // Ictiossauro (Filhote → Adulto)
-    30: 0.92, 31: 1.90,          // Quetzalcoatlus (Filhote → Alfa)
-    32: 0.70, 33: 1.30,          // Parassaurolofo (Filhote → Adulto)
-    34: 0.70, 35: 1.30,          // Baryonyx (Filhote → Adulto)
-    36: 0.49, 37: 0.90,          // Dilofossauro (Filhote → Adulto)
-    38: 0.70, 39: 1.30,          // Iguanodonte (Filhote → Adulto)
-    40: 0.73, 41: 1.03, 42: 1.51,// Alossauro (Filhote → Jovem → Alfa)
-    43: 0.73, 44: 1.51,          // Carnotauro (Filhote → Alfa)
-    45: 1.29, 46: 1.90           // Giganotossauro (Jovem → Alfa)
+    1: 0.86,  2: 1.22,  3: 1.79, // Triceratops (Filhote → Jovem → Alfa)
+    4: 0.49,  5: 0.68,  6: 0.90, // Velociraptor (Filhote → Jovem → Adulto)
+    7: 0.95,  8: 1.34,  9: 1.76, // Plesiossauro (Filhote → Jovem → Adulto)
+    10: 0.86, 47: 1.22, 11: 1.60,// Estegossauro (Filhote → Jovem → Adulto)
+    12: 0.76, 13: 1.40,          // Anquilossauro (Filhote → Adulto)
+    14: 0.78, 15: 1.44,          // Pteranodon (Filhote → Adulto)
+    16: 1.65, 17: 3.05,          // Braquiossauro (Filhote → Adulto Gigante)
+    18: 1.21, 19: 1.70, 20: 2.51,// Espinossauro (Filhote → Jovem → Alfa)
+    21: 1.11, 22: 1.56, 23: 2.30,// T-Rex (Filhote → Jovem → Alfa)
+    24: 0.37, 25: 0.52,          // Compsognato (Filhote → Adulto)
+    26: 0.69, 27: 1.28,          // Paquicefalossauro (Filhote → Adulto)
+    28: 0.70, 29: 1.30,          // Ictiossauro (Filhote → Adulto)
+    30: 1.18, 31: 2.44,          // Quetzalcoatlus (Filhote → Alfa)
+    32: 0.90, 33: 1.66,          // Parassaurolofo (Filhote → Adulto)
+    34: 0.90, 35: 1.66,          // Baryonyx (Filhote → Adulto)
+    36: 0.62, 37: 1.15,          // Dilofossauro (Filhote → Adulto)
+    38: 0.90, 39: 1.66,          // Iguanodonte (Filhote → Adulto)
+    40: 0.93, 41: 1.31, 42: 1.93,// Alossauro (Filhote → Jovem → Alfa)
+    43: 0.93, 44: 1.93,          // Carnotauro (Filhote → Alfa)
+    45: 1.66, 46: 2.44           // Giganotossauro (Jovem → Alfa)
   };
 
   function getDinoVisualScale(speciesId) {
@@ -653,18 +653,18 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   function getDinoBattleScale(speciesId) {
     const ws = getDinoVisualScale(speciesId);
     const sp = SPECIES_MAP[speciesId];
-    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.78 : 1.04;
-    if (sp && sp.speciesKey === 'compsognato') return sp.stage === 'filhote' ? 0.62 : 0.72;
-    return Math.max(0.68, Math.min(1.26, 0.54 + ws * 0.36));
+    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.80 : 1.06;
+    if (sp && sp.speciesKey === 'compsognato') return sp.stage === 'filhote' ? 0.66 : 0.78;
+    return Math.max(0.68, Math.min(1.26, 0.54 + ws * 0.28));
   }
 
-  // Raio da hitbox nos pés/base (em tiles) proporcional à escala calibrada de cada espécie/estágio
+  // Raio da hitbox nos pés/base (em tiles) proporcional à nova escala (+28%) de cada espécie/estágio
   function getDinoFootRadius(speciesId) {
     const ws = getDinoVisualScale(speciesId);
     const sp = SPECIES_MAP[speciesId];
-    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.44 : 0.78;
-    if (sp && sp.speciesKey === 'compsognato') return sp.stage === 'filhote' ? 0.22 : 0.26;
-    return Math.max(0.24, Math.min(0.76, 0.16 + ws * 0.24));
+    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.52 : 0.92;
+    if (sp && sp.speciesKey === 'compsognato') return sp.stage === 'filhote' ? 0.24 : 0.28;
+    return Math.max(0.26, Math.min(0.88, 0.16 + ws * 0.22));
   }
 
   const tipOf = (b, t, f) => [b[0] + (t[0] - b[0]) * f, b[1] + (t[1] - b[1]) * f];
@@ -2473,6 +2473,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const fx = sw / dw;
     const fy = sh / dh;
     const downscale = fx > 1.001 || fy > 1.001;
+    // Protege sprites pequenos (ex.: Compsognato): evita que pixels de contorno engulam o corpo colorido ou quebrem patas/cauda
+    const isSmallTarget = Math.min(dw, dh) <= 36;
+    const alphaCut = isSmallTarget ? 0.36 : 0.50;
+    const darkRatioCut = isSmallTarget ? 0.62 : 0.34;
     for (let ty = 0; ty < dh; ty++) {
       const y0 = ty * fy;
       const y1 = y0 + fy;
@@ -2484,6 +2488,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         let darkW = 0;
         let bestW = -1;
         let bestI = -1;
+        let bestColorW = -1;
+        let bestColorI = -1;
         let darkestL = 999;
         let darkestI = -1;
         // Acumula pesos por pixel de origem (agrupa cores iguais para eleger a dominante)
@@ -2506,11 +2512,20 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
             const acc = (weights.get(ck) || 0) + w;
             weights.set(ck, acc);
             if (acc > bestW) { bestW = acc; bestI = i; }
+            if (lum >= 62 && acc > bestColorW) { bestColorW = acc; bestColorI = i; }
           }
         }
         const oi = (ty * dw + tx) * 4;
-        if (total <= 0 || opaqueW / total < 0.5 || bestI < 0) continue;
-        const pick = (downscale && darkW / opaqueW >= 0.34) ? darkestI : bestI;
+        if (total <= 0 || opaqueW / total < alphaCut || bestI < 0) continue;
+        let pick;
+        if (downscale && darkW / opaqueW >= darkRatioCut) {
+          pick = darkestI;
+        } else if (isSmallTarget && bestColorI >= 0 && (darkW / opaqueW) < 0.54) {
+          // Em sprites pequenos, prioriza a cor viva do corpo em vez de deixar o contorno dominar o interior
+          pick = bestColorI;
+        } else {
+          pick = bestI;
+        }
         o[oi] = sData[pick];
         o[oi + 1] = sData[pick + 1];
         o[oi + 2] = sData[pick + 2];
@@ -2518,14 +2533,20 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         darkIdx[ty * dw + tx] = darkestI;
       }
     }
-    // Reforça o contorno escuro na silhueta após reduzir (evita bordas "lavadas")
+    // Reforça o contorno escuro na silhueta após reduzir (em sprites pequenos, só reforça se houver interior colorido adjacente para nunca escurecer o corpo inteiro!)
     if (downscale) {
       const isOpaque = (x, y) => x >= 0 && y >= 0 && x < dw && y < dh && o[(y * dw + x) * 4 + 3] > 0;
+      const isInterior = (x, y) => isOpaque(x, y) && isOpaque(x - 1, y) && isOpaque(x + 1, y) && isOpaque(x, y - 1) && isOpaque(x, y + 1);
       const edges = [];
       for (let y = 0; y < dh; y++) {
         for (let x = 0; x < dw; x++) {
           if (!isOpaque(x, y)) continue;
-          if (isOpaque(x - 1, y) && isOpaque(x + 1, y) && isOpaque(x, y - 1) && isOpaque(x, y + 1)) continue;
+          if (isInterior(x, y)) continue;
+          if (isSmallTarget) {
+            // Só reforça contorno em sprites pequenos onde existe massa interior vizinha (preserva pernas/cauda/pescoço finos coloridos)
+            const touchesInterior = isInterior(x - 1, y) || isInterior(x + 1, y) || isInterior(x, y - 1) || isInterior(x, y + 1);
+            if (!touchesInterior) continue;
+          }
           const di = darkIdx[y * dw + x];
           if (di >= 0) edges.push([(y * dw + x) * 4, di]);
         }
@@ -2850,14 +2871,54 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return profile;
   }
 
-  // Alinha automaticamente a paleta do sprite deitado ao sprite em pé da mesma espécie (histogram/quantile matching)
+  // Espécies cuja vela/crista dorsal possui cor de acento marcante no topo do corpo
+  const DORSAL_ACCENT_SPECIES = new Set([
+    'espinossauro', 'estegossauro', 'dilofossauro', 'parassaurolofo', 'pteranodon', 'quetzalcoatlus'
+  ]);
+
+  // Calcula área opaca real e bounding box visível de um canvas (para igualar massa visual entre em pé e deitado)
+  const standingVisualMetricsCache = new Map();
+  function measureCanvasVisualMass(cv) {
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    const d = c.getImageData(0, 0, cv.width, cv.height).data;
+    const w = cv.width;
+    const h = cv.height;
+    let minX = w, maxX = -1, minY = h, maxY = -1, opaqueArea = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] < 128) continue;
+        opaqueArea += 1;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    const visW = maxX >= minX ? (maxX - minX + 1) : w;
+    const visH = maxY >= minY ? (maxY - minY + 1) : h;
+    return { opaqueArea: Math.max(1, opaqueArea), visW, visH };
+  }
+
+  function getStandingVisualMetrics(speciesId) {
+    if (standingVisualMetricsCache.has(speciesId)) return standingVisualMetricsCache.get(speciesId);
+    const standCv = getDinoPngFrame(speciesId, null, 0);
+    if (!standCv) return null;
+    const m = measureCanvasVisualMass(standCv);
+    standingVisualMetricsCache.set(speciesId, m);
+    return m;
+  }
+
+  // Alinha automaticamente a paleta do sprite deitado ao sprite em pé da mesma espécie (tom, saturação e brilho por quantil)
   // mantendo contornos escuros, sombras e micro-contraste pixel art — executado ANTES de variantes Albina/Melânica
   function matchSleepPaletteToStanding(cv, speciesId) {
+    const sp = SPECIES_MAP[speciesId];
     const profile = getStandingPaletteProfile(speciesId);
     if (!profile || !profile.allBands) return cv;
     const c = cv.getContext('2d', { willReadFrequently: true });
     const imgData = c.getImageData(0, 0, cv.width, cv.height);
     const d = imgData.data;
+    const w = cv.width;
+    const h = cv.height;
     const sleepClusters = extractSpriteColorClusters(imgData);
     if (sleepClusters.colored.length < 16) return cv;
 
@@ -2880,7 +2941,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         const src = samplePaletteBand(srcBands, t);
         const idx = p[6];
         // Preserva o sombreamento local (micro-contraste das escamas/dobras) enquanto adota exatamente o matiz/saturação/brilho da espécie em pé
-        const localDeltaLum = (p[3] - src[3]) * 0.55;
+        const localDeltaLum = (p[3] - src[3]) * 0.50;
         const nr = Math.max(24, Math.min(252, Math.round(tgt[0] + localDeltaLum)));
         const ng = Math.max(24, Math.min(252, Math.round(tgt[1] + localDeltaLum)));
         const nb = Math.max(24, Math.min(252, Math.round(tgt[2] + localDeltaLum)));
@@ -2893,21 +2954,37 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     if (useSplit) {
       remapCluster(sleepClusters.body, profile.bodyBands, 16);
       remapCluster(sleepClusters.accent, profile.accentBands, 8);
+    } else if (profile.bodyBands && profile.accentBands && sp && DORSAL_ACCENT_SPECIES.has(sp.speciesKey)) {
+      // Folha deitada monocromática em espécie com vela/crista dorsal (ex.: Espinossauro):
+      // mapeia a vela/crista superior (y < 44% e maior saturação) para accentBands e o corpo inteiro para bodyBands!
+      const dorsalAcc = [];
+      const bodyOnly = [];
+      for (let k = 0; k < sleepClusters.colored.length; k++) {
+        const p = sleepClusters.colored[k];
+        const pxY = Math.floor((p[6] / 4) / w);
+        const isDorsalCrest = pxY < h * 0.44 && p[5] >= 0.34 && p[3] >= 74;
+        if (isDorsalCrest) dorsalAcc.push(p);
+        else bodyOnly.push(p);
+      }
+      if (bodyOnly.length >= 16) remapCluster(bodyOnly, profile.bodyBands, 16);
+      else remapCluster(sleepClusters.colored, profile.bodyBands, 16);
+      if (dorsalAcc.length >= 10) remapCluster(dorsalAcc, profile.accentBands, 8);
     } else {
-      remapCluster(sleepClusters.colored, profile.allBands, 16);
+      // Sempre prefere bodyBands (cor dominante da pele em pé) em vez de allBands misturado
+      remapCluster(sleepClusters.colored, profile.bodyBands || profile.allBands, 16);
     }
     c.putImageData(imgData, 0, 0);
     return cv;
   }
 
-  // Sprite deitado / dormindo (assets/sprites/dinos_deitados/<speciesKey>.png), alinhado pela base e pela paleta do sprite em pé, com variantes Albina/Melânica em spriteCache
+  // Sprite deitado / dormindo (assets/sprites/dinos_deitados/<speciesKey>.png), normalizado pela massa real do sprite em pé e alinhado à paleta da espécie
   function getDinoSleepSprite(speciesId, variant = null) {
     const sp = SPECIES_MAP[speciesId];
     if (!sp) return null;
     const keyName = sp.speciesKey;
     const img = dinoSleepPngImages.get(keyName);
     if (!img) return null;
-    const cacheKey = `png_sleep2_${speciesId}_${variant || 'normal'}`;
+    const cacheKey = `png_sleep3_${speciesId}_${variant || 'normal'}`;
     if (spriteCache.has(cacheKey)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(cacheKey);
@@ -2924,9 +3001,26 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     matchSleepPaletteToStanding(cv, speciesId);
     if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
 
-    const targetScale = getDinoStageTargetScale(speciesId);
-    const sleepGeom = Math.sqrt(sw * sh);
-    const mul = (targetScale * DINO_SLEEP_REF_PX) / sleepGeom;
+    // Normaliza largura/altura/massa diretamente a partir do sprite em pé da mesma espécie e estágio (sem encolher nem inflar ao deitar!)
+    const standMetrics = getStandingVisualMetrics(speciesId);
+    let mul;
+    if (standMetrics) {
+      const sleepMetrics = measureCanvasVisualMass(cv);
+      // Preserva exatamente a área corporal opaca (~96% por postura recolhida) respeitando a largura/altura do sprite em pé
+      const massMul = Math.sqrt((standMetrics.opaqueArea * 0.96) / Math.max(1, sleepMetrics.opaqueArea));
+      const minW = standMetrics.visW * 0.78;
+      const maxW = standMetrics.visW * 1.12;
+      const maxH = standMetrics.visH * 0.92;
+      mul = massMul;
+      if (sleepMetrics.visW * mul < minW) mul = minW / Math.max(1, sleepMetrics.visW);
+      if (sleepMetrics.visW * mul > maxW) mul = maxW / Math.max(1, sleepMetrics.visW);
+      if (sleepMetrics.visH * mul > maxH) mul = Math.min(mul, maxH / Math.max(1, sleepMetrics.visH));
+    } else {
+      const targetScale = getDinoStageTargetScale(speciesId);
+      const sleepGeom = Math.sqrt(sw * sh);
+      mul = (targetScale * DINO_SLEEP_REF_PX) / sleepGeom;
+    }
+
     let ax = Math.round(sw * 0.50);
     let ay = Math.max(1, sh - 2);
     if (Math.abs(mul - 1) > 0.015) {
