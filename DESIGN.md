@@ -63,4 +63,4 @@ Console de expedição paleontológica em **pixel art 16-bit**, **HTML5/CSS3/JS 
   - `js/modals.js`: telas de título/inicial e modais DinoDex, Laboratório, Equipe & Cercado, Loja e Save & Backup.
 - **6 APIs globais expostas em `window`:** `window.__dinodexWeather`, `window.__dinodexEcology`, `window.__dinodexWorldEvents`, `window.__dinodexCamp`, `window.__dinodexSprites` e `window.__dinodexField`.
 - **Save (`dinodex_save_v4`, `version: 6`, `worldVersion: 6`):** limpa chaves antigas (`dinodex_save_v1`, `dinodex_save_v2`, `dinodex_save_v3`, `dinodex_*`), salva automaticamente de forma contínua e em `visibilitychange` (`document.hidden === true`) e `pagehide`, e exige confirmação em **Nova Expedição** quando há save válido.
-- **PWA (GitHub Pages):** caminhos relativos `./` em `index.html`, `manifest.webmanifest`, `sw.js` e imports ES; Service Worker *Network-First* com precache de **158 ativos** sob `CACHE_NAME = 'dinodex-cache-v59'`.
+- **PWA (GitHub Pages):** caminhos relativos `./` em `index.html`, `manifest.webmanifest`, `sw.js` e imports ES; Service Worker *Network-First* com precache de **158 ativos** sob `CACHE_NAME = 'dinodex-cache-v60'`.

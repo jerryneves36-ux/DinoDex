@@ -2590,14 +2590,155 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
-  // Sprite deitado / dormindo (assets/sprites/dinos_deitados/<speciesKey>.png), alinhado pela base, com variantes Albina/Melânica em spriteCache
+  // Cache do perfil cromático (quantis de luminosidade do corpo e acento) do sprite em pé de cada espécie
+  const standingPaletteCache = new Map();
+
+  function buildPaletteBands(pixels, binCount) {
+    if (!pixels || pixels.length === 0) return null;
+    pixels.sort((a, b) => a[3] - b[3]);
+    const bands = [];
+    const n = pixels.length;
+    for (let b = 0; b < binCount; b++) {
+      const i0 = Math.floor((b / binCount) * n);
+      const i1 = Math.max(i0 + 1, Math.floor(((b + 1) / binCount) * n));
+      let sr = 0, sg = 0, sb = 0, sl = 0, cnt = 0;
+      for (let i = i0; i < i1 && i < n; i++) {
+        sr += pixels[i][0];
+        sg += pixels[i][1];
+        sb += pixels[i][2];
+        sl += pixels[i][3];
+        cnt++;
+      }
+      if (cnt > 0) bands.push([sr / cnt, sg / cnt, sb / cnt, sl / cnt]);
+    }
+    return bands.length > 0 ? bands : null;
+  }
+
+  function samplePaletteBand(bands, t) {
+    const n = bands.length - 1;
+    if (n <= 0) return bands[0];
+    const x = Math.max(0, Math.min(0.9999, t)) * n;
+    const i = Math.floor(x);
+    const f = x - i;
+    const a = bands[i];
+    const b = bands[Math.min(n, i + 1)];
+    return [
+      a[0] + (b[0] - a[0]) * f,
+      a[1] + (b[1] - a[1]) * f,
+      a[2] + (b[2] - a[2]) * f,
+      a[3] + (b[3] - a[3]) * f
+    ];
+  }
+
+  function extractSpriteColorClusters(imgData) {
+    const d = imgData.data;
+    let hx = 0, hy = 0;
+    const colored = [];
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const lum = r * 0.299 + g * 0.587 + b * 0.114;
+      if (lum < 50) continue; // preserva contornos escuros e sombras profundas
+      const [h, s] = rgbToHueSat(r, g, b);
+      if (lum > 228 && s < 0.14) continue; // preserva dentes e brilho ocular branco
+      const rad = (h * Math.PI) / 180;
+      hx += Math.cos(rad) * s;
+      hy += Math.sin(rad) * s;
+      colored.push([r, g, b, lum, h, s, i]);
+    }
+    const domHue = ((Math.atan2(hy, hx) * 180) / Math.PI + 360) % 360;
+    const body = [];
+    const accent = [];
+    for (let k = 0; k < colored.length; k++) {
+      const p = colored[k];
+      let dh = Math.abs(p[4] - domHue);
+      if (dh > 180) dh = 360 - dh;
+      if (p[5] > 0.34 && dh > 36 && p[3] < 224) accent.push(p);
+      else body.push(p);
+    }
+    return { colored, body, accent, domHue };
+  }
+
+  function getStandingPaletteProfile(speciesId) {
+    const sp = SPECIES_MAP[speciesId];
+    if (!sp) return null;
+    const cacheKey = sp.speciesKey;
+    if (standingPaletteCache.has(cacheKey)) return standingPaletteCache.get(cacheKey);
+    const src = getDinoPngSource(speciesId);
+    if (!src || !src.img) return null;
+    const tmp = makeOffscreen(src.fw, src.fh);
+    const tc = tmp.getContext('2d', { willReadFrequently: true });
+    tc.imageSmoothingEnabled = false;
+    tc.drawImage(src.img, 0, 0, src.fw, src.fh, 0, 0, src.fw, src.fh);
+    const clusters = extractSpriteColorClusters(tc.getImageData(0, 0, src.fw, src.fh));
+    const hasAccent = clusters.accent.length >= Math.max(12, clusters.colored.length * 0.035);
+    const profile = {
+      allBands: buildPaletteBands(clusters.colored.slice(), 16),
+      bodyBands: buildPaletteBands(clusters.body.slice(), 16),
+      accentBands: hasAccent ? buildPaletteBands(clusters.accent.slice(), 8) : null
+    };
+    standingPaletteCache.set(cacheKey, profile);
+    return profile;
+  }
+
+  // Alinha automaticamente a paleta do sprite deitado ao sprite em pé da mesma espécie (histogram/quantile matching)
+  // mantendo contornos escuros, sombras e micro-contraste pixel art — executado ANTES de variantes Albina/Melânica
+  function matchSleepPaletteToStanding(cv, speciesId) {
+    const profile = getStandingPaletteProfile(speciesId);
+    if (!profile || !profile.allBands) return cv;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    const imgData = c.getImageData(0, 0, cv.width, cv.height);
+    const d = imgData.data;
+    const sleepClusters = extractSpriteColorClusters(imgData);
+    if (sleepClusters.colored.length < 16) return cv;
+
+    const useSplit = Boolean(
+      profile.bodyBands &&
+      profile.accentBands &&
+      sleepClusters.body.length >= 16 &&
+      sleepClusters.accent.length >= Math.max(8, sleepClusters.colored.length * 0.03)
+    );
+
+    const remapCluster = (srcList, targetBands, binCount) => {
+      const srcBands = buildPaletteBands(srcList.slice(), binCount);
+      if (!srcBands || !targetBands) return;
+      srcList.sort((a, b) => a[3] - b[3]);
+      const denom = Math.max(1, srcList.length - 1);
+      for (let k = 0; k < srcList.length; k++) {
+        const p = srcList[k];
+        const t = k / denom;
+        const tgt = samplePaletteBand(targetBands, t);
+        const src = samplePaletteBand(srcBands, t);
+        const idx = p[6];
+        // Preserva o sombreamento local (micro-contraste das escamas/dobras) enquanto adota exatamente o matiz/saturação/brilho da espécie em pé
+        const localDeltaLum = (p[3] - src[3]) * 0.55;
+        const nr = Math.max(24, Math.min(252, Math.round(tgt[0] + localDeltaLum)));
+        const ng = Math.max(24, Math.min(252, Math.round(tgt[1] + localDeltaLum)));
+        const nb = Math.max(24, Math.min(252, Math.round(tgt[2] + localDeltaLum)));
+        d[idx]     = nr;
+        d[idx + 1] = ng;
+        d[idx + 2] = nb;
+      }
+    };
+
+    if (useSplit) {
+      remapCluster(sleepClusters.body, profile.bodyBands, 16);
+      remapCluster(sleepClusters.accent, profile.accentBands, 8);
+    } else {
+      remapCluster(sleepClusters.colored, profile.allBands, 16);
+    }
+    c.putImageData(imgData, 0, 0);
+    return cv;
+  }
+
+  // Sprite deitado / dormindo (assets/sprites/dinos_deitados/<speciesKey>.png), alinhado pela base e pela paleta do sprite em pé, com variantes Albina/Melânica em spriteCache
   function getDinoSleepSprite(speciesId, variant = null) {
     const sp = SPECIES_MAP[speciesId];
     if (!sp) return null;
     const keyName = sp.speciesKey;
     const img = dinoSleepPngImages.get(keyName);
     if (!img) return null;
-    const cacheKey = `png_sleep_${speciesId}_${variant || 'normal'}`;
+    const cacheKey = `png_sleep2_${speciesId}_${variant || 'normal'}`;
     if (spriteCache.has(cacheKey)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(cacheKey);
@@ -2610,6 +2751,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const c = cv.getContext('2d', { willReadFrequently: true });
     c.imageSmoothingEnabled = false;
     c.drawImage(img, 0, 0);
+    // Padroniza automaticamente as cores do sprite deitado para a paleta do sprite em pé ANTES de gerar variantes Albina/Melânica
+    matchSleepPaletteToStanding(cv, speciesId);
     if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
 
     const over = STRIP_STAGE_MUL_OVERRIDE[keyName] || {};

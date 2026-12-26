@@ -1605,6 +1605,13 @@ import { createModalsSystem } from './js/modals.js';
 
     const worldSeed = getWorldSeed();
     const tileVariantAt = (wx, wy) => Math.floor(hashInt2(wx, wy, worldSeed + 1907) * 16) & 15;
+    // Matriz ordenada Bayer 4×4 (0..15) para dithering pixel-art sutil nas máscaras orgânicas de borda entre terrenos
+    const BAYER4 = [
+      [0,  8,  2, 10],
+      [12, 4, 14,  6],
+      [3, 11,  1,  9],
+      [15, 7, 13,  5]
+    ];
 
     const getLowerNeighborBg = (nb, fallbackCell) => {
       const ref = nb || fallbackCell;
@@ -1891,12 +1898,8 @@ import { createModalsSystem } from './js/modals.js';
             if (nDL.ground === 34 && nD.ground !== 34 && nL.ground !== 34) drawFloatingIceCorner(0, 1);
             if (nDR.ground === 34 && nD.ground !== 34 && nR.ground !== 34) drawFloatingIceCorner(1, 1);
 
-            // Transição orgânica suave em 3 camadas + cantos convexos e côncavos amplos (R=18) onde água profunda encontra água rasa
+            // Transição orgânica por máscara de distância + ruído contínuo + dithering Bayer 4×4 entre água profunda e água rasa (zero linhas retas!)
             if (!cell.shallow) {
-              const shallowFill = isSwamp ? '#448B76' : '#5EB5C5';
-              const turqStrong = isSwamp ? 'rgba(66, 146, 122, 0.60)' : 'rgba(92, 188, 206, 0.58)';
-              const turqMid = isSwamp ? 'rgba(66, 146, 122, 0.36)' : 'rgba(92, 188, 206, 0.34)';
-              const turqSoft = isSwamp ? 'rgba(66, 146, 122, 0.16)' : 'rgba(92, 188, 206, 0.16)';
               const shU = Boolean(nU && nU.water && nU.shallow);
               const shD = Boolean(nD && nD.water && nD.shallow);
               const shL = Boolean(nL && nL.water && nL.shallow);
@@ -1905,68 +1908,53 @@ import { createModalsSystem } from './js/modals.js';
               const shUR = Boolean(nUR && nUR.water && nUR.shallow);
               const shDL = Boolean(nDL && nDL.water && nDL.shallow);
               const shDR = Boolean(nDR && nDR.water && nDR.shallow);
-              const drawShallowGrad = (side) => {
-                for (let i = 0; i < 32; i += 2) {
-                  const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-                  const w1 = Math.max(4, 6 + Math.round(Math.sin(gCoord * 0.13) * 2.4 + Math.cos(gCoord * 0.27) * 1.1));
-                  const w2 = w1 + 5;
-                  const w3 = w2 + 5;
-                  c.fillStyle = turqSoft;
-                  if (side === 'u') c.fillRect(px + i, py, 2, w3);
-                  if (side === 'd') c.fillRect(px + i, py + 32 - w3, 2, w3);
-                  if (side === 'l') c.fillRect(px, py + i, w3, 2);
-                  if (side === 'r') c.fillRect(px + 32 - w3, py + i, w3, 2);
-                  c.fillStyle = turqMid;
-                  if (side === 'u') c.fillRect(px + i, py, 2, w2);
-                  if (side === 'd') c.fillRect(px + i, py + 32 - w2, 2, w2);
-                  if (side === 'l') c.fillRect(px, py + i, w2, 2);
-                  if (side === 'r') c.fillRect(px + 32 - w2, py + i, w2, 2);
-                  c.fillStyle = turqStrong;
-                  if (side === 'u') c.fillRect(px + i, py, 2, w1);
-                  if (side === 'd') c.fillRect(px + i, py + 32 - w1, 2, w1);
-                  if (side === 'l') c.fillRect(px, py + i, w1, 2);
-                  if (side === 'r') c.fillRect(px + 32 - w1, py + i, w1, 2);
-                }
-              };
-              const roundDeepCorner = (cxOff, cyOff) => {
-                const R = 18;
-                for (let dy = 0; dy < R; dy += 2) {
-                  for (let dx = 0; dx < R; dx += 2) {
-                    const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.22 + dy * 0.22) * 0.7;
-                    const dist = Math.hypot(R - dx, R - dy) + wob;
-                    if (dist < R - 8.5) continue;
-                    const rx = cxOff === 0 ? px + dx : px + 30 - dx;
-                    const ry = cyOff === 0 ? py + dy : py + 30 - dy;
-                    c.fillStyle = dist > R - 0.5 ? shallowFill : dist > R - 3.2 ? turqStrong : dist > R - 6.0 ? turqMid : turqSoft;
-                    c.fillRect(rx, ry, 2, 2);
+              if (shU || shD || shL || shR || shUL || shUR || shDL || shDR) {
+                const shallowG = isSwamp ? 36 : 30;
+                const shSpr = getGroundTile(shallowG, frame, vHash);
+                const shMaskSeedA = worldSeed + 7411;
+                const shMaskSeedB = worldSeed + 7547;
+                for (let ly2 = 0; ly2 < 32; ly2 += 2) {
+                  for (let lx2 = 0; lx2 < 32; lx2 += 2) {
+                    const cx2 = lx2 + 1;
+                    const cy2 = ly2 + 1;
+                    let dMin = 99;
+                    if (shU && cy2 < dMin) dMin = cy2;
+                    if (shD && (32 - cy2) < dMin) dMin = 32 - cy2;
+                    if (shL && cx2 < dMin) dMin = cx2;
+                    if (shR && (32 - cx2) < dMin) dMin = 32 - cx2;
+                    if (shUL) { const dc = Math.hypot(cx2, cy2); if (dc < dMin) dMin = dc; }
+                    if (shUR) { const dc = Math.hypot(32 - cx2, cy2); if (dc < dMin) dMin = dc; }
+                    if (shDL) { const dc = Math.hypot(cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
+                    if (shDR) { const dc = Math.hypot(32 - cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
+                    if (dMin > 21) continue;
+                    // Curva convexa suave onde duas faces adjacentes são água rasa
+                    if (shU && shL) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(18 - cx2, 18 - cy2)));
+                    if (shU && shR) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(cx2 - 14, 18 - cy2)));
+                    if (shD && shL) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(18 - cx2, cy2 - 14)));
+                    if (shD && shR) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(cx2 - 14, cy2 - 14)));
+                    const wx = tx * 32 + cx2;
+                    const wy = ty * 32 + cy2;
+                    const nW = (fbm2D(wx * 0.085, wy * 0.085, shMaskSeedA, 2) - 0.5) * 10.5
+                             + (fbm2D(wx * 0.21, wy * 0.21, shMaskSeedB, 1) - 0.5) * 3.6;
+                    const effD = dMin + nW;
+                    const reach = 10.5;
+                    if (effD < reach - 3.6) {
+                      c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                    } else if (effD < reach + 3.6) {
+                      const t = (effD - (reach - 3.6)) / 7.2; // 0 perto da borda -> 1 fundo
+                      const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
+                      if (t < 1 - bayer) {
+                        c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                      } else if (t < 0.72) {
+                        c.save();
+                        c.globalAlpha = 0.36;
+                        c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                        c.restore();
+                      }
+                    }
                   }
                 }
-              };
-              const roundDeepInnerCorner = (cxOff, cyOff) => {
-                const R = 14;
-                for (let dy = 0; dy < R; dy += 2) {
-                  for (let dx = 0; dx < R; dx += 2) {
-                    const dist = Math.hypot(dx, dy);
-                    if (dist > R) continue;
-                    const rx = cxOff === 0 ? px + dx : px + 30 - dx;
-                    const ry = cyOff === 0 ? py + dy : py + 30 - dy;
-                    c.fillStyle = dist < R - 8.0 ? turqStrong : dist < R - 4.0 ? turqMid : turqSoft;
-                    c.fillRect(rx, ry, 2, 2);
-                  }
-                }
-              };
-              if (shU) drawShallowGrad('u');
-              if (shD) drawShallowGrad('d');
-              if (shL) drawShallowGrad('l');
-              if (shR) drawShallowGrad('r');
-              if (shU && shL) roundDeepCorner(0, 0);
-              if (shU && shR) roundDeepCorner(1, 0);
-              if (shD && shL) roundDeepCorner(0, 1);
-              if (shD && shR) roundDeepCorner(1, 1);
-              if (!shU && !shL && shUL) roundDeepInnerCorner(0, 0);
-              if (!shU && !shR && shUR) roundDeepInnerCorner(1, 0);
-              if (!shD && !shL && shDL) roundDeepInnerCorner(0, 1);
-              if (!shD && !shR && shDR) roundDeepInnerCorner(1, 1);
+              }
             }
           } else {
             // 1b-gelo-aberto. Borda irregular de gelo quebrado/flutuante onde Gelo (34) encontra Água Aberta (sem linha reta!)
@@ -2671,11 +2659,12 @@ import { createModalsSystem } from './js/modals.js';
             if (!dropD && !dropR && !isSameOrAbove(nDR) && !isStairAttached(nD) && !isStairAttached(nR) && !isStairAttached(nDR)) roundPlateauInner(1, 1, nDR, 1, 1);
           }
 
-          // Transições orgânicas suaves entre TODOS os terrenos secos (neve, grama, bosque, pântano, areia, terra, cânion e basalto — zero quinas de 90°!)
+          // Transições orgânicas de borda por máscara de distância + ruído contínuo fbm2D(wx, wy) + dithering Bayer 4×4 + manchas/patches
+          // (elimina 100% linhas retas de grade e efeito "pente" entre grama clara/escura, pântano, terra, areia, cânion, basalto e neve!)
           const groundBlendPrio = (g) => {
-            if (g === 33) return 9; // Neve avança suavemente sobre bordas adjacentes
-            if (g === 24) return 8; // Floresta
-            if (g === 0 || g === 28) return 7; // Grama
+            if (g === 33) return 9; // Neve avança organicamente sobre bordas adjacentes
+            if (g === 24) return 8; // Floresta (grama escura)
+            if (g === 0 || g === 28) return 7; // Grama clara / Santuário
             if (g === 19) return 6; // Pântano
             if (g === 2)  return 5; // Trilha de terra
             if (g === 29) return 4; // Areia
@@ -2690,80 +2679,103 @@ import { createModalsSystem } from './js/modals.js';
             groundBlendPrio(nb.ground) > myBlendP
           );
 
-          const drawSoftBorder = (nb, side, dxOff, dyOff) => {
-            if (!canBlendFrom(nb)) return;
-            for (let i = 0; i < 32; i += 2) {
-              const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-              const w = Math.max(4, 7 + Math.round(Math.sin(gCoord * 0.17) * 2.6 + Math.cos(gCoord * 0.33) * 1.3));
-              const wCore = Math.max(2, w - 3);
-              if (side === 'u') {
-                paintNbGround(nb, dxOff, dyOff, i, 0, 2, wCore, 0.92);
-                paintNbGround(nb, dxOff, dyOff, i, wCore, 2, 3, 0.45);
-              } else if (side === 'd') {
-                paintNbGround(nb, dxOff, dyOff, i, 32 - wCore, 2, wCore, 0.92);
-                paintNbGround(nb, dxOff, dyOff, i, 32 - wCore - 3, 2, 3, 0.45);
-              } else if (side === 'l') {
-                paintNbGround(nb, dxOff, dyOff, 0, i, wCore, 2, 0.92);
-                paintNbGround(nb, dxOff, dyOff, wCore, i, 3, 2, 0.45);
-              } else if (side === 'r') {
-                paintNbGround(nb, dxOff, dyOff, 32 - wCore, i, wCore, 2, 0.92);
-                paintNbGround(nb, dxOff, dyOff, 32 - wCore - 3, i, 3, 2, 0.45);
+          const nb8List = [
+            { nb: nU,  dx: 0,  dy: -1, dir: 'u' },
+            { nb: nD,  dx: 0,  dy: 1,  dir: 'd' },
+            { nb: nL,  dx: -1, dy: 0,  dir: 'l' },
+            { nb: nR,  dx: 1,  dy: 0,  dir: 'r' },
+            { nb: nUL, dx: -1, dy: -1, dir: 'ul' },
+            { nb: nUR, dx: 1,  dy: -1, dir: 'ur' },
+            { nb: nDL, dx: -1, dy: 1,  dir: 'dl' },
+            { nb: nDR, dx: 1,  dy: 1,  dir: 'dr' }
+          ];
+          // Agrupa vizinhos elegíveis por tipo de terreno, ordenados da menor para a maior prioridade
+          const blendGroups = new Map();
+          for (const item of nb8List) {
+            if (!canBlendFrom(item.nb)) continue;
+            const gId = item.nb.ground;
+            if (!blendGroups.has(gId)) blendGroups.set(gId, { gId, prio: groundBlendPrio(gId), sides: {}, ref: item });
+            blendGroups.get(gId).sides[item.dir] = true;
+          }
+          if (blendGroups.size > 0) {
+            const orderedGroups = Array.from(blendGroups.values()).sort((a, b) => a.prio - b.prio);
+            const seedMaskA = worldSeed + 7121;
+            const seedMaskB = worldSeed + 7333;
+            for (const grp of orderedGroups) {
+              const s = grp.sides;
+              const refNb = grp.ref.nb;
+              const nbSpr = getGroundTile(grp.gId, frame, tileVariantAt(tx + grp.ref.dx, ty + grp.ref.dy));
+              // Avalia máscara orgânica contínua em células 2×2 (sem linhas retas e com cantos arredondados/irregulares)
+              for (let ly2 = 0; ly2 < 32; ly2 += 2) {
+                for (let lx2 = 0; lx2 < 32; lx2 += 2) {
+                  const cx2 = lx2 + 1;
+                  const cy2 = ly2 + 1;
+                  let dMin = 99;
+                  if (s.u && cy2 < dMin) dMin = cy2;
+                  if (s.d && (32 - cy2) < dMin) dMin = 32 - cy2;
+                  if (s.l && cx2 < dMin) dMin = cx2;
+                  if (s.r && (32 - cx2) < dMin) dMin = 32 - cx2;
+                  if (s.ul) { const dc = Math.hypot(cx2, cy2); if (dc < dMin) dMin = dc; }
+                  if (s.ur) { const dc = Math.hypot(32 - cx2, cy2); if (dc < dMin) dMin = dc; }
+                  if (s.dl) { const dc = Math.hypot(cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
+                  if (s.dr) { const dc = Math.hypot(32 - cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
+                  if (dMin > 19) continue;
+
+                  // Arredondamento convexo amplo (R=17) quando 2 faces ortogonais compartilham o mesmo terreno vizinho
+                  if (s.u && s.l) dMin = Math.min(dMin, Math.max(0, 17 - Math.hypot(17 - cx2, 17 - cy2)));
+                  if (s.u && s.r) dMin = Math.min(dMin, Math.max(0, 17 - Math.hypot(cx2 - 15, 17 - cy2)));
+                  if (s.d && s.l) dMin = Math.min(dMin, Math.max(0, 17 - Math.hypot(17 - cx2, cy2 - 15)));
+                  if (s.d && s.r) dMin = Math.min(dMin, Math.max(0, 17 - Math.hypot(cx2 - 15, cy2 - 15)));
+
+                  const wx = tx * 32 + cx2;
+                  const wy = ty * 32 + cy2;
+                  const nNoise = (fbm2D(wx * 0.095, wy * 0.095, seedMaskA + grp.gId * 17, 2) - 0.5) * 9.6
+                               + (fbm2D(wx * 0.24, wy * 0.24, seedMaskB + grp.gId * 31, 1) - 0.5) * 3.8;
+                  const effD = dMin + nNoise;
+                  const reach = 7.4;
+
+                  if (effD < reach - 2.6) {
+                    c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                  } else if (effD < reach + 3.0) {
+                    const t = (effD - (reach - 2.6)) / 5.6;
+                    const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
+                    if (t < 1 - bayer) {
+                      c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                    }
+                  }
+                }
               }
-            }
-            // Tufinhos de grama ou flocos de neve avançando na borda para acabamento pixel-art artesanal
-            if (nb.ground === 0 || nb.ground === 24 || nb.ground === 33) {
-              const tuftDark = nb.ground === 33 ? 'rgba(164, 198, 222, 0.65)' : nb.ground === 24 ? '#264720' : '#4B6F2B';
-              const tuftHi   = nb.ground === 33 ? '#F7FCFF' : nb.ground === 24 ? '#588C40' : '#9DC054';
-              for (let i = 3; i < 29; i += 6) {
-                const h = 2 + (Math.abs(tx * 7 + ty * 11 + i) % 3);
-                c.fillStyle = tuftDark;
-                if (side === 'u') { c.fillRect(px + i, py + 4, 2, h); c.fillStyle = tuftHi; c.fillRect(px + i, py + 3, 1, 2); }
-                if (side === 'd') { c.fillRect(px + i, py + 28 - h, 2, h); c.fillStyle = tuftHi; c.fillRect(px + i, py + 27 - h, 1, 2); }
-                if (side === 'l') { c.fillRect(px + 4, py + i, h, 2); c.fillStyle = tuftHi; c.fillRect(px + 3, py + i, 2, 1); }
-                if (side === 'r') { c.fillRect(px + 28 - h, py + i, h, 2); c.fillStyle = tuftHi; c.fillRect(px + 27 - h, py + i, 2, 1); }
+
+              // 2 a 3 pequenos patches/manchas orgânicas irregulares soltas próximas à borda (quebra qualquer contorno paralelo!)
+              const patchSeed = hashInt2(tx, ty, worldSeed + 8821 + grp.gId * 53);
+              const patchCount = patchSeed < 0.45 ? 2 : 3;
+              for (let pi = 0; pi < patchCount; pi++) {
+                const ph1 = hashInt2(tx * 3 + pi, ty * 5 + grp.gId, worldSeed + 9011);
+                const ph2 = hashInt2(tx * 7 + grp.gId, ty * 3 + pi, worldSeed + 9127);
+                const distFromEdge = 7 + Math.floor(ph1 * 9);
+                const along = 4 + Math.floor(ph2 * 22);
+                let cxP = along, cyP = distFromEdge;
+                if (s.u && (!s.d || (pi & 1) === 0)) { cxP = along; cyP = distFromEdge; }
+                else if (s.d) { cxP = along; cyP = 31 - distFromEdge; }
+                else if (s.l) { cxP = distFromEdge; cyP = along; }
+                else if (s.r) { cxP = 31 - distFromEdge; cyP = along; }
+                else if (s.ul) { cxP = distFromEdge; cyP = distFromEdge; }
+                else if (s.ur) { cxP = 31 - distFromEdge; cyP = distFromEdge; }
+                else if (s.dl) { cxP = distFromEdge; cyP = 31 - distFromEdge; }
+                else { cxP = 31 - distFromEdge; cyP = 31 - distFromEdge; }
+                const pw = 3 + ((pi + tx + ty) & 1) * 2;
+                const ph = 2 + ((pi + ty) & 1);
+                const sx0 = Math.max(0, Math.min(32 - pw, cxP - (pw >> 1)));
+                const sy0 = Math.max(0, Math.min(32 - ph, cyP - (ph >> 1)));
+                c.drawImage(nbSpr, sx0, sy0, pw, ph, px + sx0, py + sy0, pw, ph);
+                // Borda quebrada de 1–2px no patch para aparência orgânica (nunca bloco retangular)
+                if (sx0 + 1 < 30 && sy0 - 1 >= 0) {
+                  c.drawImage(nbSpr, sx0 + 1, sy0 - 1, Math.max(1, pw - 2), 1, px + sx0 + 1, py + sy0 - 1, Math.max(1, pw - 2), 1);
+                }
               }
+              void refNb;
             }
-          };
-          // Cantos externos convexos (R=16) onde 2 faces vizinhas têm terreno de maior prioridade
-          const drawSoftCorner = (nbA, nbB, cxOff, cyOff, dxOff, dyOff) => {
-            if (!canBlendFrom(nbA) || !canBlendFrom(nbB) || nbA.ground !== nbB.ground) return;
-            const R = 16;
-            for (let dy = 0; dy < R; dy += 2) {
-              for (let dx = 0; dx < R; dx += 2) {
-                const dist = Math.hypot(R - dx, R - dy);
-                if (dist < R - 2.5) continue;
-                const lxSub = cxOff === 0 ? dx : 30 - dx;
-                const lySub = cyOff === 0 ? dy : 30 - dy;
-                paintNbGround(nbA, dxOff, dyOff, lxSub, lySub, 2, 2, dist > R + 0.5 ? 0.92 : 0.48);
-              }
-            }
-          };
-          // Cantos internos côncavos (r=11) onde apenas a diagonal tem terreno de maior prioridade (elimina degraus de 90° na neve/areia/trilhas!)
-          const drawSoftInnerCorner = (nbA, nbB, nbDiag, cxOff, cyOff, dxOff, dyOff) => {
-            if (canBlendFrom(nbA) || canBlendFrom(nbB) || !canBlendFrom(nbDiag)) return;
-            const r = 11;
-            for (let dy = 0; dy < r; dy += 2) {
-              for (let dx = 0; dx < r; dx += 2) {
-                const d = Math.hypot(dx, dy);
-                if (d > r - 1.5) continue;
-                const lxSub = cxOff === 0 ? dx : 30 - dx;
-                const lySub = cyOff === 0 ? dy : 30 - dy;
-                paintNbGround(nbDiag, dxOff, dyOff, lxSub, lySub, 2, 2, d < r - 4.5 ? 0.88 : 0.42);
-              }
-            }
-          };
-          drawSoftBorder(nU, 'u', 0, -1);
-          drawSoftBorder(nD, 'd', 0, 1);
-          drawSoftBorder(nL, 'l', -1, 0);
-          drawSoftBorder(nR, 'r', 1, 0);
-          drawSoftCorner(nU, nL, 0, 0, 0, -1);
-          drawSoftCorner(nU, nR, 1, 0, 0, -1);
-          drawSoftCorner(nD, nL, 0, 1, 0, 1);
-          drawSoftCorner(nD, nR, 1, 1, 0, 1);
-          drawSoftInnerCorner(nU, nL, nUL, 0, 0, -1, -1);
-          drawSoftInnerCorner(nU, nR, nUR, 1, 0, 1, -1);
-          drawSoftInnerCorner(nD, nL, nDL, 0, 1, -1, 1);
-          drawSoftInnerCorner(nD, nR, nDR, 1, 1, 1, 1);
+          }
 
           // 1d. Fissuras incandescentes PNG de terrenos.jpeg sobre o basalto (recortadas apenas no brilho de magma, sem borda retangular 32×32)
           if (cell.ground === 13 && !cell.prop && hashInt2(tx, ty, getWorldSeed() + 6101) < 0.095) {
@@ -3694,7 +3706,14 @@ import { createModalsSystem } from './js/modals.js';
       if (d.fleeTimer > 0) d.fleeTimer = Math.max(0, d.fleeTimer - dt);
       if (d.drinkTimer > 0) d.drinkTimer = Math.max(0, d.drinkTimer - dt);
       if (d.protectTimer > 0) d.protectTimer = Math.max(0, d.protectTimer - dt);
+      if (d.restCooldown > 0) d.restCooldown = Math.max(0, d.restCooldown - dt);
       if (d.isPredator) d.hunger = Math.min(1.5, (d.hunger ?? (0.35 + (d.phase % 0.4))) + dt * 0.032);
+      const wakeFromRest = () => {
+        if (d.aiState === 'sleep' || d.aiState === 'rest') {
+          d.restCooldown = Math.max(d.restCooldown || 0, 4.5);
+          d.aiTimer = 0;
+        }
+      };
 
       // Aviso sutil na HUD + faísca discreta ✦ ao avistar um espécime raro (Alfa ou Variante Cromática) próximo ao jogador
       if (!d.spottedNotified && (d.variant || sp.stage === 'alfa') && distToPlayer < 9.5 && !isTileOffscreen(Math.floor(d.x), Math.floor(d.y), 0)) {
@@ -3727,6 +3746,7 @@ import { createModalsSystem } from './js/modals.js';
         const myThreatBaby = threatenedBabies.find((tb) => tb.speciesKey === sp.speciesKey && Math.hypot(tb.x - d.x, tb.y - d.y) < 11.2);
         if (myThreatBaby) {
           if (d.aiState !== 'protect') {
+            wakeFromRest();
             d.aiState = 'protect';
             d.alertTimer = 1.25;
             if ((d.roarCooldown || 0) <= 0) {
@@ -3760,6 +3780,7 @@ import { createModalsSystem } from './js/modals.js';
         const triggerFlee = (d.herdId && panickedHerds.has(d.herdId))
           || (distToPlayer < sprintFleeRange && (playerSprinting || (playerRunning && !isStealth)));
         if (triggerFlee && encounterCooldown <= 0.5) {
+          wakeFromRest();
           d.fleeTimer = Math.max(d.fleeTimer, 2.2);
           d.fleeFromX = pCenterX;
           d.fleeFromY = pCenterY;
@@ -3807,6 +3828,7 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
         } else if (inSight && d.aiState !== 'chase') {
+          wakeFromRest();
           d.preyTargetId = null;
           if (isGiantTerritorial && (d.roarCooldown || 0) <= 0) {
             // Gigantes (T-Rex / Giganotossauro) rugem em postura territorial antes de investir!
@@ -3922,14 +3944,14 @@ import { createModalsSystem } from './js/modals.js';
               d.vy = Math.sin(ang) * 1.15;
               d.aiTimer = 1.2;
               if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-            } else if (d.aiState !== 'sleep') {
+            } else if (d.aiState !== 'sleep' && (d.restCooldown || 0) <= 0) {
               d.aiState = 'sleep';
               d.aiTimer = 10 + Math.random() * 8;
               d.vx = 0;
               d.vy = 0;
             }
           }
-        } else if (d.isPredator && !isNocturnalPred && !isGiantTerritorial && d.aiState !== 'rest' && Math.random() < dt * 0.35) {
+        } else if (d.isPredator && !isNocturnalPred && !isGiantTerritorial && d.aiState !== 'rest' && (d.restCooldown || 0) <= 0 && Math.random() < dt * 0.35) {
           const tx = Math.floor(d.x);
           const ty = Math.floor(d.y);
           let nearRock = false;
@@ -4064,13 +4086,14 @@ import { createModalsSystem } from './js/modals.js';
         d.aiTimer -= dt;
         if (d.aiTimer <= 0) {
           if (d.aiState === 'idle' || d.aiState === 'graze' || d.aiState === 'sleep' || d.aiState === 'rest') {
-            if (isNight && !d.isPredator && !isAqua && !isFlyer && !d.isNightWatch) {
-              // Mantém herbívoros dormindo em grupo à noite
+            if (isNight && !d.isPredator && !isAqua && !isFlyer && !d.isNightWatch && (d.restCooldown || 0) <= 0) {
+              // Mantém herbívoros dormindo em grupo à noite (completamente parados)
               d.aiState = 'sleep';
               d.aiTimer = 8 + Math.random() * 6;
               d.vx = 0;
               d.vy = 0;
             } else {
+              wakeFromRest();
               d.aiState = 'walk';
               const rainBoost = (isRaining && isSemi) ? 1.25 : 1.0;
               const noctBoost = (isNocturnalPred && (isNight || isDusk)) ? 1.18 : 1.0;
@@ -4095,6 +4118,12 @@ import { createModalsSystem } from './js/modals.js';
             d.vy = 0;
           }
         }
+      }
+
+      // Garante velocidade rigorosamente zero durante descanso/sono (nunca caminha deitado)
+      if (d.aiState === 'sleep' || d.aiState === 'rest') {
+        d.vx = 0;
+        d.vy = 0;
       }
 
       if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'watch' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water') {
@@ -4278,14 +4307,29 @@ import { createModalsSystem } from './js/modals.js';
       }
 
       // Animação contínua de passadas sincronizada à distância percorrida (trava em idle ao parar mantendo a última direção!)
-      if (realSpeed > 0.045) {
+      d._realSpeed = realSpeed;
+      const cmdSpeed = Math.hypot(d.vx || 0, d.vy || 0);
+      if ((d.aiState === 'sleep' || d.aiState === 'rest') && (realSpeed > 0.025 || cmdSpeed > 0.01)) {
+        // Se foi empurrado ou iniciou movimento, acorda imediatamente e reseta o timer de descanso (nunca anda deitado!)
+        d.aiState = cmdSpeed > 0.01 ? 'walk' : 'idle';
+        d.aiTimer = 1.6 + Math.random() * 1.4;
+        d.restCooldown = Math.max(d.restCooldown || 0, 4.5);
+        if (d.aiState === 'idle') { d.vx = 0; d.vy = 0; }
+      }
+      if (d.aiState === 'sleep' || d.aiState === 'rest') {
+        d.vx = 0;
+        d.vy = 0;
+        d._moveHoldT = 0;
+        d._isActuallyMoving = false;
+        d._lastMoveSpeed = 0;
+      } else if (realSpeed > 0.045) {
         d._isActuallyMoving = true;
         d._moveHoldT = 0.08;
         d._lastMoveSpeed = realSpeed;
         d.walkAnimPhase = (d.walkAnimPhase || 0) + Math.max(dt * 4.8, realDist * 4.2);
       } else {
         d._moveHoldT = Math.max(0, (d._moveHoldT || 0) - dt);
-        const wantsMove = Math.hypot(d.vx || 0, d.vy || 0) > 0.04;
+        const wantsMove = cmdSpeed > 0.04;
         d._isActuallyMoving = d._moveHoldT > 0 && wantsMove;
         if (!d._isActuallyMoving) d._lastMoveSpeed = 0;
       }
@@ -6160,19 +6204,23 @@ import { createModalsSystem } from './js/modals.js';
       d._prevX = d.x;
       d._prevY = d.y;
       if (d.reactTimer > 0) d.reactTimer = Math.max(0, d.reactTimer - dt);
+      if (d.restCooldown > 0) d.restCooldown = Math.max(0, d.restCooldown - dt);
       const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
 
       // Reação amigável ao Explorador se aproximar (só vira para olhar se estiver parado!)
       if (distP < 2.65) {
         if (d.aiState !== 'walk' && Math.abs(pCenterX - d.x) > 0.12) d.faceRight = pCenterX > d.x;
         if (d.reactTimer <= 0.15) d.reactTimer = 1.8;
-        if (d.aiState === 'sleep' && distP < 1.85) {
+        if ((d.aiState === 'sleep' || d.aiState === 'rest') && distP < 1.85) {
           d.aiState = 'idle';
           d.aiTimer = 2.0;
+          d.restCooldown = 4.5;
+          d.vx = 0;
+          d.vy = 0;
         }
       }
 
-      if (isNight && distP >= 1.85) {
+      if (isNight && distP >= 1.85 && (d.restCooldown || 0) <= 0) {
         d.aiState = 'sleep';
         d.vx = 0;
         d.vy = 0;
@@ -6181,7 +6229,7 @@ import { createModalsSystem } from './js/modals.js';
         if (d.aiTimer <= 0) {
           if (d.aiState === 'idle') {
             // Durante o dia os dinossauros recrutados também tiram cochilos tranquilos no Cercado (~32% das pausas)
-            if (distP >= 2.2 && Math.random() < 0.32) {
+            if (distP >= 2.2 && (d.restCooldown || 0) <= 0 && Math.random() < 0.32) {
               d.aiState = 'sleep';
               d.aiTimer = 4.2 + Math.random() * 4.5;
               d.vx = 0;
@@ -6189,6 +6237,7 @@ import { createModalsSystem } from './js/modals.js';
             } else {
               d.aiState = 'walk';
               d.aiTimer = 1.4 + Math.random() * 1.9;
+              d.restCooldown = Math.max(d.restCooldown || 0, 2.5);
               const padX = Math.max(0.75, d.footRadius + 0.45);
               const padY = Math.max(0.65, d.footRadius + 0.35);
               const tx = z.minX + padX + Math.random() * Math.max(0.4, (z.maxX - z.minX) - padX * 2);
@@ -6200,12 +6249,18 @@ import { createModalsSystem } from './js/modals.js';
               if (Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
             }
           } else {
+            if (d.aiState === 'sleep' || d.aiState === 'rest') d.restCooldown = 4.5;
             d.aiState = 'idle';
             d.aiTimer = 1.8 + Math.random() * 2.5;
             d.vx = 0;
             d.vy = 0;
           }
         }
+      }
+
+      if (d.aiState === 'sleep' || d.aiState === 'rest') {
+        d.vx = 0;
+        d.vy = 0;
       }
 
       if (d.aiState === 'walk') {
@@ -6265,12 +6320,25 @@ import { createModalsSystem } from './js/modals.js';
       const realDy = d.y - (d._prevY ?? d.y);
       const realDist = Math.hypot(realDx, realDy);
       const realSpeed = realDist / safeDt;
+      d._realSpeed = realSpeed;
+      const cmdSpeed = Math.hypot(d.vx || 0, d.vy || 0);
+      if ((d.aiState === 'sleep' || d.aiState === 'rest') && (realSpeed > 0.025 || cmdSpeed > 0.01)) {
+        d.aiState = cmdSpeed > 0.01 ? 'walk' : 'idle';
+        d.aiTimer = 1.6 + Math.random() * 1.4;
+        d.restCooldown = Math.max(d.restCooldown || 0, 4.5);
+        if (d.aiState === 'idle') { d.vx = 0; d.vy = 0; }
+      }
       if (Math.abs(realDx) > 0.0012) {
         d.faceRight = realDx > 0;
       } else if (d.aiState === 'walk' && Math.abs(d.vx || 0) > 0.015) {
         d.faceRight = d.vx > 0;
       }
-      if (realSpeed > 0.045) {
+      if (d.aiState === 'sleep' || d.aiState === 'rest') {
+        d.vx = 0;
+        d.vy = 0;
+        d._moveHoldT = 0;
+        d._isActuallyMoving = false;
+      } else if (realSpeed > 0.045) {
         d._isActuallyMoving = true;
         d._moveHoldT = 0.08;
         d.walkAnimPhase = (d.walkAnimPhase || 0) + Math.max(dt * 4.5, realDist * 4.2);
@@ -8744,7 +8812,7 @@ import { createModalsSystem } from './js/modals.js';
     const flyer = FLYING.has(sp.speciesKey);
     const aquatic = AQUATIC.has(sp.speciesKey);
     const stepRate = 7.6 * speedMult;
-    const isSleepPose = pose === 'sleep';
+    const isSleepPose = pose === 'sleep' && !walking;
     const isDrinkPose = pose === 'drink';
     const isRoarPose = pose === 'roar';
     // Ciclo contínuo de passadas sincronizado ao deslocamento real: [1, 0, 3, 2] inicia já com passada aberta (zero deslize em idle!)
@@ -9559,8 +9627,8 @@ import { createModalsSystem } from './js/modals.js';
         if (cfx < camX - 170 || cfx > camX + viewW + 170 || cfy < camY - 170 || cfy > camY + viewH + 170) continue;
         const cdSp = SPECIES_MAP[cd.speciesId];
         const cdWide = cdSp && cdSp.speciesKey === 'braquiossauro' ? 1.05 : 1;
-        const cdSleeping = cd.aiState === 'sleep';
         const cdMoving = Boolean(cd._isActuallyMoving);
+        const cdSleeping = (cd.aiState === 'sleep' || cd.aiState === 'rest') && !cdMoving && Math.hypot(cd.vx || 0, cd.vy || 0) < 0.01 && (cd._realSpeed || 0) < 0.025;
         actors.push({
           y: cfy,
           shadow: [cfx, cfy - 1, Math.round((cdSleeping ? 24 : 18) * cd.scale * cdWide), Math.max(4.5, Math.round((cdSleeping ? 7.0 : 5.8) * cd.scale)), 0, true],
@@ -9618,7 +9686,7 @@ import { createModalsSystem } from './js/modals.js';
         const wildInWater = Boolean(wildCell && (isShallowWaterCell(wildCell) || isDeepWaterCell(wildCell)));
         const wildWide = spWild.speciesKey === 'braquiossauro' ? 1.05 : 1;
         const isMoving = Boolean(d._isActuallyMoving);
-        const isSleeping = d.aiState === 'sleep' || d.aiState === 'rest';
+        const isSleeping = (d.aiState === 'sleep' || d.aiState === 'rest') && !isMoving && Math.hypot(d.vx || 0, d.vy || 0) < 0.01 && (d._realSpeed || 0) < 0.025;
         const shRx = Math.round((isFlyer ? 14 : isSleeping ? 23 : 18) * d.scale * wildWide);
         const shRy = Math.max(4.0, Math.round((isFlyer ? 4.8 : isSleeping ? 6.8 : 6.0) * d.scale));
         const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
