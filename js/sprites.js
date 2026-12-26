@@ -2067,10 +2067,24 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const CAMP_PNG_FILES = [
     'camp_cabin', 'camp_lab', 'camp_clinic', 'camp_shop',
     'tenda_grande', 'poste_lanterna', 'camp_tent_small',
-    'camp_crates', 'camp_barrels', 'camp_firewood', 'camp_sign', 'camp_fence'
+    'camp_firewood', 'camp_sign', 'camp_fence'
   ];
   const campPngImages = new Map();
   const campPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const PROP_PNG_DIR = './assets/sprites/props/';
+  const PROP_PNG_FILES = [
+    'caixa_unica', 'pilha_caixas', 'barril_unico', 'par_barris', 'pilha_mista'
+  ];
+  const propPngImages = new Map();
+  const propPngStatus = { requested: 0, loaded: 0, failed: [] };
+
+  const MOUNTAIN_PNG_DIR = './assets/sprites/montanhas/';
+  const MOUNTAIN_PNG_FILES = [
+    'montanha_01', 'montanha_02', 'montanha_03', 'montanha_04', 'montanha_05'
+  ];
+  const mountainPngImages = new Map();
+  const mountainPngStatus = { requested: 0, loaded: 0, failed: [] };
 
   const OBJECT_PNG_FILES = [
     'campfire_lit', 'campfire_out', 'rock_large', 'rock_medium',
@@ -2085,11 +2099,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
   const TERRAIN_PNG_DIR = './assets/sprites/terrain/';
   const TERRAIN_PNG_FILES = [
-    'cliff_corner_inner', 'cliff_corner_outer', 'cliff_pit_left', 'cliff_pit_right',
-    'cliff_top_dirt', 'cliff_top_grass', 'cliff_wall_base_a', 'cliff_wall_base_b',
     'lava_bubble_0', 'lava_bubble_1', 'lava_bubble_2',
     'snow_patch_a', 'snow_patch_b',
-    'stairs_balustrade', 'stairs_landing', 'stairs_stone_a', 'stairs_stone_b', 'stairs_top_landing',
     'swamp_mud_a', 'swamp_mud_b',
     'tile_dirt_path', 'tile_grass', 'tile_lava', 'tile_sand', 'tile_snow',
     'tile_volcanic_rock', 'tile_water', 'tile_water_shore',
@@ -2163,6 +2174,14 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     campPngStatus.loaded = 0;
     campPngStatus.failed = [];
 
+    propPngStatus.requested = PROP_PNG_FILES.length;
+    propPngStatus.loaded = 0;
+    propPngStatus.failed = [];
+
+    mountainPngStatus.requested = MOUNTAIN_PNG_FILES.length;
+    mountainPngStatus.loaded = 0;
+    mountainPngStatus.failed = [];
+
     objectPngStatus.requested = OBJECT_PNG_FILES.length;
     objectPngStatus.loaded = 0;
     objectPngStatus.failed = [];
@@ -2176,12 +2195,14 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     explorerPngStatus.failed = [];
     explorerPngImage = null;
 
-    const [dinoResults, sleepResults, plantResults, npcResults, campResults, objResults, terrainResults, explorerResult] = await Promise.all([
+    const [dinoResults, sleepResults, plantResults, npcResults, campResults, propResults, mountainResults, objResults, terrainResults, explorerResult] = await Promise.all([
       Promise.all(dinoFiles.map((name) => loadImageSafe(`${DINO_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(DINO_SLEEP_FILES.map((name) => loadImageSafe(`${DINO_SLEEP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(PLANT_PNG_FILES.map((name) => loadImageSafe(`${PLANT_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(NPC_PNG_FILES.map((name) => loadImageSafe(`${NPC_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(CAMP_PNG_FILES.map((name) => loadImageSafe(`${CAMP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(PROP_PNG_FILES.map((name) => loadImageSafe(`${PROP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(MOUNTAIN_PNG_FILES.map((name) => loadImageSafe(`${MOUNTAIN_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(OBJECT_PNG_FILES.map((name) => loadImageSafe(`${OBJECT_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(TERRAIN_PNG_FILES.map((name) => loadImageSafe(`${TERRAIN_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       loadImageSafe(EXPLORER_PNG_PATH)
@@ -2202,6 +2223,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     applyBatch(plantResults, plantPngImages, plantPngStatus);
     applyBatch(npcResults, npcPngImages, npcPngStatus);
     applyBatch(campResults, campPngImages, campPngStatus);
+    applyBatch(propResults, propPngImages, propPngStatus);
+    applyBatch(mountainResults, mountainPngImages, mountainPngStatus);
     applyBatch(objResults, objectPngImages, objectPngStatus);
     applyBatch(terrainResults, terrainPngImages, terrainPngStatus);
 
@@ -2221,6 +2244,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       plants: { ...plantPngStatus, failed: [...plantPngStatus.failed] },
       npcs: { ...npcPngStatus, failed: [...npcPngStatus.failed] },
       camp: { ...campPngStatus, failed: [...campPngStatus.failed] },
+      props: { ...propPngStatus, failed: [...propPngStatus.failed] },
+      montanhas: { ...mountainPngStatus, failed: [...mountainPngStatus.failed] },
       objects: { ...objectPngStatus, failed: [...objectPngStatus.failed] },
       terrain: { ...terrainPngStatus, failed: [...terrainPngStatus.failed] },
       explorer: { ...explorerPngStatus, failed: [...explorerPngStatus.failed] }
@@ -2235,6 +2260,12 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       sleepRequested: dinoSleepPngStatus.requested,
       npcsLoaded: npcPngStatus.loaded,
       campLoaded: campPngStatus.loaded,
+      propsLoaded: propPngStatus.loaded,
+      propsRequested: propPngStatus.requested,
+      propsFailed: [...propPngStatus.failed],
+      montanhasLoaded: mountainPngStatus.loaded,
+      montanhasRequested: mountainPngStatus.requested,
+      montanhasFailed: [...mountainPngStatus.failed],
       objectsLoaded: objectPngStatus.loaded,
       terrainLoaded: terrainPngStatus.loaded,
       terrainRequested: terrainPngStatus.requested,
@@ -3772,108 +3803,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
-  // Pedra rachada e rocha irregular orgânica (arenito, basalto vulcânico ou rocha glacial nevada)
-  function paintCliff(c, v, mode = false) {
-    const isSnow = mode === 'snow';
-    const volcanic = mode === true || mode === 'volcano';
-    const rng = mulberry32((isSnow ? 2100 : volcanic ? 1700 : 1300) + v * 71);
-    const pal = isSnow
-      ? {
-          base: '#5D768A',
-          tones: ['#6C889E', '#4F667A', '#7A96AC', '#566E82'],
-          hi: '#E8F4FC',
-          sh: '#334658',
-          crack: '#243444',
-          speck: '#FFFFFF'
-        }
-      : volcanic
-      ? {
-          base: '#38343C',
-          tones: ['#433E48', '#2E2A32', '#4D4754', '#332F38'],
-          hi: '#6B6373',
-          sh: '#1E1B22',
-          crack: '#141117',
-          speck: '#7F5948'
-        }
-      : {
-          base: '#8C6646',
-          tones: ['#9E7551', '#7A5639', '#A87E58', '#6E4D33'],
-          hi: '#CCA376',
-          sh: '#543A26',
-          crack: '#362316',
-          speck: '#E0BA84'
-        };
-
-    // Base mineral granulada
-    c.fillStyle = pal.base;
-    c.fillRect(0, 0, 32, 32);
-
-    // Blocos e lascas irregulares de rocha natural (Voronoi simplificado via pontos aleatórios)
-    const seeds = [];
-    for (let i = 0; i < 11; i++) {
-      seeds.push({
-        x: rng() * 32,
-        y: rng() * 32,
-        col: pick(rng, pal.tones),
-        bright: rng() > 0.55
-      });
-    }
-
-    for (let y = 0; y < 32; y++) {
-      for (let x = 0; x < 32; x++) {
-        let bestD = 9999;
-        let secondD = 9999;
-        let bestS = seeds[0];
-        for (let i = 0; i < seeds.length; i++) {
-          const s = seeds[i];
-          let dx = Math.abs(x - s.x);
-          let dy = Math.abs(y - s.y);
-          if (dx > 16) dx = 32 - dx;
-          if (dy > 16) dy = 32 - dy;
-          const d = dx * dx + dy * dy;
-          if (d < bestD) {
-            secondD = bestD;
-            bestD = d;
-            bestS = s;
-          } else if (d < secondD) {
-            secondD = d;
-          }
-        }
-        const edgeGap = Math.sqrt(secondD) - Math.sqrt(bestD);
-        if (edgeGap < 0.78) {
-          // Fissura orgânica irregular entre blocos de pedra
-          c.fillStyle = pal.crack;
-        } else if (edgeGap < 1.55) {
-          // Borda iluminada no topo/esquerda e sombreada embaixo/direita
-          c.fillStyle = ((x + y) & 1) === 0 ? (bestS.bright ? pal.hi : pal.sh) : bestS.col;
-        } else {
-          c.fillStyle = bestS.col;
-        }
-        c.fillRect(x, y, 1, 1);
-      }
-    }
-
-    // Grãos minerais e pequenas lascas naturais
-    for (let i = 0; i < 42; i++) {
-      const gx = (rng() * 32) | 0;
-      const gy = (rng() * 32) | 0;
-      c.fillStyle = rng() < 0.45 ? pal.hi : rng() < 0.8 ? pal.sh : pal.speck;
-      c.fillRect(gx, gy, 1, 1);
-    }
-
-    // Fenda natural diagonal rachada
-    let fx = 5 + ((rng() * 14) | 0);
-    let fy = 3 + ((rng() * 10) | 0);
-    for (let step = 0; step < 11; step++) {
-      c.fillStyle = pal.crack;
-      wrapRect(c, fx, fy, 1, 2);
-      c.fillStyle = pal.hi;
-      wrapRect(c, fx + 1, fy, 1, 1);
-      fx += rng() < 0.65 ? 1 : 0;
-      fy += rng() < 0.7 ? 1 : 0;
-    }
-  }
-
   function paintPortal(c, frame) {
     paintSoil(c, SOIL_THEMES.dirt, 0);
     c.fillStyle = frame ? 'rgba(246, 206, 98, 0.5)' : 'rgba(246, 206, 98, 0.32)';
@@ -4495,7 +4424,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 1:  paintTall(c, v, f, TALL_TONES[1]); break;
       case 2:  paintSoil(c, SOIL_THEMES.dirt, v); break;
       case 4:  paintWater(c, v, f); break;
-      case 5:  paintCliff(c, v, false); break;
       case 6:  paintBridge(c, v, f, false); break;
       case 11: paintSoil(c, SOIL_THEMES.plateau, v); break;
       case 12: paintTall(c, v, f, TALL_TONES[12]); break;
@@ -4514,10 +4442,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 29: paintSoil(c, SOIL_THEMES.sand, v); break;
       case 30: paintShallowWater(c, v, f); break;
       case 31: paintBridge(c, v, f, true); break;
-      case 32: paintCliff(c, v, true); break;
       case 33: paintSoil(c, SOIL_THEMES.snow, v); break;
       case 34: paintIce(c, v, f); break;
-      case 35: paintCliff(c, v, 'snow'); break;
       case 36: paintShallowSwampWater(c, v, f); break;
       default: paintSoil(c, SOIL_THEMES.grass, v);
     }
@@ -4669,568 +4595,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     cc.fillStyle = 'rgba(16, 24, 14, 0.28)';
     cc.beginPath(); cc.ellipse(cx + 1 * sc, gy + 1, 18 * sc, 5.8 * sc, 0, 0, Math.PI * 2); cc.fill();
     cc.globalCompositeOperation = 'source-over';
-    tileCache.set(key, cv);
-    return cv;
-  }
-
-  // Paletas 16-bit de penhascos 2.5D multi-nível (1–3 tiles) e escadas naturais esculpidas na PRÓPRIA rocha de cada bioma
-  function getCliffPalette(biome = 'meadow') {
-    if (biome === 'canyon') {
-      return {
-        rockHi: '#D89B62', rockMid: '#AA6B3C', rockSh: '#6E3E20', crack: '#381C0C',
-        topEdge: '#B48654', topHi: '#E2BE8A', topSh: '#7E542E',
-        stepHi: '#E0A66E', stepMid: '#B57544', stepSh: '#734222',
-        vine: '#8A8C42', vineHi: '#B8B85C', vineSh: '#4F5224',
-        overhangStyle: 'arid'
-      };
-    }
-    if (biome === 'volcano') {
-      return {
-        rockHi: '#6F6878', rockMid: '#484152', rockSh: '#2A2533', crack: '#14111A',
-        topEdge: '#39353D', topHi: '#5E5766', topSh: '#221E28',
-        stepHi: '#7C7486', stepMid: '#524B5C', stepSh: '#2F2A38',
-        vine: '#5A4A44', vineHi: '#7D6860', vineSh: '#2E2522',
-        overhangStyle: 'basalt'
-      };
-    }
-    if (biome === 'snow') {
-      return {
-        rockHi: '#A0BBD0', rockMid: '#6C87A0', rockSh: '#425970', crack: '#1E2E3E',
-        topEdge: '#DCECF6', topHi: '#F8FDFF', topSh: '#A2C4DA',
-        stepHi: '#B0CAE0', stepMid: '#7A95AE', stepSh: '#496178',
-        vine: '#C4E0F0', vineHi: '#F0FAFF', vineSh: '#7DA2BA',
-        overhangStyle: 'snow'
-      };
-    }
-    if (biome === 'forest') {
-      return {
-        rockHi: '#8E786E', rockMid: '#685458', rockSh: '#42333E', crack: '#231A24',
-        topEdge: '#3F6E32', topHi: '#74B24E', topSh: '#24451C',
-        stepHi: '#9C867C', stepMid: '#725E62', stepSh: '#473843',
-        vine: '#448236', vineHi: '#82C256', vineSh: '#1E4618',
-        overhangStyle: 'grass'
-      };
-    }
-    // meadow / padrão: degraus esculpidos exatamente na mesma rocha marrom-terrosa da montanha (sem cinza/bege destoante!)
-    return {
-      rockHi: '#AA8258', rockMid: '#825D3F', rockSh: '#543A2A', crack: '#2B1C14',
-      topEdge: '#6A923A', topHi: '#A4CE5C', topSh: '#426422',
-      stepHi: '#B89066', stepMid: '#8D6746', stepSh: '#583D2C',
-      vine: '#528E36', vineHi: '#96CE58', vineSh: '#264E18',
-      overhangStyle: 'grass'
-    };
-  }
-
-  // Pré-renderiza parede vertical de rocha 2.5D em 3 tons por bioma usando as peças PNG de terrenos.jpeg (fallback procedural caso falhe)
-  function getCliffWallTile(biome = 'meadow', part = 'single', v = 0) {
-    const bKey = (biome === 'canyon' || biome === 'volcano' || biome === 'snow' || biome === 'forest') ? biome : 'meadow';
-    const vIdx = ((Math.floor(v) % 8) + 8) % 8;
-    const hasPngCliffs = terrainPngImages.has('cliff_wall_base_a') && terrainPngImages.has('cliff_top_grass');
-    const key = `cliff25d_wall5_${hasPngCliffs ? 'png' : 'proc'}_${bKey}_${part}_${vIdx}`;
-    if (tileCache.has(key)) return tileCache.get(key);
-    const cv = makeOffscreen(TILE_SIZE, TILE_SIZE);
-    const c = cv.getContext('2d', { willReadFrequently: true });
-    c.imageSmoothingEnabled = false;
-    const isTop = part === 'single' || part === 'top2' || part === 'top3';
-    const isBot = part === 'single' || part === 'bot2' || part === 'bot3';
-
-    if (hasPngCliffs) {
-      const baseImg = terrainPngImages.get((vIdx & 1) === 0 ? 'cliff_wall_base_a' : 'cliff_wall_base_b') || terrainPngImages.get('cliff_wall_base_a');
-      const topImg = terrainPngImages.get(bKey === 'canyon' || bKey === 'volcano' ? 'cliff_top_dirt' : 'cliff_top_grass') || terrainPngImages.get('cliff_top_grass');
-      const flipH = Boolean(vIdx & 2);
-      c.save();
-      if (flipH) {
-        c.translate(32, 0);
-        c.scale(-1, 1);
-      }
-      if (part === 'single') {
-        // Topo orgânico 1:1 (9px de crista de cliff_top_*) + paredão e base rochosa 1:1 (23px de cliff_wall_base_*, sem faixa de grama inferior)
-        c.drawImage(topImg, 0, 11, 32, 9, 0, 0, 32, 9);
-        c.drawImage(baseImg, 0, 1, 32, 23, 0, 9, 32, 23);
-      } else if (isTop) {
-        // Quina superior + paredão de rocha estratificada contínua 1:1 (20 + 12 = 32px)
-        c.drawImage(topImg, 0, 11, 32, 20, 0, 0, 32, 20);
-        c.drawImage(baseImg, 0, 0, 32, 12, 0, 20, 32, 12);
-      } else if (isBot) {
-        // Paredão inferior + base rochosa apoiada no solo 1:1 (8 + 24 = 32px, sem esticar)
-        c.drawImage(topImg, 0, 20, 32, 8, 0, 0, 32, 8);
-        c.drawImage(baseImg, 0, 0, 32, 24, 0, 8, 32, 24);
-      } else {
-        // mid3: seção intermediária pura de rocha estratificada 1:1 (18 + 14 = 32px)
-        c.drawImage(baseImg, 0, 0, 32, 18, 0, 0, 32, 18);
-        c.drawImage(topImg, 0, 18, 32, 14, 0, 18, 32, 14);
-      }
-      c.restore();
-
-      recolorTerrainPieceCanvas(cv, bKey);
-
-      // Degradê vertical 2.5D discreto mantendo a textura pixel-art nítida por nível de altura
-      const vGrad = c.createLinearGradient(0, 0, 0, 32);
-      if (part === 'top3' || part === 'top2') {
-        vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.08)');
-        vGrad.addColorStop(1, 'rgba(12, 8, 16, 0.14)');
-      } else if (part === 'mid3') {
-        vGrad.addColorStop(0, 'rgba(12, 8, 16, 0.14)');
-        vGrad.addColorStop(1, 'rgba(10, 6, 14, 0.24)');
-      } else if (part === 'bot3' || part === 'bot2') {
-        vGrad.addColorStop(0, 'rgba(10, 6, 14, 0.20)');
-        vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.36)');
-      } else {
-        vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.08)');
-        vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.28)');
-      }
-      c.fillStyle = vGrad;
-      c.fillRect(0, 0, 32, 32);
-
-      tileCache.set(key, cv);
-      return cv;
-    }
-
-    const cp = getCliffPalette(bKey);
-    const partSalt = part === 'top2' ? 17 : part === 'bot2' ? 43 : part === 'top3' ? 59 : part === 'mid3' ? 83 : part === 'bot3' ? 107 : 0;
-    const rng = mulberry32(9103 + bKey.length * 131 + partSalt + vIdx * 97);
-
-    // 1. Corpo vertical da rocha natural estratificada (sem fileiras horizontais de tijolo!)
-    c.fillStyle = cp.rockMid;
-    c.fillRect(0, 0, 32, 32);
-
-    // Estratos geológicos ondulados e levemente inclinados para quebrar repetição horizontal
-    const strataCount = 2 + (vIdx & 1);
-    const slopeDir = (vIdx & 2) ? 1 : -1;
-    for (let s = 0; s < strataCount; s++) {
-      const baseY = 6 + ((s * 9 + vIdx * 5 + partSalt) % 19);
-      const thick = 2 + ((s + vIdx) & 1);
-      const phase = (vIdx * 1.3 + s * 2.1 + partSalt * 0.13);
-      for (let x = 0; x < 32; x += 2) {
-        const yOff = Math.round(Math.sin(x * 0.16 + phase) * 1.8 + ((x - 16) / 32) * 2.4 * slopeDir);
-        const sy = Math.max(2, Math.min(28 - thick, baseY + yOff));
-        c.fillStyle = s % 2 === 0 ? cp.rockSh : cp.rockHi;
-        c.globalAlpha = s % 2 === 0 ? 0.34 : 0.24;
-        c.fillRect(x, sy, 2, thick);
-      }
-    }
-    c.globalAlpha = 1;
-
-    // Facetas assimétricas de rocha (afastadas 2px das bordas laterais para evitar costuras verticais entre tiles vizinhos)
-    const facetCount = 2 + (vIdx % 2);
-    for (let f = 0; f < facetCount; f++) {
-      const fx = 2 + Math.floor(rng() * 16);
-      const fy = 4 + Math.floor(rng() * 14);
-      const fw = 7 + Math.floor(rng() * 10);
-      const fh = 6 + Math.floor(rng() * 11);
-      const fx1 = Math.min(29, fx + fw);
-      const fy1 = Math.min(29, fy + fh);
-      const actualW = fx1 - fx;
-      const actualH = fy1 - fy;
-      if (actualW < 5 || actualH < 5) continue;
-
-      // Plano iluminado superior-esquerdo
-      c.fillStyle = cp.rockHi;
-      c.globalAlpha = 0.20 + rng() * 0.12;
-      c.fillRect(fx, fy, Math.max(3, actualW - 3), 2);
-      c.fillRect(fx, fy + 2, Math.max(2, Math.floor(actualW * 0.36)), Math.max(2, actualH - 4));
-
-      // Plano sombreado inferior-direito com recorte irregular
-      c.fillStyle = cp.rockSh;
-      c.globalAlpha = 0.24 + rng() * 0.14;
-      c.fillRect(fx + 2, fy1 - 2, Math.max(2, actualW - 2), 2);
-      c.fillRect(fx1 - 2, fy + 2, 2, Math.max(2, actualH - 2));
-      c.globalAlpha = 1;
-    }
-
-    // Fissuras orgânicas verticais/diagonais quebradas (com 1px de brilho adjacente para relevo)
-    const crackCount = 2 + (vIdx % 3 === 0 ? 1 : 0);
-    for (let k = 0; k < crackCount; k++) {
-      let cx = 4 + Math.floor(rng() * 24);
-      let cy = (isTop ? 6 : 2) + Math.floor(rng() * 7);
-      const segs = 5 + Math.floor(rng() * 5);
-      for (let s = 0; s < segs && cy < (isBot ? 26 : 30); s++) {
-        c.fillStyle = cp.crack;
-        c.globalAlpha = 0.68;
-        c.fillRect(cx, cy, 1, 2);
-        if (s % 2 === 0 && cx < 30) {
-          c.fillStyle = cp.rockHi;
-          c.globalAlpha = 0.28;
-          c.fillRect(cx + 1, cy, 1, 2);
-        }
-        cy += 2;
-        const drift = rng();
-        if (drift < 0.30) cx = Math.max(2, cx - 1);
-        else if (drift > 0.70) cx = Math.min(29, cx + 1);
-      }
-    }
-    c.globalAlpha = 1;
-
-    // Afloramentos e micro-lascas minerais esparsas
-    for (let i = 0; i < 5; i++) {
-      const rx = 2 + ((rng() * 25) | 0);
-      const ry = 6 + ((rng() * 19) | 0);
-      const rw = 2 + ((rng() * 4) | 0);
-      c.fillStyle = i % 2 === 0 ? cp.rockHi : cp.rockSh;
-      c.globalAlpha = i % 2 === 0 ? 0.32 : 0.36;
-      c.fillRect(rx, ry, rw, 1 + (i % 2));
-    }
-    c.globalAlpha = 1;
-
-    // Degradê vertical 2.5D bem marcado por altura (1, 2 ou 3 tiles: topo mais iluminado → base mais sombria)
-    const vGrad = c.createLinearGradient(0, 0, 0, 32);
-    if (part === 'top3') {
-      vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.16)');
-      vGrad.addColorStop(1, 'rgba(14, 10, 18, 0.14)');
-    } else if (part === 'mid3') {
-      vGrad.addColorStop(0, 'rgba(14, 10, 18, 0.14)');
-      vGrad.addColorStop(1, 'rgba(10, 6, 14, 0.28)');
-    } else if (part === 'bot3') {
-      vGrad.addColorStop(0, 'rgba(10, 6, 14, 0.28)');
-      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.50)');
-    } else if (part === 'top2') {
-      vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.15)');
-      vGrad.addColorStop(0.65, 'rgba(14, 10, 18, 0.08)');
-      vGrad.addColorStop(1, 'rgba(12, 8, 16, 0.24)');
-    } else if (part === 'bot2') {
-      vGrad.addColorStop(0, 'rgba(12, 8, 16, 0.20)');
-      vGrad.addColorStop(0.60, 'rgba(10, 6, 16, 0.32)');
-      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.48)');
-    } else {
-      vGrad.addColorStop(0, 'rgba(255, 250, 232, 0.16)');
-      vGrad.addColorStop(0.45, 'rgba(14, 10, 18, 0.06)');
-      vGrad.addColorStop(0.82, 'rgba(10, 6, 16, 0.26)');
-      vGrad.addColorStop(1, 'rgba(8, 4, 12, 0.44)');
-    }
-    c.fillStyle = vGrad;
-    c.fillRect(0, 0, 32, 32);
-
-    // 2. Quina superior com vegetação/grama/neve do topo "caindo" organicamente sobre o penhasco
-    if (isTop) {
-      const topPhase = vIdx * 1.15;
-      for (let x = 0; x < 32; x += 2) {
-        const drop = 4 + Math.round(Math.sin(x * 0.24 + topPhase) * 1.6 + Math.cos(x * 0.13 - topPhase * 0.5) * 1.0);
-        c.fillStyle = 'rgba(14, 10, 18, 0.42)';
-        c.fillRect(x, drop + 1, 2, 2);
-        c.fillStyle = 'rgba(14, 10, 18, 0.18)';
-        c.fillRect(x, drop + 3, 2, 3);
-      }
-      for (let x = 0; x < 32; x += 2) {
-        const drop = 4 + Math.round(Math.sin(x * 0.24 + topPhase) * 1.6 + Math.cos(x * 0.13 - topPhase * 0.5) * 1.0);
-        c.fillStyle = cp.topEdge;
-        c.fillRect(x, 0, 2, drop);
-        c.fillStyle = cp.topHi;
-        c.fillRect(x, 0, 2, Math.max(1, drop - 2));
-        c.fillStyle = cp.topSh;
-        c.fillRect(x, drop, 2, 2);
-      }
-      if (cp.overhangStyle === 'grass' || cp.overhangStyle === 'snow') {
-        for (let x = 2 + (vIdx % 3); x < 30; x += 6) {
-          const tip = 6 + ((x * 3 + vIdx * 5) % 4);
-          c.fillStyle = cp.topSh;
-          c.fillRect(x, 4, 2, tip - 3);
-          c.fillStyle = cp.topEdge;
-          c.fillRect(x, 3, 2, Math.max(2, tip - 4));
-          c.fillStyle = cp.topHi;
-          c.fillRect(x, 2, 1, 2);
-        }
-      }
-    }
-
-    // 2b. Vinhas verdes orgânicas esparsas (apenas 2 das 8 variantes para não repetir visualmente)
-    if (cp.overhangStyle === 'grass' && (vIdx === 2 || (vIdx === 5 && (part === 'top3' || part === 'mid3' || part === 'top2')))) {
-      const vx = vIdx === 2 ? 9 : 21;
-      const vLen = part === 'mid3' ? 24 : 18;
-      const startY = isTop ? 4 : 0;
-      for (let dy = 0; dy < vLen && startY + dy < 29; dy += 3) {
-        const sway = Math.round(Math.sin(dy * 0.35 + vIdx) * 1.4);
-        const lx = vx + sway;
-        const ly = startY + dy;
-        c.fillStyle = cp.vineSh; c.fillRect(lx, ly + 1, 3, 3);
-        c.fillStyle = cp.vine;   c.fillRect(lx, ly, 3, 2);
-        c.fillStyle = cp.vineHi; c.fillRect(lx, ly, 2, 1);
-        if (dy % 6 === 0) {
-          c.fillStyle = cp.vine; c.fillRect(lx + 3, ly + 1, 2, 2);
-          c.fillStyle = cp.vineHi; c.fillRect(lx + 3, ly + 1, 1, 1);
-        }
-      }
-    }
-
-    // 3. Base firme e escura encostada no terreno inferior + calços variados por variante
-    if (isBot) {
-      c.fillStyle = cp.rockSh;
-      c.fillRect(0, 27, 32, 3);
-      c.fillStyle = cp.crack;
-      c.fillRect(0, 30, 32, 2);
-      const b1x = 2 + ((vIdx * 7) % 18);
-      const b1w = 4 + (vIdx % 4);
-      c.fillStyle = cp.rockMid;
-      c.fillRect(b1x, 26, b1w, 4);
-      c.fillStyle = cp.rockHi;
-      c.fillRect(b1x + 1, 26, Math.max(2, b1w - 2), 1);
-      if (vIdx % 2 === 0) {
-        const b2x = (b1x + 13) % 24;
-        c.fillStyle = cp.rockMid;
-        c.fillRect(b2x, 27, 5, 3);
-        c.fillStyle = cp.rockHi;
-        c.fillRect(b2x + 1, 27, 3, 1);
-      }
-    }
-
-    tileCache.set(key, cv);
-    return cv;
-  }
-
-  // Pré-renderiza escada/rampa de pedra 2.5D nas 4 direções usando os PNGs stairs_* de terrenos.jpeg (adaptados por bioma, largura 2–3 tiles)
-  function getCliffStairsTile(biome = 'meadow', part = 'single', edge = 'mid', v = 0, dir = 'south') {
-    const bKey = (biome === 'canyon' || biome === 'volcano' || biome === 'snow' || biome === 'forest') ? biome : 'meadow';
-    const eKey = (edge === 'left' || edge === 'right') ? edge : 'mid';
-    const dKey = (dir === 'east' || dir === 'west' || dir === 'north') ? dir : 'south';
-    const hasPngStairs = terrainPngImages.has('stairs_stone_a') && terrainPngImages.has('stairs_balustrade');
-    const key = `cliff25d_ramp5_${hasPngStairs ? 'png' : 'proc'}_${bKey}_${dKey}_${part}_${eKey}_${v}`;
-    if (tileCache.has(key)) return tileCache.get(key);
-
-    if (hasPngStairs) {
-      // Constrói primeiro o tile canônico SUL (32×32) com os degraus de pedra e balaustradas de terrenos.jpeg, depois rotaciona para Norte/Leste/Oeste!
-      const southCv = makeOffscreen(TILE_SIZE, TILE_SIZE);
-      const sc = southCv.getContext('2d', { willReadFrequently: true });
-      sc.imageSmoothingEnabled = false;
-      const stBody = terrainPngImages.get(((v | 0) & 1) === 0 ? 'stairs_stone_a' : 'stairs_stone_b') || terrainPngImages.get('stairs_stone_a');
-      const stTop = terrainPngImages.get('stairs_top_landing');
-      const stLand = terrainPngImages.get('stairs_landing');
-      const stBal = terrainPngImages.get('stairs_balustrade');
-      const isTopPart = part === 'single' || part === 'top2' || part === 'top3';
-      const isBotPart = part === 'single' || part === 'bot2' || part === 'bot3';
-
-      // Fundo rochoso sob as frestas para nunca vazar transparência no chunk
-      const wallBg = terrainPngImages.get('cliff_wall_base_a');
-      if (wallBg) sc.drawImage(wallBg, 0, 0, 32, 24, 0, 0, 32, 32);
-
-      // Fatia central contínua dos degraus de pedra (colunas x=6..25 de stairs_stone_* estendidas em 32px para encaixar escadas de 2 e 3 tiles sem costura!)
-      for (let tx = 0; tx < 32; tx += 16) {
-        sc.drawImage(stBody, 7, 2, 18, 22, tx, 0, 16, 16);
-        sc.drawImage(stBody, 7, 2, 18, 22, tx, 16, 16, 16);
-      }
-      if (isTopPart && stTop) {
-        // Patamar de pedra superior encaixado na crista do platô
-        sc.drawImage(stTop, 5, 6, 22, 13, 0, 0, 32, 11);
-      }
-      if (isBotPart && stLand) {
-        // Laje inferior de chegada dos degraus
-        sc.drawImage(stLand, 4, 2, 24, 11, 0, 22, 32, 10);
-      }
-
-      // Balaustrada lateral esculpida de stairs_balustrade.png apenas na borda externa esquerda ou direita da escada
-      const localEdge = dKey === 'north'
-        ? (eKey === 'left' ? 'right' : eKey === 'right' ? 'left' : 'mid')
-        : dKey === 'east'
-          ? (eKey === 'left' ? 'right' : eKey === 'right' ? 'left' : 'mid')
-          : eKey;
-      if (stBal && localEdge === 'left') {
-        sc.drawImage(stBal, 0, 0, 9, 27, 0, 0, 8, 32);
-      } else if (stBal && localEdge === 'right') {
-        sc.drawImage(stBal, 23, 0, 9, 27, 24, 0, 8, 32);
-      }
-
-      recolorTerrainPieceCanvas(southCv, bKey);
-
-      if (dKey === 'south') {
-        tileCache.set(key, southCv);
-        return southCv;
-      }
-      const rotCv = makeOffscreen(TILE_SIZE, TILE_SIZE);
-      const rc = rotCv.getContext('2d');
-      rc.imageSmoothingEnabled = false;
-      rc.save();
-      rc.translate(16, 16);
-      if (dKey === 'north') rc.rotate(Math.PI);
-      else if (dKey === 'east') rc.rotate(-Math.PI / 2);
-      else if (dKey === 'west') rc.rotate(Math.PI / 2);
-      rc.drawImage(southCv, -16, -16);
-      rc.restore();
-      tileCache.set(key, rotCv);
-      return rotCv;
-    }
-
-    const cv = makeOffscreen(TILE_SIZE, TILE_SIZE);
-    const c = cv.getContext('2d');
-    c.imageSmoothingEnabled = false;
-    const cp = getCliffPalette(bKey);
-    const isTop = part === 'single' || part === 'top2' || part === 'top3';
-
-    if (dKey === 'east' || dKey === 'west') {
-      // Rampas laterais (Oeste/Leste): 4 degraus esculpidos em lajes de pedra na própria paleta da montanha!
-      const isEast = dKey === 'east';
-      const stepW = 8;
-      const treadLit = mixHex(cp.stepHi, '#FFF6DC', 0.24);
-      const treadBody = mixHex(cp.stepHi, cp.stepMid, 0.55);
-      for (let s = 0; s < 4; s++) {
-        const basePos = s * stepW;
-        const rx = isEast ? basePos : (32 - basePos - stepW);
-        // Corpo do degrau em 2 tons + filete iluminado na quina superior do degrau
-        c.fillStyle = treadBody;
-        c.fillRect(rx, 0, stepW, 32);
-        c.fillStyle = cp.stepHi;
-        c.fillRect(isEast ? rx : (rx + stepW - 3), 0, 3, 32);
-        c.fillStyle = treadLit;
-        c.fillRect(isEast ? rx : (rx + stepW - 1), 0, 1, 32);
-        // Espelho vertical bem marcado + sombra projetada sobre o próximo degrau
-        const riserX = isEast ? (rx + stepW - 2) : rx;
-        c.fillStyle = cp.stepSh;
-        c.fillRect(riserX, 0, 2, 32);
-        c.fillStyle = cp.crack;
-        c.fillRect(isEast ? (rx + stepW - 1) : rx, 0, 1, 32);
-        if (s < 3) {
-          c.fillStyle = 'rgba(14, 10, 18, 0.24)';
-          c.fillRect(isEast ? (rx + stepW) : (rx - 1), 0, 1, 32);
-        }
-        // Juntas horizontais alternadas formando lajes naturais de alvenaria
-        const jYs = [6 + ((s * 7 + v * 3) % 5), 17 + ((s * 5 + v * 4) % 5), 27 - ((s * 3 + v) % 4)];
-        for (const jy of jYs) {
-          if (jy <= 1 || jy >= 30) continue;
-          c.fillStyle = 'rgba(20, 14, 22, 0.28)';
-          c.fillRect(rx + (isEast ? 1 : 2), jy, stepW - 3, 1);
-          c.fillStyle = 'rgba(255, 250, 232, 0.18)';
-          c.fillRect(rx + (isEast ? 1 : 2), jy - 1, stepW - 3, 1);
-        }
-      }
-      // Degradê horizontal sutil reforçando a descida (lado alto iluminado → base integrada ao solo)
-      const hGrad = isEast ? c.createLinearGradient(0, 0, 32, 0) : c.createLinearGradient(32, 0, 0, 0);
-      hGrad.addColorStop(0, 'rgba(255, 250, 230, 0.10)');
-      hGrad.addColorStop(0.68, 'rgba(16, 12, 20, 0.04)');
-      hGrad.addColorStop(1, 'rgba(14, 10, 18, 0.24)');
-      c.fillStyle = hGrad;
-      c.fillRect(0, 0, 32, 32);
-
-      // Muretas laterais em blocos esculpidos no topo (edge='left') e na base (edge='right')
-      if (eKey === 'left') {
-        for (let x = 0; x < 32; x += 2) {
-          const t = isEast ? (x / 32) : ((32 - x) / 32);
-          const slopeH = Math.max(4, Math.round(7 - t * 2.5));
-          c.fillStyle = cp.rockMid; c.fillRect(x, 0, 2, slopeH);
-          c.fillStyle = cp.rockHi;  c.fillRect(x, 0, 2, Math.max(2, slopeH - 3));
-          if (x % 8 === 0 && x > 0) {
-            c.fillStyle = cp.crack; c.fillRect(x, 0, 1, slopeH);
-          }
-          c.fillStyle = cp.crack; c.fillRect(x, slopeH - 1, 2, 1);
-          c.fillStyle = 'rgba(14, 10, 18, 0.28)'; c.fillRect(x, slopeH, 2, 2);
-          c.fillStyle = 'rgba(14, 10, 18, 0.12)'; c.fillRect(x, slopeH + 2, 2, 2);
-        }
-        if (cp.overhangStyle === 'snow') {
-          c.fillStyle = 'rgba(246, 252, 255, 0.65)';
-          c.fillRect(3, 0, 7, 2); c.fillRect(19, 0, 6, 2);
-        } else if (cp.overhangStyle === 'grass') {
-          c.fillStyle = cp.topEdge;
-          c.fillRect(4, 0, 5, 2); c.fillRect(16, 0, 6, 2); c.fillRect(26, 0, 4, 2);
-        }
-      } else if (eKey === 'right') {
-        for (let x = 0; x < 32; x += 2) {
-          const t = isEast ? (x / 32) : ((32 - x) / 32);
-          const slopeH = Math.max(4, Math.round(7 - t * 2.5));
-          const ry = 32 - slopeH;
-          c.fillStyle = cp.rockSh;  c.fillRect(x, ry, 2, slopeH);
-          c.fillStyle = cp.rockMid; c.fillRect(x, ry + 1, 2, Math.max(2, slopeH - 3));
-          if (x % 8 === 0 && x > 0) {
-            c.fillStyle = cp.crack; c.fillRect(x, ry, 1, slopeH);
-          }
-          c.fillStyle = cp.crack; c.fillRect(x, ry, 2, 1);
-          c.fillStyle = 'rgba(14, 10, 18, 0.24)'; c.fillRect(x, ry - 2, 2, 2);
-          c.fillStyle = 'rgba(14, 10, 18, 0.10)'; c.fillRect(x, ry - 4, 2, 2);
-        }
-        if (cp.overhangStyle === 'snow') {
-          c.fillStyle = 'rgba(246, 252, 255, 0.62)';
-          c.fillRect(5, 29, 6, 2); c.fillRect(20, 29, 6, 2);
-        } else if (cp.overhangStyle === 'grass') {
-          c.fillStyle = cp.topEdge;
-          c.fillRect(6, 29, 5, 2); c.fillRect(18, 29, 5, 2);
-        }
-      }
-      tileCache.set(key, cv);
-      return cv;
-    }
-
-    // Rampas Sul e Norte: degraus horizontais largos e bem "deitados" na mesma cor da rocha da montanha!
-    const isNorth = dKey === 'north';
-    const treads = part === 'mid3'
-      ? [{ y: 0, h: 12 }, { y: 12, h: 10 }, { y: 22, h: 10 }]
-      : [{ y: 0, h: 11 }, { y: 11, h: 11 }, { y: 22, h: 10 }];
-    for (let s = 0; s < treads.length; s++) {
-      const tr = treads[s];
-      c.fillStyle = cp.stepHi;
-      c.fillRect(0, isNorth ? tr.y + 2 : tr.y, 32, 5);
-      c.fillStyle = mixHex(cp.stepHi, cp.stepMid, 0.45);
-      c.fillRect(0, isNorth ? tr.y + 7 : tr.y + 5, 32, Math.max(2, tr.h - 7));
-      // Espelho vertical bem fino (2px) em sombra da própria rocha
-      const riserY = isNorth ? tr.y : (tr.y + tr.h - 2);
-      c.fillStyle = cp.stepSh;
-      c.fillRect(0, riserY, 32, 1);
-      c.fillStyle = cp.crack;
-      c.fillRect(0, isNorth ? riserY : riserY + 1, 32, 1);
-      // Juntas naturais sutis de lajes de pedra contínuas
-      const jx1 = 6 + ((s * 9 + v * 5) % 9);
-      const jx2 = 20 + ((s * 7 + v * 3) % 8);
-      c.fillStyle = 'rgba(20, 14, 22, 0.20)';
-      c.fillRect(jx1, tr.y + 2, 1, tr.h - 4);
-      c.fillRect(jx2, tr.y + 2, 1, tr.h - 4);
-      c.fillStyle = 'rgba(255, 250, 232, 0.14)';
-      c.fillRect(jx1 + 1, tr.y + 2, 1, tr.h - 4);
-    }
-
-    const rGrad = isNorth ? c.createLinearGradient(0, 32, 0, 0) : c.createLinearGradient(0, 0, 0, 32);
-    rGrad.addColorStop(0, 'rgba(255, 250, 230, 0.10)');
-    rGrad.addColorStop(0.75, 'rgba(16, 12, 20, 0.04)');
-    rGrad.addColorStop(1, 'rgba(14, 10, 18, 0.18)');
-    c.fillStyle = rGrad;
-    c.fillRect(0, 0, 32, 32);
-
-    // Muretas/corrimãos laterais naturais de rocha inclinados + sombra suave embutindo a escada no penhasco
-    if (eKey === 'left') {
-      for (let y = 0; y < 32; y += 2) {
-        const t = isNorth ? ((32 - y) / 32) : (y / 32);
-        const slopeW = Math.max(3, Math.round(6 - t * 2.5));
-        c.fillStyle = cp.rockMid;
-        c.fillRect(0, y, slopeW, 2);
-        c.fillStyle = cp.rockHi;
-        c.fillRect(0, y, Math.max(2, slopeW - 2), 2);
-        c.fillStyle = cp.crack;
-        c.fillRect(slopeW - 1, y, 1, 2);
-        c.fillStyle = 'rgba(14, 10, 18, 0.28)';
-        c.fillRect(slopeW, y, 3, 2);
-        c.fillStyle = 'rgba(14, 10, 18, 0.12)';
-        c.fillRect(slopeW + 3, y, 3, 2);
-      }
-      if (!isNorth && isTop) {
-        c.fillStyle = cp.topEdge; c.fillRect(0, 0, 6, 4);
-        c.fillStyle = cp.topHi;   c.fillRect(0, 0, 5, 2);
-        c.fillStyle = cp.topSh;   c.fillRect(0, 4, 5, 2);
-      }
-    } else if (eKey === 'right') {
-      for (let y = 0; y < 32; y += 2) {
-        const t = isNorth ? ((32 - y) / 32) : (y / 32);
-        const slopeW = Math.max(3, Math.round(6 - t * 2.5));
-        const rx = 32 - slopeW;
-        c.fillStyle = cp.rockSh;
-        c.fillRect(rx, y, slopeW, 2);
-        c.fillStyle = cp.rockMid;
-        c.fillRect(rx + 1, y, Math.max(2, slopeW - 2), 2);
-        c.fillStyle = cp.crack;
-        c.fillRect(rx, y, 1, 2);
-        c.fillStyle = 'rgba(14, 10, 18, 0.26)';
-        c.fillRect(rx - 3, y, 3, 2);
-        c.fillStyle = 'rgba(14, 10, 18, 0.11)';
-        c.fillRect(rx - 6, y, 3, 2);
-      }
-      if (!isNorth && isTop) {
-        c.fillStyle = cp.topEdge; c.fillRect(26, 0, 6, 4);
-        c.fillStyle = cp.topHi;   c.fillRect(27, 0, 5, 2);
-        c.fillStyle = cp.topSh;   c.fillRect(27, 4, 5, 2);
-      }
-    }
-
-    if (cp.overhangStyle === 'snow') {
-      c.fillStyle = 'rgba(246, 252, 255, 0.58)';
-      if (eKey === 'left') { c.fillRect(5, 2, 5, 2); c.fillRect(4, 13, 4, 2); }
-      else if (eKey === 'right') { c.fillRect(22, 2, 5, 2); c.fillRect(23, 13, 4, 2); }
-    } else if (cp.overhangStyle === 'grass') {
-      if (eKey === 'left') { c.fillStyle = cp.topEdge; c.fillRect(5, 8, 2, 2); c.fillRect(4, 20, 2, 2); }
-      else if (eKey === 'right') { c.fillStyle = cp.topEdge; c.fillRect(25, 12, 2, 2); c.fillRect(26, 23, 2, 2); }
-    }
-
     tileCache.set(key, cv);
     return cv;
   }
@@ -5687,32 +5051,41 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
-  // Retorna PNG de estrutura/objeto do Acampamento Base (objetos_base.jpeg) cacheado em spriteCache, ou null (fallback procedural)
+  // Retorna PNG de estrutura/objeto do Acampamento Base e props isolados (caixas_barris.png) cacheado em spriteCache, ou null (fallback procedural)
   const CAMP_KIND_TO_PNG = {
-    camp_cabin:      { map: 'camp', name: 'camp_cabin' },
-    camp_lab:        { map: 'camp', name: 'camp_lab' },
-    camp_clinic:     { map: 'camp', name: 'camp_clinic' },
-    camp_shop:       { map: 'camp', name: 'camp_shop' },
-    tenda_grande:    { map: 'camp', name: 'tenda_grande' },
-    camp_tent:       { map: 'camp', name: 'tenda_grande' },
-    camp_tent_small: { map: 'camp', name: 'camp_tent_small' },
-    poste_lanterna:  { map: 'camp', name: 'poste_lanterna' },
-    camp_lamp:       { map: 'camp', name: 'poste_lanterna' },
-    camp_crates:     { map: 'camp', name: 'camp_crates' },
-    camp_barrels:    { map: 'camp', name: 'camp_barrels' },
-    camp_firewood:   { map: 'camp', name: 'camp_firewood' },
-    camp_sign:       { map: 'camp', name: 'camp_sign' },
-    camp_fence:      { map: 'camp', name: 'camp_fence' },
-    camp_fire_lit:   { map: 'obj',  name: 'campfire_lit' },
-    camp_fire_out:   { map: 'obj',  name: 'campfire_out' }
+    camp_cabin:         { map: 'camp', name: 'camp_cabin' },
+    camp_lab:           { map: 'camp', name: 'camp_lab' },
+    camp_clinic:        { map: 'camp', name: 'camp_clinic' },
+    camp_shop:          { map: 'camp', name: 'camp_shop' },
+    tenda_grande:       { map: 'camp', name: 'tenda_grande' },
+    camp_tent:          { map: 'camp', name: 'tenda_grande' },
+    camp_tent_small:    { map: 'camp', name: 'camp_tent_small' },
+    poste_lanterna:     { map: 'camp', name: 'poste_lanterna' },
+    camp_lamp:          { map: 'camp', name: 'poste_lanterna' },
+    prop_crate_single:  { map: 'prop', name: 'caixa_unica' },
+    prop_crate_stack:   { map: 'prop', name: 'pilha_caixas' },
+    prop_barrel_single: { map: 'prop', name: 'barril_unico' },
+    prop_barrel_pair:   { map: 'prop', name: 'par_barris' },
+    prop_mixed_stack:   { map: 'prop', name: 'pilha_mista' },
+    camp_crates:        { map: 'prop', name: 'pilha_caixas' },
+    camp_barrels:       { map: 'prop', name: 'par_barris' },
+    camp_firewood:      { map: 'camp', name: 'camp_firewood' },
+    camp_sign:          { map: 'camp', name: 'camp_sign' },
+    camp_fence:         { map: 'camp', name: 'camp_fence' },
+    camp_fire_lit:      { map: 'obj',  name: 'campfire_lit' },
+    camp_fire_out:      { map: 'obj',  name: 'campfire_out' }
   };
 
   function getCampPropPngCanvas(kind, flipX = false) {
     const entry = CAMP_KIND_TO_PNG[kind];
     if (!entry) return null;
-    const img = entry.map === 'obj' ? objectPngImages.get(entry.name) : campPngImages.get(entry.name);
+    const img = entry.map === 'obj'
+      ? objectPngImages.get(entry.name)
+      : entry.map === 'prop'
+        ? propPngImages.get(entry.name)
+        : campPngImages.get(entry.name);
     if (!img) return null;
-    const cacheKey = `camp_png_${entry.name}_${flipX ? 'f' : 'n'}`;
+    const cacheKey = `camp_png_${entry.map}_${entry.name}_${flipX ? 'f' : 'n'}`;
     if (spriteCache.has(cacheKey)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(cacheKey);
@@ -5727,7 +5100,144 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
     c.drawImage(img, 0, 0);
     cv._pngCamp = true;
+    cv._pngProp = entry.map === 'prop';
     cv._pngName = entry.name;
+    spriteCache.set(cacheKey, cv);
+    return cv;
+  }
+
+  // Recoloração sutil por bioma para formações rochosas e montanhas (assets/sprites/montanhas/) via spriteCache:
+  // - lush (Selva/Floresta/Pradaria/Pântano): mantém rocha natural com musgo sutil nas cristas e fendas
+  // - arid (Deserto/Cânion): arenito quente/ocre ensolarado
+  // - snow (Glacial/Neve): rocha fria azulada com camada de neve nos topos planos
+  // - volcano (Vulcânico): rocha basáltica escura de alto contraste
+  function recolorMountainBiomeCanvas(cv, biomeGroup) {
+    const c = cv.getContext('2d');
+    const img = c.getImageData(0, 0, cv.width, cv.height);
+    const d = img.data;
+    const w = cv.width;
+    const h = cv.height;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (d[i + 3] < 128) continue;
+        const r = d[i];
+        const g = d[i + 1];
+        const b = d[i + 2];
+        const lum = r * 0.299 + g * 0.587 + b * 0.114;
+
+        // Preserva contornos escuros nítidos da arte pixel art (ajustando apenas o matiz do contorno)
+        if (lum < 48) {
+          if (biomeGroup === 'snow') {
+            d[i] = Math.round(r * 0.78 + 10);
+            d[i + 1] = Math.round(g * 0.88 + 16);
+            d[i + 2] = Math.min(255, Math.round(b * 1.05 + 24));
+          } else if (biomeGroup === 'volcano') {
+            d[i] = Math.round(r * 0.58);
+            d[i + 1] = Math.round(g * 0.56);
+            d[i + 2] = Math.round(b * 0.64);
+          } else if (biomeGroup === 'arid') {
+            d[i] = Math.min(255, Math.round(r * 1.10 + 4));
+            d[i + 1] = Math.round(g * 0.90);
+            d[i + 2] = Math.round(b * 0.72);
+          }
+          continue;
+        }
+
+        if (biomeGroup === 'lush') {
+          // Musgo verde sutil sobre superfícies mais claras (platôs/bordas superiores iluminadas) e frestas baixas
+          const upClear = (y < 2) || (d[((y - 2) * w + x) * 4 + 3] < 128);
+          const upClearFar = (y < 5) || (d[((y - 5) * w + x) * 4 + 3] < 128);
+          const isFlatTop = lum >= 132 && (upClearFar || (((x * 7 + y * 13) & 15) < 4 && y < h * 0.75));
+          if (upClear || isFlatTop) {
+            const mossMix = upClear ? 0.42 : 0.24;
+            const mr = Math.round(lum * 0.46);
+            const mg = Math.min(255, Math.round(lum * 0.78 + 18));
+            const mb = Math.round(lum * 0.34);
+            d[i] = Math.round(r + (mr - r) * mossMix);
+            d[i + 1] = Math.round(g + (mg - g) * mossMix);
+            d[i + 2] = Math.round(b + (mb - b) * mossMix);
+          } else {
+            // Leve frescor orgânico terroso-oliva nas faces da rocha
+            d[i] = Math.round(r * 0.95);
+            d[i + 1] = Math.min(255, Math.round(g * 1.01));
+            d[i + 2] = Math.round(b * 0.92);
+          }
+        } else if (biomeGroup === 'arid') {
+          // Arenito quente / ocre-terracota do Cânion
+          d[i] = Math.min(255, Math.round(r * 1.18 + 12));
+          d[i + 1] = Math.min(255, Math.round(g * 0.98 + 2));
+          d[i + 2] = Math.max(0, Math.round(b * 0.72 - 6));
+        } else if (biomeGroup === 'volcano') {
+          // Basalto vulcânico escuro de carvão/ardósia
+          const darkLum = lum * 0.56;
+          d[i] = Math.max(18, Math.round(darkLum * 0.98 + r * 0.08));
+          d[i + 1] = Math.max(17, Math.round(darkLum * 0.95 + g * 0.06));
+          d[i + 2] = Math.max(22, Math.round(darkLum * 1.06 + b * 0.10));
+        } else if (biomeGroup === 'snow') {
+          // Rocha fria glacial acinzentada-azulada
+          const cool = lum * 0.96;
+          d[i] = Math.min(255, Math.round(cool * 0.80 + 10));
+          d[i + 1] = Math.min(255, Math.round(cool * 0.90 + 18));
+          d[i + 2] = Math.min(255, Math.round(cool * 1.04 + 28));
+        }
+      }
+    }
+
+    if (biomeGroup === 'snow') {
+      // Camada nítida de neve sobre as cristas e platôs iluminados da montanha glacial
+      applyTopFrostHighlight(d, w, h, 0.94);
+      for (let y = 1; y < Math.floor(h * 0.78); y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = (y * w + x) * 4;
+          if (d[i + 3] < 128) continue;
+          const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+          if (lum > 142 && y < h * 0.65) {
+            const mix = Math.min(0.82, ((lum - 142) / 90) * 0.82);
+            d[i] = Math.round(d[i] + (242 - d[i]) * mix);
+            d[i + 1] = Math.round(d[i + 1] + (250 - d[i + 1]) * mix);
+            d[i + 2] = Math.round(d[i + 2] + (255 - d[i + 2]) * mix);
+          }
+        }
+      }
+    }
+
+    c.putImageData(img, 0, 0);
+    return cv;
+  }
+
+  function getMountainPropVariant(v = 0, theme = 'valley', tx = 0, ty = 0) {
+    const biomeGroup = themeToBiomeGroup(theme);
+    const idx = ((Math.abs(v | 0) % MOUNTAIN_PNG_FILES.length) + MOUNTAIN_PNG_FILES.length) % MOUNTAIN_PNG_FILES.length;
+    const pngName = MOUNTAIN_PNG_FILES[idx];
+    const flipX = (Math.abs((Math.imul(tx | 0, 73856093) ^ Math.imul(ty | 0, 19349663)) | 0) & 1) === 1;
+    const cacheKey = `mtn_${pngName}_${biomeGroup}_${flipX ? 'f' : 'n'}`;
+    if (spriteCache.has(cacheKey)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(cacheKey);
+    }
+    spriteCacheStats.misses += 1;
+
+    const img = mountainPngImages.get(pngName);
+    if (!img) {
+      // Fallback procedural automático caso o PNG da montanha não carregue
+      return getNaturePropSpriteProcedural('boulder', v, theme);
+    }
+
+    const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.imageSmoothingEnabled = false;
+    if (flipX) {
+      c.translate(cv.width, 0);
+      c.scale(-1, 1);
+    }
+    c.drawImage(img, 0, 0);
+    recolorMountainBiomeCanvas(cv, biomeGroup);
+    cv._pngMountain = true;
+    cv._pngName = pngName;
+    cv._biomeGroup = biomeGroup;
+    cv._flipped = flipX;
     spriteCache.set(cacheKey, cv);
     return cv;
   }
@@ -8297,6 +7807,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     prewarmCommonDinoSprites,
     prewarmPlantBiomeVariants,
     getPlantPropVariant,
+    getMountainPropVariant,
     getCampPropPngCanvas,
     getDinoIconUrl,
     getExplorerActionSprite,
@@ -8306,9 +7817,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     tileCache,
     getGroundTile,
     getTerrainTransitionPng,
-    getCliffPalette,
-    getCliffWallTile,
-    getCliffStairsTile,
     getNaturePropSprite,
     getObjectTile
   };

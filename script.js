@@ -38,9 +38,9 @@ import { createModalsSystem } from './js/modals.js';
     AQUATIC, FLYING, SEMI_AQUATIC,
     drawSpriteFit, getDinoSprite, getDinoMapSprite, getDinoSleepSprite, prewarmCommonDinoSprites, getDinoIconUrl,
     preloadSpriteAssets, getDinoPngStatus, getPlantPngStatus, hasDinoPng, getScaledPngSprite,
-    prewarmPlantBiomeVariants, getPlantPropVariant, getCampPropPngCanvas,
+    prewarmPlantBiomeVariants, getPlantPropVariant, getMountainPropVariant, getCampPropPngCanvas,
     getExplorerActionSprite, getExplorerPortrait, getCharacterSprite,
-    pick, tileCache, getGroundTile, getTerrainTransitionPng, getCliffPalette, getCliffWallTile, getCliffStairsTile,
+    pick, tileCache, getGroundTile, getTerrainTransitionPng,
     getNaturePropSprite, getObjectTile
   } = createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP });
 
@@ -199,659 +199,82 @@ import { createModalsSystem } from './js/modals.js';
     return span >= 2 && span <= 6;
   }
 
-  /* ---- Profundidade 2.5D: Montanhas Multi-Nível (1, 2 e 3 tiles), Patamares Arredondados e Escadas Largas (2–3 tiles) ---- */
-  function isFlatProtectedForPlateau(tx, ty, seed) {
-    if (Math.hypot(tx, ty) < 20.5) return true; // Protege toda a Vila do Acampamento Base (0,0), estradas e Cercado
+  /* ---- Formações Rochosas e Montanhas Sólidas (assets/sprites/montanhas/) — Mapa 100% plano e contínuo ---- */
+  function isMountainZoneBlocked(tx, ty, seed) {
+    if (Math.hypot(tx, ty) < 18.5) return true; // Protege toda a Vila do Acampamento Base, estradas e Cercado
+    if (isInCampBounds(tx, ty) || isInCampPenClearance(tx, ty)) return true;
     const biome = getBiomeAt(tx, ty);
-    if (biome === 'camp' || biome === 'swamp') return true;
+    if (biome === 'camp') return true;
     if (biome === 'volcano') {
       const lavaPool = fbm2D(tx * 0.165, ty * 0.165, seed + 887, 2);
       if (lavaPool > 0.72) return true;
     } else {
+      const wm = sampleWaterMask(tx, ty, seed);
+      if (wm.water || wm.frozen) return true;
       const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
-      const riverBand = Math.abs(riverField - 0.5) * 2;
-      if (riverBand < 0.19) return true; // Protege rios, margens e pontes
+      if (Math.abs(riverField - 0.5) * 2 < 0.175) return true; // Mantém margens de rios e pontes livres
       if (biome !== 'canyon') {
         const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
-        if (lakeNoise > 0.69) return true; // Protege lagos e margens
+        if (lakeNoise > 0.705) return true; // Mantém margens de lagos livres
       }
       if (biome === 'meadow') {
         const trailField = fbm2D(tx * 0.032, ty * 0.032, seed + 1237, 2);
-        if (Math.abs(trailField - 0.5) < 0.048) return true; // Protege trilhas principais
+        if (Math.abs(trailField - 0.5) < 0.045) return true; // Nunca bloqueia trilhas principais
       }
     }
     return false;
   }
 
-  function getRawPlateauHeight(tx, ty, seed) {
-    if (isFlatProtectedForPlateau(tx, ty, seed)) return 0;
-    const biome = getBiomeAt(tx, ty);
-    // Ruído suave em escala larga gerando platôs baixos (1), médios (2) e montanhas/cumes de 3 níveis (3)!
-    const elevN = fbm2D(tx * 0.044, ty * 0.044, seed + 619, 3);
-    const t1 = (biome === 'canyon' || biome === 'volcano') ? 0.566 : biome === 'snow' ? 0.578 : 0.588;
-    if (elevN <= t1) return 0;
-    const t2 = t1 + 0.068;
-    const t3 = t2 + 0.062;
-    if (elevN > t3) return 3;
-    if (elevN > t2) return 2;
-    return 1;
-  }
+  // Distribui deterministicamente montanhas e formações rochosas sólidas em macro-células 16×16 (sem sobreposição e sem bloquear caminhos).
+  // A colisão fica restrita estritamente à linha de base (dy === 0), permitindo Y-sorting natural ao passar por trás do topo!
+  function sampleMountainFootprint(tx, ty, seed) {
+    const MCELL = 16;
+    const mcx = Math.floor(tx / MCELL);
+    const mcy = Math.floor(ty / MCELL);
+    const spawnRoll = hashInt2(mcx, mcy, seed + 6191);
+    const ax = mcx * MCELL + 3 + Math.floor(hashInt2(mcx, mcy, seed + 6217) * (MCELL - 6));
+    const ay = mcy * MCELL + 3 + Math.floor(hashInt2(mcx, mcy, seed + 6247) * (MCELL - 6));
 
-  // Altura efetiva do terreno em 4 níveis (0 = base, 1 = patamar 1, 2 = patamar 2, 3 = cume), eliminando pilares e bicos finos de 1 tile
-  function getPlateauHeightAt(tx, ty, seed) {
-    let h = getRawPlateauHeight(tx, ty, seed);
-    if (h === 0) return 0;
-    // Garante massa orgânica arredondada em cada andar (>= 2 vizinhos cardeais e largura horizontal >= 2 para sempre caber rampa de 2–3 tiles!)
-    for (let lvl = h; lvl >= 1; lvl--) {
-      const hasL = getRawPlateauHeight(tx - 1, ty, seed) >= lvl;
-      const hasR = getRawPlateauHeight(tx + 1, ty, seed) >= lvl;
-      const hasU = getRawPlateauHeight(tx, ty - 1, seed) >= lvl;
-      const hasD = getRawPlateauHeight(tx, ty + 1, seed) >= lvl;
-      const nCount = (hasL ? 1 : 0) + (hasR ? 1 : 0) + (hasU ? 1 : 0) + (hasD ? 1 : 0);
-      if (nCount >= 2 && (hasL || hasR)) {
-        h = lvl;
-        break;
-      }
-      h = lvl - 1;
-    }
-    if (h === 0) return 0;
-    // Em faces sul íngremes, promove falésias dramáticas de 2 e 3 tiles de altura direta; fora delas mantém terraços escalonados arredondados (1–3 níveis)!
-    const steepZone = valueNoise2D(tx * 0.046, ty * 0.046, seed + 1409) > 0.53;
-    if (steepZone && h < 3) {
-      const hN1 = getRawPlateauHeight(tx, ty - 1, seed);
-      const hN2 = getRawPlateauHeight(tx, ty - 2, seed);
-      const hN3 = getRawPlateauHeight(tx, ty - 3, seed);
-      if (hN1 === 3 || hN2 === 3 || hN3 === 3) return 0; // Cria falésias verticais imponentes de 3 tiles!
-      if (h === 1 && (hN1 === 2 || hN2 === 2)) return 0; // Cria falésias verticais de 2 tiles!
-    }
-    // Nunca deixa uma queda de penhasco invadir rio/estrada/vila imediatamente ao sul
-    if (getRawPlateauHeight(tx, ty + 1, seed) === 0 && isFlatProtectedForPlateau(tx, ty + 1, seed)) return 0;
-    if (h >= 2 && getRawPlateauHeight(tx, ty + 1, seed) < h && isFlatProtectedForPlateau(tx, ty + 2, seed)) h = Math.min(h, 1);
-    return h;
-  }
+    // A linha sólida da montanha fica apenas em ty === ay (base); acima (ty < ay) fica livre para Y-sorting!
+    if (ty !== ay) return null;
 
-  // Cache determinístico de rampas multi-lado por célula e componentes já planejados (60 FPS estáveis!)
-  const plateauStairCache = new Map();    // `${seed}:cell:${tx},${ty}` -> { dir, width, edge, part, wallRows, topElev, baseElev, biome }
-  const plateauCompDoneCache = new Set(); // `${seed}:${topElev}:${tx},${ty}` -> componente conexo já planejado
-  const plateauCompAccessCache = new Map(); // `${seed}:${topElev}:${tx},${ty}` -> { hasStair, baseElev, exitX, exitY }
+    const anchorBiome = getBiomeAt(ax, ay);
+    const chance = anchorBiome === 'canyon' || anchorBiome === 'volcano'
+      ? 0.56
+      : anchorBiome === 'snow'
+        ? 0.48
+        : anchorBiome === 'swamp'
+          ? 0.24
+          : 0.36;
+    if (spawnRoll >= chance) return null;
 
-  // Calcula o vão vertical de parede gerado imediatamente abaixo de (tx, topY), retornando 1, 2 ou 3 tiles de altura
-  function getCliffWallSpanAt(tx, topY, seed) {
-    const topElev = getPlateauHeightAt(tx, topY, seed);
-    if (topElev <= 0) return null;
-    const south1Elev = getPlateauHeightAt(tx, topY + 1, seed);
-    if (south1Elev >= topElev || isFlatProtectedForPlateau(tx, topY + 1, seed)) return null;
-
-    const desiredDrop = Math.min(3, topElev - south1Elev);
-    let wallRows = 1;
-    let baseElev = south1Elev;
-
-    if (desiredDrop >= 2) {
-      const e2 = getPlateauHeightAt(tx, topY + 2, seed);
-      if (!isFlatProtectedForPlateau(tx, topY + 2, seed) && e2 <= south1Elev) {
-        wallRows = 2;
-        baseElev = e2;
-        if (desiredDrop >= 3) {
-          const e3 = getPlateauHeightAt(tx, topY + 3, seed);
-          if (!isFlatProtectedForPlateau(tx, topY + 3, seed) && e3 <= e2) {
-            wallRows = 3;
-            baseElev = e3;
-          }
-        }
-      }
-    }
-    const exitElev = getPlateauHeightAt(tx, topY + wallRows + 1, seed);
-    if (exitElev > baseElev && wallRows > 1) {
-      wallRows -= 1;
-      baseElev = getPlateauHeightAt(tx, topY + wallRows, seed);
-    }
-    return { topY, topElev, baseElev, wallRows };
-  }
-
-  // Verifica se (tx, ty) pertence a uma queda/parede vertical sul de algum platô acima (sem recursão de escadas)
-  function isSouthWallFootprint(tx, ty, seed) {
-    if (isFlatProtectedForPlateau(tx, ty, seed)) return false;
-    const hSelf = getPlateauHeightAt(tx, ty, seed);
-    for (let d = 1; d <= 3; d++) {
-      const topY = ty - d;
-      const span = getCliffWallSpanAt(tx, topY, seed);
-      if (!span || d > span.wallRows) continue;
-      if (hSelf > span.baseElev) continue;
-      let blockedAbove = false;
-      for (let k = 1; k < d; k++) {
-        if (getPlateauHeightAt(tx, topY + k, seed) > span.baseElev || isFlatProtectedForPlateau(tx, topY + k, seed)) {
-          blockedAbove = true;
-          break;
-        }
-      }
-      if (!blockedAbove) return true;
-    }
-    return false;
-  }
-
-  // Planeja determinísticamente as rampas de 2 ou 3 tiles de um componente conexo (elev >= topElev):
-  // - Exige área mínima (>= 18 tiles e bounding box >= 4×4): platôs pequenos demais ficam sólidos sem rampa!
-  // - Avalia TODOS os 4 lados (south, east, west, north) e escolhe de forma variada pela seed (e 2 lados opostos em platôs amplos!)
-  function ensurePlateauComponentStairs(startX, startY, topElev, seed) {
-    const compKey = `${seed}:${topElev}:${startX},${startY}`;
-    if (plateauCompDoneCache.has(compKey)) return;
-
-    if (plateauCompDoneCache.size > 24000) {
-      plateauCompDoneCache.clear();
-      plateauStairCache.clear();
-      plateauCompAccessCache.clear();
+    // Seleciona variedade (montanha_01..05): formações maiores mais comuns em cânions/vulcão/tundra
+    const sizeRoll = hashInt2(mcx, mcy, seed + 6277);
+    let mIdx;
+    if (anchorBiome === 'canyon' || anchorBiome === 'volcano' || anchorBiome === 'snow') {
+      mIdx = sizeRoll < 0.14 ? 0 : sizeRoll < 0.32 ? 1 : sizeRoll < 0.54 ? 2 : sizeRoll < 0.80 ? 3 : 4;
+    } else {
+      mIdx = sizeRoll < 0.20 ? 0 : sizeRoll < 0.44 ? 1 : sizeRoll < 0.68 ? 2 : sizeRoll < 0.88 ? 3 : 4;
     }
 
-    // 1. BFS pelo componente conexo de tiles com elev >= topElev (calcula área real e dimensões do topo)
-    const visited = new Set([`${startX},${startY}`]);
-    const queue = [[startX, startY]];
-    const compTopCells = [];
-    let minX = startX, maxX = startX, minY = startY, maxY = startY;
-    const southByY = new Map();
-    const northByY = new Map();
-    const eastByX = new Map();
-    const westByX = new Map();
+    // Largura física da base (sempre centrada em ax): 01..03 -> 1 tile; 04 (110px) -> 3 tiles; 05 (162px) -> 5 tiles
+    const halfSpan = mIdx >= 4 ? 2 : mIdx >= 3 ? 1 : 0;
+    if (Math.abs(tx - ax) > halfSpan) return null;
 
-    const isLavaPoolAt = (x, y) => {
-      if (getBiomeAt(x, y) !== 'volcano') return false;
-      const lp = fbm2D(x * 0.165, y * 0.165, seed + 887, 2);
-      const lc = fbm2D(x * 0.24, y * 0.24, seed + 911, 2);
-      return lp > 0.815 || (lp > 0.755 && lc > 0.83);
-    };
-
-    const isFreeFlatCell = (x, y, expectedElev) => {
-      if (isFlatProtectedForPlateau(x, y, seed)) return false;
-      if (getPlateauHeightAt(x, y, seed) !== expectedElev) return false;
-      const wm = sampleWaterMask(x, y, seed);
-      if (wm.water || wm.frozen) return false;
-      if (isSouthWallFootprint(x, y, seed)) return false;
-      if (isLavaPoolAt(x, y)) return false;
-      return true;
-    };
-
-    for (let qi = 0; qi < queue.length && visited.size < 950; qi++) {
-      const [cx, cy] = queue[qi];
-      if (cx < minX) minX = cx;
-      if (cx > maxX) maxX = cx;
-      if (cy < minY) minY = cy;
-      if (cy > maxY) maxY = cy;
-      plateauCompDoneCache.add(`${seed}:${topElev}:${cx},${cy}`);
-
-      const myH = getPlateauHeightAt(cx, cy, seed);
-      if (myH === topElev) {
-        compTopCells.push([cx, cy]);
-        // Candidato SUL (face vertical de 1–3 tiles)
-        const sp = getCliffWallSpanAt(cx, cy, seed);
-        if (sp && sp.topElev === topElev) {
-          const exitY = cy + sp.wallRows + 1;
-          const exitElev = getPlateauHeightAt(cx, exitY, seed);
-          const exitWater = sampleWaterMask(cx, exitY, seed);
-          const exitProt = isFlatProtectedForPlateau(cx, exitY, seed);
-          const ok = !exitProt && !exitWater.water && !exitWater.frozen && exitElev === sp.baseElev && !isSouthWallFootprint(cx, exitY, seed) && !isLavaPoolAt(cx, exitY);
-          if (ok) {
-            if (!southByY.has(cy)) southByY.set(cy, []);
-            southByY.get(cy).push({ coord: cx, sp });
-          }
-        }
-        // Candidato LESTE (degrau lateral 1 nível: rampa em cx+1, saída em cx+2)
-        if (isFreeFlatCell(cx + 1, cy, topElev - 1) && isFreeFlatCell(cx + 2, cy, topElev - 1)) {
-          if (!eastByX.has(cx)) eastByX.set(cx, []);
-          eastByX.get(cx).push({ coord: cy });
-        }
-        // Candidato OESTE (degrau lateral 1 nível: rampa em cx-1, saída em cx-2)
-        if (isFreeFlatCell(cx - 1, cy, topElev - 1) && isFreeFlatCell(cx - 2, cy, topElev - 1)) {
-          if (!westByX.has(cx)) westByX.set(cx, []);
-          westByX.get(cx).push({ coord: cy });
-        }
-        // Candidato NORTE (degrau norte 1 nível: rampa em cy-1, saída em cy-2)
-        if (isFreeFlatCell(cx, cy - 1, topElev - 1) && isFreeFlatCell(cx, cy - 2, topElev - 1)) {
-          if (!northByY.has(cy)) northByY.set(cy, []);
-          northByY.get(cy).push({ coord: cx });
-        }
-      }
-
-      const nbs = [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]];
-      for (const [nx, ny] of nbs) {
-        const nk = `${nx},${ny}`;
-        if (visited.has(nk)) continue;
-        if (getPlateauHeightAt(nx, ny, seed) >= topElev) {
-          visited.add(nk);
-          queue.push([nx, ny]);
-        }
-      }
+    // Valida que toda a base da montanha + margem de 1 tile está fora da vila, água, lava e trilhas
+    for (let dx = -halfSpan - 1; dx <= halfSpan + 1; dx++) {
+      if (isMountainZoneBlocked(ax + dx, ay, seed)) return null;
+      if (isMountainZoneBlocked(ax + dx, ay - 1, seed)) return null;
+      if (isMountainZoneBlocked(ax + dx, ay + 1, seed)) return null;
     }
 
-    // 2. ÁREA MÍNIMA: elevações muito pequenas (< 18 tiles ou menores que 4×4) ficam fechadas como rochas/platôs sólidos sem rampa!
-    const area = visited.size;
-    const spanW = maxX - minX + 1;
-    const spanH = maxY - minY + 1;
-    if (area < 18 || spanW < 4 || spanH < 4) {
-      for (const keyXY of visited) plateauCompAccessCache.set(`${seed}:${topElev}:${keyXY}`, { hasStair: false });
-      return;
-    }
-
-    // 3. Agrupa trechos contíguos de largura >= 2 em cada um dos 4 lados do perímetro
-    const collectSideRuns = (mapByAxis, side) => {
-      const runs = [];
-      for (const [axis, list] of mapByAxis.entries()) {
-        list.sort((a, b) => a.coord - b.coord);
-        let i = 0;
-        while (i < list.length) {
-          let j = i;
-          while (
-            j + 1 < list.length &&
-            list[j + 1].coord === list[j].coord + 1 &&
-            (side !== 'south' || (list[j + 1].sp.wallRows === list[i].sp.wallRows && list[j + 1].sp.baseElev === list[i].sp.baseElev))
-          ) {
-            j++;
-          }
-          const len = j - i + 1;
-          if (len >= 2) {
-            runs.push({
-              side,
-              axis,
-              start: list[i].coord,
-              end: list[j].coord,
-              len,
-              wallRows: side === 'south' ? list[i].sp.wallRows : 1,
-              baseElev: side === 'south' ? list[i].sp.baseElev : (topElev - 1)
-            });
-          }
-          i = j + 1;
-        }
-      }
-      return runs;
-    };
-
-    const runsBySide = {
-      south: collectSideRuns(southByY, 'south'),
-      east:  collectSideRuns(eastByX, 'east'),
-      west:  collectSideRuns(westByX, 'west'),
-      north: collectSideRuns(northByY, 'north')
-    };
-
-    // Função auxiliar para gravar uma rampa de 2 ou 3 tiles no cache (sem sobrescrever outra rampa existente)
-    let firstExit = null;
-    const placeRunStair = (run) => {
-      const hasFrame = run.len >= 4;
-      const innerL = hasFrame ? (run.start + 1) : run.start;
-      const innerR = hasFrame ? (run.end - 1) : run.end;
-      const avail = innerR - innerL + 1;
-      if (avail < 2) return false;
-      const prefer3 = avail >= 3 && hashInt2(innerL, run.axis, seed + 739 + topElev * 31) < 0.52;
-      const w = (prefer3 && avail >= 3) ? 3 : 2;
-      const s0 = innerL + Math.floor((avail - w) / 2);
-
-      // Verifica se todas as células da rampa estão livres de conflito no cache
-      const cellsToWrite = [];
-      for (let k = 0; k < w; k++) {
-        const edge = k === 0 ? 'left' : (k === w - 1 ? 'right' : 'mid');
-        if (run.side === 'south') {
-          const topX = s0 + k;
-          const topY = run.axis;
-          const biome = getBiomeAt(topX, topY);
-          for (let d = 1; d <= run.wallRows; d++) {
-            const part = run.wallRows === 1 ? 'single' : run.wallRows === 2 ? (d === 1 ? 'top2' : 'bot2') : (d === 1 ? 'top3' : d === 2 ? 'mid3' : 'bot3');
-            const ck = `${seed}:cell:${topX},${topY + d}`;
-            if (plateauStairCache.has(ck)) return false;
-            cellsToWrite.push([ck, { dir: 'south', width: w, edge, part, wallRows: run.wallRows, topElev, baseElev: run.baseElev, biome }]);
-          }
-        } else if (run.side === 'north') {
-          const rx = s0 + k;
-          const ry = run.axis - 1;
-          const ck = `${seed}:cell:${rx},${ry}`;
-          if (plateauStairCache.has(ck)) return false;
-          cellsToWrite.push([ck, { dir: 'north', width: w, edge, part: 'single', wallRows: 1, topElev, baseElev: run.baseElev, biome: getBiomeAt(rx, run.axis) }]);
-        } else if (run.side === 'east') {
-          const rx = run.axis + 1;
-          const ry = s0 + k;
-          const ck = `${seed}:cell:${rx},${ry}`;
-          if (plateauStairCache.has(ck)) return false;
-          cellsToWrite.push([ck, { dir: 'east', width: w, edge, part: 'single', wallRows: 1, topElev, baseElev: run.baseElev, biome: getBiomeAt(run.axis, ry) }]);
-        } else if (run.side === 'west') {
-          const rx = run.axis - 1;
-          const ry = s0 + k;
-          const ck = `${seed}:cell:${rx},${ry}`;
-          if (plateauStairCache.has(ck)) return false;
-          cellsToWrite.push([ck, { dir: 'west', width: w, edge, part: 'single', wallRows: 1, topElev, baseElev: run.baseElev, biome: getBiomeAt(run.axis, ry) }]);
-        }
-      }
-      for (const [ck, info] of cellsToWrite) plateauStairCache.set(ck, info);
-      if (!firstExit) {
-        if (run.side === 'south') firstExit = { baseElev: run.baseElev, exitX: s0, exitY: run.axis + run.wallRows + 1 };
-        else if (run.side === 'north') firstExit = { baseElev: run.baseElev, exitX: s0, exitY: run.axis - 2 };
-        else if (run.side === 'east') firstExit = { baseElev: run.baseElev, exitX: run.axis + 2, exitY: s0 };
-        else if (run.side === 'west') firstExit = { baseElev: run.baseElev, exitX: run.axis - 2, exitY: s0 };
-      }
-      return true;
-    };
-
-    // 4. Ordem de lados VARIADA deterministicamente pela seed/posição/andar (alterna entre sul, leste, oeste e norte!)
-    const allSides = ['south', 'east', 'west', 'north'];
-    const hRot = Math.floor(hashInt2(minX * 3 + topElev * 17, minY * 5 + topElev * 29, seed + 1607) * 4) % 4;
-    const sideOrder = [0, 1, 2, 3].map((i) => allSides[(hRot + i) % 4]);
-
-    const pickBestRunOnSide = (side) => {
-      const list = runsBySide[side];
-      if (!list || list.length === 0) return null;
-      list.sort((a, b) => {
-        if (topElev >= 2) {
-          const aZero = a.baseElev === 0 ? 1 : 0;
-          const bZero = b.baseElev === 0 ? 1 : 0;
-          if (aZero !== bZero) return bZero - aZero;
-        }
-        return (b.len - a.len) || (a.wallRows - b.wallRows) || (a.axis - b.axis);
-      });
-      return list[0];
-    };
-
-    // Coloca 1ª rampa no 1º lado disponível segundo a ordem variada; em platôs amplos (>= 55 tiles), coloca uma 2ª rampa em outro lado (preferindo o lado oposto!)
-    let placedSides = [];
-    for (const s of sideOrder) {
-      const best = pickBestRunOnSide(s);
-      if (best && placeRunStair(best)) {
-        placedSides.push(s);
-        break;
-      }
-    }
-    if (area >= 55 && placedSides.length === 1) {
-      const oppositeOf = { south: 'north', north: 'south', east: 'west', west: 'east' };
-      const firstSide = placedSides[0];
-      const secondPrefs = [oppositeOf[firstSide], ...sideOrder.filter((s) => s !== firstSide && s !== oppositeOf[firstSide])];
-      for (const s of secondPrefs) {
-        const best = pickBestRunOnSide(s);
-        if (best && placeRunStair(best)) {
-          placedSides.push(s);
-          break;
-        }
-      }
-    }
-
-    // 5. Fallback relaxado (SOMENTE quando nenhum lado estrito funcionou em um platô válido >= 4×4):
-    // permite sair em margem/trilha seca fora do Acampamento Base, garantindo 100% dos platôs válidos com rampa de 2–3 tiles!
-    if (placedSides.length === 0) {
-      const isDryWalkableCell = (x, y, expectedElev, allowLower = false) => {
-        if (Math.hypot(x, y) < 15.5 || isInCampBounds(x, y) || isInCampPenClearance(x, y)) return false;
-        const eh = getPlateauHeightAt(x, y, seed);
-        if (allowLower ? (eh >= topElev) : (eh !== expectedElev)) return false;
-        const wm = sampleWaterMask(x, y, seed);
-        if (wm.water || wm.frozen) return false;
-        if (getBiomeAt(x, y) === 'volcano') {
-          const lavaPool = fbm2D(x * 0.165, y * 0.165, seed + 887, 2);
-          if (lavaPool > 0.72) return false;
-        }
-        return true;
-      };
-
-      const relSouth = new Map();
-      const relEast = new Map();
-      const relWest = new Map();
-      const relNorth = new Map();
-
-      for (const [cx, cy] of compTopCells) {
-        const sp = getCliffWallSpanAt(cx, cy, seed);
-        if (sp && sp.topElev === topElev && isDryWalkableCell(cx, cy + sp.wallRows + 1, sp.baseElev)) {
-          if (!relSouth.has(cy)) relSouth.set(cy, []);
-          relSouth.get(cy).push({ coord: cx, sp });
-        }
-        if (isDryWalkableCell(cx + 1, cy, topElev - 1) && !isSouthWallFootprint(cx + 1, cy, seed) && isDryWalkableCell(cx + 2, cy, topElev - 1)) {
-          if (!relEast.has(cx)) relEast.set(cx, []);
-          relEast.get(cx).push({ coord: cy });
-        }
-        if (isDryWalkableCell(cx - 1, cy, topElev - 1) && !isSouthWallFootprint(cx - 1, cy, seed) && isDryWalkableCell(cx - 2, cy, topElev - 1)) {
-          if (!relWest.has(cx)) relWest.set(cx, []);
-          relWest.get(cx).push({ coord: cy });
-        }
-        if (isDryWalkableCell(cx, cy - 1, topElev - 1) && !isSouthWallFootprint(cx, cy - 1, seed) && isDryWalkableCell(cx, cy - 2, topElev - 1)) {
-          if (!relNorth.has(cy)) relNorth.set(cy, []);
-          relNorth.get(cy).push({ coord: cx });
-        }
-      }
-
-      const relRuns = {
-        south: collectSideRuns(relSouth, 'south'),
-        east:  collectSideRuns(relEast, 'east'),
-        west:  collectSideRuns(relWest, 'west'),
-        north: collectSideRuns(relNorth, 'north')
-      };
-
-      for (const s of sideOrder) {
-        const list = relRuns[s];
-        if (!list || list.length === 0) continue;
-        list.sort((a, b) => (b.len - a.len) || (a.wallRows - b.wallRows) || (a.axis - b.axis));
-        if (placeRunStair(list[0])) {
-          placedSides.push(s);
-          break;
-        }
-      }
-
-      // Último recurso: aceita rampa Leste/Oeste/Norte para qualquer chão seco abaixo do topo (< topElev)
-      if (placedSides.length === 0) {
-        const lastEast = new Map();
-        const lastWest = new Map();
-        const lastNorth = new Map();
-        const pushLast = (map, axis, coord, baseElev) => {
-          if (!map.has(axis)) map.set(axis, []);
-          map.get(axis).push({ coord, sp: { wallRows: 1, baseElev } });
-        };
-        for (const [cx, cy] of compTopCells) {
-          if (isDryWalkableCell(cx + 1, cy, topElev - 1, true) && !isSouthWallFootprint(cx + 1, cy, seed)) {
-            const b1 = getPlateauHeightAt(cx + 1, cy, seed);
-            if (isDryWalkableCell(cx + 2, cy, b1, true) && getPlateauHeightAt(cx + 2, cy, seed) <= b1) pushLast(lastEast, cx, cy, b1);
-          }
-          if (isDryWalkableCell(cx - 1, cy, topElev - 1, true) && !isSouthWallFootprint(cx - 1, cy, seed)) {
-            const b1 = getPlateauHeightAt(cx - 1, cy, seed);
-            if (isDryWalkableCell(cx - 2, cy, b1, true) && getPlateauHeightAt(cx - 2, cy, seed) <= b1) pushLast(lastWest, cx, cy, b1);
-          }
-          if (isDryWalkableCell(cx, cy - 1, topElev - 1, true) && !isSouthWallFootprint(cx, cy - 1, seed)) {
-            const b1 = getPlateauHeightAt(cx, cy - 1, seed);
-            if (isDryWalkableCell(cx, cy - 2, b1, true) && getPlateauHeightAt(cx, cy - 2, seed) <= b1) pushLast(lastNorth, cy, cx, b1);
-          }
-        }
-        const lastCollect = (mapByAxis, side) => {
-          const runs = [];
-          for (const [axis, list] of mapByAxis.entries()) {
-            list.sort((a, b) => a.coord - b.coord);
-            let i = 0;
-            while (i < list.length) {
-              let j = i;
-              while (j + 1 < list.length && list[j + 1].coord === list[j].coord + 1 && list[j + 1].sp.baseElev === list[i].sp.baseElev) j++;
-              if (j - i + 1 >= 2) {
-                runs.push({ side, axis, start: list[i].coord, end: list[j].coord, len: j - i + 1, wallRows: 1, baseElev: list[i].sp.baseElev });
-              }
-              i = j + 1;
-            }
-          }
-          return runs;
-        };
-        const lastRuns = {
-          east: lastCollect(lastEast, 'east'),
-          west: lastCollect(lastWest, 'west'),
-          north: lastCollect(lastNorth, 'north')
-        };
-        for (const s of sideOrder) {
-          if (s === 'south') continue;
-          const list = lastRuns[s];
-          if (!list || list.length === 0) continue;
-          list.sort((a, b) => b.len - a.len);
-          if (placeRunStair(list[0])) {
-            placedSides.push(s);
-            break;
-          }
-        }
-      }
-    }
-
-    const accessInfo = (placedSides.length > 0 && firstExit)
-      ? { hasStair: true, ...firstExit }
-      : { hasStair: false };
-    for (const keyXY of visited) plateauCompAccessCache.set(`${seed}:${topElev}:${keyXY}`, accessInfo);
-  }
-
-  // Verifica em cadeia se (tx, ty) em um platô elevado tem rampa acessível até o nível do solo (elev === 0)
-  function isPlateauAccessibleToGround(tx, ty, seed = getWorldSeed()) {
-    let cx = tx;
-    let cy = ty;
-    for (let depth = 0; depth < 4; depth++) {
-      const h = getPlateauHeightAt(cx, cy, seed);
-      if (h <= 0) return true;
-      ensurePlateauComponentStairs(cx, cy, h, seed);
-      const info = plateauCompAccessCache.get(`${seed}:${h}:${cx},${cy}`);
-      if (!info || !info.hasStair) return false;
-      if ((info.baseElev || 0) <= 0) return true;
-      cx = info.exitX;
-      cy = info.exitY;
-    }
-    return false;
-  }
-
-  function getCliffCellRole(tx, ty, seed) {
-    const hSelf = getPlateauHeightAt(tx, ty, seed);
-    if (!isFlatProtectedForPlateau(tx, ty, seed)) {
-      // 1. Verifica se (tx, ty) faz parte de uma parede vertical sul ou escada sul (1, 2 ou 3 tiles) descendo de um patamar acima
-      for (let d = 1; d <= 3; d++) {
-        const topY = ty - d;
-        const span = getCliffWallSpanAt(tx, topY, seed);
-        if (!span || d > span.wallRows) continue;
-        if (hSelf > span.baseElev) continue;
-        let blockedAbove = false;
-        for (let k = 1; k < d; k++) {
-          if (getPlateauHeightAt(tx, topY + k, seed) > span.baseElev || isFlatProtectedForPlateau(tx, topY + k, seed)) {
-            blockedAbove = true;
-            break;
-          }
-        }
-        if (blockedAbove) continue;
-        ensurePlateauComponentStairs(tx, topY, span.topElev, seed);
-        const stairInfo = plateauStairCache.get(`${seed}:cell:${tx},${ty}`);
-        const isSouthStair = Boolean(stairInfo && stairInfo.dir === 'south');
-        const part = span.wallRows === 1
-          ? 'single'
-          : span.wallRows === 2
-            ? (d === 1 ? 'top2' : 'bot2')
-            : (d === 1 ? 'top3' : d === 2 ? 'mid3' : 'bot3');
-        return {
-          elev: span.baseElev,
-          cliffWall: !isSouthStair,
-          cliffStairs: isSouthStair,
-          cliffPart: part,
-          wallRows: span.wallRows,
-          cliffTopElev: span.topElev,
-          cliffBaseElev: span.baseElev,
-          cliffBiome: getBiomeAt(tx, topY),
-          stairDir: isSouthStair ? 'south' : null,
-          stairEdge: isSouthStair ? stairInfo.edge : null,
-          stairWidth: isSouthStair ? stairInfo.width : 0
-        };
-      }
-
-      // 2. Verifica se (tx, ty) é uma rampa lateral (Leste/Oeste) ou Norte ligada a um platô vizinho (movido para fora de isFlatProtectedForPlateau para suportar o fallback)
-    }
-    if (hSelf < 3 && Math.hypot(tx, ty) >= 15.5 && !isInCampBounds(tx, ty) && !isInCampPenClearance(tx, ty)) {
-      const adjDirs = [[tx - 1, ty, 'east'], [tx + 1, ty, 'west'], [tx, ty + 1, 'north']];
-      for (const [nx, ny, expectedDir] of adjDirs) {
-        const nh = getPlateauHeightAt(nx, ny, seed);
-        if (nh > hSelf) {
-          ensurePlateauComponentStairs(nx, ny, nh, seed);
-          const info = plateauStairCache.get(`${seed}:cell:${tx},${ty}`);
-          if (info && info.dir === expectedDir && info.topElev === nh) {
-            return {
-              elev: hSelf,
-              cliffWall: false,
-              cliffStairs: true,
-              cliffPart: 'single',
-              wallRows: 1,
-              cliffTopElev: info.topElev,
-              cliffBaseElev: info.baseElev,
-              cliffBiome: info.biome,
-              stairDir: info.dir,
-              stairEdge: info.edge,
-              stairWidth: info.width
-            };
-          }
-        }
-      }
-    }
     return {
-      elev: hSelf,
-      cliffWall: false,
-      cliffStairs: false,
-      cliffPart: null,
-      wallRows: 0,
-      cliffTopElev: hSelf,
-      cliffBaseElev: hSelf,
-      cliffBiome: null,
-      stairDir: null,
-      stairEdge: null,
-      stairWidth: 0
+      isAnchor: tx === ax,
+      v: mIdx,
+      ax,
+      ay,
+      halfSpan
     };
-  }
-
-  function isStairLandingClear(tx, ty, seed) {
-    const nbs = [
-      getCliffCellRole(tx, ty + 1, seed),
-      getCliffCellRole(tx, ty - 1, seed),
-      getCliffCellRole(tx - 1, ty, seed),
-      getCliffCellRole(tx + 1, ty, seed)
-    ];
-    for (const r of nbs) {
-      if (r && r.cliffStairs) return true;
-    }
-    // Mantém livre também o 2º tile à frente da boca de saída/entrada para evitar bloqueios em corredores estreitos
-    const farChecks = [
-      [tx, ty - 2, 'south'],
-      [tx, ty + 2, 'north'],
-      [tx - 2, ty, 'east'],
-      [tx + 2, ty, 'west']
-    ];
-    for (const [fx, fy, expectedDir] of farChecks) {
-      const farRole = getCliffCellRole(fx, fy, seed);
-      if (farRole && farRole.cliffStairs && (farRole.stairDir || 'south') === expectedDir) {
-        const mx = (tx + fx) >> 1;
-        const my = (ty + fy) >> 1;
-        const midRole = getCliffCellRole(mx, my, seed);
-        if (midRole && !midRole.cliffWall && !midRole.cliffStairs && (midRole.elev || 0) === (farRole.cliffBaseElev || 0)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  function isElevationTransitionBlocked(fromCell, toCell, fromX = null, fromY = null, toX = null, toY = null) {
-    if (!fromCell || !toCell) return false;
-    if (fromCell.cliffStairs && toCell.cliffStairs) return false;
-    if (fromCell.cliffStairs && !toCell.cliffStairs) {
-      const te = toCell.elev || 0;
-      const topE = fromCell.cliffTopElev ?? 1;
-      const baseE = fromCell.cliffBaseElev ?? 0;
-      if (te !== topE && te !== baseE) return true;
-      if (fromX !== null && toX !== null && (fromCell.wallRows || 1) >= 2 && (fromCell.stairDir || 'south') === 'south') {
-        const dy = toY - fromY;
-        const isTopPart = fromCell.cliffPart === 'top2' || fromCell.cliffPart === 'top3';
-        const isBotPart = fromCell.cliffPart === 'bot2' || fromCell.cliffPart === 'bot3';
-        if (fromCell.cliffPart === 'mid3') return true;
-        if (isTopPart && !(dy === -1 && te === topE)) return true;
-        if (isBotPart && !(dy === 1 && te === baseE)) return true;
-      }
-      return false;
-    }
-    if (!fromCell.cliffStairs && toCell.cliffStairs) {
-      const fe = fromCell.elev || 0;
-      const topE = toCell.cliffTopElev ?? 1;
-      const baseE = toCell.cliffBaseElev ?? 0;
-      if (fe !== topE && fe !== baseE) return true;
-      if (fromX !== null && toX !== null && (toCell.wallRows || 1) >= 2 && (toCell.stairDir || 'south') === 'south') {
-        const dy = toY - fromY;
-        const isTopPart = toCell.cliffPart === 'top2' || toCell.cliffPart === 'top3';
-        const isBotPart = toCell.cliffPart === 'bot2' || toCell.cliffPart === 'bot3';
-        if (toCell.cliffPart === 'mid3') return true;
-        if (isTopPart && !(dy === 1 && fe === topE)) return true;
-        if (isBotPart && !(dy === -1 && fe === baseE)) return true;
-      }
-      return false;
-    }
-    return (fromCell.elev || 0) !== (toCell.elev || 0);
   }
 
   // Gera deterministicamente o terreno, colisão e objeto natural de qualquer coordenada (tx, ty)
@@ -1022,22 +445,6 @@ import { createModalsSystem } from './js/modals.js';
 
       if (isRiverBank || isLakeBank) {
         const bankGround = biome === 'snow' ? 33 : biome === 'swamp' ? 19 : 29; // Neve, lama úmida ou areia na margem
-        const bankCliff = getCliffCellRole(tx, ty, seed);
-        if (bankCliff.cliffStairs) {
-          return {
-            ground: bankGround, biome, solid: false, prop: null, water: false, shallow: false,
-            elev: bankCliff.cliffBaseElev || 0, cliffWall: false, cliffStairs: true,
-            cliffPart: bankCliff.cliffPart, cliffBiome: bankCliff.cliffBiome || biome,
-            cliffTopElev: bankCliff.cliffTopElev, cliffBaseElev: bankCliff.cliffBaseElev,
-            wallRows: bankCliff.wallRows,
-            stairDir: bankCliff.stairDir || 'south',
-            stairEdge: bankCliff.stairEdge || 'mid',
-            stairWidth: bankCliff.stairWidth || 2
-          };
-        }
-        if (isStairLandingClear(tx, ty, seed)) {
-          return { ground: bankGround, biome, solid: false, prop: null, water: false, shallow: false, elev: 0 };
-        }
         const bankPatch = fbm2D(tx * 0.24, ty * 0.24, seed + 1483, 2);
         let prop = null;
         let solid = false;
@@ -1079,56 +486,25 @@ import { createModalsSystem } from './js/modals.js';
     if (biome === 'meadow' && dist >= 13.5) {
       const trailField = fbm2D(tx * 0.032, ty * 0.032, seed + 1237, 2);
       if (Math.abs(trailField - 0.5) < 0.024) {
-        const trailCliff = getCliffCellRole(tx, ty, seed);
-        if (trailCliff.cliffStairs) {
-          return {
-            ground: 2, biome, solid: false, prop: null, water: false, shallow: false,
-            elev: trailCliff.cliffBaseElev || 0, cliffWall: false, cliffStairs: true,
-            cliffPart: trailCliff.cliffPart, cliffBiome: trailCliff.cliffBiome || biome,
-            cliffTopElev: trailCliff.cliffTopElev, cliffBaseElev: trailCliff.cliffBaseElev,
-            wallRows: trailCliff.wallRows,
-            stairDir: trailCliff.stairDir || 'south',
-            stairEdge: trailCliff.stairEdge || 'mid',
-            stairWidth: trailCliff.stairWidth || 2
-          };
-        }
-        if (!trailCliff.cliffWall) {
-          return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false, elev: trailCliff.elev || 0 };
-        }
+        return { ground: 2, biome, solid: false, prop: null, water: false, shallow: false };
       }
     }
 
-    // 4. Elevações 2.5D multi-nível (1–3 tiles): platôs transitáveis, paredes verticais de penhasco e escadas/rampas largas (2–3 tiles)
-    const cliffRole = getCliffCellRole(tx, ty, seed);
-    const elev = cliffRole.elev;
-    if (cliffRole.cliffWall) {
+    // 4. Formações rochosas e montanhas sólidas (assets/sprites/montanhas/): colisão restrita à base, Y-sorting livre atrás do topo
+    const mtn = sampleMountainFootprint(tx, ty, seed);
+    if (mtn) {
       return {
-        ground, biome, solid: true, prop: null, water: false, shallow: false,
-        elev: cliffRole.cliffBaseElev || 0, cliffWall: true, cliffStairs: false,
-        cliffPart: cliffRole.cliffPart, cliffBiome: cliffRole.cliffBiome || biome,
-        cliffTopElev: cliffRole.cliffTopElev, cliffBaseElev: cliffRole.cliffBaseElev,
-        wallRows: cliffRole.wallRows
+        ground,
+        biome,
+        solid: true,
+        prop: { kind: mtn.isAnchor ? 'mountain' : 'mountain_blocker', tx, ty, v: mtn.v, theme },
+        water: false,
+        shallow: false
       };
-    }
-    if (cliffRole.cliffStairs) {
-      return {
-        ground, biome, solid: false, prop: null, water: false, shallow: false,
-        elev: cliffRole.cliffBaseElev || 0, cliffWall: false, cliffStairs: true,
-        cliffPart: cliffRole.cliffPart, cliffBiome: cliffRole.cliffBiome || biome,
-        cliffTopElev: cliffRole.cliffTopElev, cliffBaseElev: cliffRole.cliffBaseElev,
-        wallRows: cliffRole.wallRows,
-        stairDir: cliffRole.stairDir || 'south',
-        stairEdge: cliffRole.stairEdge || 'mid',
-        stairWidth: cliffRole.stairWidth || 2
-      };
-    }
-    // Mantém entrada superior e saída inferior de qualquer escada natural 100% livres de obstáculos
-    if (isStairLandingClear(tx, ty, seed)) {
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
     }
 
     // 5. Cristais de âmbar RAROS e ESPARSOS apenas no solo plano transitável do Cânion (máx. 1 por área 11×11, nunca em grade nem sobre penhascos!)
-    if (biome === 'canyon' && dist >= 14 && elev === 0) {
+    if (biome === 'canyon' && dist >= 14) {
       const aCell = 11;
       const acx = Math.floor(tx / aCell);
       const acy = Math.floor(ty / aCell);
@@ -1139,7 +515,7 @@ import { createModalsSystem } from './js/modals.js';
           const key = `${tx},${ty}`;
           const mined = isPropBrokenAt(tx, ty) || (state.minedAmber && state.minedAmber.includes(key));
           if (!mined) {
-            return { ground, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key }, amberKey: key, water: false, shallow: false, elev };
+            return { ground, biome, solid: true, prop: { kind: 'amber_node', tx, ty, key }, amberKey: key, water: false, shallow: false };
           }
         }
       }
@@ -1150,7 +526,7 @@ import { createModalsSystem } from './js/modals.js';
       const key = `${tx},${ty}`;
       const dug = isPropBrokenAt(tx, ty) || (state.dugSpots && state.dugSpots.includes(key));
       if (!dug) {
-        return { ground, biome, solid: false, prop: { kind: 'dig_spot', tx, ty, key, v: (rSub * 3) | 0, theme }, digKey: key, water: false, shallow: false, elev };
+        return { ground, biome, solid: false, prop: { kind: 'dig_spot', tx, ty, key, v: (rSub * 3) | 0, theme }, digKey: key, water: false, shallow: false };
       }
     }
 
@@ -1160,7 +536,7 @@ import { createModalsSystem } from './js/modals.js';
     if (dist >= 13 && biome !== 'volcano' && cluster < 0.45 && hashInt2(tx, ty, seed + 983) < 0.0055) {
       const nestPool = biome === 'forest' ? [37, 39] : biome === 'swamp' ? [17, 20] : biome === 'canyon' ? [13, 27] : [3, 11, 33];
       const guardSpeciesId = nestPool[(hashInt2(tx, ty, seed + 991) * nestPool.length) | 0];
-      return { ground, biome, solid: true, prop: { kind: 'nest', tx, ty, v, theme, guardSpeciesId }, nestGuardId: guardSpeciesId, water: false, shallow: false, elev };
+      return { ground, biome, solid: true, prop: { kind: 'nest', tx, ty, v, theme, guardSpeciesId }, nestGuardId: guardSpeciesId, water: false, shallow: false };
     }
 
     // 5d. Pontos de coleta natural: Frutas & Brotos de Samambaia (Pradarias e Floresta Densa)
@@ -1171,7 +547,7 @@ import { createModalsSystem } from './js/modals.js';
         return {
           ground, biome, solid: false,
           prop: { kind: 'berry_bush', tx, ty, key: fKey, forageKind: 'berries', v, theme },
-          forageKey: fKey, forageKind: 'berries', water: false, shallow: false, elev
+          forageKey: fKey, forageKind: 'berries', water: false, shallow: false
         };
       }
     }
@@ -1187,112 +563,112 @@ import { createModalsSystem } from './js/modals.js';
       // Campos Abertos / Pradaria: clareiras largas com bosques variados, arbustos floridos, flores, pedras musgosas, troncos e tocos esparsos
       if (canPlaceBigTree && cluster > 0.62 && rMain < 0.30) {
         const kind = rSub < 0.28 ? 'tree_leaf' : rSub < 0.54 ? 'tree_oak' : rSub < 0.72 ? 'tree_birch' : rSub < 0.88 ? 'tree_pine' : 'tree_palm';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (!canPlaceBigTree && (cluster > 0.56 || fernPatch > 0.62) && rMain < 0.14) {
         const bKind = rSub < 0.42 ? 'fern_ground' : rSub < 0.82 ? 'flower_bush' : 'tree_fern';
-        return { ground, biome, solid: bKind === 'tree_fern', prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: bKind === 'tree_fern', prop: { kind: bKind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.982) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false, elev };
-      if (canPlaceSparseRockOrLog && rMain > 0.968 && rMain <= 0.982) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev };
-      if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.968 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.982) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.968 && rMain <= 0.982) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.968 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       if (foliagePatch > 0.56 && rMain < 0.36) {
         const gKind = (fernPatch > 0.60 && rSub > 0.62) ? 'fern_ground' : 'grass_tuft';
-        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'snow') {
       // Tundra Pré-Histórica Nevada: pinheiros e bétulas com geada, rochas frias, troncos/tocos gelados e moitas com geada
       if (canPlaceBigTree && cluster > 0.56 && rMain < 0.34) {
         const sTree = rSub < 0.82 ? 'tree_pine' : 'tree_birch';
-        return { ground, biome, solid: true, prop: { kind: sTree, tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
+        return { ground, biome, solid: true, prop: { kind: sTree, tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.976) return { ground, biome, solid: true, prop: { kind: rSub < 0.5 ? 'fallen_log' : 'stump', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
-      if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.976 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.976) return { ground, biome, solid: true, prop: { kind: rSub < 0.5 ? 'fallen_log' : 'stump', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.976 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       if (foliagePatch > 0.58 && rMain < 0.28) {
         const sLow = rSub > 0.74 ? 'fern_ground' : rSub > 0.58 ? 'flower_bush' : 'grass_tuft';
-        return { ground, biome, solid: false, prop: { kind: sLow, tx, ty, v, theme: 'snow' }, water: false, shallow: false, elev };
+        return { ground, biome, solid: false, prop: { kind: sLow, tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       }
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'forest') {
       if (canPlaceBigTree && cluster > 0.45 && rMain < 0.56) {
         const kind = rSub < 0.20 ? 'tree_pine' : rSub < 0.44 ? 'tree_giant' : rSub < 0.62 ? 'tree_willow' : rSub < 0.76 ? 'tree_fern_giant' : rSub < 0.88 ? 'tree_birch' : 'tree_leaf';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (!canPlaceBigTree && fernPatch > 0.54 && rMain < 0.28) {
         const fKind = rSub < 0.52 ? 'fern_ground' : rSub < 0.72 ? 'mushrooms' : rSub < 0.86 ? 'flower_bush' : 'tree_fern';
-        return { ground, biome, solid: fKind === 'tree_fern', prop: { kind: fKind, tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: fKind === 'tree_fern', prop: { kind: fKind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.974) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false, elev };
-      if (canPlaceSparseRockOrLog && rMain > 0.950 && rMain <= 0.974) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev };
-      if (canPlaceSparseRockOrLog && rMain > 0.922 && rMain <= 0.950 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
+      if (canPlaceSparseRockOrLog && rMain > 0.974) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.950 && rMain <= 0.974) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.922 && rMain <= 0.950 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       if (foliagePatch > 0.52 && rMain < 0.42) {
         const gKind = (fernPatch > 0.56 && rSub > 0.48) ? 'fern_ground' : (rSub < 0.16 ? 'mushrooms' : 'grass_tuft');
-        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'swamp') {
       if (canPlaceBigTree && cluster > 0.50 && rMain < 0.42) {
         const kind = rSub < 0.48 ? 'tree_willow' : rSub < 0.78 ? 'tree_palm' : 'tree_fern_giant';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (foliagePatch > 0.56 && rMain > 0.84 && rMain <= 0.955) {
         const swLow = rSub < 0.58 ? 'reeds' : rSub < 0.82 ? 'fern_ground' : 'mushrooms';
-        return { ground, biome, solid: false, prop: { kind: swLow, tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
+        return { ground, biome, solid: false, prop: { kind: swLow, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.978) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
-      if (canPlaceSparseRockOrLog && rMain > 0.958 && rMain <= 0.978) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
-      if (canPlaceSparseRockOrLog && rMain > 0.940 && rMain <= 0.958 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
+      if (canPlaceSparseRockOrLog && rMain > 0.978) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.958 && rMain <= 0.978) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.940 && rMain <= 0.958 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       if (foliagePatch > 0.52 && rMain < 0.36) {
-        return { ground, biome, solid: false, prop: { kind: fernPatch > 0.55 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false, elev: 0 };
+        return { ground, biome, solid: false, prop: { kind: fernPatch > 0.55 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       }
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev: 0 };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     if (biome === 'canyon') {
       if (canPlaceBigTree && rMain < 0.088) {
         const kind = rSub < 0.58 ? 'tree_dead' : 'tree_palm';
-        return { ground, biome, solid: true, prop: { kind, tx, ty, v: kind === 'tree_dead' ? deadVar : v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: true, prop: { kind, tx, ty, v: kind === 'tree_dead' ? deadVar : v, theme }, water: false, shallow: false };
       }
       if (rMain >= 0.088 && rMain < 0.130) {
         const cLow = rSub < 0.72 ? 'succulent' : 'flower_bush';
-        return { ground, biome, solid: false, prop: { kind: cLow, tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: false, prop: { kind: cLow, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (canPlaceSparseRockOrLog && rMain > 0.928 && rMain <= 0.944) {
-        return { ground, biome, solid: true, prop: { kind: rSub < 0.55 ? 'fallen_log' : 'stump', tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: true, prop: { kind: rSub < 0.55 ? 'fallen_log' : 'stump', tx, ty, v, theme }, water: false, shallow: false };
       }
       if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.974 && !isPropBrokenAt(tx, ty)) {
-        return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       }
       if (rMain > 0.974 && dist >= 13 && !isPropBrokenAt(tx, ty)) {
-        return { ground, biome, solid: true, prop: { kind: 'amber_rock', tx, ty, v, theme }, water: false, shallow: false, elev };
+        return { ground, biome, solid: true, prop: { kind: 'amber_rock', tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (foliagePatch > 0.56 && rMain < 0.34) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false, elev };
-      return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
+      if (foliagePatch > 0.56 && rMain < 0.34) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
     // volcano: solo basáltico caminhável amplo com árvores secas, folhagem escurecida, troncos queimados e rochas de basalto
     if (canPlaceBigTree && rMain < 0.072) {
       const vTree = rSub < 0.78 ? 'tree_dead' : 'tree_fern';
-      return { ground, biome, solid: true, prop: { kind: vTree, tx, ty, v: vTree === 'tree_dead' ? deadVar : v, theme }, water: false, shallow: false, elev };
+      return { ground, biome, solid: true, prop: { kind: vTree, tx, ty, v: vTree === 'tree_dead' ? deadVar : v, theme }, water: false, shallow: false };
     }
     if (rMain >= 0.072 && rMain < 0.104) {
-      return { ground, biome, solid: false, prop: { kind: rSub < 0.74 ? 'succulent' : 'fern_ground', tx, ty, v, theme }, water: false, shallow: false, elev };
+      return { ground, biome, solid: false, prop: { kind: rSub < 0.74 ? 'succulent' : 'fern_ground', tx, ty, v, theme }, water: false, shallow: false };
     }
     if (canPlaceSparseRockOrLog && rMain > 0.934 && rMain <= 0.950) {
-      return { ground, biome, solid: true, prop: { kind: rSub < 0.5 ? 'fallen_log' : 'stump', tx, ty, v, theme }, water: false, shallow: false, elev };
+      return { ground, biome, solid: true, prop: { kind: rSub < 0.5 ? 'fallen_log' : 'stump', tx, ty, v, theme }, water: false, shallow: false };
     }
     if (canPlaceSparseRockOrLog && rMain > 0.950 && !isPropBrokenAt(tx, ty)) {
-      return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false, elev };
+      return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
     }
-    if (foliagePatch > 0.58 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false, elev };
-    return { ground, biome, solid: false, prop: null, water: false, shallow: false, elev };
+    if (foliagePatch > 0.58 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+    return { ground, biome, solid: false, prop: null, water: false, shallow: false };
   }
 
   // Comportamento ecológico da fauna no overworld
@@ -1522,11 +898,14 @@ import { createModalsSystem } from './js/modals.js';
   ]);
   const SOLID_OBJECT_PROPS = new Set([
     'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'stump', 'nest', 'struct', 'river_rock',
+    'mountain', 'mountain_blocker',
     'ancient_ruins', 'giant_skeleton', 'meteor_crater',
-    'camp_cabin', 'camp_clinic', 'camp_lab', 'camp_shop', 'camp_tent', 'camp_blocker',
+    'camp_cabin', 'camp_clinic', 'camp_lab', 'camp_shop',
+    'camp_tent', 'tenda_grande', 'camp_tent_small', 'camp_blocker',
     'camp_table', 'camp_crates', 'camp_rack', 'camp_bench',
-    'camp_fire_lit', 'camp_fire_out', 'camp_cauldron', 'camp_log', 'camp_stump',
-    'camp_barrels', 'camp_sign', 'camp_bedroll', 'camp_lamp'
+    'prop_crate_single', 'prop_crate_stack', 'prop_barrel_single', 'prop_barrel_pair', 'prop_mixed_stack',
+    'camp_fire_lit', 'camp_fire_out', 'camp_cauldron', 'camp_firewood', 'camp_log', 'camp_stump',
+    'camp_barrels', 'camp_sign', 'camp_bedroll', 'camp_lamp', 'poste_lanterna'
   ]);
   const WALKABLE_LOW_FLORA = new Set([
     'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'mushrooms', 'footprints', 'dig_spot', 'fish_spot',
@@ -1546,12 +925,10 @@ import { createModalsSystem } from './js/modals.js';
 
   function isCellSolidByRule(cell) {
     if (!cell) return true;
-    // Separação explícita de colisão: Água Rasa e Escadas de penhasco são transitáveis; Água Profunda, lava e paredes de penhasco bloqueiam!
-    if (cell.cliffStairs) return false;
+    // Mapa plano e contínuo: Água Rasa é transitável; Água Profunda, lava e obstáculos sólidos bloqueiam!
     const terrainSolid = (
       isDeepWaterCell(cell) ||
-      Boolean(cell.cliffWall) ||
-      cell.ground === 14 || cell.ground === 5 || cell.ground === 32 || cell.ground === 35 ||
+      cell.ground === 14 ||
       Boolean(cell.lava)
     );
     if (cell.prop && cell.prop.kind) {
@@ -1564,12 +941,13 @@ import { createModalsSystem } from './js/modals.js';
 
   function clearWorldChunks() {
     chunkCache.clear();
-    plateauStairCache.clear();
-    plateauCompDoneCache.clear();
     miniChunkCache.clear();
   }
 
   function isTileSolidWorld(tx, ty) {
+    if (state.activeCampfire && state.activeCampfire.x === tx && state.activeCampfire.y === ty) {
+      return true;
+    }
     const cell = getWorldTileData(tx, ty);
     return isCellSolidByRule(cell);
   }
@@ -2321,169 +1699,6 @@ import { createModalsSystem } from './js/modals.js';
           if (!openU && !openR && !isLava(nUR)) roundLavaInner(1, 0, nUR, 1, -1);
           if (!openD && !openL && !isLava(nDL)) roundLavaInner(0, 1, nDL, -1, 1);
           if (!openD && !openR && !isLava(nDR)) roundLavaInner(1, 1, nDR, 1, 1);
-        } else if (cell.cliffWall || cell.cliffStairs) {
-          // Parede vertical de penhasco 2.5D multi-nível (1–3 tiles, 8 variantes orgânicas) ou Rampa/Escada natural deitada (2–3 tiles) pré-renderizada no tileCache
-          const cBiome = cell.cliffBiome || cell.biome;
-          const cPart = cell.cliffPart || 'single';
-          const wallVar = Math.floor(hashInt2(tx, ty, getWorldSeed() + 2903) * 8) & 7;
-          const cSpr = cell.cliffStairs
-            ? getCliffStairsTile(cBiome, cPart, cell.stairEdge || 'mid', v, cell.stairDir || 'south')
-            : getCliffWallTile(cBiome, cPart, wallVar);
-          c.drawImage(cSpr, px, py);
-          // Acabamento orgânico ARREDONDADO nas bordas laterais da parede (zero cantos 90°!) + sombra de encaixe da escada
-          if (cell.cliffWall) {
-            const cp = getCliffPalette(cBiome);
-            const wallTop = cell.cliffTopElev || 1;
-            const sameWallOrHigher = (nb) => Boolean(nb && (((nb.cliffWall || nb.cliffStairs) && (nb.cliffTopElev || 1) >= wallTop) || ((nb.elev || 0) >= wallTop)));
-            const leftOpen = !sameWallOrHigher(nL);
-            const rightOpen = !sameWallOrHigher(nR);
-            const isWallTop = cPart === 'single' || cPart === 'top2' || cPart === 'top3';
-            const isWallBot = cPart === 'single' || cPart === 'bot2' || cPart === 'bot3';
-
-            const maxTopCurve = (leftOpen && rightOpen) ? 4 : 7;
-            const maxBotCurve = (leftOpen && rightOpen) ? 3 : 4;
-            const baseSideRec = (leftOpen && rightOpen) ? 1 : 2;
-            if (leftOpen) {
-              // Recorte suave inclinado/arredondado na lateral esquerda revelando a textura real do solo inferior
-              for (let y = 0; y < 32; y += 2) {
-                const topCurve = isWallTop && y < 12 ? Math.round(((12 - y) / 12) * maxTopCurve) : 0;
-                const botCurve = isWallBot && y > 20 ? Math.round(((y - 20) / 12) * maxBotCurve) : 0;
-                const rec = baseSideRec + Math.max(topCurve, botCurve);
-                paintNbGround(nL, -1, 0, 0, y, rec, 2);
-                c.fillStyle = 'rgba(32, 22, 16, 0.58)'; c.fillRect(px + rec, py + y, 1, 2);
-                c.fillStyle = cp.rockHi; c.fillRect(px + rec + 1, py + y, 2, 2);
-              }
-            }
-            if (rightOpen) {
-              // Recorte suave inclinado/arredondado na lateral direita revelando a textura real do solo inferior
-              for (let y = 0; y < 32; y += 2) {
-                const topCurve = isWallTop && y < 12 ? Math.round(((12 - y) / 12) * maxTopCurve) : 0;
-                const botCurve = isWallBot && y > 20 ? Math.round(((y - 20) / 12) * maxBotCurve) : 0;
-                const rec = baseSideRec + Math.max(topCurve, botCurve);
-                paintNbGround(nR, 1, 0, 32 - rec, y, rec, 2);
-                c.fillStyle = 'rgba(32, 22, 16, 0.58)'; c.fillRect(px + 31 - rec, py + y, 1, 2);
-                c.fillStyle = cp.rockSh; c.fillRect(px + 29 - rec, py + y, 2, 2);
-              }
-            }
-            if (nR && nR.cliffStairs) {
-              c.fillStyle = 'rgba(14, 10, 18, 0.26)';
-              c.fillRect(px + 29, py, 3, 32);
-            }
-            if (nL && nL.cliffStairs) {
-              c.fillStyle = 'rgba(14, 10, 18, 0.22)';
-              c.fillRect(px, py, 3, 32);
-            }
-          }
-        } else if (cell.ground === 5 || cell.ground === 32 || cell.ground === 35) {
-          // Morros, colinas rochosas e pequenas montanhas 16-bit com relevo real (paredão vertical/inclinado, topo arredondado e zero quinas 90°!)
-          const isVolc = cell.ground === 32;
-          const isSnowR = cell.ground === 35;
-          const soilBg = isVolc ? '#38343B' : isSnowR ? '#DAEBF5' : '#B28454';
-          const crestHi = isVolc ? '#9A8EA4' : isSnowR ? '#F4FBFF' : '#F0D29E';
-          const topMid = isVolc ? '#5C5464' : isSnowR ? '#8AA6BC' : '#C68D54';
-          const wallMid = isVolc ? '#3F3848' : isSnowR ? '#5A758C' : '#945B32';
-          const wallSh = isVolc ? '#241F2B' : isSnowR ? '#364B5E' : '#5E341A';
-          const crackCol = isVolc ? '#130F18' : isSnowR ? '#1B2836' : '#30180A';
-          const isRock = (nb) => Boolean(nb && (nb.ground === 5 || nb.ground === 32 || nb.ground === 35));
-          const openU = !isRock(nU);
-          const openD = !isRock(nD);
-          const openL = !isRock(nL);
-          const openR = !isRock(nR);
-
-          // Sem "tijolos" repetitivos no topo: apenas a textura natural orgânica de pedra rachada!
-
-          // Topo norte: recuo ondulado expondo solo natural + crista iluminada em camadas contínuas
-          if (openU) {
-            for (let i = 0; i < 32; i += 2) {
-              const gCoord = tx * 32 + i;
-              const rec = Math.max(3, 5 + Math.round(Math.sin(gCoord * 0.14) * 2));
-              c.fillStyle = soilBg; c.fillRect(px + i, py, 2, rec);
-              c.fillStyle = crackCol; c.fillRect(px + i, py + rec, 2, 1);
-              c.fillStyle = crestHi; c.fillRect(px + i, py + rec + 1, 2, 3);
-              c.fillStyle = topMid; c.fillRect(px + i, py + rec + 4, 2, 3);
-            }
-          }
-
-          // Laterais inclinadas (taludes rochosos contínuos)
-          if (openL) {
-            for (let i = 0; i < 32; i += 2) {
-              const gCoord = ty * 32 + i;
-              const rec = Math.max(3, 5 + Math.round(Math.sin(gCoord * 0.15) * 2));
-              c.fillStyle = soilBg; c.fillRect(px, py + i, rec, 2);
-              c.fillStyle = crackCol; c.fillRect(px + rec, py + i, 1, 2);
-              c.fillStyle = crestHi; c.fillRect(px + rec + 1, py + i, 2, 2);
-              c.fillStyle = wallMid; c.fillRect(px + rec + 3, py + i, 3, 2);
-            }
-          }
-          if (openR) {
-            for (let i = 0; i < 32; i += 2) {
-              const gCoord = ty * 32 + i;
-              const rec = Math.max(3, 5 + Math.round(Math.sin(gCoord * 0.15 + 1.2) * 2));
-              c.fillStyle = soilBg; c.fillRect(px + 32 - rec, py + i, rec, 2);
-              c.fillStyle = crackCol; c.fillRect(px + 31 - rec, py + i, 1, 2);
-              c.fillStyle = wallSh; c.fillRect(px + 28 - rec, py + i, 3, 2);
-              c.fillStyle = wallMid; c.fillRect(px + 26 - rec, py + i, 2, 2);
-            }
-          }
-
-          // Face frontal sul: PAREDÃO DE PENHASCO CONTÍNUO (16px de relevo 2.5D sem cortes nem degraus interrompidos!)
-          if (openD) {
-            for (let i = 0; i < 32; i += 2) {
-              const gCoord = tx * 32 + i;
-              const ridgeY = 13 + Math.round(Math.sin(gCoord * 0.12) * 1.5);
-              const baseY = 29 + Math.round(Math.cos(gCoord * 0.15) * 1.0);
-              const isColCrack = ((Math.abs(gCoord) >> 1) % 6) === 0;
-              c.fillStyle = crestHi; c.fillRect(px + i, py + ridgeY, 2, 2);
-              c.fillStyle = topMid;  c.fillRect(px + i, py + ridgeY + 2, 2, 2);
-              c.fillStyle = isColCrack ? crackCol : wallMid;
-              c.fillRect(px + i, py + ridgeY + 4, 2, Math.max(3, (baseY - ridgeY) - 8));
-              c.fillStyle = isColCrack ? crackCol : wallSh;
-              c.fillRect(px + i, py + baseY - 4, 2, 4);
-              c.fillStyle = crackCol; c.fillRect(px + i, py + baseY, 2, 1);
-              if (baseY + 1 < 32) {
-                c.fillStyle = soilBg;
-                c.fillRect(px + i, py + baseY + 1, 2, 32 - (baseY + 1));
-              }
-            }
-          }
-
-          // Cantos externos arredondados (R=15) e cantos internos côncavos para emenda 100% contínua ao redor da elevação!
-          const roundMountainCorner = (cxOff, cyOff, isFront) => {
-            const R = 15;
-            for (let dy = 0; dy < R; dy++) {
-              for (let dx = 0; dx < R; dx++) {
-                const wob = Math.sin(tx * 5 + ty * 7 + dx * 0.24 + dy * 0.24) * 0.6;
-                const dist = Math.hypot(R - dx, R - dy) + wob;
-                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (dist > R + 0.5) { c.fillStyle = soilBg; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 0.8) { c.fillStyle = crackCol; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 3.2) { c.fillStyle = isFront ? wallSh : (cxOff === 0 ? crestHi : wallSh); c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 5.4) { c.fillStyle = isFront ? wallMid : topMid; c.fillRect(rx, ry, 1, 1); }
-              }
-            }
-          };
-          const roundMountainInnerCorner = (cxOff, cyOff) => {
-            const r = 10;
-            for (let dy = 0; dy < r; dy++) {
-              for (let dx = 0; dx < r; dx++) {
-                const d = Math.hypot(dx, dy);
-                const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                if (d < r - 5.2) { c.fillStyle = soilBg; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 4.0) { c.fillStyle = crackCol; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 1.6) { c.fillStyle = cyOff === 1 ? wallSh : crestHi; c.fillRect(rx, ry, 1, 1); }
-              }
-            }
-          };
-          if (openU && openL) roundMountainCorner(0, 0, false);
-          if (openU && openR) roundMountainCorner(1, 0, false);
-          if (openD && openL) roundMountainCorner(0, 1, true);
-          if (openD && openR) roundMountainCorner(1, 1, true);
-          if (!openU && !openL && !isRock(nUL)) roundMountainInnerCorner(0, 0);
-          if (!openU && !openR && !isRock(nUR)) roundMountainInnerCorner(1, 0);
-          if (!openD && !openL && !isRock(nDL)) roundMountainInnerCorner(0, 1);
-          if (!openD && !openR && !isRock(nDR)) roundMountainInnerCorner(1, 1);
         } else if (!cell.water && cell.ground !== 34 && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 14) {
           // Faixa suave de solo úmido junto à linha d'água (ou dithering suave de geada na neve junto ao gelo!)
           const wetSoilSoft = cell.biome === 'swamp' ? 'rgba(36, 56, 40, 0.44)' : cell.ground === 33 ? 'rgba(164, 214, 236, 0.42)' : 'rgba(116, 86, 50, 0.36)';
@@ -2519,146 +1734,6 @@ import { createModalsSystem } from './js/modals.js';
           if (nL.water || nL.ground === 34) drawWetApron('l', nL.ground === 34);
           if (nR.water || nR.ground === 34) drawWetApron('r', nR.ground === 34);
 
-          // Saia/avanço inclinado na saída da rampa sul (nU.cliffStairs) e sombra projetada 2.5D em 3 níveis na base das paredes
-          const myElev = cell.elev || 0;
-          if (nU && nU.cliffStairs && (nU.stairDir || 'south') === 'south' && (nU.cliffBaseElev || 0) === myElev) {
-            const cp = getCliffPalette(nU.cliffBiome || cell.biome);
-            const stEdge = nU.stairEdge || 'mid';
-            const xL = stEdge === 'left' ? 3 : 0;
-            const xR = stEdge === 'right' ? 29 : 32;
-            const wApron = xR - xL;
-            // Degrau final "deitado" avançando 5px sobre o chão/patamar inferior
-            c.fillStyle = cp.stepHi;
-            c.fillRect(px + xL, py, wApron, 3);
-            c.fillStyle = cp.stepMid;
-            c.fillRect(px + xL, py + 3, wApron, 2);
-            c.fillStyle = 'rgba(14, 10, 18, 0.28)';
-            c.fillRect(px + xL, py + 5, wApron, 2);
-            c.fillStyle = 'rgba(14, 10, 18, 0.12)';
-            c.fillRect(px + xL, py + 7, wApron, 2);
-          } else if (nU && ((nU.cliffWall && (nU.cliffBaseElev || 0) === myElev) || ((nU.ground === 5 || nU.ground === 32 || nU.ground === 35) && myElev === 0))) {
-            for (let i = 0; i < 32; i += 2) {
-              const gCoord = tx * 32 + i;
-              const sh = Math.max(8, 11 + Math.round(Math.sin(gCoord * 0.14) * 2));
-              c.fillStyle = 'rgba(14, 10, 18, 0.42)';
-              c.fillRect(px + i, py, 2, 4);
-              c.fillStyle = 'rgba(14, 10, 18, 0.22)';
-              c.fillRect(px + i, py + 4, 2, Math.max(2, sh - 7));
-              c.fillStyle = 'rgba(14, 10, 18, 0.09)';
-              c.fillRect(px + i, py + Math.max(6, sh - 3), 2, 4);
-            }
-          }
-          // Sombra lateral suave projetada à direita de um patamar mais alto ou parede de penhasco
-          if (nL && (((nL.elev || 0) > myElev) || (nL.cliffWall && (nL.cliffTopElev || 1) > myElev))) {
-            c.fillStyle = 'rgba(16, 12, 18, 0.24)';
-            c.fillRect(px, py, 3, 32);
-            c.fillStyle = 'rgba(16, 12, 18, 0.10)';
-            c.fillRect(px + 3, py, 2, 32);
-          }
-
-          // Bordas ARREDONDADAS e orgânicas de platôs/montanhas em TODOS os níveis (1, 2 e 3 — zero quinas 90°!)
-          if (myElev > 0) {
-            const cp = getCliffPalette(cell.biome);
-            // Realce solar progressivo por andar (1 = +5%, 2 = +9%, 3 = +13% de luminosidade de altitude!)
-            const elevBoost = myElev >= 3 ? 0.125 : myElev === 2 ? 0.088 : 0.052;
-            c.fillStyle = `rgba(255, 250, 224, ${elevBoost})`;
-            c.fillRect(px, py, 32, 32);
-
-            const isHigherWallOrStair = (nb) => Boolean(nb && (nb.cliffWall || nb.cliffStairs) && (nb.cliffTopElev || 1) > myElev);
-            const isSameOrAbove = (nb) => Boolean(nb && ((!nb.cliffWall && !nb.cliffStairs && (nb.elev || 0) >= myElev) || isHigherWallOrStair(nb)));
-            const dropU = !isSameOrAbove(nU) && !(nU && nU.cliffStairs && nU.stairDir === 'north' && nU.cliffTopElev === myElev);
-            const dropL = !isSameOrAbove(nL) && !(nL && nL.cliffStairs && nL.stairDir === 'west' && nL.cliffTopElev === myElev);
-            const dropR = !isSameOrAbove(nR) && !(nR && nR.cliffStairs && nR.stairDir === 'east' && nR.cliffTopElev === myElev);
-            const dropD = Boolean(nD && !isHigherWallOrStair(nD) && (nD.cliffWall || (nD.cliffStairs && (nD.stairDir || 'south') === 'south') || (nD.elev || 0) < myElev));
-            const softCrack = 'rgba(34, 24, 18, 0.58)';
-            if (dropU) {
-              for (let i = 0; i < 32; i += 2) {
-                const wob = Math.round(Math.sin((tx * 32 + i) * 0.17) * 1.4);
-                const rY = Math.max(2, 3 + wob);
-                paintNbGround(nU, 0, -1, i, 0, 2, Math.max(1, rY - 1));
-                c.fillStyle = softCrack; c.fillRect(px + i, py + rY - 1, 2, 1);
-                c.fillStyle = cp.rockSh; c.fillRect(px + i, py + rY, 2, 2);
-                c.fillStyle = cp.topHi;  c.fillRect(px + i, py + rY + 2, 2, 1);
-              }
-            }
-            if (dropL) {
-              for (let i = 0; i < 32; i += 2) {
-                const wob = Math.round(Math.sin((ty * 32 + i) * 0.17) * 1.3);
-                const rX = Math.max(2, 3 + wob);
-                paintNbGround(nL, -1, 0, 0, i, Math.max(1, rX - 1), 2);
-                c.fillStyle = softCrack;  c.fillRect(px + rX - 1, py + i, 1, 2);
-                c.fillStyle = cp.rockMid; c.fillRect(px + rX, py + i, 2, 2);
-                c.fillStyle = cp.topHi;   c.fillRect(px + rX + 2, py + i, 1, 2);
-              }
-            }
-            if (dropR) {
-              for (let i = 0; i < 32; i += 2) {
-                const wob = Math.round(Math.sin((ty * 32 + i) * 0.17 + 1.1) * 1.3);
-                const rX = Math.max(2, 3 + wob);
-                paintNbGround(nR, 1, 0, 33 - rX, i, Math.max(1, rX - 1), 2);
-                c.fillStyle = softCrack; c.fillRect(px + 32 - rX, py + i, 1, 2);
-                c.fillStyle = cp.rockSh; c.fillRect(px + 30 - rX, py + i, 2, 2);
-                c.fillStyle = cp.topSh;  c.fillRect(px + 29 - rX, py + i, 1, 2);
-              }
-            }
-            if (dropD && nD && !nD.cliffWall && !nD.cliffStairs) {
-              for (let i = 0; i < 32; i += 2) {
-                const wob = Math.round(Math.sin((tx * 32 + i) * 0.19) * 0.8);
-                const bY = 28 + wob;
-                c.fillStyle = cp.topSh;  c.fillRect(px + i, py + bY, 2, 1);
-                c.fillStyle = cp.rockSh; c.fillRect(px + i, py + bY + 1, 2, 2);
-                c.fillStyle = softCrack; c.fillRect(px + i, py + bY + 3, 2, 1);
-                if (bY + 4 < 32) {
-                  paintNbGround(nD, 0, 1, i, bY + 4, 2, 32 - (bY + 4));
-                }
-              }
-            }
-
-            // Cantos EXTERNOS CONVEXOS arredondados (R=12 na frente, R=14 atrás) usando a textura PNG real do solo inferior
-            const roundPlateauOuter = (cxOff, cyOff, isFrontCorner, nbRef, dxOff, dyOff) => {
-              const R = isFrontCorner ? 11 : 14;
-              for (let dy = 0; dy < R; dy++) {
-                for (let dx = 0; dx < R; dx++) {
-                  const wob = Math.sin(tx * 5 + ty * 7 + dx * 0.26 + dy * 0.26) * 0.5;
-                  const dist = Math.hypot(R - dx, R - dy) + wob;
-                  const lxSub = cxOff === 0 ? dx : 31 - dx;
-                  const lySub = cyOff === 0 ? dy : 31 - dy;
-                  const rx = px + lxSub;
-                  const ry = py + lySub;
-                  if (dist > R + 0.2) paintNbGround(nbRef, dxOff, dyOff, lxSub, lySub, 1, 1);
-                  else if (dist > R - 1.0) { c.fillStyle = softCrack; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 2.6) { c.fillStyle = isFrontCorner ? cp.topSh : (cxOff === 0 ? cp.rockMid : cp.rockSh); c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 3.8) { c.fillStyle = cp.topHi; c.fillRect(rx, ry, 1, 1); }
-                }
-              }
-            };
-            // Cantos INTERNOS CÔNCAVOS arredondados (r=11) usando a textura PNG real do vizinho diagonal
-            const roundPlateauInner = (cxOff, cyOff, nbDiag, dxOff, dyOff) => {
-              const r = 11;
-              for (let dy = 0; dy < r; dy++) {
-                for (let dx = 0; dx < r; dx++) {
-                  const d = Math.hypot(dx, dy);
-                  const lxSub = cxOff === 0 ? dx : 31 - dx;
-                  const lySub = cyOff === 0 ? dy : 31 - dy;
-                  const rx = px + lxSub;
-                  const ry = py + lySub;
-                  if (d < r - 4.8) paintNbGround(nbDiag, dxOff, dyOff, lxSub, lySub, 1, 1);
-                  else if (d < r - 3.7) { c.fillStyle = softCrack; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r - 1.9) { c.fillStyle = cyOff === 1 ? cp.rockSh : cp.topHi; c.fillRect(rx, ry, 1, 1); }
-                }
-              }
-            };
-            const isStairAttached = (nb) => Boolean(nb && nb.cliffStairs && nb.cliffTopElev === myElev);
-            if (dropU && dropL) roundPlateauOuter(0, 0, false, nUL || nL || nU, -1, -1);
-            if (dropU && dropR) roundPlateauOuter(1, 0, false, nUR || nR || nU, 1, -1);
-            if (dropD && dropL && !isStairAttached(nD)) roundPlateauOuter(0, 1, true, nDL || nL || nD, -1, 1);
-            if (dropD && dropR && !isStairAttached(nD)) roundPlateauOuter(1, 1, true, nDR || nR || nD, 1, 1);
-            if (!dropU && !dropL && !isSameOrAbove(nUL) && !isStairAttached(nU) && !isStairAttached(nL) && !isStairAttached(nUL)) roundPlateauInner(0, 0, nUL, -1, -1);
-            if (!dropU && !dropR && !isSameOrAbove(nUR) && !isStairAttached(nU) && !isStairAttached(nR) && !isStairAttached(nUR)) roundPlateauInner(1, 0, nUR, 1, -1);
-            if (!dropD && !dropL && !isSameOrAbove(nDL) && !isStairAttached(nD) && !isStairAttached(nL) && !isStairAttached(nDL)) roundPlateauInner(0, 1, nDL, -1, 1);
-            if (!dropD && !dropR && !isSameOrAbove(nDR) && !isStairAttached(nD) && !isStairAttached(nR) && !isStairAttached(nDR)) roundPlateauInner(1, 1, nDR, 1, 1);
-          }
-
           // Transições orgânicas de borda por máscara de distância + ruído contínuo fbm2D(wx, wy) + dithering Bayer 4×4 + manchas/patches
           // (elimina 100% linhas retas de grade e efeito "pente" entre grama clara/escura, pântano, terra, areia, cânion, basalto e neve!)
           const groundBlendPrio = (g) => {
@@ -2675,7 +1750,6 @@ import { createModalsSystem } from './js/modals.js';
           const myBlendP = groundBlendPrio(cell.ground);
           const canBlendFrom = (nb) => Boolean(
             nb && nb.ground !== cell.ground && !nb.water && nb.ground !== 14 && nb.ground !== 34 &&
-            !nb.cliffWall && !nb.cliffStairs && (nb.elev || 0) === (cell.elev || 0) &&
             groundBlendPrio(nb.ground) > myBlendP
           );
 
@@ -2893,25 +1967,22 @@ import { createModalsSystem } from './js/modals.js';
     if (FLYING.has(speciesKey)) return true;
     const isAqua = AQUATIC.has(speciesKey);
     const isSemi = SEMI_AQUATIC.has(speciesKey);
-    const seed = getWorldSeed();
     const centerTile = getWorldTileData(Math.floor(x), Math.floor(y));
     if (!centerTile) return false;
     const checkPoint = (px, py) => {
       const ttx = Math.floor(px);
       const tty = Math.floor(py);
+      if (state.activeCampfire && state.activeCampfire.x === ttx && state.activeCampfire.y === tty) return false;
       const t = getWorldTileData(ttx, tty);
       if (!t) return false;
       const tDeep = isDeepWaterCell(t);
       const tShallow = isShallowWaterCell(t);
       const tPropSolid = Boolean(t.prop && t.prop.kind && (SOLID_TRUNK_PROPS.has(t.prop.kind) || SOLID_OBJECT_PROPS.has(t.prop.kind)));
-      const tCliffOrLava = Boolean(t.cliffWall) || t.ground === 14 || t.ground === 5 || t.ground === 32 || t.ground === 35 || Boolean(t.lava);
+      const tLava = t.ground === 14 || Boolean(t.lava);
       if (isAqua) return (tDeep || tShallow) && !tPropSolid;
-      // Bloqueia platôs/montanhas isoladas sem rampa acessível até o nível do solo (elev === 0)
-      if ((t.elev || 0) > 0 && !isPlateauAccessibleToGround(ttx, tty, seed)) return false;
-      if (isElevationTransitionBlocked(centerTile, t)) return false;
-      if (isSemi) return !tCliffOrLava && !tPropSolid;
-      // Terrestre: caminha em terra firme, platôs acessíveis, escadas e água rasa; bloqueado por água profunda, lava, paredes de penhasco e props sólidos
-      return !tDeep && !tCliffOrLava && !tPropSolid;
+      if (isSemi) return !tLava && !tPropSolid;
+      // Terrestre: caminha em terra firme plana e água rasa; bloqueado por água profunda, lava e obstáculos/montanhas sólidos
+      return !tDeep && !tLava && !tPropSolid;
     };
     if (!checkPoint(x, y)) return false;
     const r = isAqua ? 0.24 : Math.min(0.46, Math.max(0.28, footRadius * 0.72));
@@ -3001,8 +2072,7 @@ import { createModalsSystem } from './js/modals.js';
         const ly = (prop.ty - oy) + ody;
         if (lx < 1 || lx >= CHUNK_SIZE - 1 || ly < 1 || ly >= CHUNK_SIZE - 1) continue;
         const c = chunk.cells[ly][lx];
-        if (c.solid || c.water || c.shallow || c.cliffWall || c.biome === 'camp') continue;
-        if ((c.elev || 0) > 0 && !isPlateauAccessibleToGround(ox + lx, oy + ly, seed)) continue;
+        if (c.solid || c.water || c.shallow || c.biome === 'camp') continue;
         if (!canDinoStandAt(gSp.speciesKey, ox + lx + 0.5, oy + ly + 0.5, getDinoFootRadius(guardId))) continue;
         if (!guardPlaced) {
           dinos.push(makeDinoObj(guardId, null, ox + lx, oy + ly, {
@@ -3066,7 +2136,6 @@ import { createModalsSystem } from './js/modals.js';
       const isSemi  = SEMI_AQUATIC.has(sp.speciesKey);
 
       if (!isFlyer) {
-        if (!isAqua && (cell.cliffWall || ((cell.elev || 0) > 0 && !isPlateauAccessibleToGround(tx, ty, seed)))) continue;
         if (!canDinoStandAt(sp.speciesKey, tx + 0.5, ty + 0.5, getDinoFootRadius(speciesId))) continue;
       }
       // Distância mínima ampliada (6.2 tiles) entre núcleos para acabar com superlotação
@@ -3108,8 +2177,7 @@ import { createModalsSystem } from './js/modals.js';
           const hty = oy + hly;
           if (Math.hypot(htx, hty) < 10.5) continue;
           const hc = chunk.cells[hly][hlx];
-          if (hc.solid || hc.water || hc.shallow || hc.cliffWall || hc.biome === 'camp') continue;
-          if ((hc.elev || 0) > 0 && !isPlateauAccessibleToGround(htx, hty, seed)) continue;
+          if (hc.solid || hc.water || hc.shallow || hc.biome === 'camp') continue;
           if (!canDinoStandAt(SPECIES_MAP[companionId].speciesKey, htx + 0.5, hty + 0.5, getDinoFootRadius(companionId))) continue;
           if (dinos.some((d) => Math.hypot(d.x - (htx + 0.5), d.y - (hty + 0.5)) < 1.8)) continue;
           dinos.push(makeDinoObj(companionId, null, htx, hty, {
@@ -3320,8 +2388,9 @@ import { createModalsSystem } from './js/modals.js';
     const lx = 3 + Math.floor(hashInt2(cx + 19, cy - 11, seed + 101) * (CHUNK_SIZE - 6));
     const ly = 3 + Math.floor(hashInt2(cx - 23, cy + 29, seed + 211) * (CHUNK_SIZE - 6));
     const cell = cells[ly] && cells[ly][lx];
-    if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp' || cell.cliffWall || cell.cliffStairs) return;
-    if (cell.ground === 14 || cell.ground === 5 || cell.ground === 32 || cell.ground === 35) return;
+    if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp') return;
+    if (cell.ground === 14) return;
+    if (cell.prop && (cell.prop.kind === 'mountain' || cell.prop.kind === 'mountain_blocker')) return;
 
     const tx = ox + lx;
     const ty = oy + ly;
@@ -3524,7 +2593,7 @@ import { createModalsSystem } from './js/modals.js';
     const tx = Math.floor(dino.x);
     const ty = Math.floor(dino.y);
     const c = getWorldTileData(tx, ty);
-    if (!c || c.water || c.lava || c.cliffWall) return;
+    if (!c || c.water || c.lava) return;
     // Deixa pegadas visíveis em neve, areia, lama do pântano, terra batida, cânion e grama (Pradaria/Floresta) para TODOS os estágios!
     const isGrass = c.ground === 0 || c.ground === 24;
     const trackable = isGrass || c.ground === 2 || c.ground === 29 || c.ground === 11 || c.ground === 19 || c.ground === 23 || c.ground === 33 || c.ground === 21 || c.ground === 1;
@@ -4136,9 +3205,7 @@ import { createModalsSystem } from './js/modals.js';
         const ny = d.y + stepDy;
         const distCamp = Math.hypot(nx, ny);
         const blockedByCamp = distCamp < 13.5 || isInCampBounds(Math.floor(nx), Math.floor(ny));
-        const nextTileD = getWorldTileData(Math.floor(nx), Math.floor(ny));
-        const blockedByElev = !isFlyer && !isAqua && isElevationTransitionBlocked(curTile, nextTileD);
-        const blockedByTerrain = blockedByElev || !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
+        const blockedByTerrain = !canDinoStandAt(sp.speciesKey, nx, ny, d.footRadius);
 
         const recordWildTrackStep = (movedDist) => {
           if (isFlyer || isAqua || movedDist <= 0.0001) return;
@@ -4152,10 +3219,8 @@ import { createModalsSystem } from './js/modals.js';
 
         if (blockedByCamp || blockedByTerrain) {
           if (d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water') {
-            const tileX = getWorldTileData(Math.floor(d.x + stepDx), Math.floor(d.y));
-            const tileY = getWorldTileData(Math.floor(d.x), Math.floor(d.y + stepDy));
-            const canX = (!isFlyer && !isAqua && isElevationTransitionBlocked(curTile, tileX)) ? false : canDinoStandAt(sp.speciesKey, d.x + stepDx, d.y, d.footRadius);
-            const canY = (!isFlyer && !isAqua && isElevationTransitionBlocked(curTile, tileY)) ? false : canDinoStandAt(sp.speciesKey, d.x, d.y + stepDy, d.footRadius);
+            const canX = canDinoStandAt(sp.speciesKey, d.x + stepDx, d.y, d.footRadius);
+            const canY = canDinoStandAt(sp.speciesKey, d.x, d.y + stepDy, d.footRadius);
             if (canX && Math.hypot(d.x + stepDx, d.y) >= 13.5 && !isInCampBounds(Math.floor(d.x + stepDx), Math.floor(d.y))) {
               d.x += stepDx;
               recordWildTrackStep(Math.abs(stepDx));
@@ -4182,11 +3247,9 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
-      // Garantia extra: se um dinossauro estritamente terrestre acabou em água profunda, platô sem rampa ou obstáculo sólido, retorna ao tile transitável acessível mais próximo
+      // Garantia extra: se um dinossauro estritamente terrestre acabou em água profunda ou obstáculo sólido, retorna ao tile transitável acessível mais próximo
       if (!isFlyer && !isAqua && !isSemi) {
-        const curTCheck = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
-        const trappedOnIsolated = Boolean(curTCheck && (curTCheck.elev || 0) > 0 && !isPlateauAccessibleToGround(Math.floor(d.x), Math.floor(d.y), getWorldSeed()));
-        if (trappedOnIsolated || !canDinoStandAt(sp.speciesKey, d.x, d.y, d.footRadius * 0.6)) {
+        if (!canDinoStandAt(sp.speciesKey, d.x, d.y, d.footRadius * 0.6)) {
           const bx = Math.floor(d.x);
           const by = Math.floor(d.y);
           let rescued = false;
@@ -4196,7 +3259,6 @@ import { createModalsSystem } from './js/modals.js';
                 if (Math.abs(rx) !== rad && Math.abs(ry) !== rad) continue;
                 const rt = getWorldTileData(bx + rx, by + ry);
                 if (!rt) continue;
-                if ((rt.elev || 0) > 0 && !isPlateauAccessibleToGround(bx + rx, by + ry, getWorldSeed())) continue;
                 if (canDinoStandAt(sp.speciesKey, bx + rx + 0.5, by + ry + 0.5, d.footRadius)) {
                   d.x = bx + rx + 0.5;
                   d.y = by + ry + 0.5;
@@ -4225,25 +3287,17 @@ import { createModalsSystem } from './js/modals.js';
         const pushStep = Math.min(0.26, (minComfortSep - distPlayerNow) * Math.min(1, dt * 8.0) + 0.025);
         const rx = d.x + Math.cos(pushAng) * pushStep;
         const ry = d.y + Math.sin(pushAng) * pushStep;
-        const curTileP = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
-        const nextTileP = getWorldTileData(Math.floor(rx), Math.floor(ry));
-        const elevBlockedP = !isAqua && isElevationTransitionBlocked(curTileP, nextTileP);
-        if (!elevBlockedP && Math.hypot(rx, ry) >= 13.5 && !isInCampBounds(Math.floor(rx), Math.floor(ry)) && canDinoStandAt(sp.speciesKey, rx, ry, d.footRadius)) {
+        if (Math.hypot(rx, ry) >= 13.5 && !isInCampBounds(Math.floor(rx), Math.floor(ry)) && canDinoStandAt(sp.speciesKey, rx, ry, d.footRadius)) {
           d.x = rx;
           d.y = ry;
         }
       }
     }
 
-    // D. Separação/repulsão reforçada entre dinossauros (impede sobreposição especialmente em criaturas grandes e nunca empurra terrestres para a água ou penhasco sem rampa)
+    // D. Separação/repulsão reforçada entre dinossauros (impede sobreposição especialmente em criaturas grandes e nunca empurra terrestres para água profunda ou obstáculos)
     const canOccupy = (dino, tx, ty) => {
       if (Math.hypot(tx, ty) < 13.5 || isInCampBounds(Math.floor(tx), Math.floor(ty))) return false;
       const sk = SPECIES_MAP[dino.speciesId].speciesKey;
-      if (!FLYING.has(sk) && !AQUATIC.has(sk)) {
-        const fromT = getWorldTileData(Math.floor(dino.x), Math.floor(dino.y));
-        const toT = getWorldTileData(Math.floor(tx), Math.floor(ty));
-        if (isElevationTransitionBlocked(fromT, toT)) return false;
-      }
       return canDinoStandAt(sk, tx, ty, dino.footRadius);
     };
 
@@ -5243,12 +4297,20 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-    const [dx, dy] = offsets[state.player.dir] || [0, 1];
-    const fx = state.player.x + dx;
-    const fy = state.player.y + dy;
-    const frontCell = getWorldTileData(fx, fy);
-    const placeX = (frontCell && !frontCell.solid && !frontCell.water && !frontCell.lava) ? fx : state.player.x;
-    const placeY = (frontCell && !frontCell.solid && !frontCell.water && !frontCell.lava) ? fy : state.player.y;
+    const dirOrder = [state.player.dir || 'down', 'down', 'right', 'left', 'up'];
+    let placeX = state.player.x;
+    let placeY = state.player.y;
+    for (const d of dirOrder) {
+      const [dx, dy] = offsets[d] || [0, 1];
+      const fx = state.player.x + dx;
+      const fy = state.player.y + dy;
+      const frontCell = getWorldTileData(fx, fy);
+      if (frontCell && !frontCell.solid && !frontCell.water && !frontCell.lava && !isCampFenceEdgeBlocked(state.player.x, state.player.y, fx, fy)) {
+        placeX = fx;
+        placeY = fy;
+        break;
+      }
+    }
 
     state.wood -= woodCost;
     state.activeCampfire = { x: placeX, y: placeY, lit: true };
@@ -7579,7 +6641,6 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     if (CAMP_NPCS.some((n) => n.x === nx && n.y === ny)) return;
-    const curCell = getWorldTileData(state.player.x, state.player.y);
     const nextCell = getWorldTileData(nx, ny);
     if (nextCell && nextCell.amberKey) {
       // Encostar no cristal de âmbar aplica 1 golpe ritmado (com cooldown de 0.34s para nunca quebrar instantaneamente ao segurar a seta)
@@ -7589,32 +6650,7 @@ import { createModalsSystem } from './js/modals.js';
       }
       return;
     }
-    if (isTileSolidWorld(nx, ny) || isElevationTransitionBlocked(curCell, nextCell, state.player.x, state.player.y, nx, ny)) {
-      // Deslize suave (corner assist) ao abordar uma escada deslocado em 1 tile na quina
-      const perp = (dir === 'up' || dir === 'down') ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]];
-      const candidates = [];
-      for (const [pdx, pdy] of perp) {
-        const sx = state.player.x + pdx;
-        const sy = state.player.y + pdy;
-        const ax = sx + dx;
-        const ay = sy + dy;
-        if (CAMP_NPCS.some((n) => n.x === sx && n.y === sy)) continue;
-        if (isCampFenceEdgeBlocked(state.player.x, state.player.y, sx, sy)) continue;
-        if (isTileSolidWorld(sx, sy)) continue;
-        const sideCell = getWorldTileData(sx, sy);
-        if (isElevationTransitionBlocked(curCell, sideCell, state.player.x, state.player.y, sx, sy)) continue;
-        const aheadCell = getWorldTileData(ax, ay);
-        if (aheadCell && aheadCell.cliffStairs && !isTileSolidWorld(ax, ay) && !isElevationTransitionBlocked(sideCell, aheadCell, sx, sy, ax, ay)) {
-          candidates.push([sx, sy]);
-        }
-      }
-      if (candidates.length === 1) {
-        nx = candidates[0][0];
-        ny = candidates[0][1];
-      } else {
-        return;
-      }
-    }
+    if (isTileSolidWorld(nx, ny)) return;
 
     // Colisão física com dinossauros selvagens: nunca atravessa o corpo de um dino!
     // (Fora do modo furtivo e sem cooldown, encostar intencionalmente inicia a batalha; caso contrário bloqueia a passagem.)
@@ -9111,9 +8147,9 @@ import { createModalsSystem } from './js/modals.js';
       for (const p of ch.props) {
         const sx = p.tx * TILE_SIZE;
         const sy = p.ty * TILE_SIZE;
-        if (sx < camX - 150 || sx > camX + viewW + 150 || sy < camY - 160 || sy > camY + viewH + 160) continue;
+        if (sx < camX - 190 || sx > camX + viewW + 190 || sy < camY - 180 || sy > camY + viewH + 180) continue;
 
-        if (p.kind === 'camp_blocker') continue;
+        if (p.kind === 'camp_blocker' || p.kind === 'mountain_blocker') continue;
         if (p.kind === 'footprints') {
           const spr = getNaturePropSprite('footprints', p.v, p.theme);
           ctx.drawImage(spr, sx, sy);
@@ -9186,10 +8222,12 @@ import { createModalsSystem } from './js/modals.js';
         const isTreeProp = SWAY_TREES.has(p.kind);
         const isLowFloraProp = LOW_FLORA_SET.has(p.kind);
         const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump';
+        const isMountainProp = p.kind === 'mountain';
         const isCampBuilding = p.kind === 'camp_cabin' || p.kind === 'camp_clinic' || p.kind === 'camp_lab' || p.kind === 'camp_shop';
         const isCampTent = p.kind === 'tenda_grande' || p.kind === 'camp_tent' || p.kind === 'camp_tent_small';
         const isCampLamp = p.kind === 'poste_lanterna' || p.kind === 'camp_lamp';
-        const isCampDecor = p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out';
+        const isNewCrateBarrelProp = p.kind === 'prop_crate_single' || p.kind === 'prop_crate_stack' || p.kind === 'prop_barrel_single' || p.kind === 'prop_barrel_pair' || p.kind === 'prop_mixed_stack';
+        const isCampDecor = isNewCrateBarrelProp || p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out';
         const isCampFireLit = p.kind === 'camp_fire_lit';
         const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'giant_skeleton' || p.kind === 'nest' || p.kind === 'ancient_ruins';
         const boulderSlot = p.kind === 'boulder' ? ((Math.abs((p.tx * 7 + p.ty * 13 + (p.v || 0)) | 0)) % 3) : 0;
@@ -9198,76 +8236,99 @@ import { createModalsSystem } from './js/modals.js';
               ? getNaturePropSprite('boulder', boulderSlot + ((p.tx + p.ty) & 1) * 3, p.theme || 'valley')
               : getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty))
           : null;
+        const mountainSpr = isMountainProp ? getMountainPropVariant(p.v || 0, p.theme || 'valley', p.tx, p.ty) : null;
         const fieldSpr = isFieldObj ? getNaturePropSprite(p.kind, p.v || 0, p.theme || 'valley') : null;
         const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || isCampFireLit)
           ? getNaturePropSprite(p.kind, p.v || 0, 'valley')
           : null;
-        // Pivot da base: postes em sy+28 (último pixel visível dentro da sombra); fogueira com caldeirão em sy+22 para Y-sorting exato com Explorador (atrás em y=-1, na frente em y=0/1 sem flutuar sobre a panela)
+        // Pivot da base: montanhas em sy+28 (Y-sorting natural ao passar por trás do topo); postes em sy+28; fogueira com caldeirão em sy+22
         const lampFootX = sx + Math.round((TILE_SIZE - (campSpr ? campSpr.width : 19)) / 2) + 6;
         const propSortY = (plantSpr && plantSpr._groundMat)
           ? (sy + 14)
-          : isCampLamp
+          : isMountainProp
             ? (sy + 28)
-            : (isCampBuilding || isCampTent)
-              ? (sy + 30)
-              : isCampFireLit
-                ? (sy + 22)
-                : (sy + 28);
-        const propShadow = isTreeProp && plantSpr
-          ? [sx + 16, sy + 27, Math.max(12, Math.min(30, Math.round(plantSpr.width * 0.27))), 6.5, 0, true]
-          : isRockOrLogProp && plantSpr
-            ? [
-                sx + 16,
-                sy + (p.kind === 'stump' ? 26 : 27),
-                Math.max(10, Math.min(24, Math.round(plantSpr.width * 0.48))),
-                p.kind === 'stump' ? 4 : 5,
-                0,
-                true
-              ]
-            : (p.kind === 'berry_bush' || p.kind === 'flower_bush') && plantSpr
-              ? [sx + 16, sy + 27, Math.max(10, Math.round(plantSpr.width * 0.42)), 4.8, 0, true]
-              : isCampBuilding && campSpr
-                ? [sx + 16, sy + 29, Math.round(campSpr.width * 0.48), 10, 0, true]
-                : isCampTent && campSpr
-                  ? [
-                      sx + 16,
-                      sy + 28,
-                      p.kind === 'camp_tent_small' ? 39 : 48,
-                      p.kind === 'camp_tent_small' ? 9.5 : 11,
-                      0,
-                      true
-                    ]
-                  : isCampLamp
-                    ? [lampFootX, sy + 28, 10, 4.5, 0, true]
-                    : isCampFireLit && campSpr
-                      ? [sx + 16, sy + 21, 24, 7.5, 0, true]
-                      : (isCampDecor && campSpr)
-                        ? [
-                            p.kind === 'camp_sign' ? (sx + 15) : (sx + 16),
-                            sy + (p.kind === 'camp_fire_out' ? 26 : p.kind === 'camp_sign' ? 28 : 27),
-                            p.kind === 'camp_sign'
-                              ? 11
-                              : p.kind === 'camp_fire_out'
-                                ? 23
-                                : p.kind === 'camp_barrels'
-                                  ? 21
-                                  : p.kind === 'camp_firewood'
-                                    ? 20
-                                    : Math.max(16, Math.round(campSpr.width * 0.48)),
-                            p.kind === 'camp_sign' ? 4.5 : p.kind === 'camp_fire_out' ? 7.5 : 6.5,
-                            0,
-                            true
-                          ]
-                        : fieldSpr
+            : isCampLamp
+              ? (sy + 28)
+              : (isCampBuilding || isCampTent)
+                ? (sy + 30)
+                : isCampFireLit
+                  ? (sy + 22)
+                  : (sy + 28);
+        const propShadow = isMountainProp && mountainSpr
+          ? [
+              sx + 16,
+              sy + 28,
+              Math.max(11, Math.round(mountainSpr.width * 0.46)),
+              Math.max(5, Math.round(mountainSpr.height * 0.14)),
+              0,
+              true,
+              0.35
+            ]
+          : isTreeProp && plantSpr
+            ? [sx + 16, sy + 27, Math.max(12, Math.min(30, Math.round(plantSpr.width * 0.27))), 6.5, 0, true]
+            : isRockOrLogProp && plantSpr
+              ? [
+                  sx + 16,
+                  sy + (p.kind === 'stump' ? 26 : 27),
+                  Math.max(10, Math.min(24, Math.round(plantSpr.width * 0.48))),
+                  p.kind === 'stump' ? 4 : 5,
+                  0,
+                  true
+                ]
+              : (p.kind === 'berry_bush' || p.kind === 'flower_bush') && plantSpr
+                ? [sx + 16, sy + 27, Math.max(10, Math.round(plantSpr.width * 0.42)), 4.8, 0, true]
+                : isCampBuilding && campSpr
+                  ? [sx + 16, sy + 29, Math.round(campSpr.width * 0.48), 10, 0, true]
+                  : isCampTent && campSpr
+                    ? [
+                        sx + 16,
+                        sy + 28,
+                        p.kind === 'camp_tent_small' ? 39 : 48,
+                        p.kind === 'camp_tent_small' ? 9.5 : 11,
+                        0,
+                        true
+                      ]
+                    : isCampLamp
+                      ? [lampFootX, sy + 28, 10, 4.5, 0, true]
+                      : isCampFireLit && campSpr
+                        ? [sx + 16, sy + 21, 24, 7.5, 0, true]
+                        : (isNewCrateBarrelProp && campSpr)
                           ? [
                               sx + 16,
                               sy + 28,
-                              Math.max(17, Math.round(fieldSpr.width * 0.46)),
-                              Math.max(6, Math.round(fieldSpr.height * 0.14)),
+                              Math.max(9, Math.round(campSpr.width * 0.47)),
+                              Math.max(4.5, Math.round(campSpr.height * 0.17)),
                               0,
-                              true
+                              true,
+                              0.38
                             ]
-                          : [sx + 16, sy + 28, 15, 5, 0, true];
+                          : (isCampDecor && campSpr)
+                            ? [
+                                p.kind === 'camp_sign' ? (sx + 15) : (sx + 16),
+                                sy + (p.kind === 'camp_fire_out' ? 26 : p.kind === 'camp_sign' ? 28 : 27),
+                                p.kind === 'camp_sign'
+                                  ? 11
+                                  : p.kind === 'camp_fire_out'
+                                    ? 23
+                                    : p.kind === 'camp_barrels'
+                                      ? 21
+                                      : p.kind === 'camp_firewood'
+                                        ? 20
+                                        : Math.max(16, Math.round(campSpr.width * 0.48)),
+                                p.kind === 'camp_sign' ? 4.5 : p.kind === 'camp_fire_out' ? 7.5 : 6.5,
+                                0,
+                                true
+                              ]
+                            : fieldSpr
+                              ? [
+                                  sx + 16,
+                                  sy + 28,
+                                  Math.max(17, Math.round(fieldSpr.width * 0.46)),
+                                  Math.max(6, Math.round(fieldSpr.height * 0.14)),
+                                  0,
+                                  true
+                                ]
+                              : [sx + 16, sy + 28, 15, 5, 0, true];
 
         actors.push({
           y: propSortY,
@@ -9395,11 +8456,19 @@ import { createModalsSystem } from './js/modals.js';
               ctx.drawImage(spr, sx + ox, sy + oy);
               const lPulse = 0.20 + 0.08 * Math.sin(animTick * 6 + p.tx);
               pixelEllipse(ctx, sx + ox + 13, sy + oy + 15, 10, 10, `rgba(255, 224, 130, ${lPulse.toFixed(2)})`);
+            } else if (isMountainProp && mountainSpr) {
+              const spr = mountainSpr;
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              // Alinhado pela base (0px margem inferior em montanha_01..05.png) assentado na sombra de contato em sy+28
+              const oy = 30 - spr.height;
+              ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (isCampDecor) {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              // camp_barrels (0px margem inferior) e demais decorações (2px margem inferior) pousam exatamente em sy+28 dentro da sombra
-              const oy = p.kind === 'camp_barrels' ? (29 - spr.height) : (31 - spr.height);
+              // Novos props de caixas/barris (0px margem inferior) pousam em sy+29 dentro da sombra de contato; demais decorações em sy+31
+              const oy = (isNewCrateBarrelProp || p.kind === 'camp_barrels' || p.kind === 'camp_crates')
+                ? (29 - spr.height)
+                : (31 - spr.height);
               ctx.drawImage(spr, sx + ox, sy + oy);
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
@@ -10055,7 +9124,7 @@ import { createModalsSystem } from './js/modals.js';
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) {
       if (!a.shadow) continue;
-      const [sx, sy, rx, ry, flyerDir, centeredContact] = a.shadow;
+      const [sx, sy, rx, ry, flyerDir, centeredContact, customAlpha] = a.shadow;
       const sRx = Math.round(rx * (centeredContact ? (1.0 + timeInfo.shadowScaleX * 0.06) : (1.12 * timeInfo.shadowScaleX)));
       const sOffX = Math.round(4 + timeInfo.shadowStretchX * 0.65);
       if (flyerDir) {
@@ -10079,9 +9148,10 @@ import { createModalsSystem } from './js/modals.js';
         ctx.fill();
         ctx.restore();
       } else if (centeredContact) {
-        // Sombra elíptica escura e nítida na base (rgba(0,0,0,0.36..0.42)) garantindo contato firme dos pés/base com o chão
-        const shContact = getOvalShadowSprite(rx, ry, 0.41);
-        const shSoft = getOvalShadowSprite(sRx + 2, ry + 1, 0.19);
+        // Sombra elíptica escura e nítida na base (montanhas 0.35, caixas/barris 0.38, estruturas/personagens 0.41)
+        const contactA = typeof customAlpha === 'number' ? customAlpha : 0.41;
+        const shContact = getOvalShadowSprite(rx, ry, contactA);
+        const shSoft = getOvalShadowSprite(sRx + 2, ry + 1, Math.min(0.20, contactA * 0.48));
         ctx.drawImage(shSoft, Math.round(sx + Math.round(sOffX * 0.18) - shSoft.width / 2), Math.round(sy - shSoft.height / 2));
         ctx.drawImage(shContact, Math.round(sx - shContact.width / 2), Math.round(sy - shContact.height / 2));
       } else {
@@ -12282,7 +11352,7 @@ import { createModalsSystem } from './js/modals.js';
         const savedWood = state.wood || 0;
 
         // Teste A: Árvore -> 3 golpes -> Toco sólido -> 2 golpes -> Limpo
-        ch.cells[ly][lx] = { ground: 0, biome: 'meadow', solid: true, prop: { kind: 'tree_leaf', tx, ty, v: 0, theme: 'valley' }, water: false, shallow: false, elev: 0 };
+        ch.cells[ly][lx] = { ground: 0, biome: 'meadow', solid: true, prop: { kind: 'tree_leaf', tx, ty, v: 0, theme: 'valley' }, water: false, shallow: false };
         ch.solid[ly][lx] = true;
         chopPropAt(tx, ty);
         chopPropAt(tx, ty);
@@ -12295,7 +11365,7 @@ import { createModalsSystem } from './js/modals.js';
 
         // Teste B: Tronco caído -> 2 golpes -> Limpo
         delete state.choppedTrees[`${tx},${ty}`];
-        ch.cells[ly][lx] = { ground: 0, biome: 'forest', solid: true, prop: { kind: 'fallen_log', tx, ty, v: 0, theme: 'forest' }, water: false, shallow: false, elev: 0 };
+        ch.cells[ly][lx] = { ground: 0, biome: 'forest', solid: true, prop: { kind: 'fallen_log', tx, ty, v: 0, theme: 'forest' }, water: false, shallow: false };
         ch.solid[ly][lx] = true;
         chopPropAt(tx, ty);
         const logAlive1 = ch.cells[ly][lx].prop && ch.cells[ly][lx].prop.kind === 'fallen_log';
@@ -12304,7 +11374,7 @@ import { createModalsSystem } from './js/modals.js';
 
         // Teste C: Pedra -> 3 golpes -> Quebra no 3º
         state.brokenProps = (state.brokenProps || []).filter((k) => k !== `${tx},${ty}`);
-        ch.cells[ly][lx] = { ground: 0, biome: 'canyon', solid: true, prop: { kind: 'boulder', tx, ty, v: 0, theme: 'canyon' }, water: false, shallow: false, elev: 0 };
+        ch.cells[ly][lx] = { ground: 0, biome: 'canyon', solid: true, prop: { kind: 'boulder', tx, ty, v: 0, theme: 'canyon' }, water: false, shallow: false };
         ch.solid[ly][lx] = true;
         prospectBoulderAt(tx, ty);
         const rockAfter1 = ch.cells[ly][lx].prop && ch.cells[ly][lx].prop.kind === 'boulder';
@@ -12440,9 +11510,6 @@ import { createModalsSystem } from './js/modals.js';
             cell.water = false;
             cell.shallow = false;
             cell.lava = false;
-            cell.elev = 0;
-            cell.cliffWall = false;
-            cell.cliffStairs = false;
             cell.prop = null;
             cell.solid = false;
             ch.solid[ly][lx] = false;
@@ -12515,7 +11582,6 @@ import { createModalsSystem } from './js/modals.js';
                 if (tch.props[i].tx === tx && tch.props[i].ty === ty) tch.props.splice(i, 1);
               }
               c.ground = 0; c.water = false; c.shallow = false; c.lava = false;
-              c.cliffWall = false; c.cliffStairs = false; c.elev = 0;
               c.prop = null; c.solid = false;
               tch.solid[ly][lx] = false;
               touchedChunks.add(`${wc.cx},${wc.cy}`);
@@ -12952,436 +12018,71 @@ import { createModalsSystem } from './js/modals.js';
         const rec = mineProgressMap.get(`${tx},${ty}`);
         return rec ? { hits: rec.hits, maxHits: rec.maxHits, shakeT: Number(rec.shakeT.toFixed(3)), flashT: Number(rec.flashT.toFixed(3)), kind: rec.kind } : null;
       },
-      findPlateauWithStairs: (targetBiome = null, maxRadius = 170, minWallRows = 1) => {
-        // Varre em anéis quadrados completos para achar um relevo 2.5D (1, 2 ou 3 níveis) com rampa/escada de 2–3 tiles
-        const seed = getWorldSeed();
-        const tryCoord = (tx, ty) => {
-          const role = getCliffCellRole(tx, ty, seed);
-          const isBotPart = role.cliffPart === 'single' || role.cliffPart === 'bot2' || role.cliffPart === 'bot3';
-          if (!role.cliffStairs || !isBotPart || role.stairEdge !== 'left') return null;
-          const wallRows = role.wallRows || (role.cliffPart === 'bot3' ? 3 : role.cliffPart === 'bot2' ? 2 : 1);
-          if (wallRows < minWallRows) return null;
-          const cBiome = role.cliffBiome || getBiomeAt(tx, ty);
-          if (targetBiome && cBiome !== targetBiome) return null;
-          const exitY = ty + 1;
-          const topY = ty - wallRows;
-          const exitCell = sampleWorldTile(tx, exitY);
-          const leftBaseCell = sampleWorldTile(tx - 1, exitY);
-          const topCell = sampleWorldTile(tx, topY);
-          const wallLeft = sampleWorldTile(tx - 1, ty);
-          if (!exitCell || exitCell.solid || exitCell.water || exitCell.lava) return null;
-          if (!leftBaseCell || leftBaseCell.solid || leftBaseCell.water || leftBaseCell.lava) return null;
-          if (!topCell || topCell.solid || (topCell.elev || 0) <= (exitCell.elev || 0)) return null;
-          if (!wallLeft || !wallLeft.cliffWall) return null;
-          state.player.x = tx;
-          state.player.y = exitY;
-          state.player.dir = 'up';
-          moveState.moving = false;
-          companion.reset('world', tx, exitY);
-          camera.snap = true;
-          const { cx, cy } = worldToChunk(tx, exitY);
-          ensureActiveChunks(cx, cy);
-          return {
-            biome: cBiome,
-            wallRows,
-            topElev: topCell.elev || 1,
-            baseElev: exitCell.elev || 0,
-            stairWidth: role.stairWidth,
-            stairEdge: role.stairEdge,
-            stairX: tx,
-            stairBottomY: ty,
-            topY,
-            exitY,
-            wallLeftX: tx - 1,
-            wallLeftY: ty
-          };
-        };
-        const minR = targetBiome === 'snow' || targetBiome === 'volcano' ? 72 : 21;
-        for (let r = minR; r <= maxRadius; r++) {
-          for (let x = -r; x <= r; x++) {
-            const res1 = tryCoord(x, -r);
-            if (res1) return res1;
-            const res2 = tryCoord(x, r);
-            if (res2) return res2;
-          }
-          for (let y = -r + 1; y <= r - 1; y++) {
-            const res3 = tryCoord(-r, y);
-            if (res3) return res3;
-            const res4 = tryCoord(r, y);
-            if (res4) return res4;
-          }
-        }
-        return null;
-      },
-      findMultiTierMountain: (maxRadius = 180) => {
-        // Encontra uma montanha arredondada com 2 ou 3 níveis empilhados (elev >= 2 ou 3) e escada visível no enquadramento
-        const seed = getWorldSeed();
-        for (let r = 22; r <= maxRadius; r += 2) {
-          for (let x = -r; x <= r; x += 2) {
-            for (const ty of [-r, r]) {
-              const role = getCliffCellRole(x, ty, seed);
-              if (!role.cliffStairs || role.stairEdge !== 'left') continue;
-              const isBotPart = role.cliffPart === 'single' || role.cliffPart === 'bot2' || role.cliffPart === 'bot3';
-              if (!isBotPart) continue;
-              // Verifica se há elevação 2 ou 3 logo ao norte (nos próximos 12 tiles)
-              let maxElevNear = role.cliffTopElev || 1;
-              for (let dy = -12; dy <= 0; dy++) {
-                for (let dx = -6; dx <= 6; dx++) {
-                  const h = getPlateauHeightAt(x + dx, ty + dy, seed);
-                  if (h > maxElevNear) maxElevNear = h;
-                }
-              }
-              if (maxElevNear < 2) continue;
-              const exitY = ty + 1;
-              const exitCell = sampleWorldTile(x, exitY);
-              if (!exitCell || exitCell.solid || exitCell.water) continue;
-              state.player.x = x;
-              state.player.y = exitY;
-              state.player.dir = 'up';
-              moveState.moving = false;
-              companion.reset('world', x, exitY);
-              camera.snap = true;
-              const { cx, cy } = worldToChunk(x, exitY);
-              ensureActiveChunks(cx, cy);
-              return {
-                x, y: exitY,
-                biome: role.cliffBiome || getBiomeAt(x, ty),
-                maxElevNear,
-                wallRows: role.wallRows || 1,
-                stairWidth: role.stairWidth,
-                topElev: role.cliffTopElev,
-                baseElev: role.cliffBaseElev
-              };
-            }
-          }
-        }
-        return null;
-      },
-      auditStairWidths: (radius = 120) => {
-        // Audita todas as escadas geradas num raio amplo para comprovar que NENHUMA tem largura 1 (apenas 2 ou 3 tiles!) e conta alturas 1/2/3
-        const seed = getWorldSeed();
-        const counts = { width1: 0, width2: 0, width3: 0, other: 0, elev1: 0, elev2: 0, elev3: 0, wall1: 0, wall2: 0, wall3: 0 };
-        for (let ty = -radius; ty <= radius; ty++) {
-          let run = 0;
-          for (let tx = -radius; tx <= radius + 1; tx++) {
-            const r = tx <= radius ? getCliffCellRole(tx, ty, seed) : null;
-            if (r) {
-              if (!r.cliffWall && !r.cliffStairs) {
-                if (r.elev === 1) counts.elev1++;
-                else if (r.elev === 2) counts.elev2++;
-                else if (r.elev === 3) counts.elev3++;
-              } else if (r.cliffWall) {
-                if (r.wallRows === 1) counts.wall1++;
-                else if (r.wallRows === 2) counts.wall2++;
-                else if (r.wallRows === 3) counts.wall3++;
-              }
-            }
-            const isBotStair = Boolean(r && r.cliffStairs && (r.cliffPart === 'single' || r.cliffPart === 'bot2' || r.cliffPart === 'bot3'));
-            if (isBotStair) {
-              run++;
-            } else if (run > 0) {
-              if (run === 1) counts.width1++;
-              else if (run === 2) counts.width2++;
-              else if (run === 3) counts.width3++;
-              else counts.other++;
-              run = 0;
-            }
-          }
-        }
-        return counts;
-      },
-      auditAllPlateausHaveStairs: (radius = 100) => {
-        // Percorre TODOS os componentes conexos de platôs/patamares (níveis 1, 2 e 3) inteiramente contidos no raio e verifica se 100% possuem rampa de 2–3 tiles!
-        const seed = getWorldSeed();
-        const stats = { totalComponents: 0, withStairs: 0, withoutStairs: 0, byLevel: { 1: { total: 0, ok: 0 }, 2: { total: 0, ok: 0 }, 3: { total: 0, ok: 0 } }, missingSamples: [] };
-        for (let lvl = 1; lvl <= 3; lvl++) {
-          const seen = new Set();
-          for (let ty = -radius + 2; ty <= radius - 2; ty++) {
-            for (let tx = -radius + 2; tx <= radius - 2; tx++) {
-              const k = `${tx},${ty}`;
-              if (seen.has(k)) continue;
-              if (getPlateauHeightAt(tx, ty, seed) < lvl) continue;
-              // BFS do componente em >= lvl
-              const q = [[tx, ty]];
-              seen.add(k);
-              let touchesEdge = false;
-              let hasStair = false;
-              let size = 0;
-              for (let qi = 0; qi < q.length; qi++) {
-                const [cx, cy] = q[qi];
-                size++;
-                if (Math.abs(cx) >= radius - 1 || Math.abs(cy) >= radius - 1) touchesEdge = true;
-                const southRole = getCliffCellRole(cx, cy + 1, seed);
-                if (southRole && southRole.cliffStairs && southRole.cliffTopElev >= lvl && southRole.cliffBaseElev < lvl && southRole.stairWidth >= 2) {
-                  hasStair = true;
-                }
-                for (const [nx, ny] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
-                  const nk = `${nx},${ny}`;
-                  if (seen.has(nk) || Math.abs(nx) > radius || Math.abs(ny) > radius) continue;
-                  if (getPlateauHeightAt(nx, ny, seed) >= lvl) {
-                    seen.add(nk);
-                    q.push([nx, ny]);
-                  }
-                }
-              }
-              if (touchesEdge || size < 4) continue; // Ignora componentes cortados pela borda da janela de auditoria
-              stats.totalComponents++;
-              stats.byLevel[lvl].total++;
-              if (hasStair) {
-                stats.withStairs++;
-                stats.byLevel[lvl].ok++;
-              } else {
-                stats.withoutStairs++;
-                if (stats.missingSamples.length < 5) stats.missingSamples.push({ lvl, x: tx, y: ty, size });
-              }
-            }
-          }
-        }
-        return stats;
-      },
-      auditV42: (radius = 120) => {
-        const seed = getWorldSeed();
-        let waterTilesChecked = 0;
+      auditWorldAndBase: (radius = 90) => {
+        let cliffCount = 0;
+        let elevCount = 0;
         let waterRocksFound = 0;
+        let mountainsFound = 0;
+        const mountainBiomes = {};
         for (let ty = -radius; ty <= radius; ty += 1) {
           for (let tx = -radius; tx <= radius; tx += 1) {
             const tile = sampleWorldTile(tx, ty);
-            if (!tile || (!tile.water && !tile.shallow)) continue;
-            waterTilesChecked += 1;
-            if (tile.prop && (tile.prop.kind === 'river_rock' || tile.prop.kind === 'boulder')) {
-              waterRocksFound += 1;
+            if (!tile) continue;
+            if (tile.cliffWall || tile.cliffStairs || tile.ground === 5 || tile.ground === 32 || tile.ground === 35) cliffCount += 1;
+            if ((tile.elev || 0) > 0) elevCount += 1;
+            if ((tile.water || tile.shallow) && tile.prop && (tile.prop.kind === 'river_rock' || tile.prop.kind === 'boulder')) waterRocksFound += 1;
+            if (tile.prop && tile.prop.kind === 'mountain') {
+              mountainsFound += 1;
+              mountainBiomes[tile.biome] = (mountainBiomes[tile.biome] || 0) + 1;
             }
           }
         }
-        let isolatedPlateauDinos = 0;
-        let totalLandDinosChecked = 0;
-        let isolatedPlateausChecked = 0;
-        for (let cy = -5; cy <= 5; cy++) {
-          for (let cx = -5; cx <= 5; cx++) {
-            const ch = getChunk(cx, cy);
-            if (!ch) continue;
-            for (let ly = 0; ly < CHUNK_SIZE; ly++) {
-              for (let lx = 0; lx < CHUNK_SIZE; lx++) {
-                const c = ch.cells[ly][lx];
-                if (c && (c.elev || 0) > 0 && !isPlateauAccessibleToGround(cx * CHUNK_SIZE + lx, cy * CHUNK_SIZE + ly, seed)) {
-                  isolatedPlateausChecked += 1;
-                }
-              }
-            }
-            for (const d of (ch.dinos || [])) {
-              const sp = SPECIES_MAP[d.speciesId];
-              if (!sp || FLYING.has(sp.speciesKey) || AQUATIC.has(sp.speciesKey)) continue;
-              totalLandDinosChecked += 1;
-              const dtx = Math.floor(d.x);
-              const dty = Math.floor(d.y);
-              const dt = getWorldTileData(dtx, dty);
-              if (dt && (dt.elev || 0) > 0 && !isPlateauAccessibleToGround(dtx, dty, seed)) {
-                isolatedPlateauDinos += 1;
-              }
-            }
-          }
-        }
+        const checkSolid = (tx, ty) => isTileSolidWorld(tx, ty);
         return {
-          waterTilesChecked,
+          cliffCount,
+          elevCount,
           waterRocksFound,
-          isolatedPlateausChecked,
-          totalLandDinosChecked,
-          isolatedPlateauDinos
+          mountainsFound,
+          mountainBiomes,
+          weatherTimer: Number(weatherState.changeTimer.toFixed(1)),
+          baseSolidChecks: {
+            tentSmallCenter: checkSolid(9, 4),
+            tentSmallLeft: checkSolid(8, 4),
+            tentSmallRight: checkSolid(10, 4),
+            tentSmallBehind: !checkSolid(9, 3),
+            firewoodCabin: checkSolid(-4, -4),
+            firewoodPlaza: checkSolid(2, 0),
+            firewoodRest: checkSolid(5, 4),
+            lampPost1: checkSolid(-3, -1),
+            lampPost2: checkSolid(3, -1),
+            lampPost3: checkSolid(4, 2),
+            campfireLit: checkSolid(0, 0),
+            campfireOut: checkSolid(7, 4),
+            propCrateSingle: checkSolid(-9, -3),
+            propCrateStack: checkSolid(2, -4),
+            propBarrelSingle: checkSolid(5, 3),
+            propBarrelPair: checkSolid(5, -3),
+            propMixedStack: checkSolid(9, -3)
+          }
         };
       },
-      testNoSpawnOnIsolatedPlateau: () => {
-        const seed = getWorldSeed();
-        for (let r = 20; r <= 120; r++) {
-          for (let dy = -r; dy <= r; dy++) {
-            for (let dx = -r; dx <= r; dx++) {
-              if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
-              const h = getPlateauHeightAt(dx, dy, seed);
-              if (h <= 0 || isPlateauAccessibleToGround(dx, dy, seed)) continue;
-              const canTri = canDinoStandAt('triceratops', dx + 0.5, dy + 0.5, 0.45);
-              const canTrex = canDinoStandAt('trex', dx + 0.5, dy + 0.5, 0.55);
-              // Teleporta o Explorador para uma área plana adjacente próxima
-              for (let off = 2; off <= 5; off++) {
-                const px = dx;
-                const py = dy + off;
-                const pt = getWorldTileData(px, py);
-                if (pt && !pt.solid && !pt.water && (pt.elev || 0) === 0) {
-                  state.player.x = px;
-                  state.player.y = py;
-                  state.player.dir = 'up';
-                  moveState.moving = false;
-                  companion.reset('world', px, py);
-                  camera.snap = true;
-                  const { cx, cy } = worldToChunk(px, py);
-                  ensureActiveChunks(cx, cy);
-                  return { tx: dx, ty: dy, elev: h, playerX: px, playerY: py, canTri, canTrex, biome: getBiomeAt(dx, dy) };
-                }
+      findMountainInBiome: (targetBiome = null, maxRadius = 150) => {
+        for (let r = 18; r <= maxRadius; r++) {
+          for (let x = -r; x <= r; x++) {
+            for (const y of [-r, r]) {
+              const t = sampleWorldTile(x, y);
+              if (t && t.prop && t.prop.kind === 'mountain' && (!targetBiome || t.biome === targetBiome)) {
+                return { x, y, v: t.prop.v, biome: t.biome, theme: t.prop.theme };
               }
             }
           }
-        }
-        return null;
-      },
-      setupGrassTracksTest: () => {
-        // Teleporta para uma clareira de grama aberta (ground === 0) e posiciona 3 estágios andando para validar contraste das pegadas na grama
-        const spots = [
-          [26, 26], [30, 18], [18, 30], [-26, 24], [24, -26]
-        ];
-        let ox = 26, oy = 26;
-        for (const [sx, sy] of spots) {
-          const t = getWorldTileData(sx, sy);
-          if (t && t.ground === 0 && !t.solid && !t.water && (t.elev || 0) === 0) {
-            ox = sx; oy = sy; break;
-          }
-        }
-        state.player.x = ox;
-        state.player.y = oy + 2;
-        state.player.dir = 'up';
-        moveState.moving = false;
-        companion.reset('world', ox, oy + 2);
-        camera.snap = true;
-        const { cx, cy } = worldToChunk(ox, oy);
-        ensureActiveChunks(cx, cy);
-        const touchedChunks = new Set();
-        // Garante faixa limpa de grama (ground === 0) para os 3 dinos
-        for (let dy = -4; dy <= 3; dy++) {
-          for (let dx = -6; dx <= 6; dx++) {
-            const tx = ox + dx, ty = oy + dy;
-            const c = getWorldTileData(tx, ty);
-            if (c) {
-              c.ground = 0; c.water = false; c.shallow = false; c.lava = false;
-              c.cliffWall = false; c.cliffStairs = false; c.elev = 0;
-              c.prop = null; c.solid = false;
-              const wc = worldToChunk(tx, ty);
-              touchedChunks.add(`${wc.cx},${wc.cy}`);
-            }
-          }
-        }
-        for (const ck of touchedChunks) {
-          const [tcx, tcy] = ck.split(',').map(Number);
-          const tch = getChunk(tcx, tcy);
-          if (tch) tch.canvases = [bakeChunkCanvas(tch, 0), bakeChunkCanvas(tch, 1)];
-        }
-        const ch = getChunk(cx, cy);
-        ch.dinos = ch.dinos.filter((d) => !String(d.id).startsWith('v42_grass_'));
-        dynamicTracks.length = 0;
-        const specs = [
-          { id: 'v42_grass_baby', sid: 1, dx: -3.5, dy: -1.6, vx: 1.35 },   // Triceratops Filhote
-          { id: 'v42_grass_juv',  sid: 5, dx: -3.2, dy:  0.0, vx: 1.55 },   // Velociraptor Jovem
-          { id: 'v42_grass_alfa', sid: 23, dx: -3.5, dy: -3.2, vx: 1.40 }   // T-Rex Alfa Adulto
-        ];
-        for (const sp of specs) {
-          ch.dinos.push({
-            id: sp.id, speciesId: sp.sid, variant: null,
-            x: ox + sp.dx, y: oy + sp.dy, homeX: ox + sp.dx, homeY: oy + sp.dy,
-            vx: sp.vx, vy: 0, faceRight: true, aiState: 'walk', aiTimer: 12,
-            phase: 0, scale: getDinoVisualScale(sp.sid), footRadius: getDinoFootRadius(sp.sid),
-            isPredator: sp.sid !== 1, trackStepDist: 0, alertTimer: 0
-          });
-        }
-        encounterCooldown = 30;
-        return { ox, oy, count: specs.length };
-      },
-      auditMultiSideStairs: (radius = 110) => {
-        // Audita área mínima (0 rampas em platôs pequenos!), variação nos 4 lados (south, east, west, north) e larguras (width1 === 0)
-        const seed = getWorldSeed();
-        const res = {
-          bySide: { south: 0, east: 0, west: 0, north: 0 },
-          width1: 0, width2: 0, width3: 0,
-          smallPlateaus: 0, smallPlateausWithStairs: 0,
-          validPlateaus: 0, validPlateausWithStairs: 0
-        };
-        const countedStairStarts = new Set();
-        for (let lvl = 1; lvl <= 3; lvl++) {
-          const seen = new Set();
-          for (let ty = -radius + 2; ty <= radius - 2; ty++) {
-            for (let tx = -radius + 2; tx <= radius - 2; tx++) {
-              const k = `${tx},${ty}`;
-              if (seen.has(k) || getPlateauHeightAt(tx, ty, seed) < lvl) continue;
-              const q = [[tx, ty]];
-              seen.add(k);
-              let touchesEdge = false;
-              let minX = tx, maxX = tx, minY = ty, maxY = ty;
-              let hasStair = false;
-              for (let qi = 0; qi < q.length; qi++) {
-                const [cx, cy] = q[qi];
-                if (cx < minX) minX = cx;
-                if (cx > maxX) maxX = cx;
-                if (cy < minY) minY = cy;
-                if (cy > maxY) maxY = cy;
-                if (Math.abs(cx) >= radius - 1 || Math.abs(cy) >= radius - 1) touchesEdge = true;
-                for (const [ax, ay, expDir] of [[cx, cy + 1, 'south'], [cx, cy - 1, 'north'], [cx + 1, cy, 'east'], [cx - 1, cy, 'west']]) {
-                  const r = getCliffCellRole(ax, ay, seed);
-                  if (r && r.cliffStairs && r.stairDir === expDir && r.cliffTopElev >= lvl && r.cliffBaseElev < lvl) {
-                    hasStair = true;
-                    if (r.stairEdge === 'left' && (r.cliffPart === 'single' || r.cliffPart === 'bot2' || r.cliffPart === 'bot3')) {
-                      const sk = `${ax},${ay},${r.stairDir}`;
-                      if (!countedStairStarts.has(sk)) {
-                        countedStairStarts.add(sk);
-                        res.bySide[r.stairDir] = (res.bySide[r.stairDir] || 0) + 1;
-                        if (r.stairWidth === 1) res.width1++;
-                        else if (r.stairWidth === 2) res.width2++;
-                        else if (r.stairWidth === 3) res.width3++;
-                      }
-                    }
-                  }
-                }
-                for (const [nx, ny] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
-                  const nk = `${nx},${ny}`;
-                  if (seen.has(nk) || Math.abs(nx) > radius || Math.abs(ny) > radius) continue;
-                  if (getPlateauHeightAt(nx, ny, seed) >= lvl) {
-                    seen.add(nk);
-                    q.push([nx, ny]);
-                  }
-                }
-              }
-              if (touchesEdge) continue;
-              const area = q.length;
-              const isSmall = area < 18 || (maxX - minX + 1) < 4 || (maxY - minY + 1) < 4;
-              if (isSmall) {
-                res.smallPlateaus++;
-                if (hasStair) res.smallPlateausWithStairs++;
-              } else {
-                res.validPlateaus++;
-                if (hasStair) res.validPlateausWithStairs++;
+          for (let y = -r + 1; y <= r - 1; y++) {
+            for (const x of [-r, r]) {
+              const t = sampleWorldTile(x, y);
+              if (t && t.prop && t.prop.kind === 'mountain' && (!targetBiome || t.biome === targetBiome)) {
+                return { x, y, v: t.prop.v, biome: t.biome, theme: t.prop.theme };
               }
             }
-          }
-        }
-        return res;
-      },
-      findRampBySide: (targetSide, targetBiome = null, maxRadius = 150) => {
-        const seed = getWorldSeed();
-        const tryAt = (tx, ty) => {
-          const r = getCliffCellRole(tx, ty, seed);
-          if (!r || !r.cliffStairs || r.stairDir !== targetSide || r.stairEdge !== 'left') return null;
-          if (r.cliffPart === 'top2' || r.cliffPart === 'top3' || r.cliffPart === 'mid3') return null;
-          const cBiome = r.cliffBiome || getBiomeAt(tx, ty);
-          if (targetBiome && cBiome !== targetBiome) return null;
-          // Posiciona o Explorador na entrada inferior da rampa virado para subir
-          const entryOff = { south: [0, 1, 'up'], north: [0, -1, 'down'], east: [1, 0, 'left'], west: [-1, 0, 'right'] }[targetSide];
-          const ex = tx + entryOff[0];
-          const ey = ty + entryOff[1];
-          const eCell = sampleWorldTile(ex, ey);
-          if (!eCell || eCell.solid || eCell.water || eCell.lava) return null;
-          state.player.x = ex;
-          state.player.y = ey;
-          state.player.dir = entryOff[2];
-          moveState.moving = false;
-          companion.reset('world', ex, ey);
-          camera.snap = true;
-          const { cx, cy } = worldToChunk(ex, ey);
-          ensureActiveChunks(cx, cy);
-          return { side: targetSide, biome: cBiome, x: tx, y: ty, entryX: ex, entryY: ey, dirToClimb: entryOff[2], stairWidth: r.stairWidth, topElev: r.cliffTopElev, baseElev: r.cliffBaseElev };
-        };
-        const minR = targetBiome === 'snow' || targetBiome === 'volcano' ? 72 : 21;
-        for (let rad = minR; rad <= maxRadius; rad++) {
-          for (let x = -rad; x <= rad; x++) {
-            const a = tryAt(x, -rad); if (a) return a;
-            const b = tryAt(x, rad);  if (b) return b;
-          }
-          for (let y = -rad + 1; y <= rad - 1; y++) {
-            const c = tryAt(-rad, y); if (c) return c;
-            const d = tryAt(rad, y);  if (d) return d;
           }
         }
         return null;
@@ -13397,7 +12098,7 @@ import { createModalsSystem } from './js/modals.js';
             for (let dy = -3; dy <= 3 && ok; dy++) {
               for (let dx = -5; dx <= 5; dx++) {
                 const c = sampleWorldTile(tx + dx, ty + dy);
-                if (!c || c.solid || c.water || c.lava || (c.elev || 0) !== 0 || isInCampBounds(tx + dx, ty + dy)) { ok = false; break; }
+                if (!c || c.solid || c.water || c.lava || isInCampBounds(tx + dx, ty + dy)) { ok = false; break; }
               }
             }
             if (!ok) continue;
@@ -13477,13 +12178,13 @@ import { createModalsSystem } from './js/modals.js';
             const tx = Math.round(Math.cos(ang) * r);
             const ty = Math.round(Math.sin(ang) * r);
             const c = sampleWorldTile(tx, ty);
-            if (!c || c.biome !== 'snow' || c.ground !== 33 || c.solid || c.water || (c.elev || 0) !== 0) continue;
+            if (!c || c.biome !== 'snow' || c.ground !== 33 || c.solid || c.water) continue;
             // Confere uma área 9×7 livre na neve ao redor
             let clear = true;
             for (let dy = -3; dy <= 3 && clear; dy++) {
               for (let dx = -4; dx <= 4; dx++) {
                 const nb = sampleWorldTile(tx + dx, ty + dy);
-                if (!nb || nb.ground !== 33 || nb.solid || nb.water || (nb.elev || 0) !== 0) { clear = false; break; }
+                if (!nb || nb.ground !== 33 || nb.solid || nb.water) { clear = false; break; }
               }
             }
             if (!clear) continue;
@@ -13572,9 +12273,6 @@ import { createModalsSystem } from './js/modals.js';
           x: state.player.x,
           y: state.player.y,
           moving: moveState.moving,
-          elev: c ? (c.elev || 0) : 0,
-          cliffWall: Boolean(c && c.cliffWall),
-          cliffStairs: Boolean(c && c.cliffStairs),
           biome: c ? c.biome : null
         };
       },

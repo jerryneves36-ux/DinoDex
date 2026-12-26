@@ -7,10 +7,17 @@ import { WEATHER_DEFS, WEATHER_CLASSES, BIOME_WEATHER_POOLS, WEATHER_TARGETS, no
 export function createWeatherSystem(deps) {
   const { makeOffscreen, mulberry32 } = deps;
 
+  // Duração de cada evento climático: 2 a 4 minutos (120s a 240s) com transição suave de entrada e saída
+  const WEATHER_MIN_DURATION = 120;
+  const WEATHER_MAX_DURATION = 240;
+  function rollWeatherDuration() {
+    return WEATHER_MIN_DURATION + Math.random() * (WEATHER_MAX_DURATION - WEATHER_MIN_DURATION);
+  }
+
   const weatherState = {
     current: 'clear',
     lastBiome: 'camp',
-    changeTimer: 36,
+    changeTimer: 150,
     forcedWeather: null,
     // Intensidades interpoladas suavemente (0..1)
     rainIntensity: 0,
@@ -292,7 +299,7 @@ export function createWeatherSystem(deps) {
       weatherState.changeTimer -= dt;
       if ((biomeChanged && !pool.includes(weatherState.current)) || weatherState.changeTimer <= 0) {
         weatherState.current = pickBiomeWeather(resolvedBiome, nearWater, timeInfo);
-        weatherState.changeTimer = 32 + Math.random() * 24;
+        weatherState.changeTimer = rollWeatherDuration();
       }
     }
 
@@ -301,7 +308,7 @@ export function createWeatherSystem(deps) {
       ? (weatherState.current === 'heavy_rain' ? 0.54 : 0.30)
       : 0;
     const targetFog = Math.max(t.fog, swampFogBonus);
-    const lerp = Math.min(1, dt * 0.85);
+    const lerp = Math.min(1, dt * 0.28);
 
     weatherState.rainIntensity += (t.rain - weatherState.rainIntensity) * lerp;
     weatherState.stormIntensity += (t.storm - weatherState.stormIntensity) * lerp;

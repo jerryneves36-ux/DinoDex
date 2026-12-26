@@ -2,8 +2,8 @@
    DinoDex • Módulo de Persistência e Save (ES Module nativo)
    ========================================================================== */
 
-export const SAVE_KEY = 'dinodex_save_v4';
-export const LEGACY_SAVE_KEYS = ['dinodex_save_v1', 'dinodex_save_v2', 'dinodex_save_v3'];
+export const SAVE_KEY = 'dinodex_save_v5';
+export const LEGACY_SAVE_KEYS = ['dinodex_save_v1', 'dinodex_save_v2', 'dinodex_save_v3', 'dinodex_save_v4'];
 
 export function createSaveSystem({
   SPECIES_MAP,
@@ -136,7 +136,7 @@ export function createSaveSystem({
       tutorial: createDefaultTutorialState(),
       weather: {
         current: 'clear',
-        changeTimer: 36,
+        changeTimer: 150,
         biome: 'camp'
       },
       savedAt: null
@@ -252,8 +252,8 @@ export function createSaveSystem({
       weather: {
         current: normalizeWeatherId(parsed.weather && parsed.weather.current),
         changeTimer: (parsed.weather && typeof parsed.weather.changeTimer === 'number' && Number.isFinite(parsed.weather.changeTimer))
-          ? Math.max(4, Math.min(90, Math.round(parsed.weather.changeTimer)))
-          : 36,
+          ? Math.max(10, Math.min(240, Math.round(parsed.weather.changeTimer)))
+          : 150,
         biome: (parsed.weather && typeof parsed.weather.biome === 'string' && BIOME_WEATHER_POOLS[parsed.weather.biome])
           ? parsed.weather.biome
           : 'camp'

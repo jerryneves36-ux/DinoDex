@@ -756,16 +756,16 @@ export const CAMP_STRUCTURES = [
   { x: -1, y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
   { x: 0,  y: -4, propKind: 'camp_cabin',   action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
   { x: 1,  y: -4, propKind: 'camp_blocker', action: 'cabin', label: 'E: 🏡 Cabana / Equipamentos', name: 'Cabana Principal' },
-  { x: -4, y: -4, propKind: 'camp_firewood', v: 0, action: null, label: '', name: 'Pilha de Lenha' },
-  { x: 2,  y: -4, propKind: 'camp_crates',   v: 0, action: null, label: '', name: 'Caixotes de Suprimentos' },
-  { x: -3, y: -4, propKind: 'poste_lanterna', v: 0, action: null, label: '', name: 'Poste com Lampião' },
+  { x: -4, y: -4, propKind: 'camp_firewood',    v: 0, action: null, label: '', name: 'Pilha de Lenha' },
+  { x: 2,  y: -4, propKind: 'prop_crate_stack', v: 0, action: null, label: '', name: 'Pilha de Caixas da Cabana' },
+  { x: -3, y: -4, propKind: 'poste_lanterna',   v: 0, action: null, label: '', name: 'Poste com Lampião' },
 
   // 2. Laboratório DinoDex (Noroeste: base 3×1 em x=-8..-6, y=-3; Dra. Helena em (-7, -2))
-  { x: -8, y: -3, propKind: 'camp_blocker', action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
-  { x: -7, y: -3, propKind: 'camp_lab',     action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
-  { x: -6, y: -3, propKind: 'camp_blocker', action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
-  { x: -9, y: -3, propKind: 'camp_crates',   v: 1, action: null, label: '', name: 'Caixotes do Laboratório' },
-  { x: -5, y: -2, propKind: 'poste_lanterna', v: 0, action: null, label: '', name: 'Poste com Lampião' },
+  { x: -8, y: -3, propKind: 'camp_blocker',      action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -7, y: -3, propKind: 'camp_lab',          action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -6, y: -3, propKind: 'camp_blocker',      action: 'lab', label: 'E: 🔬 Laboratório / Fósseis', name: 'Laboratório DinoDex' },
+  { x: -9, y: -3, propKind: 'prop_crate_single', v: 0, action: null, label: '', name: 'Caixa do Laboratório' },
+  { x: -5, y: -2, propKind: 'poste_lanterna',    v: 0, action: null, label: '', name: 'Poste com Lampião' },
 
   // 3. Clínica / Enfermaria (Oeste: base 3×1 em x=-8..-6, y=3; Médica em (-7, 4))
   { x: -8, y: 3,  propKind: 'camp_blocker', action: 'heal', label: 'E: 💚 Curar Equipe', name: 'Clínica / Enfermaria' },
@@ -774,21 +774,23 @@ export const CAMP_STRUCTURES = [
   { x: -9, y: 3,  propKind: 'camp_sign',    v: 0, action: 'sign', label: 'E: Placa da Clínica', name: 'Placa da Clínica' },
 
   // 4. Loja / Mercado (Leste: base 3×1 em x=6..8, y=-3; Comerciante em (7, -2))
-  { x: 6,  y: -3, propKind: 'camp_blocker', action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
-  { x: 7,  y: -3, propKind: 'camp_shop',    action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
-  { x: 8,  y: -3, propKind: 'camp_blocker', action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
-  { x: 5,  y: -3, propKind: 'camp_barrels', v: 0, action: null, label: '', name: 'Barris da Loja' },
-  { x: 9,  y: -3, propKind: 'camp_crates',  v: 0, action: null, label: '', name: 'Caixotes da Loja' },
+  { x: 6,  y: -3, propKind: 'camp_blocker',     action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 7,  y: -3, propKind: 'camp_shop',        action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 8,  y: -3, propKind: 'camp_blocker',     action: 'shop', label: 'E: 🛒 Loja de Suprimentos', name: 'Loja de Suprimentos' },
+  { x: 5,  y: -3, propKind: 'prop_barrel_pair', v: 0, action: null, label: '', name: 'Par de Barris da Loja' },
+  { x: 9,  y: -3, propKind: 'prop_mixed_stack', v: 0, action: null, label: '', name: 'Pilha Mista da Loja' },
 
-  // 5. Área de Tendas & Descanso (Sudeste: tenda_grande aberta com cama e banco + tenda pequena fechada + fogueira apagada + lenha + barris + poste)
-  { x: 6,  y: 2,  propKind: 'camp_blocker',    v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
-  { x: 7,  y: 2,  propKind: 'tenda_grande',    v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
-  { x: 8,  y: 2,  propKind: 'camp_blocker',    v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
-  { x: 4,  y: 2,  propKind: 'poste_lanterna',  v: 0, action: null,       label: '', name: 'Poste com Lampião' },
-  { x: 9,  y: 4,  propKind: 'camp_tent_small', v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
-  { x: 7,  y: 4,  propKind: 'camp_fire_out',   v: 0, action: 'campfire', label: 'E: 🔥 Fogueira de Pedras / Descansar', name: 'Fogueira de Pedras' },
-  { x: 5,  y: 4,  propKind: 'camp_firewood',   v: 1, action: null,       label: '', name: 'Pilha de Lenha' },
-  { x: 5,  y: 3,  propKind: 'camp_barrels',    v: 1, action: null,       label: '', name: 'Barris de Água' },
+  // 5. Área de Tendas & Descanso (Sudeste: tenda_grande aberta com cama + tenda pequena fechada com base sólida 3×1 + fogueira apagada + lenha + barril + poste)
+  { x: 6,  y: 2,  propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
+  { x: 7,  y: 2,  propKind: 'tenda_grande',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
+  { x: 8,  y: 2,  propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda de Expedição', name: 'Tenda Grande' },
+  { x: 4,  y: 2,  propKind: 'poste_lanterna',     v: 0, action: null,       label: '', name: 'Poste com Lampião' },
+  { x: 8,  y: 4,  propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
+  { x: 9,  y: 4,  propKind: 'camp_tent_small',    v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
+  { x: 10, y: 4,  propKind: 'camp_blocker',       v: 0, action: 'cabin',    label: 'E: ⛺ Tenda Auxiliar', name: 'Tenda Pequena' },
+  { x: 7,  y: 4,  propKind: 'camp_fire_out',      v: 0, action: 'campfire', label: 'E: 🔥 Fogueira de Pedras / Descansar', name: 'Fogueira de Pedras' },
+  { x: 5,  y: 4,  propKind: 'camp_firewood',      v: 1, action: null,       label: '', name: 'Pilha de Lenha' },
+  { x: 5,  y: 3,  propKind: 'prop_barrel_single', v: 0, action: null,       label: '', name: 'Barril de Água' },
 
   // 6. Pátio Central Aberto (0, 0) — Fogueira acesa com caldeirão, pilha de lenha, placa de madeira e postes com lampião fora do caminho da cabana
   { x: 0,  y: 0,  propKind: 'camp_fire_lit',  v: 0, action: 'campfire', label: 'E: 🔥 Fogueira com Caldeirão', name: 'Fogueira Central' },
