@@ -296,31 +296,6 @@ import { createModalsSystem } from './js/modals.js';
     return false;
   }
 
-  // Verifica se (tx, ty) pertence a um estreito de rio entre 2 e 6 tiles ligando exatamente duas margens de terra firme
-  function isValidNarrowBridgeSpan(tx, ty, vertical, seed) {
-    const dx = vertical ? 0 : 1;
-    const dy = vertical ? 1 : 0;
-    let neg = 0;
-    let pos = 0;
-    let foundNegBank = false;
-    let foundPosBank = false;
-    for (let s = 1; s <= 7; s++) {
-      const m = sampleWaterMask(tx - dx * s, ty - dy * s, seed);
-      if (m.lake) return false;
-      if (!m.water) { foundNegBank = true; break; }
-      neg += 1;
-    }
-    for (let s = 1; s <= 7; s++) {
-      const m = sampleWaterMask(tx + dx * s, ty + dy * s, seed);
-      if (m.lake) return false;
-      if (!m.water) { foundPosBank = true; break; }
-      pos += 1;
-    }
-    if (!foundNegBank || !foundPosBank) return false;
-    const span = neg + pos + 1;
-    return span >= 2 && span <= 6;
-  }
-
   /* ---- Formações Rochosas e Montanhas Sólidas (assets/sprites/montanhas/) — Mapa 100% plano e contínuo ---- */
   function isMountainZoneBlocked(tx, ty, seed) {
     if (Math.hypot(tx, ty) < 18.5) return true; // Protege toda a Vila do Acampamento Base, estradas e Cercado
@@ -358,8 +333,8 @@ import { createModalsSystem } from './js/modals.js';
     const ax = mcx * MCELL + 3 + Math.floor(hashInt2(mcx, mcy, seed + 6217) * (MCELL - 6));
     const ay = mcy * MCELL + 3 + Math.floor(hashInt2(mcx, mcy, seed + 6247) * (MCELL - 6));
 
-    // A linha sólida da montanha fica apenas em ty === ay (base); acima (ty < ay) fica livre para Y-sorting!
-    if (ty !== ay) return null;
+    // A linha sólida da montanha fica em ty === ay (base); faixa de 1 tile ao redor (isHalo) fica livre de pedras/árvores para evitar sobreposição nas bordas!
+    if (Math.abs(ty - ay) > 1) return null;
 
     const anchorBiome = getBiomeAt(ax, ay);
     const chance = anchorBiome === 'canyon' || anchorBiome === 'volcano'
@@ -380,9 +355,11 @@ import { createModalsSystem } from './js/modals.js';
       mIdx = sizeRoll < 0.20 ? 0 : sizeRoll < 0.44 ? 1 : sizeRoll < 0.68 ? 2 : sizeRoll < 0.88 ? 3 : 4;
     }
 
-    // Largura física da base (sempre centrada em ax): 01..03 -> 1 tile; 04 (110px) -> 3 tiles; 05 (162px) -> 5 tiles
-    const halfSpan = mIdx >= 4 ? 2 : mIdx >= 3 ? 1 : 0;
-    if (Math.abs(tx - ax) > halfSpan) return null;
+    // Largura física da base (sempre centrada em ax): 01..02 -> 1 tile; 03..04 -> 3 tiles; 05 (162px) -> 5 tiles
+    const halfSpan = mIdx >= 4 ? 2 : mIdx >= 2 ? 1 : 0;
+    const isFootprint = ty === ay && Math.abs(tx - ax) <= halfSpan;
+    const isHaloBuffer = !isFootprint && Math.abs(ty - ay) <= 1 && Math.abs(tx - ax) <= halfSpan + 1;
+    if (!isFootprint && !isHaloBuffer) return null;
 
     // Valida que toda a base da montanha + margem de 1 tile está fora da vila, água, lava e trilhas
     for (let dx = -halfSpan - 1; dx <= halfSpan + 1; dx++) {
@@ -392,7 +369,8 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     return {
-      isAnchor: tx === ax,
+      isAnchor: isFootprint && tx === ax,
+      isHalo: isHaloBuffer,
       v: mIdx,
       ax,
       ay,
@@ -538,38 +516,7 @@ import { createModalsSystem } from './js/modals.js';
       const isLakeBank     = biome !== 'canyon' && lakeNoise > 0.718;
 
       if (isRiverWater || isLakeWater) {
-        // Pontes estreitas (2 a 6 tiles de largura) orientadas perpendicularmente ao curso do rio
-        const bCell = 26;
-        const bcx = Math.floor(tx / bCell);
-        const bcy = Math.floor(ty / bCell);
-        const hasBridgeInCell = hashInt2(bcx, bcy, seed + 839) < 0.62;
-        let isNarrowBridge = false;
-        let bridgeVertical = false;
-
-        if (isRiverWater && !isLakeWater && biome !== 'snow' && hasBridgeInCell) {
-          const bx = bcx * bCell + 7 + Math.floor(hashInt2(bcx, bcy, seed + 811) * 12);
-          const by = bcy * bCell + 7 + Math.floor(hashInt2(bcx, bcy, seed + 823) * 12);
-          // Ponte rústica SOMENTE em estreitos de 2 a 6 tiles conectando duas margens de terra firme frente a frente!
-          const gx = Math.abs(fbm2D((tx + 1) * 0.024, ty * 0.024, seed + 701, 3) - fbm2D((tx - 1) * 0.024, ty * 0.024, seed + 701, 3));
-          const gy = Math.abs(fbm2D(tx * 0.024, (ty + 1) * 0.024, seed + 701, 3) - fbm2D(tx * 0.024, (ty - 1) * 0.024, seed + 701, 3));
-          if (gx >= gy) {
-            if (ty === by && isValidNarrowBridgeSpan(tx, ty, false, seed)) {
-              isNarrowBridge = true;
-              bridgeVertical = false;
-            }
-          } else {
-            if (tx === bx && isValidNarrowBridgeSpan(tx, ty, true, seed)) {
-              isNarrowBridge = true;
-              bridgeVertical = true;
-            }
-          }
-        }
-
-        if (isNarrowBridge) {
-          return { ground: bridgeVertical ? 31 : 6, biome, solid: false, prop: null, water: false, shallow: false };
-        }
-
-        // Na Tundra Nevada, lagos e rios congelam CONTINUAMENTE formando um único corpo de gelo translúcido (zero buracos redondos!)
+        // Rios e lagos contínuos (sem pontes; na Tundra Nevada congelam continuamente)
         if (biome === 'snow') {
           return { ground: 34, biome, solid: false, prop: null, water: false, shallow: false, ice: true };
         }
@@ -663,9 +610,12 @@ import { createModalsSystem } from './js/modals.js';
       }
     }
 
-    // 4. Formações rochosas e montanhas sólidas (assets/sprites/montanhas/): colisão restrita à base, Y-sorting livre atrás do topo
+    // 4. Formações rochosas e montanhas sólidas (assets/sprites/montanhas/): colisão restrita à base, margem lateral limpa contra pedras/dinos sobrepostos
     const mtn = sampleMountainFootprint(tx, ty, seed);
     if (mtn) {
+      if (mtn.isHalo) {
+        return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+      }
       return {
         ground,
         biome,
@@ -1294,36 +1244,10 @@ import { createModalsSystem } from './js/modals.js';
         const nDL = neighborGround(lx - 1, ly + 1);
         const nDR = neighborGround(lx + 1, ly + 1);
 
-        const isWaterOrBridge = (nb) => Boolean(nb && (nb.water || nb.ground === 34 || nb.ground === 6 || nb.ground === 31));
+        const isWaterOrBridge = (nb) => Boolean(nb && (nb.water || nb.ground === 34));
         const landTintOf = (nb) => getLowerNeighborBg(nb, cell);
 
-        // 1a. Estacas de madeira e âncoras de corda nas extremidades das pontes pênseis (4 estacas por ponte!)
-        if (cell.ground === 6 || cell.ground === 31) {
-          const drawBridgePost = (bx, by) => {
-            c.fillStyle = 'rgba(12, 22, 16, 0.42)';
-            c.fillRect(bx - 1, by + 7, 7, 3);
-            c.fillStyle = '#2A170A';
-            c.fillRect(bx, by, 5, 9);
-            c.fillStyle = '#7A4E2A';
-            c.fillRect(bx + 1, by + 1, 3, 7);
-            c.fillStyle = '#BA8954';
-            c.fillRect(bx + 1, by + 1, 1, 6);
-            c.fillStyle = '#E0B982';
-            c.fillRect(bx + 1, by + 1, 2, 1); // topo cortado da estaca
-            // Nó de corda enrolado na estaca
-            c.fillStyle = '#3B2512';
-            c.fillRect(bx, by + 3, 5, 2);
-            c.fillStyle = '#DEC08A';
-            c.fillRect(bx + 1, by + 3, 3, 1);
-          };
-          if (cell.ground === 6) {
-            if (!isWaterOrBridge(nL)) { drawBridgePost(1, 0); drawBridgePost(1, 18); }
-            if (!isWaterOrBridge(nR)) { drawBridgePost(26, 0); drawBridgePost(26, 18); }
-          } else {
-            if (!isWaterOrBridge(nU)) { drawBridgePost(1, 1); drawBridgePost(25, 1); }
-            if (!isWaterOrBridge(nD)) { drawBridgePost(1, 22); drawBridgePost(25, 22); }
-          }
-        } else if (cell.water || cell.ground === 34) {
+        if (cell.water || cell.ground === 34) {
           // Borda plana e orgânica para TODAS as águas e lagos congelados (zero quinas de 90° ou cortes retos!)
           const isIce = cell.ground === 34;
           const isSwamp = !isIce && cell.biome === 'swamp';
@@ -1922,43 +1846,60 @@ import { createModalsSystem } from './js/modals.js';
           if (!openU && !openR && !isLava(nUR)) roundLavaInner(1, 0, nUR, 1, -1);
           if (!openD && !openL && !isLava(nDL)) roundLavaInner(0, 1, nDL, -1, 1);
           if (!openD && !openR && !isLava(nDR)) roundLavaInner(1, 1, nDR, 1, 1);
-        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 14) {
-          // Faixa suave de solo úmido junto à linha d'água (ou dithering suave de geada na neve junto ao gelo!)
-          const wetSoilSoft = cell.biome === 'swamp' ? 'rgba(36, 56, 40, 0.44)' : cell.ground === 33 ? 'rgba(164, 214, 236, 0.42)' : 'rgba(116, 86, 50, 0.36)';
-          const drawWetApron = (side, nearIce = false) => {
-            for (let i = 0; i < 32; i += 2) {
-              const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-              const d = Math.max(3, 5 + Math.round(Math.sin(gCoord * 0.14) * 2));
-              if (nearIce && cell.ground === 33) {
-                const dith = (((tx + ty + (i >> 1)) & 1) === 0);
-                c.fillStyle = 'rgba(166, 216, 238, 0.46)';
-                if (side === 'u') c.fillRect(px + i, py, 2, Math.max(2, d - 2));
-                if (side === 'd') c.fillRect(px + i, py + 32 - Math.max(2, d - 2), 2, Math.max(2, d - 2));
-                if (side === 'l') c.fillRect(px, py + i, Math.max(2, d - 2), 2);
-                if (side === 'r') c.fillRect(px + 32 - Math.max(2, d - 2), py + i, Math.max(2, d - 2), 2);
-                if (dith) {
-                  c.fillStyle = 'rgba(188, 228, 246, 0.36)';
-                  if (side === 'u') c.fillRect(px + i, py + Math.max(2, d - 2), 2, 2);
-                  if (side === 'd') c.fillRect(px + i, py + 30 - Math.max(2, d - 2), 2, 2);
-                  if (side === 'l') c.fillRect(px + Math.max(2, d - 2), py + i, 2, 2);
-                  if (side === 'r') c.fillRect(px + 30 - Math.max(2, d - 2), py + i, 2, 2);
+        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 26 && cell.ground !== 14) {
+          // Margem úmida orgânica junto à água/gelo usando distância arredondada + ruído fbm2D + dithering Bayer 4×4 (zero efeito pente!)
+          const wU = Boolean(nU && (nU.water || nU.ground === 34));
+          const wD = Boolean(nD && (nD.water || nD.ground === 34));
+          const wL = Boolean(nL && (nL.water || nL.ground === 34));
+          const wR = Boolean(nR && (nR.water || nR.ground === 34));
+          const wUL = Boolean(nUL && (nUL.water || nUL.ground === 34));
+          const wUR = Boolean(nUR && (nUR.water || nUR.ground === 34));
+          const wDL = Boolean(nDL && (nDL.water || nDL.ground === 34));
+          const wDR = Boolean(nDR && (nDR.water || nDR.ground === 34));
+          if (wU || wD || wL || wR || wUL || wUR || wDL || wDR) {
+            const nearIce = Boolean(
+              (nU && nU.ground === 34) || (nD && nD.ground === 34) ||
+              (nL && nL.ground === 34) || (nR && nR.ground === 34)
+            );
+            const wetCol = (nearIce && cell.ground === 33)
+              ? 'rgba(166, 216, 238, 0.36)'
+              : cell.biome === 'swamp'
+                ? 'rgba(36, 56, 40, 0.34)'
+                : cell.ground === 33
+                  ? 'rgba(164, 214, 236, 0.32)'
+                  : 'rgba(116, 86, 50, 0.28)';
+            c.fillStyle = wetCol;
+            for (let ly2 = 0; ly2 < 32; ly2 += 2) {
+              for (let lx2 = 0; lx2 < 32; lx2 += 2) {
+                const cx2 = lx2 + 1;
+                const cy2 = ly2 + 1;
+                let dW = 99;
+                if (wU && cy2 < dW) dW = cy2;
+                if (wD && (32 - cy2) < dW) dW = 32 - cy2;
+                if (wL && cx2 < dW) dW = cx2;
+                if (wR && (32 - cx2) < dW) dW = 32 - cx2;
+                if (wUL) dW = Math.min(dW, Math.hypot(cx2, cy2));
+                if (wUR) dW = Math.min(dW, Math.hypot(32 - cx2, cy2));
+                if (wDL) dW = Math.min(dW, Math.hypot(cx2, 32 - cy2));
+                if (wDR) dW = Math.min(dW, Math.hypot(32 - cx2, 32 - cy2));
+                if (dW > 13) continue;
+                const wx = tx * 32 + cx2;
+                const wy = ty * 32 + cy2;
+                const nW = (fbm2D(wx * 0.11, wy * 0.11, worldSeed + 5119, 2) - 0.5) * 6.5;
+                const eff = dW + nW;
+                if (eff < 3.4) {
+                  c.fillRect(px + lx2, py + ly2, 2, 2);
+                } else if (eff < 8.4) {
+                  const t = (eff - 3.4) / 5.0;
+                  const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
+                  if (t < 1 - bayer) c.fillRect(px + lx2, py + ly2, 2, 2);
                 }
-                continue;
               }
-              c.fillStyle = wetSoilSoft;
-              if (side === 'u') c.fillRect(px + i, py, 2, d);
-              if (side === 'd') c.fillRect(px + i, py + 32 - d, 2, d);
-              if (side === 'l') c.fillRect(px, py + i, d, 2);
-              if (side === 'r') c.fillRect(px + 32 - d, py + i, d, 2);
             }
-          };
-          if (nU.water || nU.ground === 34) drawWetApron('u', nU.ground === 34);
-          if (nD.water || nD.ground === 34) drawWetApron('d', nD.ground === 34);
-          if (nL.water || nL.ground === 34) drawWetApron('l', nL.ground === 34);
-          if (nR.water || nR.ground === 34) drawWetApron('r', nR.ground === 34);
+          }
 
-          // Transições orgânicas de borda por máscara de distância + ruído contínuo fbm2D(wx, wy) + dithering Bayer 4×4 + manchas/patches
-          // (elimina 100% linhas retas de grade e efeito "pente" entre grama clara/escura, pântano, terra, areia, cânion, basalto e neve!)
+          // Transições orgânicas de borda por máscara de distância arredondada + ruído fbm2D + dithering Bayer 4×4 + manchas orgânicas
+          // (elimina linhas retas de grade e efeito "pente" entre grama clara/escura, pântano, terra, areia, cânion, basalto e neve!)
           const groundBlendPrio = (g) => {
             if (g === 33) return 9; // Neve avança organicamente sobre bordas adjacentes
             if (g === 24) return 8; // Floresta (grama escura)
@@ -1986,7 +1927,6 @@ import { createModalsSystem } from './js/modals.js';
             { nb: nDL, dx: -1, dy: 1,  dir: 'dl' },
             { nb: nDR, dx: 1,  dy: 1,  dir: 'dr' }
           ];
-          // Agrupa vizinhos elegíveis por tipo de terreno, ordenados da menor para a maior prioridade
           const blendGroups = new Map();
           for (const item of nb8List) {
             if (!canBlendFrom(item.nb)) continue;
@@ -2002,7 +1942,7 @@ import { createModalsSystem } from './js/modals.js';
               const s = grp.sides;
               const refNb = grp.ref.nb;
               const nbSpr = getGroundTile(grp.gId, frame, tileVariantAt(tx + grp.ref.dx, ty + grp.ref.dy));
-              // Avalia máscara orgânica contínua em células 2×2 (sem linhas retas e com cantos arredondados/irregulares)
+              // Máscara orgânica contínua em células 2×2 com cantos amplamente arredondados e dithering Bayer amplo
               for (let ly2 = 0; ly2 < 32; ly2 += 2) {
                 for (let lx2 = 0; lx2 < 32; lx2 += 2) {
                   const cx2 = lx2 + 1;
@@ -2016,25 +1956,25 @@ import { createModalsSystem } from './js/modals.js';
                   if (s.ur) { const dc = Math.hypot(32 - cx2, cy2); if (dc < dMin) dMin = dc; }
                   if (s.dl) { const dc = Math.hypot(cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
                   if (s.dr) { const dc = Math.hypot(32 - cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
-                  if (dMin > 19) continue;
+                  if (dMin > 22) continue;
 
-                  // Arredondamento convexo amplo (R=17) quando 2 faces ortogonais compartilham o mesmo terreno vizinho
-                  if (s.u && s.l) dMin = Math.min(dMin, Math.max(0, 17 - Math.hypot(17 - cx2, 17 - cy2)));
-                  if (s.u && s.r) dMin = Math.min(dMin, Math.max(0, 17 - Math.hypot(cx2 - 15, 17 - cy2)));
-                  if (s.d && s.l) dMin = Math.min(dMin, Math.max(0, 17 - Math.hypot(17 - cx2, cy2 - 15)));
-                  if (s.d && s.r) dMin = Math.min(dMin, Math.max(0, 17 - Math.hypot(cx2 - 15, cy2 - 15)));
+                  // Arredondamento convexo amplo (R=19) em quinas internas
+                  if (s.u && s.l) dMin = Math.min(dMin, Math.max(0, 19 - Math.hypot(19 - cx2, 19 - cy2)));
+                  if (s.u && s.r) dMin = Math.min(dMin, Math.max(0, 19 - Math.hypot(cx2 - 13, 19 - cy2)));
+                  if (s.d && s.l) dMin = Math.min(dMin, Math.max(0, 19 - Math.hypot(19 - cx2, cy2 - 13)));
+                  if (s.d && s.r) dMin = Math.min(dMin, Math.max(0, 19 - Math.hypot(cx2 - 13, cy2 - 13)));
 
                   const wx = tx * 32 + cx2;
                   const wy = ty * 32 + cy2;
-                  const nNoise = (fbm2D(wx * 0.095, wy * 0.095, seedMaskA + grp.gId * 17, 2) - 0.5) * 9.6
-                               + (fbm2D(wx * 0.24, wy * 0.24, seedMaskB + grp.gId * 31, 1) - 0.5) * 3.8;
+                  const nNoise = (fbm2D(wx * 0.085, wy * 0.085, seedMaskA + grp.gId * 17, 2) - 0.5) * 11.4
+                               + (fbm2D(wx * 0.21, wy * 0.21, seedMaskB + grp.gId * 31, 1) - 0.5) * 4.4;
                   const effD = dMin + nNoise;
-                  const reach = 7.4;
+                  const reach = 9.0;
 
-                  if (effD < reach - 2.6) {
+                  if (effD < reach - 3.4) {
                     c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                  } else if (effD < reach + 3.0) {
-                    const t = (effD - (reach - 2.6)) / 5.6;
+                  } else if (effD < reach + 4.2) {
+                    const t = (effD - (reach - 3.4)) / 7.6;
                     const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
                     if (t < 1 - bayer) {
                       c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
@@ -3718,7 +3658,8 @@ import { createModalsSystem } from './js/modals.js';
         d._isActuallyMoving = true;
         d._moveHoldT = 0.08;
         d._lastMoveSpeed = realSpeed;
-        d.walkAnimPhase = (d.walkAnimPhase || 0) + Math.max(dt * 4.8, realDist * 4.2);
+        const sizeRate = d.scale >= 1.60 ? 2.7 : d.scale >= 1.25 ? 3.1 : d.scale >= 0.95 ? 3.5 : 4.1;
+        d.walkAnimPhase = (d.walkAnimPhase || 0) + Math.max(dt * sizeRate, realDist * (sizeRate * 0.85));
       } else {
         d._moveHoldT = Math.max(0, (d._moveHoldT || 0) - dt);
         const wantsMove = cmdSpeed > 0.04;
@@ -5785,7 +5726,8 @@ import { createModalsSystem } from './js/modals.js';
       } else if (realSpeed > 0.045) {
         d._isActuallyMoving = true;
         d._moveHoldT = 0.08;
-        d.walkAnimPhase = (d.walkAnimPhase || 0) + Math.max(dt * 4.5, realDist * 4.2);
+        const campSizeRate = d.scale >= 1.60 ? 2.6 : d.scale >= 1.25 ? 3.0 : d.scale >= 0.95 ? 3.4 : 4.0;
+        d.walkAnimPhase = (d.walkAnimPhase || 0) + Math.max(dt * campSizeRate, realDist * (campSizeRate * 0.85));
       } else {
         d._moveHoldT = Math.max(0, (d._moveHoldT || 0) - dt);
         d._isActuallyMoving = d._moveHoldT > 0 && d.aiState === 'walk';
@@ -5967,7 +5909,7 @@ import { createModalsSystem } from './js/modals.js';
             } else {
               vn.x = nx;
               vn.y = ny;
-              vn.walkPhase += dt * 7.5;
+              vn.walkPhase += dt * 4.8;
               if (Math.abs(dx) >= Math.abs(dy)) vn.dir = dx >= 0 ? 'right' : 'left';
               else vn.dir = dy >= 0 ? 'down' : 'up';
             }
@@ -6015,7 +5957,7 @@ import { createModalsSystem } from './js/modals.js';
               vd.x = nx;
               vd.y = ny;
               if (Math.abs(vd.vx) > 0.02) vd.faceRight = vd.vx > 0;
-              vd.walkAnimPhase += dt * 4.8;
+              vd.walkAnimPhase += dt * 3.1;
             } else {
               vd.aiState = 'idle';
               vd.aiTimer = 1.8;
@@ -8743,7 +8685,7 @@ import { createModalsSystem } from './js/modals.js';
     const sp = SPECIES_MAP[speciesId];
     const flyer = FLYING.has(sp.speciesKey);
     const aquatic = AQUATIC.has(sp.speciesKey);
-    const stepRate = 7.6 * speedMult;
+    const stepRate = (scale >= 1.60 ? 3.4 : scale >= 1.25 ? 4.1 : 4.8) * speedMult;
     const isSleepPose = pose === 'sleep' && !walking;
     const isDrinkPose = pose === 'drink';
     const isRoarPose = pose === 'roar';
@@ -8753,9 +8695,9 @@ import { createModalsSystem } from './js/modals.js';
       ? (Math.floor(walkPhase) & 3)
       : (Math.floor(animTick * stepRate + phase * 2) & 3);
     const walkFrame = flyer
-      ? (Math.floor(animTick * (sp.speciesKey === 'quetzalcoatlus' ? 2.8 : 3.6) * speedMult + phase * 2) & 1)
+      ? (Math.floor(animTick * (sp.speciesKey === 'quetzalcoatlus' ? 1.9 : 2.4) * speedMult + phase * 2) & 1)
       : aquatic
-        ? (Math.floor(animTick * 4.2 * speedMult + phase * 2) & 3)
+        ? (Math.floor(animTick * 2.7 * speedMult + phase * 2) & 3)
         : (walking ? WALK_CYCLE[walkStepIdx] : 0);
     const sleepSpr = isSleepPose ? getDinoSleepSprite(speciesId, variant) : null;
     const sprite = sleepSpr || getDinoMapSprite(speciesId, variant, walkFrame);
@@ -9041,10 +8983,12 @@ import { createModalsSystem } from './js/modals.js';
       if (mineRec && mineRec.hits > 0 && mineRec.hits < mineRec.maxHits) {
         const bw = 26;
         const hpRatio = Math.max(0.08, (mineRec.maxHits - mineRec.hits) / mineRec.maxHits);
+        // Posiciona a barra acima do topo do objeto (afastada dos pés do Explorador)
+        const topBarY = Math.min(barY - 8, dy - 8);
         ctx.fillStyle = 'rgba(16, 20, 22, 0.88)';
-        ctx.fillRect(barX - 1, barY - 1, bw + 2, 5);
+        ctx.fillRect(barX - 1, topBarY - 1, bw + 2, 5);
         ctx.fillStyle = isAmberBar ? '#F4C64E' : '#E69B38';
-        ctx.fillRect(barX, barY, Math.round(bw * hpRatio), 3);
+        ctx.fillRect(barX, topBarY, Math.round(bw * hpRatio), 3);
       }
     };
 
@@ -9176,100 +9120,104 @@ import { createModalsSystem } from './js/modals.js';
               ? null
               : [
                   sx + 16,
-                  sy + 28,
-                  Math.max(10, Math.round(villageSpr.width * 0.44)),
-                  Math.max(4.5, Math.min(13, Math.round(villageSpr.height * 0.14))),
+                  sy + 29,
+                  Math.max(9, Math.round(villageSpr.width * 0.40)),
+                  Math.max(3.6, Math.min(7.5, Math.round(villageSpr.height * 0.09))),
                   0,
                   true,
-                  0.38
+                  0.22
                 ])
           : isRuinProp && ruinSpr
             ? [
                 sx + 16,
-                sy + 28,
-                Math.max(10, Math.round(ruinSpr.width * 0.44)),
-                Math.max(4.5, Math.round(ruinSpr.height * 0.15)),
+                sy + 29,
+                Math.max(9, Math.round(ruinSpr.width * 0.39)),
+                Math.max(3.5, Math.min(6.0, Math.round(ruinSpr.height * 0.10))),
                 0,
                 true,
-                0.36
+                0.22
               ]
             : isAmberNugget
-              ? [sx + 16, sy + 24, 8, 3, 0, true, 0.32]
+              ? [sx + 16, sy + 24, 7, 2.6, 0, true, 0.20]
               : isMountainProp && mountainSpr
           ? [
               sx + 16,
-              sy + 28,
-              Math.max(11, Math.round(mountainSpr.width * 0.46)),
-              Math.max(5, Math.round(mountainSpr.height * 0.14)),
+              sy + 29,
+              Math.max(10, Math.round(mountainSpr.width * 0.40)),
+              Math.max(4.0, Math.min(7.5, Math.round(mountainSpr.height * 0.09))),
               0,
               true,
-              0.35
+              0.22
             ]
           : isTreeProp && plantSpr
-            ? [sx + 16, sy + 27, Math.max(12, Math.min(30, Math.round(plantSpr.width * 0.27))), 6.5, 0, true]
+            ? [sx + 16, sy + 28, Math.max(11, Math.min(26, Math.round(plantSpr.width * 0.25))), 5.2, 0, true, 0.22]
             : isRockOrLogProp && plantSpr
               ? [
                   sx + 16,
-                  sy + (p.kind === 'stump' ? 26 : 27),
-                  Math.max(8, Math.min(20, Math.round(plantSpr.width * 0.45))),
-                  p.kind === 'stump' ? 3.8 : Math.max(3.8, Math.round(plantSpr.height * 0.17)),
+                  sy + (p.kind === 'stump' ? 27 : 28),
+                  Math.max(8, Math.min(18, Math.round(plantSpr.width * 0.41))),
+                  p.kind === 'stump' ? 3.2 : Math.max(3.2, Math.round(plantSpr.height * 0.13)),
                   0,
-                  true
+                  true,
+                  0.22
                 ]
               : (p.kind === 'berry_bush' || p.kind === 'flower_bush') && plantSpr
-                ? [sx + 16, sy + 27, Math.max(10, Math.round(plantSpr.width * 0.42)), 4.8, 0, true]
+                ? [sx + 16, sy + 28, Math.max(9, Math.round(plantSpr.width * 0.39)), 4.0, 0, true, 0.22]
                 : isCampBuilding && campSpr
-                  ? [sx + 16, sy + 29, Math.round(campSpr.width * 0.48), 10, 0, true]
+                  ? [sx + 16, sy + 29, Math.round(campSpr.width * 0.41), 6.5, 0, true, 0.22]
                   : isCampTent && campSpr
                     ? [
                         sx + 16,
-                        sy + 28,
-                        p.kind === 'camp_tent_small' ? 39 : 48,
-                        p.kind === 'camp_tent_small' ? 9.5 : 11,
+                        sy + 29,
+                        p.kind === 'camp_tent_small' ? 34 : 42,
+                        p.kind === 'camp_tent_small' ? 5.8 : 6.8,
                         0,
-                        true
+                        true,
+                        0.22
                       ]
                     : isCampLamp
-                      ? [lampFootX, sy + 28, 10, 4.5, 0, true]
+                      ? [lampFootX, sy + 29, 8.5, 3.4, 0, true, 0.22]
                       : isCampFireLit && campSpr
-                        ? [sx + 16, sy + 21, 24, 7.5, 0, true]
+                        ? [sx + 16, sy + 22, 21, 5.5, 0, true, 0.22]
                         : (isNewCrateBarrelProp && campSpr)
                           ? [
                               sx + 16,
-                              sy + 28,
-                              Math.max(9, Math.round(campSpr.width * 0.47)),
-                              Math.max(4.5, Math.round(campSpr.height * 0.17)),
+                              sy + 29,
+                              Math.max(8, Math.round(campSpr.width * 0.42)),
+                              Math.max(3.6, Math.round(campSpr.height * 0.13)),
                               0,
                               true,
-                              0.38
+                              0.22
                             ]
                           : (isCampDecor && campSpr)
                             ? [
                                 p.kind === 'camp_sign' ? (sx + 15) : (sx + 16),
-                                sy + (p.kind === 'camp_fire_out' ? 26 : p.kind === 'camp_sign' ? 28 : 27),
+                                sy + (p.kind === 'camp_fire_out' ? 27 : 29),
                                 p.kind === 'camp_sign'
-                                  ? 11
+                                  ? 9.5
                                   : p.kind === 'camp_fire_out'
-                                    ? 23
+                                    ? 20
                                     : p.kind === 'camp_barrels'
-                                      ? 21
+                                      ? 18
                                       : p.kind === 'camp_firewood'
-                                        ? 20
-                                        : Math.max(16, Math.round(campSpr.width * 0.48)),
-                                p.kind === 'camp_sign' ? 4.5 : p.kind === 'camp_fire_out' ? 7.5 : 6.5,
+                                        ? 17
+                                        : Math.max(14, Math.round(campSpr.width * 0.42)),
+                                p.kind === 'camp_sign' ? 3.5 : p.kind === 'camp_fire_out' ? 5.5 : 4.8,
                                 0,
-                                true
+                                true,
+                                0.22
                               ]
                             : fieldSpr
                               ? [
                                   sx + 16,
                                   sy + 28,
-                                  Math.max(10, Math.round(fieldSpr.width * 0.44)),
-                                  Math.max(4.2, Math.round(fieldSpr.height * 0.15)),
+                                  Math.max(9, Math.round(fieldSpr.width * 0.40)),
+                                  Math.max(3.6, Math.round(fieldSpr.height * 0.12)),
                                   0,
-                                  true
+                                  true,
+                                  0.22
                                 ]
-                              : [sx + 16, sy + 28, 15, 5, 0, true];
+                              : [sx + 16, sy + 28, 13, 4.2, 0, true, 0.22];
 
         actors.push({
           y: propSortY,
@@ -9277,15 +9225,15 @@ import { createModalsSystem } from './js/modals.js';
           draw: () => {
             if (p.kind === 'struct') {
               ctx.drawImage(getObjectTile(p.tile, frame), sx, sy - 2);
-            } else if (p.kind === 'amber_node') {
+            } else if (p.kind === 'amber_node' || p.kind === 'amber_rock') {
               const glow = 0.20 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.09;
               pixelEllipse(ctx, sx + 16, sy + 27, 12, 4, `rgba(246, 198, 86, ${glow.toFixed(2)})`);
-              const aSpr = fieldSpr || getNaturePropSprite('amber_node', p.v || 0, p.theme || 'canyon');
+              const aSpr = fieldSpr || getNaturePropSprite(p.kind, p.v || 0, p.theme || 'canyon');
               const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
               drawBreakableWithFx(
                 aSpr,
                 sx + Math.round((TILE_SIZE - aSpr.width) / 2),
-                sy + TILE_SIZE - aSpr.height + 2,
+                sy + 29 - aSpr.height,
                 mineRec, sx + 3, sy - 4, true
               );
             } else if (isLowFloraProp) {
@@ -9355,7 +9303,8 @@ import { createModalsSystem } from './js/modals.js';
             } else if (isCampBuilding) {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 3;
+              // Base real 0px de margem inferior pousada firmemente sobre a sombra de contato (sy+29)
+              const oy = 30 - spr.height;
               ctx.drawImage(spr, sx + ox, sy + oy);
               // Fumaça animada suave saindo da chaminé de pedra à esquerda da Cabana Principal (camp_cabin.png: x≈26, y≈6)
               if (p.kind === 'camp_cabin') {
@@ -9372,13 +9321,13 @@ import { createModalsSystem } from './js/modals.js';
             } else if (isCampTent) {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = TILE_SIZE - spr.height + 2;
+              const oy = 30 - spr.height;
               ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (p.kind === 'camp_fire_lit') {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              // Ancora a base das pedras (y=47 em campfire_lit.png 50×50) em sy+22 dentro da sombra de contato, evitando sobrepor a cabeça do Explorador ao sul
-              const oy = 25 - spr.height;
+              // Base real 0px de margem inferior pousada em sy+23 dentro da sombra de contato
+              const oy = 23 - spr.height;
               const coldAura = Math.max(weatherState.snowIntensity || 0, weatherState.blizzardIntensity || 0);
               if (coldAura > 0.12) {
                 const warmR = Math.round(52 + coldAura * 34 + Math.sin(animTick * 4.5 + p.tx) * 4);
@@ -9476,10 +9425,8 @@ import { createModalsSystem } from './js/modals.js';
             } else if (isCampDecor) {
               const spr = campSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              // Novos props de caixas/barris (0px margem inferior) pousam em sy+29 dentro da sombra de contato; demais decorações em sy+31
-              const oy = (isNewCrateBarrelProp || p.kind === 'camp_barrels' || p.kind === 'camp_crates')
-                ? (29 - spr.height)
-                : (31 - spr.height);
+              // Base real 0px de margem inferior pousada firmemente sobre a sombra de contato
+              const oy = p.kind === 'camp_fire_out' ? (28 - spr.height) : (29 - spr.height);
               ctx.drawImage(spr, sx + ox, sy + oy);
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
@@ -10106,7 +10053,10 @@ import { createModalsSystem } from './js/modals.js';
       if (retractFactor > 0.08) {
         const compSprinting = explorerState.isSprinting() && companion.moving;
         if (companion.moving) {
-          companion.walkAnimPhase = (companion.walkAnimPhase || 0) + dt * (compSprinting ? 11.2 : 7.6);
+          const compRate = compScale >= 1.60 ? 3.8 : compScale >= 1.25 ? 4.4 : 5.0;
+          companion.walkAnimPhase = (companion.walkAnimPhase || 0) + dt * (compSprinting ? compRate * 1.38 : compRate);
+        } else {
+          companion.walkAnimPhase = 0;
         }
         actors.push({
           y: footY - 1,
@@ -10149,28 +10099,36 @@ import { createModalsSystem } from './js/modals.js';
     // Atualiza retrato de expressão na HUD (Neutro / Entusiasmado / Alerta de predador)
     updateExplorerHudPortrait(predatorAlertActive);
 
-    // 6. Personagem Jogador ("O Explorador" — 4 quadros de caminhada de explorer.png, alinhamento pelos pés, corrida, furtivo e ferramentas)
+    // 6. Personagem Jogador ("O Explorador" — idle imediato no frame 0 com animTimer zerado ao soltar teclas, troca de frame 145–185ms andando e bobbing sutil 1px no tronco em idle)
     const isStealthNow = explorerState.isStealth() && mode === 'EXPLORE';
-    const isSprinting = explorerState.isSprinting() && moveState.moving;
+    const isMovingNow = moveState.moving;
+    const isSprinting = explorerState.isSprinting() && isMovingNow;
     const isNightLantern = state.started && isLanternEnabled() && timeInfo.nightAlpha > 0.14 && mode === 'EXPLORE';
     const activeAction = explorerState.actionTimer > 0
       ? explorerState.action
       : (isNightLantern ? 'lantern' : null);
-    const stepPhase4 = (((moveState.stepCount & 1) * 2) + (moveState.progress >= 0.5 ? 1 : 0)) & 3;
+    if (isMovingNow) {
+      explorerState.animTimer = (explorerState.animTimer || 0) + dt;
+    } else if (moveState.heldDirs.length === 0) {
+      // Parou completamente (velocity === 0): reseta animTimer e fixa pose neutra (frame 0, pés juntos)
+      explorerState.animTimer = 0;
+    }
+    const frameInterval = isSprinting ? 0.145 : 0.185; // 145ms correndo / 185ms andando (~35% mais lento e fluido)
     const walkFrame = (activeAction === 'dig' || activeAction === 'axe')
-      ? (Math.floor(animTick * 12) % 2 === 0 ? 1 : 2)
+      ? (Math.floor(animTick * 8) % 2 === 0 ? 1 : 2)
       : activeAction === 'discover'
         ? 0
-        : (moveState.moving ? (isSprinting ? (Math.floor(animTick * 13) & 3) : stepPhase4) : 0);
+        : (isMovingNow ? (Math.floor((explorerState.animTimer || 0) / frameInterval) & 3) : 0);
     const drawDir = activeAction === 'discover' ? 'down' : state.player.dir;
     const playerCell = getWorldTileData(Math.round(px), Math.round(py));
     const playerInShallow = isShallowWaterCell(playerCell);
     const inCoverStealth = isStealthNow && isPlayerInCover();
     const pFootX = Math.round(px * TILE_SIZE) + 16;
     const pFootY = Math.round(py * TILE_SIZE) + 29;
+    const idleTorsoBob = (!isMovingNow && !activeAction && Math.sin(animTick * 2.8) > 0.45) ? -1 : 0;
     actors.push({
       y: py * TILE_SIZE + 29,
-      shadow: playerInShallow ? null : [pFootX, pFootY - 1, isStealthNow ? 13 : 15, 5.2, 0, true],
+      shadow: playerInShallow ? null : [pFootX, pFootY - 1, isStealthNow ? 12 : 14, 4.4, 0, true, 0.22],
       draw: () => {
         const spr = getExplorerActionSprite(activeAction, drawDir, walkFrame, isSprinting && explorerState.actionTimer <= 0, isStealthNow && explorerState.actionTimer <= 0);
         const drawX = Math.round(px * TILE_SIZE) - 8;
@@ -10183,7 +10141,12 @@ import { createModalsSystem } from './js/modals.js';
           // Desenha o Explorador com botas parcialmente imersas e ondinhas/respingos nos pés
           const clipH = spr._pngExplorer ? 45 : 43;
           ctx.drawImage(spr, 0, 0, 48, clipH, drawX, drawY + 3, 48, clipH);
-          drawWaterRipples(pFootX, pFootY + 1, isSprinting ? 1.24 : 1.0, moveState.moving);
+          drawWaterRipples(pFootX, pFootY + 1, isSprinting ? 1.24 : 1.0, isMovingNow);
+        } else if (idleTorsoBob !== 0) {
+          // Bobbing sutil de 1px apenas no tronco/cabeça em idle, mantendo os pés imóveis sobre a sombra
+          const torsoSplit = spr._pngExplorer ? 32 : 30;
+          ctx.drawImage(spr, 0, 0, spr.width, torsoSplit, drawX, drawY + idleTorsoBob, spr.width, torsoSplit);
+          ctx.drawImage(spr, 0, torsoSplit, spr.width, spr.height - torsoSplit, drawX, drawY + torsoSplit, spr.width, spr.height - torsoSplit);
         } else {
           ctx.drawImage(spr, drawX, drawY);
         }
@@ -10221,13 +10184,13 @@ import { createModalsSystem } from './js/modals.js';
       const sRx = Math.round(rx * (centeredContact ? (1.0 + timeInfo.shadowScaleX * 0.06) : (1.12 * timeInfo.shadowScaleX)));
       const sOffX = Math.round(4 + timeInfo.shadowStretchX * 0.65);
       if (flyerDir) {
-        // Sombra alada nítida no chão sob Pteranodon / Quetzalcoatlus planando (estilo REF6ED4004.jpg)
+        // Sombra alada suave no chão sob Pteranodon / Quetzalcoatlus planando
         const cxS = Math.round(sx + sOffX);
         const cyS = Math.round(sy + 4);
         ctx.save();
         ctx.translate(cxS, cyS);
         ctx.scale(flyerDir, 1);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.20)';
         ctx.beginPath();
         ctx.moveTo(sRx * 0.7, 0);
         ctx.lineTo(sRx * 0.1, -ry * 1.45);
@@ -10241,15 +10204,15 @@ import { createModalsSystem } from './js/modals.js';
         ctx.fill();
         ctx.restore();
       } else if (centeredContact) {
-        // Sombra elíptica escura e nítida na base (montanhas 0.35, caixas/barris 0.38, estruturas/personagens 0.41)
-        const contactA = typeof customAlpha === 'number' ? customAlpha : 0.41;
+        // Sombra elíptica suave e natural rente à base (rgba(0, 0, 0, 0.22))
+        const contactA = typeof customAlpha === 'number' ? Math.min(0.24, customAlpha) : 0.22;
         const shContact = getOvalShadowSprite(rx, ry, contactA);
-        const shSoft = getOvalShadowSprite(sRx + 2, ry + 1, Math.min(0.20, contactA * 0.48));
-        ctx.drawImage(shSoft, Math.round(sx + Math.round(sOffX * 0.18) - shSoft.width / 2), Math.round(sy - shSoft.height / 2));
+        const shSoft = getOvalShadowSprite(sRx + 1, ry + 0.5, Math.min(0.10, contactA * 0.44));
+        ctx.drawImage(shSoft, Math.round(sx + Math.round(sOffX * 0.14) - shSoft.width / 2), Math.round(sy - shSoft.height / 2));
         ctx.drawImage(shContact, Math.round(sx - shContact.width / 2), Math.round(sy - shContact.height / 2));
       } else {
-        const shOuter = getOvalShadowSprite(sRx + 2, ry + 1, 0.22);
-        const shSpr = getOvalShadowSprite(sRx, ry, 0.40);
+        const shOuter = getOvalShadowSprite(sRx + 1, ry + 0.5, 0.10);
+        const shSpr = getOvalShadowSprite(sRx, ry, 0.22);
         ctx.drawImage(shOuter, Math.round(sx + sOffX - shOuter.width / 2), Math.round(sy - shOuter.height / 2));
         ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy - shSpr.height / 2));
       }
@@ -11001,8 +10964,6 @@ import { createModalsSystem } from './js/modals.js';
       c.fillRect(0, horizon + i * 10, viewW, 10);
     }
     c.globalAlpha = 1;
-    c.fillStyle = 'rgba(0,0,0,0.16)';
-    c.fillRect(0, viewH - 70, viewW, 70);
 
     // textura de primeiro plano limpa e discreta conforme o bioma
     const decorKinds = (DECOR_TABLE[theme] || DECOR_TABLE.valley).map((e) => e[0]);
@@ -11162,18 +11123,20 @@ import { createModalsSystem } from './js/modals.js';
       ctx.imageSmoothingEnabled = false;
       ctx.translate(Math.round(cx + o.dx), Math.round(groundY + o.dy + bobP));
       ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
-      if (spr._alfa && !o.white) {
-        // Aura dourada suave atrás do Alfa (mesma assinatura visual do mapa)
-        const auraCy = -Math.round(ancY * k * 0.5);
-        const auraR = Math.round(Math.max(dW, dH) * 0.52);
-        const g = ctx.createRadialGradient(0, auraCy, 4, 0, auraCy, auraR);
-        g.addColorStop(0, 'rgba(246, 212, 118, 0.20)');
-        g.addColorStop(0.65, 'rgba(238, 182, 72, 0.08)');
-        g.addColorStop(1, 'rgba(238, 182, 72, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(-auraR, auraCy - auraR, auraR * 2, auraR * 2);
+      if (!o.white) {
+        // Halo sutil claro atrás do dinossauro na plataforma circular para manter nitidez e contraste
+        const backCy = -Math.round(ancY * k * 0.48);
+        const backR = Math.round(Math.max(dW, dH) * 0.56);
+        const bgGlow = ctx.createRadialGradient(0, backCy, 4, 0, backCy, backR);
+        bgGlow.addColorStop(0, spr._alfa ? 'rgba(255, 224, 132, 0.24)' : 'rgba(255, 250, 232, 0.16)');
+        bgGlow.addColorStop(0.65, spr._alfa ? 'rgba(242, 186, 76, 0.10)' : 'rgba(255, 248, 224, 0.06)');
+        bgGlow.addColorStop(1, 'rgba(255, 248, 224, 0)');
+        ctx.fillStyle = bgGlow;
+        ctx.fillRect(-backR, backCy - backR, backR * 2, backR * 2);
+        ctx.filter = 'brightness(1.18) contrast(1.09) saturate(1.08)';
       }
       ctx.drawImage(o.white ? getWhiteSprite(spr) : spr, 0, 0, spr.width, spr.height, -ancX * k, -ancY * k, dW, dH);
+      ctx.filter = 'none';
       ctx.restore();
       return;
     }

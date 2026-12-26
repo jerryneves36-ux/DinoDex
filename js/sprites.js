@@ -14,7 +14,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const ovalShadowCache = new Map();
   const spriteCacheStats = { hits: 0, misses: 0 };
 
-  function getOvalShadowSprite(rx, ry, alpha = 0.40) {
+  function getOvalShadowSprite(rx, ry, alpha = 0.22) {
     const qRx = Math.max(4, Math.round(rx));
     const qRy = Math.max(2, Math.round(ry));
     const key = `sh3_${qRx}_${qRy}_${Math.round(alpha * 100)}`;
@@ -3840,75 +3840,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
-  // Ponte pênsil rústica de troncos paralelos de madeira com sombra na água e cordas (estilo referência 16-bit)
-  function paintBridge(c, v, frame, vertical = false) {
-    paintWater(c, v, frame);
-    if (vertical) {
-      // Ponte vertical: troncos horizontais paralelos lado a lado + cordas laterais
-      c.fillStyle = 'rgba(10, 28, 38, 0.44)';
-      c.fillRect(4, 2, 26, 30);
-      for (let y = 1; y < 31; y += 5) {
-        const j = ((y * 7 + v * 3) % 3) - 1;
-        c.fillStyle = '#2B180B';
-        c.fillRect(3 + j, y, 26, 4);
-        c.fillStyle = '#7A4F2B';
-        c.fillRect(4 + j, y + 1, 24, 2);
-        c.fillStyle = '#AF7E4D';
-        c.fillRect(4 + j, y + 1, 24, 1);
-        c.fillStyle = '#CFA26E';
-        c.fillRect(6 + j, y + 1, 8, 1);
-        // Nós e veios da madeira
-        c.fillStyle = '#4C2E16';
-        c.fillRect(14 + ((y + v) % 5), y + 2, 3, 1);
-      }
-      // Cordas laterais longitudinais de sustentação
-      c.fillStyle = '#382210';
-      c.fillRect(3, 0, 2, 32);
-      c.fillRect(27, 0, 2, 32);
-      c.fillStyle = '#D4B07A';
-      c.fillRect(3, 0, 1, 32);
-      c.fillRect(28, 0, 1, 32);
-      return;
-    }
-    // Ponte horizontal (igual à imagem de referência): troncos paralelos verticais lado a lado + sombra + cordas de corrimão
-    c.fillStyle = 'rgba(10, 28, 38, 0.44)';
-    c.fillRect(0, 12, 32, 18);
-    for (let x = 1; x < 31; x += 5) {
-      const j = ((x * 5 + v * 3) % 3) - 1;
-      const topY = 7 + j;
-      const h = 19;
-      c.fillStyle = '#2B180B';
-      c.fillRect(x, topY, 4, h);
-      c.fillStyle = '#7C512B';
-      c.fillRect(x + 1, topY + 1, 2, h - 2);
-      c.fillStyle = '#B2804E';
-      c.fillRect(x + 1, topY + 1, 1, h - 3);
-      c.fillStyle = '#D8AE7A';
-      c.fillRect(x + 1, topY + 2, 1, 5);
-      // Pontinha inferior cortada do tronco
-      c.fillStyle = '#4C2E16';
-      c.fillRect(x + 1, topY + h - 3, 2, 2);
-    }
-    // Duas cordas horizontais que prendem os troncos (em cima e embaixo)
-    c.fillStyle = '#382210';
-    c.fillRect(0, 10, 32, 2);
-    c.fillRect(0, 21, 32, 2);
-    c.fillStyle = '#C9A46E';
-    c.fillRect(0, 10, 32, 1);
-    c.fillRect(0, 21, 32, 1);
-    // Corrimão superior de corda tensionada + hastes verticais finas
-    c.fillStyle = '#3A2412';
-    c.fillRect(0, 2, 32, 2);
-    c.fillStyle = '#D6B47E';
-    c.fillRect(0, 2, 32, 1);
-    for (const rx of [6, 16, 26]) {
-      c.fillStyle = '#4A2F18';
-      c.fillRect(rx, 3, 1, 8);
-      c.fillStyle = '#C6A06A';
-      c.fillRect(rx + 1, 4, 1, 6);
-    }
-  }
-
   // Lago/rio congelado da Tundra Nevada: superfície contínua de gelo translúcido sem risco diagonal repetido
   function paintIce(c, v, frame) {
     const rng = mulberry32(1520 + v * 79);
@@ -4501,48 +4432,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       drawSeamlessVariant(c, base, v, true, true);
       return true;
     }
-    if (id === 6 || id === 31) {
-      // Ponte de madeira sobre o novo tile_water PNG!
-      const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4 });
-      if (!base) return false;
-      drawSeamlessVariant(c, base, v, false, true);
-      const vertical = id === 31;
-      if (vertical) {
-        c.fillStyle = 'rgba(10, 28, 38, 0.44)';
-        c.fillRect(4, 2, 26, 30);
-        for (let y = 1; y < 31; y += 5) {
-          const j = ((y * 7 + v * 3) % 3) - 1;
-          c.fillStyle = '#2B180B'; c.fillRect(3 + j, y, 26, 4);
-          c.fillStyle = '#7A4F2B'; c.fillRect(4 + j, y + 1, 24, 2);
-          c.fillStyle = '#AF7E4D'; c.fillRect(4 + j, y + 1, 24, 1);
-          c.fillStyle = '#CFA26E'; c.fillRect(6 + j, y + 1, 8, 1);
-          c.fillStyle = '#4C2E16'; c.fillRect(14 + ((y + v) % 5), y + 2, 3, 1);
-        }
-        c.fillStyle = '#382210'; c.fillRect(3, 0, 2, 32); c.fillRect(27, 0, 2, 32);
-        c.fillStyle = '#D4B07A'; c.fillRect(3, 0, 1, 32); c.fillRect(28, 0, 1, 32);
-      } else {
-        c.fillStyle = 'rgba(10, 28, 38, 0.44)';
-        c.fillRect(0, 12, 32, 18);
-        for (let x = 1; x < 31; x += 5) {
-          const j = ((x * 5 + v * 3) % 3) - 1;
-          const topY = 7 + j, h = 19;
-          c.fillStyle = '#2B180B'; c.fillRect(x, topY, 4, h);
-          c.fillStyle = '#7C512B'; c.fillRect(x + 1, topY + 1, 2, h - 2);
-          c.fillStyle = '#B2804E'; c.fillRect(x + 1, topY + 1, 1, h - 3);
-          c.fillStyle = '#D8AE7A'; c.fillRect(x + 1, topY + 2, 1, 5);
-          c.fillStyle = '#4C2E16'; c.fillRect(x + 1, topY + h - 3, 2, 2);
-        }
-        c.fillStyle = '#382210'; c.fillRect(0, 10, 32, 2); c.fillRect(0, 21, 32, 2);
-        c.fillStyle = '#C9A46E'; c.fillRect(0, 10, 32, 1); c.fillRect(0, 21, 32, 1);
-        c.fillStyle = '#3A2412'; c.fillRect(0, 2, 32, 2);
-        c.fillStyle = '#D6B47E'; c.fillRect(0, 2, 32, 1);
-        for (const rx of [6, 16, 26]) {
-          c.fillStyle = '#4A2F18'; c.fillRect(rx, 3, 1, 8);
-          c.fillStyle = '#C6A06A'; c.fillRect(rx + 1, 4, 1, 6);
-        }
-      }
-      return true;
-    }
     return false;
   }
 
@@ -4562,7 +4451,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 1:  paintTall(c, v, f, TALL_TONES[1]); break;
       case 2:  paintSoil(c, SOIL_THEMES.dirt, v); break;
       case 4:  paintWater(c, v, f); break;
-      case 6:  paintBridge(c, v, f, false); break;
       case 11: paintSoil(c, SOIL_THEMES.plateau, v); break;
       case 12: paintTall(c, v, f, TALL_TONES[12]); break;
       case 13: paintSoil(c, SOIL_THEMES.basalt, v); break;
@@ -4579,7 +4467,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 28: paintSoil(c, SOIL_THEMES.sanctuary, v); break;
       case 29: paintSoil(c, SOIL_THEMES.sand, v); break;
       case 30: paintShallowWater(c, v, f); break;
-      case 31: paintBridge(c, v, f, true); break;
       case 33: paintSoil(c, SOIL_THEMES.snow, v); break;
       case 34: paintIce(c, v, f); break;
       case 36: paintShallowSwampWater(c, v, f); break;
@@ -5516,22 +5403,22 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return getRuinPropCanvas(v, theme, Boolean((v | 0) & 8));
     }
 
-    // L2 de ruinas_ambar.jpeg: substitui os veios de âmbar antigos + pepita coletável
-    if (kind === 'amber_node' || kind === 'amber_crater') {
-      const veinNames = ['ambar_veio_rocha', 'ambar_afloramento', 'ambar_mosquito', 'ambar_aglomerado', 'ambar_cristal'];
+    // L2 de ruinas_ambar.jpeg: uso exclusivo para TODOS os veios, depósitos e pedras de âmbar (nunca pedra comum)
+    if (kind === 'amber_node' || kind === 'amber_rock' || kind === 'amber_crater') {
+      const veinNames = kind === 'amber_rock'
+        ? ['ambar_veio_rocha', 'ambar_afloramento', 'ambar_aglomerado', 'ambar_cristal']
+        : ['ambar_veio_rocha', 'ambar_afloramento', 'ambar_mosquito', 'ambar_aglomerado', 'ambar_cristal'];
       const pickName = kind === 'amber_crater'
         ? 'ambar_mosquito'
         : veinNames[Math.abs(v | 0) % veinNames.length];
       const img = ruinasAmbarPngImages.get(pickName);
       if (img) {
-        const flipX = Boolean((v | 0) & 4);
-        const cacheKey = `ra_amber_${pickName}_${flipX ? 'f' : 'n'}`;
+        const cacheKey = `ra_amber_${pickName}`;
         if (spriteCache.has(cacheKey)) { spriteCacheStats.hits += 1; return spriteCache.get(cacheKey); }
         spriteCacheStats.misses += 1;
         const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
         const c = cv.getContext('2d');
         c.imageSmoothingEnabled = false;
-        if (flipX) { c.translate(cv.width, 0); c.scale(-1, 1); }
         c.drawImage(img, 0, 0);
         cv._pngObj = true;
         cv._pngName = pickName;
@@ -5611,15 +5498,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     let flipX = false;
     let recolorRock = false;
 
-    if (kind === 'amber_node' || kind === 'amber_crater') {
+    if (kind === 'amber_node' || kind === 'amber_rock' || kind === 'amber_crater') {
       objName = 'amber_vein';
       scale = 0.65;
-      flipX = Boolean((v | 0) & 1);
-    } else if (kind === 'amber_rock') {
-      objName = ((v | 0) & 1) === 0 ? 'rock_large' : 'rock_medium';
-      scale = 0.65;
-      flipX = Boolean((v | 0) & 2);
-      recolorRock = true;
+      flipX = false;
     } else if (kind === 'mining_rock_large') {
       objName = 'rock_large';
       scale = 0.65;
