@@ -170,17 +170,22 @@ export function createWeatherSystem(deps) {
   }
 
   function getWeatherStealthFactor() {
-    // Redução contínua do raio de detecção auditiva dos dinossauros em climas severos/adversos
-    const stormRed = weatherState.stormIntensity * 0.30;
+    // Redução contínua do raio de detecção auditiva dos dinossauros em climas adversos (chuva na selva reduz detecção de predadores)
+    const stormRed = weatherState.stormIntensity * 0.36;
     const sandRed = weatherState.sandIntensity * 0.34;
-    const blizRed = weatherState.blizzardIntensity * 0.35;
-    const drizzleRed = weatherState.rainIntensity * 0.12;
-    const fogRed = weatherState.fogIntensity * 0.16;
-    const snowRed = weatherState.snowIntensity * 0.10;
-    const ashRed = weatherState.ashIntensity * 0.14;
-    const sulfurRed = weatherState.sulfurIntensity * 0.20;
+    const blizRed = weatherState.blizzardIntensity * 0.36;
+    const drizzleRed = weatherState.rainIntensity * 0.24;
+    const fogRed = weatherState.fogIntensity * 0.18;
+    const snowRed = weatherState.snowIntensity * 0.12;
+    const ashRed = weatherState.ashIntensity * 0.16;
+    const sulfurRed = weatherState.sulfurIntensity * 0.22;
     const bestBonus = Math.max(stormRed, sandRed, blizRed, drizzleRed, fogRed, snowRed, ashRed, sulfurRed);
-    return Math.max(0.62, 1 - bestBonus);
+    return Math.max(0.56, 1 - bestBonus);
+  }
+
+  function getMobileParticleScale() {
+    const narrow = typeof window !== 'undefined' && (window.innerWidth <= 768 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+    return narrow ? 0.52 : 1.0;
   }
 
   function getWeatherEnergyDrainMult() {
@@ -352,6 +357,8 @@ export function createWeatherSystem(deps) {
     const ctx = deps.getCtx();
     const { viewW, viewH } = deps.getViewSize();
     const animTick = deps.getAnimTick();
+    const mobileScale = getMobileParticleScale();
+    const nightAlpha = (timeInfo && typeof timeInfo.nightAlpha === 'number') ? timeInfo.nightAlpha : 0;
     ensureWeatherPools();
 
     // 1. Calor seco do Cânion: ondas sutis de distorção térmica e brilho quente
@@ -434,7 +441,7 @@ export function createWeatherSystem(deps) {
 
       const windTilt = 0.24 + st * 0.16;
       const speedMult = 1 + st * 0.42;
-      const count = Math.max(16, Math.min(weatherState.rainPool.length, Math.round(weatherState.rainPool.length * (0.28 + r * 0.72))));
+      const count = Math.max(12, Math.min(weatherState.rainPool.length, Math.round(weatherState.rainPool.length * (0.28 + r * 0.72) * mobileScale)));
       ctx.strokeStyle = st > 0.4
         ? `rgba(202, 232, 255, ${(0.34 + r * 0.42).toFixed(2)})`
         : `rgba(198, 234, 255, ${(0.24 + r * 0.36).toFixed(2)})`;
@@ -457,8 +464,8 @@ export function createWeatherSystem(deps) {
       }
       ctx.stroke();
 
-      // Pool fixo de respingos e ondulações de poças (zero alocação por frame)
-      weatherState.rainSplashTick += dt * (r * 22 + st * 28);
+      // Pool fixo de respingos e ondulações de poças (zero alocação por frame, limite adaptativo no mobile)
+      weatherState.rainSplashTick += dt * (r * 22 + st * 28) * mobileScale;
       const spPool = weatherState.splashPool;
       while (weatherState.rainSplashTick >= 1) {
         weatherState.rainSplashTick -= 1;
@@ -494,44 +501,45 @@ export function createWeatherSystem(deps) {
       ctx.restore();
     }
 
-    // 5. Poeira seca e Tempestade de Areia (Cânion/Âmbar)
+    // 5. Poeira seca e Tempestade de Areia (Deserto/Cânions: partículas horizontais rápidas + leve redução de visibilidade)
     if (weatherState.sandIntensity > 0.03) {
       const sa = weatherState.sandIntensity;
       ctx.save();
-      ctx.fillStyle = `rgba(182, 128, 62, ${(sa * 0.26).toFixed(3)})`;
+      ctx.fillStyle = `rgba(182, 128, 62, ${(sa * 0.24).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      // Faixas de poeira varrendo em rajadas
-      if (sa > 0.25) {
-        for (let i = 0; i < 4; i++) {
-          const bandW = 260 + (i % 2) * 110;
-          const mx = viewW - (((animTick * (140 + i * 32) + i * 211) % (viewW + bandW)));
-          const my = Math.round(((i + 0.35) / 4) * viewH + Math.sin(animTick * 2.2 + i) * 16);
+      // Faixas horizontais de poeira varrendo em rajadas
+      if (sa > 0.22) {
+        const bandCount = mobileScale < 1 ? 3 : 5;
+        for (let i = 0; i < bandCount; i++) {
+          const bandW = 280 + (i % 2) * 120;
+          const mx = viewW - (((animTick * (165 + i * 36) + i * 211) % (viewW + bandW)));
+          const my = Math.round(((i + 0.35) / bandCount) * viewH + Math.sin(animTick * 2.2 + i) * 14);
           ctx.fillStyle = `rgba(228, 178, 108, ${(sa * 0.14).toFixed(3)})`;
-          ctx.fillRect(mx | 0, my, bandW, 18);
+          ctx.fillRect(mx | 0, my, bandW, 16);
         }
       }
 
-      const count = Math.max(16, Math.min(weatherState.sandPool.length, Math.round(weatherState.sandPool.length * sa)));
-      const speedMult = 0.45 + sa * 1.15;
-      ctx.fillStyle = `rgba(244, 206, 142, ${(0.35 + sa * 0.48).toFixed(2)})`;
+      const count = Math.max(14, Math.min(weatherState.sandPool.length, Math.round(weatherState.sandPool.length * sa * mobileScale)));
+      const speedMult = 0.58 + sa * 1.25;
+      ctx.fillStyle = `rgba(246, 210, 148, ${(0.38 + sa * 0.48).toFixed(2)})`;
       for (let i = 0; i < count; i++) {
         const g = weatherState.sandPool[i];
         g.x -= g.speed * speedMult * dt;
-        g.y += (g.vy + Math.sin(animTick * 3.1 + g.phase) * 18) * dt;
-        if (g.x < -12) {
-          g.x = viewW + 8 + (i % 17);
+        g.y += (g.vy * 0.45 + Math.sin(animTick * 3.1 + g.phase) * 10) * dt;
+        if (g.x < -16) {
+          g.x = viewW + 10 + (i % 17);
           g.y = ((g.y + i * 37) % viewH + viewH) % viewH;
         }
         if (g.y < -8) g.y = viewH + 6;
         else if (g.y > viewH + 8) g.y = -6;
-        const wLen = g.w + (sa > 0.55 ? 4 : 0);
+        const wLen = g.w + (sa > 0.45 ? 6 : 2);
         ctx.fillRect(g.x | 0, g.y | 0, wLen, g.h);
       }
       ctx.restore();
     }
 
-    // 6. Neve leve contínua e Nevasca intensa (Tundra Nevada)
+    // 6. Neve leve contínua e Nevasca intensa (Tundra Nevada: flocos com deriva horizontal suave/acentuada)
     if (weatherState.snowIntensity > 0.03) {
       const sn = weatherState.snowIntensity;
       const bz = weatherState.blizzardIntensity;
@@ -539,13 +547,13 @@ export function createWeatherSystem(deps) {
       ctx.fillStyle = `rgba(204, 228, 250, ${(sn * 0.06 + bz * 0.22).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      const count = Math.max(24, Math.min(weatherState.snowPool.length, Math.round(weatherState.snowPool.length * (0.35 + sn * 0.65))));
-      const vxBase = -22 - bz * 240;
+      const count = Math.max(18, Math.min(weatherState.snowPool.length, Math.round(weatherState.snowPool.length * (0.35 + sn * 0.65) * mobileScale)));
+      const vxBase = -26 - bz * 250;
       const vyMult = 1 + bz * 1.45;
       ctx.fillStyle = `rgba(244, 252, 255, ${(0.58 + sn * 0.34).toFixed(2)})`;
       for (let i = 0; i < count; i++) {
         const fl = weatherState.snowPool[i];
-        fl.x += (vxBase + Math.sin(animTick * 1.8 + fl.phase) * fl.drift) * dt;
+        fl.x += (vxBase + Math.sin(animTick * 1.9 + fl.phase) * (fl.drift * (1 + bz * 0.5))) * dt;
         fl.y += fl.speed * vyMult * dt;
         if (fl.y > viewH + 8) {
           fl.y = -6 - (i % 13);
@@ -558,14 +566,15 @@ export function createWeatherSystem(deps) {
       ctx.restore();
     }
 
-    // 7. Chuva de cinzas e brasas flutuantes (Terras Vulcânicas)
+    // 7. Chuva de cinzas e brasas flutuantes (Terras Vulcânicas: brasas com brilho quente acentuado à noite!)
     if (weatherState.ashIntensity > 0.03) {
       const ash = weatherState.ashIntensity;
+      const nightGlow = Math.min(1, nightAlpha * 1.6);
       ctx.save();
       ctx.fillStyle = `rgba(64, 30, 22, ${(ash * 0.14).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      const count = Math.max(18, Math.min(weatherState.ashPool.length, Math.round(weatherState.ashPool.length * ash)));
+      const count = Math.max(14, Math.min(weatherState.ashPool.length, Math.round(weatherState.ashPool.length * ash * mobileScale)));
       for (let i = 0; i < count; i++) {
         const a = weatherState.ashPool[i];
         a.x += (Math.sin(animTick * 1.3 + a.phase) * 20 - 12) * dt;
@@ -579,13 +588,23 @@ export function createWeatherSystem(deps) {
         }
         if (a.x < -8) a.x = viewW + 6;
         else if (a.x > viewW + 8) a.x = -6;
+        const ax = a.x | 0;
+        const ay = a.y | 0;
         if (a.ember) {
-          const glow = 0.65 + 0.35 * Math.sin(animTick * 6 + a.phase);
-          ctx.fillStyle = `rgba(255, 148, 52, ${(glow * ash).toFixed(2)})`;
+          const glow = 0.65 + 0.35 * Math.sin(animTick * 6.5 + a.phase);
+          if (nightGlow > 0.08) {
+            ctx.fillStyle = `rgba(255, 118, 28, ${(0.36 * glow * ash * nightGlow).toFixed(2)})`;
+            ctx.fillRect(ax - 2, ay - 2, a.size + 4, a.size + 4);
+            ctx.fillStyle = `rgba(255, 226, 128, ${(0.92 * glow * ash).toFixed(2)})`;
+            ctx.fillRect(ax, ay, a.size, a.size);
+          } else {
+            ctx.fillStyle = `rgba(255, 148, 52, ${(glow * ash).toFixed(2)})`;
+            ctx.fillRect(ax, ay, a.size, a.size);
+          }
         } else {
           ctx.fillStyle = `rgba(182, 174, 168, ${(0.55 * ash).toFixed(2)})`;
+          ctx.fillRect(ax, ay, a.size, a.size);
         }
-        ctx.fillRect(a.x | 0, a.y | 0, a.size, a.size);
       }
       ctx.restore();
     }

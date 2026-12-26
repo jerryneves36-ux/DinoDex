@@ -373,6 +373,37 @@ label.file-btn:focus-within {
   color: #F4B8AE;
 }
 
+.hud-audio-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px 2px 2px;
+  border-radius: 6px;
+  background: rgba(24, 30, 28, 0.72);
+  border: 1px solid rgba(150, 129, 73, 0.45);
+}
+
+.hud-btn-sound-compact {
+  padding: 3px 6px;
+  min-width: 28px;
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.hud-volume-slider {
+  width: 42px;
+  height: 14px;
+  accent-color: #F6CE62;
+  cursor: pointer;
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .hud-volume-slider {
+    width: 34px;
+  }
+}
+
 .hud-btn-fullscreen {
   display: inline-flex;
   align-items: center;

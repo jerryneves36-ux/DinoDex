@@ -2523,7 +2523,7 @@ import { createModalsSystem } from './js/modals.js';
     if (stepFx.length > 64) stepFx.splice(0, stepFx.length - 64);
 
     if (rec.hits < rec.maxHits) {
-      Sound.chop();
+      Sound.pickaxe();
       const label = isAmber ? 'veio de âmbar' : isFossil ? 'fóssil' : 'pedra';
       showToast(`⛏ Minerando ${label} (${rec.hits}/${rec.maxHits})...`);
       return { broken: false, hits: rec.hits, maxHits: rec.maxHits };
@@ -2880,7 +2880,49 @@ import { createModalsSystem } from './js/modals.js';
       ? SPECIES_MAP[activeLeadComp.speciesId].speciesKey
       : null;
 
-    // 1. Mapeia manadas herbívoras, elege exatamente 1 adulto de vigia noturno por manada e registra posição pré-frame (para zerar andar de ré e deslizamento!)
+    // 1. Mapeia manadas herbívoras, elege 1 adulto de vigia noturno apenas em manadas grandes (>=3), mapeia ninhos ameaçados e registra posição pré-frame
+    const LARGE_HERBIVORE_KEYS = new Set(['triceratops', 'estegossauro', 'anquilossauro', 'braquiossauro', 'iguanodonte', 'parassaurolofo']);
+    const threatenedNests = [];
+    if (playerOutsideCamp && !inStealthCover) {
+      for (const ch of chunkCache.values()) {
+        for (const p of ch.props) {
+          if (p.kind !== 'nest') continue;
+          const nd = Math.hypot(p.tx + 0.5 - pCenterX, p.ty + 0.5 - pCenterY);
+          const nestWarnR = (playerSprinting ? 5.2 : isStealth ? 2.1 : 4.1) * getWeatherStealthFactor();
+          if (nd < nestWarnR) {
+            threatenedNests.push({ x: p.tx + 0.5, y: p.ty + 0.5, speciesId: p.guardSpeciesId });
+          }
+        }
+      }
+    }
+
+    const findTreeShelterNear = (cx, cy) => {
+      const bx = Math.floor(cx);
+      const by = Math.floor(cy);
+      let best = null;
+      let bestD = 99;
+      for (let dy = -5; dy <= 5; dy++) {
+        for (let dx = -5; dx <= 5; dx++) {
+          const distT = Math.hypot(dx, dy);
+          if (distT > 5.2 || distT >= bestD) continue;
+          const tc = getWorldTileData(bx + dx, by + dy);
+          if (!tc || !tc.prop || !SWAY_TREES.has(tc.prop.kind)) continue;
+          // Escolhe tile livre logo ao sul/lado da copa da árvore
+          for (const [ox, oy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+            const sx = bx + dx + ox;
+            const sy = by + dy + oy;
+            const sc = getWorldTileData(sx, sy);
+            if (sc && !sc.solid && !sc.water && !sc.lava) {
+              bestD = distT;
+              best = { x: sx + 0.5, y: sy + 0.5 };
+              break;
+            }
+          }
+        }
+      }
+      return best;
+    };
+
     const herdMembers = new Map();
     for (const d of allActive) {
       d._prevX = d.x;
@@ -2896,8 +2938,8 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     for (const [hid, members] of herdMembers.entries()) {
-      // Elege 1 adulto (maior porte não-filhote) como vigia noturno da manada
-      if (isNight && members.length > 0) {
+      // Elege 1 adulto de vigia noturno apenas em manadas maiores (>= 3 membros); demais herbívoros dormem (Zzz) à noite
+      if (isNight && members.length >= 3) {
         let watcher = null;
         for (const m of members) {
           const msp = SPECIES_MAP[m.speciesId];
@@ -3029,29 +3071,67 @@ import { createModalsSystem } from './js/modals.js';
             col: d.variant === 'albino' ? '#FFFFFF' : '#FFE47A'
           });
         }
-        Sound.chromatic();
+        Sound.discoveryChime('chromatic');
         explorerState.triggerMood('happy', 3.0);
         const varLabel = d.variant && VARIANT_META[d.variant] ? ` ${VARIANT_META[d.variant].label}` : '';
         const stageTxt = sp.stage === 'alfa' ? ' [Alfa Adulto]' : '';
         showToast(`✦ Avistamento raro próximo: ${sp.speciesName}${stageTxt}${varLabel} ✦`);
       }
 
-      // 0. Proteção de Filhotes: adultos/jovens da mesma espécie entram em alerta (!) e assumem postura defensiva contra a ameaça
+      // 0. Proteção de Filhotes e Ninhos: adultos/jovens da mesma espécie (e herbívoros grandes perto de ninhos) entram em alerta (!) e postura defensiva
       if (sp.stage !== 'filhote' && !isAqua && !isFlyer && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
         const myThreatBaby = threatenedBabies.find((tb) => tb.speciesKey === sp.speciesKey && Math.hypot(tb.x - d.x, tb.y - d.y) < 11.2);
-        if (myThreatBaby) {
+        const myThreatNest = (!d.isPredator && LARGE_HERBIVORE_KEYS.has(sp.speciesKey) && threatenedNests.length > 0)
+          ? threatenedNests.find((tn) => Math.hypot(tn.x - d.x, tn.y - d.y) < 9.5)
+          : null;
+        if (myThreatBaby || myThreatNest) {
           if (d.aiState !== 'protect') {
             wakeFromRest();
             d.aiState = 'protect';
             d.alertTimer = 1.25;
+            d.suspicion = 0;
             if ((d.roarCooldown || 0) <= 0) {
               d.roarCooldown = 5.5;
               Sound.roar(false);
             }
-            showToast(`⚠ ${sp.speciesName} está protegendo o filhote! Use Furtivo (C) para não assustá-los.`);
+            showToast(myThreatNest
+              ? `⚠ ${sp.speciesName} está protegendo o ninho próximo! Use Furtivo (C).`
+              : `⚠ ${sp.speciesName} está protegendo o filhote! Use Furtivo (C) para não assustá-los.`);
           }
           d.protectTimer = 4.4;
         }
+      }
+
+      // 0b. Suspeita progressiva (? -> !) quando o Explorador se aproxima em Modo Furtivo (C)
+      if (isStealth && playerOutsideCamp && !isAqua && !sameSpeciesCalm && !isAnyDialogOpen() && encounterCooldown <= 0
+        && d.aiState !== 'chase' && d.aiState !== 'roar' && d.aiState !== 'protect' && d.aiState !== 'flee') {
+        const suspectBase = d.isPredator ? 6.8 : 5.2;
+        const suspectRange = suspectBase * getWeatherStealthFactor() * (inStealthCover ? 0.56 : 1.0);
+        if (distToPlayer < suspectRange) {
+          const rate = distToPlayer < suspectRange * 0.52 ? 0.68 : 0.34;
+          d.suspicion = Math.min(1.05, (d.suspicion || 0) + dt * rate);
+          if (d.suspicion >= 0.20 && d.aiState !== 'sleep' && Math.abs(pCenterX - d.x) > 0.15) {
+            d.faceRight = pCenterX > d.x;
+          }
+          if (d.suspicion >= 1.0) {
+            d.suspicion = 0;
+            wakeFromRest();
+            d.alertTimer = 1.2;
+            if (d.isPredator) {
+              d.aiState = 'chase';
+              d.aiTimer = 0.6;
+            } else if (isSkittish || d.isHerbivoreHerd) {
+              d.aiState = 'flee';
+              d.fleeTimer = 2.4;
+              d.fleeFromX = pCenterX;
+              d.fleeFromY = pCenterY;
+            }
+          }
+        } else if (d.suspicion > 0) {
+          d.suspicion = Math.max(0, d.suspicion - dt * 0.48);
+        }
+      } else if (d.suspicion > 0) {
+        d.suspicion = Math.max(0, d.suspicion - dt * 0.95);
       }
 
       if (d.aiState === 'protect') {
@@ -3100,9 +3180,9 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
-      // B. Comportamento de Predadores Territoriais (Gigantes rugem antes de investir; noturnos mais ativos à noite/entardecer)
+      // B. Comportamento de Predadores Territoriais (Gigantes rugem antes de investir; predadores ficam mais ativos à noite/entardecer; chuva reduz detecção)
       if (d.isPredator && !isAqua && d.aiState !== 'protect' && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
-        const nightSightBoost = (isNocturnalPred && (isNight || isDusk)) ? 1.20 : (isNight && !isNocturnalPred ? 0.72 : 1.0);
+        const nightSightBoost = (isNocturnalPred && (isNight || isDusk)) ? 1.28 : (isNight ? 1.15 : 1.0);
         const sightRange = (isGiantTerritorial ? 6.2 : 5.6) * nightSightBoost * detectMult;
         const territoryLimit = isGiantTerritorial ? 9.2 : 8.8;
         const chaseRange = (isStealth ? 4.8 : 8.0);
@@ -3206,7 +3286,9 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
-      // B2b. Rotinas Noturnas: manadas herbívoras agrupam-se em áreas abertas e dormem com 1 adulto de vigia ativo; predadores noturnos ficam mais ativos
+      // B2b. Rotinas Noturnas e Abrigo na Chuva:
+      //  - À noite: herbívoros deitam (Zzz) e predadores ficam mais ativos caçando/patrulhando
+      //  - Na chuva (Selva/Floresta): herbívoros buscam uma árvore próxima e deitam sob a copa
       if (isNight && !isAqua && !isFlyer && d.aiState !== 'chase' && d.aiState !== 'roar' && d.aiState !== 'flee' && d.aiState !== 'protect' && d.aiState !== 'hunt_prey') {
         if (!d.isPredator) {
           if (d.isNightWatch) {
@@ -3221,14 +3303,13 @@ import { createModalsSystem } from './js/modals.js';
               d.vy = Math.sin(ang) * 0.95;
               if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
             } else {
-              // Patrulha sutil / olha ao redor vigiando a manada
               const patrolAng = animTick * 0.45 + d.phase;
               d.vx = Math.cos(patrolAng) * 0.32;
               d.vy = Math.sin(patrolAng) * 0.32;
               if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
             }
           } else {
-            // Demais membros da manada aproximam-se do centro do grupo antes de dormir
+            // Herbívoros (em manada ou solitários) aproximam-se do ponto de descanso e deitam dormindo (Zzz)
             const gx = d.herdX ?? d.homeX;
             const gy = d.herdY ?? d.homeY;
             const distGroup = Math.hypot(d.x - gx, d.y - gy);
@@ -3246,25 +3327,37 @@ import { createModalsSystem } from './js/modals.js';
               d.vy = 0;
             }
           }
-        } else if (d.isPredator && !isNocturnalPred && !isGiantTerritorial && d.aiState !== 'rest' && (d.restCooldown || 0) <= 0 && Math.random() < dt * 0.35) {
-          const tx = Math.floor(d.x);
-          const ty = Math.floor(d.y);
-          let nearRock = false;
-          for (const [rx, ry] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
-            const rc = getWorldTileData(tx + rx, ty + ry);
-            if (rc && (rc.ground === 19 || rc.ground === 26 || rc.ground === 35 || (rc.prop && rc.prop.kind === 'boulder'))) {
-              nearRock = true;
-              break;
+        } else if (d.aiState === 'rest' || d.aiState === 'sleep') {
+          // Predadores ficam mais ativos à noite: acordam imediatamente para patrulhar e caçar
+          d.aiState = 'idle';
+          d.aiTimer = 0.4;
+        }
+      } else if (!isNight && isRaining && !d.isPredator && !isAqua && !isFlyer && d.aiState !== 'flee' && d.aiState !== 'protect') {
+        // Chuva (Selva/Floresta): herbívoros procuram abrigo e deitam sob árvores próximas
+        if (d.aiState !== 'rest') {
+          if (!d.rainShelter || Math.hypot(d.rainShelter.x - d.x, d.rainShelter.y - d.y) > 7.5) {
+            d.rainShelter = findTreeShelterNear(d.x, d.y);
+          }
+          if (d.rainShelter) {
+            const ds = Math.hypot(d.rainShelter.x - d.x, d.rainShelter.y - d.y);
+            if (ds <= 1.25 && (d.restCooldown || 0) <= 0) {
+              d.aiState = 'rest';
+              d.aiTimer = 8 + Math.random() * 6;
+              d.vx = 0;
+              d.vy = 0;
+            } else if (ds > 1.25) {
+              d.aiState = 'walk';
+              const ang = Math.atan2(d.rainShelter.y - d.y, d.rainShelter.x - d.x);
+              const spSh = d.scale > 1.7 ? 0.92 : 1.25;
+              d.vx = Math.cos(ang) * spSh;
+              d.vy = Math.sin(ang) * spSh;
+              d.aiTimer = 1.1;
+              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
             }
           }
-          if (nearRock || distHome < 3.5) {
-            d.aiState = 'rest';
-            d.aiTimer = 7 + Math.random() * 7;
-            d.vx = 0;
-            d.vy = 0;
-          }
         }
-      } else if (!isNight && (d.aiState === 'sleep' || d.aiState === 'rest' || d.aiState === 'watch')) {
+      } else if (!isNight && (!isRaining || d.isPredator) && (d.aiState === 'sleep' || d.aiState === 'rest' || d.aiState === 'watch')) {
+        d.rainShelter = null;
         d.aiState = 'idle';
         d.aiTimer = 1.2 + Math.random() * 1.5;
         d.vx = 0;
@@ -3382,16 +3475,22 @@ import { createModalsSystem } from './js/modals.js';
         if (d.aiTimer <= 0) {
           if (d.aiState === 'idle' || d.aiState === 'graze' || d.aiState === 'sleep' || d.aiState === 'rest') {
             if (isNight && !d.isPredator && !isAqua && !isFlyer && !d.isNightWatch && (d.restCooldown || 0) <= 0) {
-              // Mantém herbívoros dormindo em grupo à noite (completamente parados)
+              // Mantém herbívoros dormindo (Zzz) à noite (completamente parados)
               d.aiState = 'sleep';
               d.aiTimer = 8 + Math.random() * 6;
+              d.vx = 0;
+              d.vy = 0;
+            } else if (!isNight && isRaining && !d.isPredator && !isAqua && !isFlyer && d.aiState === 'rest' && (d.restCooldown || 0) <= 0) {
+              // Mantém herbívoros deitados sob a copa das árvores enquanto durar a chuva
+              d.aiState = 'rest';
+              d.aiTimer = 6 + Math.random() * 5;
               d.vx = 0;
               d.vy = 0;
             } else {
               wakeFromRest();
               d.aiState = 'walk';
               const rainBoost = (isRaining && isSemi) ? 1.25 : 1.0;
-              const noctBoost = (isNocturnalPred && (isNight || isDusk)) ? 1.18 : 1.0;
+              const noctBoost = (d.isPredator && (isNight || isDusk)) ? (isNocturnalPred ? 1.24 : 1.15) : 1.0;
               d.aiTimer = (1.1 + Math.random() * 2.1) * rainBoost * noctBoost;
               const anchorX = d.herdId ? d.herdX : d.homeX;
               const anchorY = d.herdId ? d.herdY : d.homeY;
@@ -3407,7 +3506,7 @@ import { createModalsSystem } from './js/modals.js';
             }
           } else {
             d.aiState = 'idle';
-            const idleScale = ((isRaining && isSemi) || (isNocturnalPred && (isNight || isDusk))) ? 0.60 : 1.0;
+            const idleScale = ((isRaining && isSemi) || (d.isPredator && (isNight || isDusk))) ? 0.55 : 1.0;
             d.aiTimer = (1.4 + Math.random() * 2.6) * idleScale;
             d.vx = 0;
             d.vy = 0;
@@ -3443,6 +3542,15 @@ import { createModalsSystem } from './js/modals.js';
           if (d.trackStepDist >= strideNeed) {
             d.trackStepDist = 0;
             pushDynamicTrack(d);
+            // Tremor sutil de câmera + pisada grave quando um dinossauro gigante anda perto do Explorador
+            if (d.scale >= 1.55 && distToPlayer < 9.5) {
+              const prox = Math.max(0.18, 1 - distToPlayer / 9.5);
+              triggerScreenShake(0.75 + prox * 1.65, 0.15);
+              if (giantStepAudioCooldown <= 0) {
+                giantStepAudioCooldown = 0.28;
+                Sound.giantStep(prox * 0.72);
+              }
+            }
           }
         };
 
@@ -5752,7 +5860,7 @@ import { createModalsSystem } from './js/modals.js';
         if (!state.discoveredPois.includes(discKey)) {
           state.discoveredPois.push(discKey);
           registerPoiMarker('village', vlg.x, vlg.y, vlg.def.name);
-          Sound.scan();
+          Sound.discoveryChime('village');
           showToast(`🏡 Vila descoberta: ${vlg.def.name}! Marcada no mapa (M).`);
           saveGame(true);
         } else {
@@ -6804,6 +6912,9 @@ import { createModalsSystem } from './js/modals.js';
     const isStealth = explorerState.isStealth();
     const eggs = Array.isArray(state.incubatingEggs) ? state.incubatingEggs : [];
 
+    if (nestProp.hasGoldenEgg && !alreadyCollected) {
+      Sound.discoveryChime('golden_egg');
+    }
     if (title) title.textContent = nestProp.hasGoldenEgg
       ? `✨ Ninho com Ovo Dourado (${sp.speciesName})`
       : `🥚 Ninho de ${sp.speciesName}`;
@@ -6943,6 +7054,7 @@ import { createModalsSystem } from './js/modals.js';
     pteroPool: [], // 6 sombras pré-alocadas (zero alocação por frame)
     meteorTimer: 44,
     meteorAnim: null, // { sx, sy, ex, ey, t, dur, targetTx, targetTy }
+    meteorShockwave: null, // { wx, wy, t, dur, maxR }
     herdEventTimer: 52,
     activeHerdRoute: null // { herdId, vx, vy, timer }
   };
@@ -6980,14 +7092,24 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   function findAccessibleMeteorSpot(px, py) {
-    for (let attempt = 0; attempt < 28; attempt++) {
-      const ang = (attempt / 28) * Math.PI * 2 + Math.random() * 0.3;
-      const dist = 5 + (attempt % 5);
+    const seed = getWorldSeed();
+    for (let attempt = 0; attempt < 42; attempt++) {
+      const ang = (attempt / 42) * Math.PI * 2 + Math.random() * 0.35;
+      const dist = 6 + (attempt % 7);
       const tx = Math.round(px + Math.cos(ang) * dist);
       const ty = Math.round(py + Math.sin(ang) * dist);
-      if (Math.hypot(tx, ty) < 9.5) continue; // Nunca no Acampamento Base
+      // Nunca no Acampamento Base, nem dentro/ao redor das 4 Vilas
+      if (Math.hypot(tx, ty) < 15.5 || isInCampBounds(tx, ty)) continue;
+      if (isInVillageSafeZone(tx, ty, seed) || getVillageNearClearance(tx, ty, seed)) continue;
       const c = getWorldTileData(tx, ty);
       if (!c || c.water || c.shallow || c.lava || c.solid || c.prop) continue;
+      // Verifica margem livre de 1 tile contra água/lava para acesso seguro
+      let nearHazard = false;
+      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = getWorldTileData(tx + ox, ty + oy);
+        if (!nc || nc.water || nc.lava) { nearHazard = true; break; }
+      }
+      if (nearHazard) continue;
       return { tx, ty };
     }
     return null;
@@ -7000,17 +7122,17 @@ import { createModalsSystem } from './js/modals.js';
     const endScreenX = spot.tx * TILE_SIZE + 16 - Math.round(camera.x);
     const endScreenY = spot.ty * TILE_SIZE + 16 - Math.round(camera.y);
     worldEventsState.meteorAnim = {
-      sx: endScreenX - 240,
-      sy: Math.max(-40, endScreenY - 260),
+      sx: endScreenX - 280,
+      sy: Math.max(-56, endScreenY - 290),
       ex: endScreenX,
       ey: endScreenY,
       t: 0,
-      dur: 1.25,
+      dur: 1.15,
       targetTx: spot.tx,
       targetTy: spot.ty
     };
     Sound.chromatic();
-    showToast('☄ Um meteoro cruzou o céu noturno! Procure a cratera brilhante por perto.');
+    showToast('☄ Um meteoro rasgou o céu! Acompanhe o sinal no radar para coletar o depósito de âmbar.');
     return spot;
   }
 
@@ -7019,13 +7141,42 @@ import { createModalsSystem } from './js/modals.js';
     if (state.worldEvents.meteorCrater) {
       removePoiMarker('meteor', state.worldEvents.meteorCrater.x, state.worldEvents.meteorCrater.y);
     }
+    const hasGoldenEgg = Math.random() < 0.28;
+    const amberVar = 3 + ((Math.abs(tx * 7 + ty * 13)) % 2); // ambar_aglomerado ou ambar_cristal de ruinas_ambar.jpeg
     state.worldEvents.meteorCrater = {
       x: tx,
       y: ty,
+      amberVar,
+      hasGoldenEgg,
       createdCycle: state.dayCycles || 0,
+      radarExpireTick: animTick + 45, // Marcador breve de 45s no radar
+      radarExpired: false,
       collected: false
     };
-    registerPoiMarker('meteor', tx, ty, 'Cratera de Meteoro');
+    worldEventsState.meteorShockwave = {
+      wx: tx * TILE_SIZE + 16,
+      wy: ty * TILE_SIZE + 16,
+      t: 0,
+      dur: 0.72,
+      maxR: 175
+    };
+    triggerScreenShake(7.5, 0.55);
+    // Faíscas incandescentes saindo da cratera no impacto
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.25;
+      const spd = 48 + Math.random() * 54;
+      stepFx.push({
+        kind: 'sparkle',
+        x: tx * TILE_SIZE + 16,
+        y: ty * TILE_SIZE + 16,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 16,
+        t: 0,
+        dur: 0.45 + Math.random() * 0.25,
+        col: i % 2 === 0 ? '#FFE87C' : '#FF8430'
+      });
+    }
+    registerPoiMarker('meteor', tx, ty, 'Depósito de Meteoro');
     saveGame(true);
   }
 
@@ -7033,15 +7184,34 @@ import { createModalsSystem } from './js/modals.js';
     const mc = state.worldEvents && state.worldEvents.meteorCrater;
     if (!mc || mc.collected) return;
     mc.collected = true;
+    const hasGolden = Boolean(mc.hasGoldenEgg);
     removePoiMarker('meteor', mc.x, mc.y);
     state.worldEvents.meteorCrater = null;
-    state.fragments = (state.fragments || 0) + 2;
-    state.fossils = (state.fossils || 0) + 1;
+    addCappedResource('fragments', 3);
+    addCappedResource('fossils', 1);
     explorerState.triggerAction('dig', 0.85);
-    explorerState.triggerMood('happy', 3.0);
-    Sound.fossil();
+    explorerState.triggerMood('happy', 3.2);
+    if (hasGolden) {
+      // Chance de Ovo Dourado no depósito de meteoro: adiciona ovo dourado pronto para incubação na Cabana!
+      if (!Array.isArray(state.incubatingEggs)) state.incubatingEggs = [];
+      const rarePool = [1, 4, 7, 10, 12, 15, 18, 20];
+      const chosenId = rarePool[Math.floor(Math.random() * rarePool.length)];
+      const variant = Math.random() < 0.5 ? 'albino' : 'melanico';
+      state.incubatingEggs.push({
+        id: `egg_meteor_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+        speciesId: chosenId,
+        variant,
+        golden: true,
+        laidCycle: getCurrentDayCycleFloat(),
+        readyCycle: getCurrentDayCycleFloat() + 0.5
+      });
+      Sound.discoveryChime('golden_egg');
+      showToast('✨☄ Depósito de Meteoro + OVO DOURADO! +3 Âmbar ✦, +1 Fóssil 🦴 e Ovo Dourado guardado na Cabana!');
+    } else {
+      Sound.fossil();
+      showToast('☄ Depósito Rico de Meteoro coletado! +3 Âmbar ✦ e +1 Fóssil Raro 🦴!');
+    }
     updateTopHud();
-    showToast('☄ Cratera de Meteoro escavada! +2 Âmbar ✦ e +1 Fóssil Raro 🦴!');
     saveGame(true);
   }
 
@@ -7071,7 +7241,13 @@ import { createModalsSystem } from './js/modals.js';
       }
     }
 
-    // 2. Meteoro Noturno (rastro no céu → cratera temporária acessível com Âmbar/Fóssil)
+    // 2. Meteoro (rastro no céu → tremor + onda de choque → depósito rico de âmbar com marcador breve no radar)
+    if (worldEventsState.meteorShockwave) {
+      worldEventsState.meteorShockwave.t += dt;
+      if (worldEventsState.meteorShockwave.t >= worldEventsState.meteorShockwave.dur) {
+        worldEventsState.meteorShockwave = null;
+      }
+    }
     if (worldEventsState.meteorAnim) {
       const m = worldEventsState.meteorAnim;
       m.t += dt;
@@ -7080,9 +7256,9 @@ import { createModalsSystem } from './js/modals.js';
         const ty = m.targetTy;
         worldEventsState.meteorAnim = null;
         spawnMeteorCraterAt(tx, ty);
-        Sound.thunder();
+        Sound.meteorImpact();
       }
-    } else if (timeInfo.phase === 'night' && !(state.worldEvents && state.worldEvents.meteorCrater)) {
+    } else if ((timeInfo.phase === 'night' || timeInfo.phase === 'dusk') && !(state.worldEvents && state.worldEvents.meteorCrater)) {
       worldEventsState.meteorTimer -= dt;
       if (worldEventsState.meteorTimer <= 0) {
         worldEventsState.meteorTimer = 55 + Math.random() * 45;
@@ -7090,8 +7266,12 @@ import { createModalsSystem } from './js/modals.js';
       }
     }
 
-    // Expira cratera antiga após 2 ciclos completos sem coleta
+    // Expira o marcador breve no radar após 45s (mantendo a cratera no mundo até 2 ciclos ou coleta)
     const mc = state.worldEvents && state.worldEvents.meteorCrater;
+    if (mc && !mc.radarExpired && typeof mc.radarExpireTick === 'number' && animTick >= mc.radarExpireTick) {
+      mc.radarExpired = true;
+      removePoiMarker('meteor', mc.x, mc.y);
+    }
     if (mc && (state.dayCycles || 0) - (mc.createdCycle || 0) >= 2) {
       removePoiMarker('meteor', mc.x, mc.y);
       state.worldEvents.meteorCrater = null;
@@ -7153,27 +7333,67 @@ import { createModalsSystem } from './js/modals.js';
       ctx.restore();
     }
 
-    // 2. Meteoro Noturno cruzando o céu com rastro luminoso
+    // 2. Meteoro cruzando o céu com rastro luminoso + faíscas
     if (worldEventsState.meteorAnim) {
       const m = worldEventsState.meteorAnim;
       const u = Math.min(1, m.t / m.dur);
       const mx = m.sx + (m.ex - m.sx) * u;
       const my = m.sy + (m.ey - m.sy) * u;
-      const tx = m.sx + (m.ex - m.sx) * Math.max(0, u - 0.26);
-      const ty = m.sy + (m.ey - m.sy) * Math.max(0, u - 0.26);
+      const tx = m.sx + (m.ex - m.sx) * Math.max(0, u - 0.34);
+      const ty = m.sy + (m.ey - m.sy) * Math.max(0, u - 0.34);
       ctx.save();
       const grad = ctx.createLinearGradient(tx, ty, mx, my);
       grad.addColorStop(0, 'rgba(120, 200, 255, 0)');
-      grad.addColorStop(0.6, 'rgba(255, 186, 82, 0.72)');
+      grad.addColorStop(0.52, 'rgba(255, 162, 54, 0.72)');
       grad.addColorStop(1, 'rgba(255, 252, 224, 0.98)');
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(tx, ty);
       ctx.lineTo(mx, my);
       ctx.stroke();
+      // Halo externo quente ao redor do meteoro
+      ctx.fillStyle = 'rgba(255, 180, 62, 0.45)';
+      ctx.fillRect(Math.round(mx - 6), Math.round(my - 6), 12, 12);
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(Math.round(mx - 3), Math.round(my - 3), 6, 6);
+      // Pequenas centelhas ao longo do rastro
+      for (let s = 1; s <= 4; s++) {
+        const su = Math.max(0, u - s * 0.06);
+        const sxP = m.sx + (m.ex - m.sx) * su + Math.sin(animTick * 24 + s * 3) * 4;
+        const syP = m.sy + (m.ey - m.sy) * su + Math.cos(animTick * 20 + s * 2) * 4;
+        ctx.fillStyle = s % 2 === 0 ? '#FFE888' : '#FF8A34';
+        ctx.fillRect(Math.round(sxP), Math.round(syP), 2, 2);
+      }
+      ctx.restore();
+    }
+
+    // 2b. Onda de choque expansiva + clarão suave no impacto do meteoro
+    if (worldEventsState.meteorShockwave) {
+      const sw = worldEventsState.meteorShockwave;
+      const u = Math.min(1, sw.t / sw.dur);
+      const ease = 1 - Math.pow(1 - u, 2.2);
+      const sx = Math.round(sw.wx - Math.round(camera.x));
+      const sy = Math.round(sw.wy - Math.round(camera.y));
+      const rOuter = Math.max(8, ease * sw.maxR);
+      const rInner = Math.max(4, ease * sw.maxR * 0.68);
+      const alpha = Math.max(0, 1 - u);
+      ctx.save();
+      if (u < 0.22) {
+        const flashA = (1 - u / 0.22) * 0.26;
+        ctx.fillStyle = `rgba(255, 224, 148, ${flashA.toFixed(3)})`;
+        ctx.fillRect(0, 0, viewW, viewH);
+      }
+      ctx.strokeStyle = `rgba(255, 178, 72, ${(alpha * 0.85).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1.5, 4 * alpha);
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rOuter, rOuter * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 246, 198, ${(alpha * 0.72).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1, 2.2 * alpha);
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rInner, rInner * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
   }
@@ -7342,9 +7562,29 @@ import { createModalsSystem } from './js/modals.js';
       if (hasFoliage || isShallowWaterCell(cell)) {
         spawnStepParticles(state.player.x, state.player.y, cell, explorerState.isSprinting());
       }
-      if (isShallowWaterCell(cell) || hasFoliage || cell.ground === 1 || cell.ground === 12 || cell.ground === 15 || cell.ground === 21 || cell.ground === 25) {
-        Sound.stepGrass();
+      // Passos por terreno com variação sutil de pitch (água rasa, neve, areia, pedra/ruína ou grama)
+      let surface = 'grass';
+      if (isShallowWaterCell(cell)) {
+        surface = 'water';
+      } else if (cell.ground === 23 || cell.biome === 'snow') {
+        surface = 'snow';
+      } else if (cell.ground === 13 || cell.biome === 'volcano' || cell.villageId === 'ferreiro_cinza') {
+        surface = 'stone';
+      } else if (cell.ground === 29 || cell.ground === 10 || cell.ground === 11 || cell.ground === 9 || cell.biome === 'canyon') {
+        surface = 'sand';
+      } else {
+        // Verifica proximidade imediata de ruína de pedra para som de pedra/ruína
+        let nearRuin = false;
+        for (const [rx, ry] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const rc = getWorldTileData(state.player.x + rx, state.player.y + ry);
+          if (rc && rc.prop && (rc.prop.kind === 'ruin_prop' || rc.prop.kind === 'ancient_ruins')) {
+            nearRuin = true;
+            break;
+          }
+        }
+        if (nearRuin) surface = 'stone';
       }
+      Sound.stepTerrain(surface, explorerState.isSprinting());
       if (cell.biome !== lastBiomeId) {
         lastBiomeId = cell.biome;
         const bDef = BIOME_DEFS[cell.biome];
@@ -7825,8 +8065,44 @@ import { createModalsSystem } from './js/modals.js';
   const camera = {
     x: 0,
     y: 0,
-    snap: true
+    snap: true,
+    shakeAmp: 0,
+    shakeT: 0,
+    shakeDur: 0
   };
+  let giantStepAudioCooldown = 0;
+
+  function triggerScreenShake(amp = 2.0, dur = 0.22) {
+    const a = Math.max(0.4, Math.min(10, amp));
+    if (a >= camera.shakeAmp || camera.shakeT <= 0.02) {
+      camera.shakeAmp = a;
+      camera.shakeDur = Math.max(0.08, dur);
+      camera.shakeT = camera.shakeDur;
+    }
+  }
+
+  function measureNearFire(px, py) {
+    let best = 0;
+    // Fogueira central do Acampamento Base (0, 2)
+    const dCamp = Math.hypot(px - 0, py - 2);
+    if (dCamp < 8.5) best = Math.max(best, 1 - dCamp / 8.5);
+    // Fogueira portátil acesa
+    if (state.activeCampfire && state.activeCampfire.lit !== false) {
+      const dPort = Math.hypot(px - state.activeCampfire.x, py - state.activeCampfire.y);
+      if (dPort < 7.5) best = Math.max(best, 1 - dPort / 7.5);
+    }
+    // Fogueiras, braseiros e forjas das 4 Vilas
+    const villages = getWorldVillages(getWorldSeed());
+    for (const vlg of villages) {
+      if (Math.hypot(px - vlg.x, py - vlg.y) > 16) continue;
+      for (const st of vlg.def.structures) {
+        if (!st.light) continue;
+        const dSt = Math.hypot(px - (vlg.x + st.dx), py - (vlg.y + st.dy));
+        if (dSt < 7.5) best = Math.max(best, 1 - dSt / 7.5);
+      }
+    }
+    return Math.max(0, Math.min(1, best));
+  }
 
   let vignetteCanvas = null;
   const battleBgCache = {};
@@ -8634,8 +8910,19 @@ import { createModalsSystem } from './js/modals.js';
       camera.y += (targetY - camera.y) * smooth;
     }
 
-    const camX = Math.round(camera.x);
-    const camY = Math.round(camera.y);
+    if (giantStepAudioCooldown > 0) giantStepAudioCooldown = Math.max(0, giantStepAudioCooldown - dt);
+    let shakeOffX = 0;
+    let shakeOffY = 0;
+    if (camera.shakeT > 0 && camera.shakeDur > 0) {
+      camera.shakeT = Math.max(0, camera.shakeT - dt);
+      const decay = camera.shakeT / camera.shakeDur;
+      const curAmp = camera.shakeAmp * decay;
+      shakeOffX = Math.round(Math.sin(animTick * 62) * curAmp);
+      shakeOffY = Math.round(Math.cos(animTick * 51) * curAmp * 0.85);
+      if (camera.shakeT === 0) camera.shakeAmp = 0;
+    }
+    const camX = Math.round(camera.x) + shakeOffX;
+    const camY = Math.round(camera.y) + shakeOffY;
     const camCenterTx = Math.floor((camX + viewW / 2) / TILE_SIZE);
     const camCenterTy = Math.floor((camY + viewH / 2) / TILE_SIZE);
     const { cx: camCx, cy: camCy } = worldToChunk(camCenterTx, camCenterTy);
@@ -9034,6 +9321,18 @@ import { createModalsSystem } from './js/modals.js';
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
               // Ancora a base das pedras (y=47 em campfire_lit.png 50×50) em sy+22 dentro da sombra de contato, evitando sobrepor a cabeça do Explorador ao sul
               const oy = 25 - spr.height;
+              const coldAura = Math.max(weatherState.snowIntensity || 0, weatherState.blizzardIntensity || 0);
+              if (coldAura > 0.12) {
+                const warmR = Math.round(52 + coldAura * 34 + Math.sin(animTick * 4.5 + p.tx) * 4);
+                const wg = ctx.createRadialGradient(sx + 16, sy + 18, 4, sx + 16, sy + 18, warmR);
+                wg.addColorStop(0, `rgba(255, 198, 92, ${(0.36 * coldAura).toFixed(3)})`);
+                wg.addColorStop(0.55, `rgba(255, 148, 48, ${(0.18 * coldAura).toFixed(3)})`);
+                wg.addColorStop(1, 'rgba(255, 120, 32, 0)');
+                ctx.fillStyle = wg;
+                ctx.beginPath();
+                ctx.arc(sx + 16, sy + 18, warmR, 0, Math.PI * 2);
+                ctx.fill();
+              }
               const pulse = 0.22 + 0.09 * Math.sin(animTick * 8);
               pixelEllipse(ctx, sx + 16, sy + 19, 19, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
               ctx.drawImage(spr, sx + ox, sy + oy);
@@ -9057,6 +9356,19 @@ import { createModalsSystem } from './js/modals.js';
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
               const oy = 30 - spr.height;
               if (p.light) {
+                const coldAura = Math.max(weatherState.snowIntensity || 0, weatherState.blizzardIntensity || 0);
+                if (coldAura > 0.12) {
+                  // Aura quente acolhedora nas fogueiras e braseiros das vilas durante neve/nevasca
+                  const warmR = Math.round(48 + coldAura * 32 + Math.sin(animTick * 4.5 + p.tx) * 4);
+                  const wg = ctx.createRadialGradient(sx + 16, sy + 18, 4, sx + 16, sy + 18, warmR);
+                  wg.addColorStop(0, `rgba(255, 198, 92, ${(0.34 * coldAura).toFixed(3)})`);
+                  wg.addColorStop(0.55, `rgba(255, 148, 48, ${(0.18 * coldAura).toFixed(3)})`);
+                  wg.addColorStop(1, 'rgba(255, 120, 32, 0)');
+                  ctx.fillStyle = wg;
+                  ctx.beginPath();
+                  ctx.arc(sx + 16, sy + 18, warmR, 0, Math.PI * 2);
+                  ctx.fill();
+                }
                 const vPulse = 0.18 + 0.08 * Math.sin(animTick * 7 + p.tx + p.ty);
                 pixelEllipse(ctx, sx + 16, sy + 24, Math.min(22, Math.round(spr.width * 0.45)), 6, `rgba(255, 168, 56, ${vPulse.toFixed(2)})`);
               }
@@ -9227,17 +9539,37 @@ import { createModalsSystem } from './js/modals.js';
       }
     }
 
-    // 2d. Cratera temporária de Meteoro Noturno (com brilho quente e interagível com Picareta)
+    // 2d. Cratera de Meteoro com depósito rico de âmbar (ruinas_ambar.jpeg) e possível Ovo Dourado
     const activeMeteorCrater = state.worldEvents && state.worldEvents.meteorCrater;
     if (activeMeteorCrater && !activeMeteorCrater.collected) {
       const msx = activeMeteorCrater.x * TILE_SIZE;
       const msy = activeMeteorCrater.y * TILE_SIZE;
       if (msx >= camX - 64 && msx <= camX + viewW + 64 && msy >= camY - 64 && msy <= camY + viewH + 64) {
-        const mSpr = getNaturePropSprite('meteor_crater', 0, 'canyon');
+        const mSpr = getNaturePropSprite('meteor_crater', 0, 'volcano');
+        const richAmberSpr = getNaturePropSprite('amber_node', activeMeteorCrater.amberVar ?? 3, 'volcano');
         ctx.drawImage(mSpr, msx - Math.round((mSpr.width - TILE_SIZE) / 2), msy - Math.round((mSpr.height - TILE_SIZE) / 2));
-        const pulseM = 0.5 + 0.5 * Math.sin(animTick * 6.0);
-        ctx.fillStyle = `rgba(255, 224, 118, ${(0.38 + pulseM * 0.45).toFixed(2)})`;
-        ctx.fillRect(msx + 14, msy + 14, 4, 4);
+        actors.push({
+          y: msy + 26,
+          shadow: [msx + 16, msy + 25, 16, 5.5, 0, true, 0.42],
+          draw: () => {
+            const pulseM = 0.5 + 0.5 * Math.sin(animTick * 6.0);
+            pixelEllipse(ctx, msx + 16, msy + 22, 18, 6, `rgba(255, 178, 64, ${(0.22 + pulseM * 0.16).toFixed(2)})`);
+            const ox = Math.round((TILE_SIZE - richAmberSpr.width) / 2);
+            const oy = 27 - richAmberSpr.height;
+            ctx.drawImage(richAmberSpr, msx + ox, msy + oy);
+            ctx.fillStyle = `rgba(255, 232, 128, ${(0.45 + pulseM * 0.48).toFixed(2)})`;
+            ctx.fillRect(msx + 14, msy + oy + 4, 3, 3);
+            if (activeMeteorCrater.hasGoldenEgg) {
+              const gx = msx + 16 + Math.round(Math.sin(animTick * 3.1) * 4);
+              const gy = msy + oy - 2 - Math.round(pulseM * 5);
+              ctx.fillStyle = '#FFE46B';
+              ctx.fillRect(gx - 3, gy, 7, 1);
+              ctx.fillRect(gx, gy - 3, 1, 7);
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(gx, gy, 1, 1);
+            }
+          }
+        });
       }
     }
 
@@ -9281,6 +9613,30 @@ import { createModalsSystem } from './js/modals.js';
       ctx.fillStyle = '#181314';
       ctx.fillRect(bx + 7, by + 19, 4, 3);
       ctx.fillStyle = pulse ? '#E8422C' : '#F4A236';
+      ctx.fillRect(bx + 8, by + 18, 2, 3);
+    };
+
+    // Helper de balão ? (suspeita em Modo Furtivo) que cresce e muda para alaranjado perto de virar !
+    const drawDinoQuestion = (ax, ay, progress) => {
+      const bob = Math.round(Math.sin(animTick * 7) * 1.5);
+      const bx = Math.round(ax - 9);
+      const by = Math.round(ay - 22 + bob);
+      const bgCol = progress > 0.72 ? '#F4A236' : '#F2D04B';
+      ctx.fillStyle = '#181314';
+      ctx.fillRect(bx - 1, by - 1, 20, 20);
+      ctx.fillStyle = bgCol;
+      ctx.fillRect(bx, by, 18, 18);
+      // Glifo pixel art de "?"
+      ctx.fillStyle = '#181314';
+      ctx.fillRect(bx + 5, by + 3, 8, 2);
+      ctx.fillRect(bx + 11, by + 5, 2, 3);
+      ctx.fillRect(bx + 8, by + 8, 5, 2);
+      ctx.fillRect(bx + 8, by + 10, 2, 2);
+      ctx.fillRect(bx + 8, by + 14, 2, 2);
+      // Pontinha inferior do balão
+      ctx.fillStyle = '#181314';
+      ctx.fillRect(bx + 7, by + 19, 4, 3);
+      ctx.fillStyle = bgCol;
       ctx.fillRect(bx + 8, by + 18, 2, 3);
     };
 
@@ -9502,6 +9858,9 @@ import { createModalsSystem } from './js/modals.js';
             if (d.id === primaryAlertDinoId && (d.alertTimer > 0 || d.aiState === 'chase' || d.aiState === 'roar' || d.aiState === 'protect')) {
               const topY = fy - Math.round(48 * d.scale * 0.85);
               drawPredatorAlert(fx, topY, d.alertTimer > 0 || (Math.floor(animTick * 6) % 2 === 0));
+            } else if ((d.suspicion || 0) >= 0.16 && !isSleeping) {
+              const topY = fy - Math.round(48 * d.scale * 0.85);
+              drawDinoQuestion(fx, topY, d.suspicion);
             }
           }
         });
@@ -9897,10 +10256,12 @@ import { createModalsSystem } from './js/modals.js';
     const currentTheme = currentBiomeDef.theme;
     const nearWaterAmt = measureNearWater(state.player.x, state.player.y);
     updateWeather(dt, currentBiomeDef.id, nearWaterAmt, timeInfo);
+    const nearFireAmt = measureNearFire(state.player.x, state.player.y);
     Sound.updateAmbient(dt, {
       explore: state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE'),
       biome: currentBiomeDef.id,
       nearWater: nearWaterAmt,
+      nearFire: nearFireAmt,
       rain: weatherState.rainIntensity,
       storm: weatherState.stormIntensity,
       wind: weatherState.windIntensity,
@@ -11634,13 +11995,46 @@ import { createModalsSystem } from './js/modals.js';
     document.getElementById('btn-save').addEventListener('click', () => { closeOptionsIfOpen(); openSaveModal(); });
 
     const muteBtn = document.getElementById('btn-mute');
-    muteBtn.addEventListener('click', () => {
+    const hudMuteBtn = document.getElementById('btn-hud-mute');
+    const hudVolSlider = document.getElementById('hud-volume-slider');
+    const syncAudioUi = () => {
+      const isMuted = Sound.isMuted();
+      const volPct = Math.round(Sound.getVolume() * 100);
+      const effectiveOff = isMuted || volPct === 0;
+      if (muteBtn) {
+        muteBtn.textContent = effectiveOff ? '🔇 Som: OFF' : `🔊 Som: ${volPct}%`;
+        muteBtn.classList.toggle('muted', effectiveOff);
+        muteBtn.setAttribute('aria-pressed', String(effectiveOff));
+      }
+      if (hudMuteBtn) {
+        hudMuteBtn.textContent = effectiveOff ? '🔇' : (volPct < 45 ? '🔈' : '🔊');
+        hudMuteBtn.classList.toggle('muted', effectiveOff);
+        hudMuteBtn.setAttribute('aria-pressed', String(effectiveOff));
+        hudMuteBtn.title = effectiveOff ? 'Ativar áudio' : `Silenciar áudio (${volPct}%)`;
+      }
+      if (hudVolSlider && Number(hudVolSlider.value) !== (isMuted ? 0 : volPct)) {
+        hudVolSlider.value = String(isMuted ? 0 : volPct);
+      }
+    };
+    const toggleAudioMute = () => {
       const nextMuted = !Sound.isMuted();
+      if (!nextMuted && Sound.getVolume() <= 0.01) Sound.setVolume(0.75);
       Sound.setMuted(nextMuted);
-      muteBtn.textContent = nextMuted ? '🔇 Som: OFF' : '🔊 Som: ON';
-      muteBtn.classList.toggle('muted', nextMuted);
-      muteBtn.setAttribute('aria-pressed', String(nextMuted));
-    });
+      if (!nextMuted) Sound.unlock();
+      syncAudioUi();
+    };
+    if (muteBtn) muteBtn.addEventListener('click', toggleAudioMute);
+    if (hudMuteBtn) hudMuteBtn.addEventListener('click', toggleAudioMute);
+    if (hudVolSlider) {
+      hudVolSlider.addEventListener('input', () => {
+        const v = Number(hudVolSlider.value) / 100;
+        Sound.setVolume(v);
+        if (v <= 0.001) Sound.setMuted(true);
+        else Sound.unlock();
+        syncAudioUi();
+      });
+    }
+    syncAudioUi();
 
     const fsBtn = document.getElementById('btn-fullscreen');
     if (fsBtn) {
@@ -12362,6 +12756,25 @@ import { createModalsSystem } from './js/modals.js';
         encounterCooldown = 30;
         updateTopHud();
         return { ok: true, id: vlg.id, name: vlg.def.name, x: tx, y: ty, centerX: vlg.x, centerY: vlg.y };
+      },
+      testWeatherAndMeteor: (opts = {}) => {
+        if (opts.weather) applyWeatherImmediate(opts.weather, { force: true, instant: true });
+        if (opts.night) dayTimeOffset = (DAY_CYCLE_DURATION * 0.72) - (animTick % DAY_CYCLE_DURATION);
+        if (opts.day) dayTimeOffset = (DAY_CYCLE_DURATION * 0.22) - (animTick % DAY_CYCLE_DURATION);
+        let meteorSpot = null;
+        if (opts.triggerMeteor) {
+          meteorSpot = triggerMeteorEvent();
+        }
+        return {
+          weather: weatherState.current,
+          stealthFactor: Math.round(getWeatherStealthFactor() * 100) / 100,
+          meteorSpot,
+          meteorCrater: state.worldEvents ? state.worldEvents.meteorCrater : null,
+          shakeAmp: camera.shakeAmp,
+          shockwaveActive: Boolean(worldEventsState.meteorShockwave),
+          audioMuted: Sound.isMuted(),
+          audioVolume: Math.round(Sound.getVolume() * 100)
+        };
       },
       placeScaleShowcaseNearPlayer: () => {
         // Posiciona toco, tronco caído, pedra, arbusto de frutas, samambaia, mato rasteiro, taboa, árvore grande e palmeira (+10%) lado a lado perto do Explorador

@@ -129,6 +129,11 @@ export function createMinimapSystem(deps) {
         mc.fillStyle = '#102C36'; mc.fillRect(mx - 3, my - 3, 7, 7);
         mc.fillStyle = '#56E0F5'; mc.fillRect(mx - 2, my - 2, 5, 5);
       } else if (m.type === 'meteor') {
+        const pulseM = 0.5 + 0.5 * Math.sin(animTick * 7.5);
+        const rHalo = Math.round(5 + pulseM * 3);
+        mc.strokeStyle = `rgba(255, 194, 78, ${(0.45 + pulseM * 0.5).toFixed(2)})`;
+        mc.lineWidth = 1;
+        mc.strokeRect(mx - rHalo, my - rHalo, rHalo * 2, rHalo * 2);
         mc.fillStyle = '#33140A'; mc.fillRect(mx - 4, my - 4, 8, 8);
         mc.fillStyle = '#FF8A4C'; mc.fillRect(mx - 2, my - 2, 4, 4);
         mc.fillStyle = '#FFF4A8'; mc.fillRect(mx - 1, my - 1, 2, 2);
@@ -205,6 +210,33 @@ export function createMinimapSystem(deps) {
       mc.fillStyle = '#FFE48A';
       mc.fillRect(-3, -1.5, 4, 3);
       mc.restore();
+    }
+
+    // 4b. Seta breve pulsante na borda do radar para a cratera de meteoro recém-caída (se fora do enquadramento)
+    const mcEvent = state.worldEvents && state.worldEvents.meteorCrater;
+    if (mcEvent && !mcEvent.collected && (!mcEvent.radarExpireTick || animTick < mcEvent.radarExpireTick)) {
+      const mSx = toScreenX(mcEvent.x + 0.5);
+      const mSy = toScreenY(mcEvent.y + 0.5);
+      if (mSx < 6 || mSx > w - 6 || mSy < 6 || mSy > h - 6) {
+        const angM = Math.atan2(mcEvent.y + 0.5 - pyTile, mcEvent.x + 0.5 - pxTile);
+        const pad = 10;
+        const rx = w / 2 - pad;
+        const ry = h / 2 - pad;
+        const cos = Math.cos(angM);
+        const sin = Math.sin(angM);
+        const tEdge = Math.min(Math.abs(rx / (cos || 0.0001)), Math.abs(ry / (sin || 0.0001)));
+        const ax = w / 2 + cos * tEdge;
+        const ay = h / 2 + sin * tEdge;
+        const pulse = 0.65 + 0.35 * Math.sin(animTick * 8);
+        mc.save();
+        mc.translate(ax, ay);
+        mc.rotate(angM);
+        mc.fillStyle = '#2A0F06';
+        mc.beginPath(); mc.moveTo(8, 0); mc.lineTo(-4, -5); mc.lineTo(-4, 5); mc.closePath(); mc.fill();
+        mc.fillStyle = `rgba(255, 166, 56, ${pulse.toFixed(2)})`;
+        mc.beginPath(); mc.moveTo(6, 0); mc.lineTo(-3, -3.5); mc.lineTo(-3, 3.5); mc.closePath(); mc.fill();
+        mc.restore();
+      }
     }
 
     // 5. Jogador no centro
