@@ -88,12 +88,12 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   function isInCampBounds(tx, ty) {
-    return Math.abs(tx) <= 11 && Math.abs(ty) <= 8;
+    return Math.abs(tx) <= 11 && ty >= -8 && ty <= 9;
   }
 
-  // Cercado Principal Expandido (Área Natural dos Dinossauros) na parte sul da Vila, totalmente livre das construções
-  // Interior caminhável: x ∈ [-3..2] (6 tiles = 192px) × y ∈ [4..6] (3 tiles = 96px) -> 18 tiles abertos
-  // Portão aberto largo na borda Norte: x = -1 e x = 0 (2 tiles = 64px) voltado ao Pátio Central
+  // Cercado Principal Expandido (Área Natural dos Dinossauros) na parte sul da Vila (+55.6% área interna)
+  // Interior caminhável: x ∈ [-3..3] (7 tiles = 224px) × y ∈ [4..7] (4 tiles = 128px) -> 28 tiles abertos
+  // Portão aberto largo na borda Norte: x = -1, 0, 1 (3 tiles = 96px) alinhado à avenida central
   /* CAMP_PEN importado de ./js/data.js */
 
   function isInCampPen(tx, ty) {
@@ -101,7 +101,7 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   function isInCampPenClearance(tx, ty) {
-    return tx >= CAMP_PEN.minTileX - 1 && tx <= CAMP_PEN.maxTileX + 1 && ty >= CAMP_PEN.minTileY - 1 && ty <= CAMP_PEN.maxTileY + 2;
+    return tx >= CAMP_PEN.minTileX - 2 && tx <= CAMP_PEN.maxTileX + 2 && ty >= CAMP_PEN.minTileY - 1 && ty <= CAMP_PEN.maxTileY + 3;
   }
 
   // Colisão exata alinhada às linhas visuais da cerca de madeira (permite entrar/sair apenas pelo vão largo do portão Norte)
@@ -293,14 +293,14 @@ import { createModalsSystem } from './js/modals.js';
       const struct = CAMP_STRUCT_MAP.get(`${tx},${ty}`);
       const onCentralPlaza = Math.abs(tx) <= 2 && Math.abs(ty) <= 2;
       const onNSRoad = Math.abs(tx) <= 1 && ty >= -4 && ty <= 3;
-      const onSouthExitRoad = Math.abs(tx) <= 1 && ty >= 7 && ty <= 8;
+      const onSouthExitRoad = Math.abs(tx) <= 1 && ty >= CAMP_PEN.maxTileY + 1 && ty <= 9;
       const onEWRoad = Math.abs(ty) <= 1 && tx >= -11 && tx <= 11;
       const onLabSpur = (tx >= -8 && tx <= -2 && ty === -2) || (tx >= -8 && tx <= -6 && ty === -3);
       const onShopSpur = (tx >= 2 && tx <= 8 && ty === -2) || (tx >= 6 && tx <= 8 && ty === -3);
       const onClinicSpur = (tx >= -8 && tx <= -4 && ty === 4) || (tx >= -8 && tx <= -6 && ty === 1);
       const onRestSpur = (tx >= 4 && tx <= 7 && ty === 1) || (tx >= 4 && tx <= 5 && ty >= 2 && ty <= 4);
       const onPath = onCentralPlaza || onNSRoad || onSouthExitRoad || onEWRoad || onLabSpur || onShopSpur || onClinicSpur || onRestSpur;
-      const isBorder = Math.abs(tx) === 11 || Math.abs(ty) === 8;
+      const isBorder = Math.abs(tx) === 11 || ty === -8 || ty === 9;
       const gateOpen = Math.abs(tx) <= 1 || Math.abs(ty) <= 1;
       if (struct) {
         if (struct.propKind) {
@@ -313,9 +313,12 @@ import { createModalsSystem } from './js/modals.js';
         return { ground: 2, biome: 'camp', solid: true, prop: { kind: 'struct', tile: struct.tile, tx, ty, action: struct.action }, water: false, shallow: false };
       }
       if (isBorder && !gateOpen) {
-        // Anel arborizado amplo em volta da vila, sem bloquear as 4 entradas nem o cercado
-        const nearPenSouth = ty === 8 && tx >= -4 && tx <= 3;
-        if (!nearPenSouth && ((Math.abs(tx + ty) % 3) === 0)) {
+        // Anel arborizado amplo em volta da vila, mantendo árvores e arbustos afastados das entradas e do cercado expandido
+        const nearPenSouth = ty >= 8 && tx >= CAMP_PEN.minTileX - 2 && tx <= CAMP_PEN.maxTileX + 2;
+        if (nearPenSouth) {
+          return { ground: onPath ? 2 : 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
+        }
+        if ((Math.abs(tx + ty) % 3) === 0) {
           const treeKind = (Math.abs(tx * 2 + ty) % 4 === 0) ? 'tree_pine' : 'tree_leaf';
           return { ground: 0, biome: 'camp', solid: true, prop: { kind: treeKind, tx, ty, v: Math.abs(tx * 3 + ty) % 3, theme: 'valley' }, water: false, shallow: false };
         }
@@ -5037,10 +5040,10 @@ import { createModalsSystem } from './js/modals.js';
     }
   ];
 
-  // Pré-renderização em offscreen canvas do Cercado Expandido usando camp_fence.png de objetos_base.jpeg (sem bebedouro/palha antigos)
+  // Pré-renderização em offscreen canvas do Cercado Expandido (7×4 tiles) usando camp_fence.png
   function getCampPenSprites() {
     const fenceSpr = getCampPropPngCanvas('camp_fence', false);
-    const key = `camp_pen_sprites_v5_${fenceSpr ? 'png' : 'proc'}`;
+    const key = `camp_pen_sprites_v6_${fenceSpr ? 'png' : 'proc'}`;
     if (tileCache.has(key)) return tileCache.get(key);
 
     const zx = CAMP_PEN.minTileX * TILE_SIZE;
@@ -5213,14 +5216,14 @@ import { createModalsSystem } from './js/modals.js';
     const z = CAMP_NATURAL_ZONES[0];
     list.forEach((inst, idx) => {
       const existing = campDinoMap.get(inst.uid);
-      // Limita suavemente o porte máximo dentro do Cercado (1.36) para espécies colossais ficarem confortáveis sem sobrepor vizinhos
-      const sc = Math.min(1.36, getDinoVisualScale(inst.speciesId));
-      const fRad = Math.max(0.32, sc * 0.30);
+      // Limita suavemente o porte máximo dentro do Cercado Expandido (1.55) para gigantes circularem com conforto sem cruzar a cerca
+      const sc = Math.min(1.55, getDinoVisualScale(inst.speciesId));
+      const fRad = Math.max(0.26, Math.min(0.72, 0.16 + sc * 0.24));
       if (!existing) {
-        const col = idx % 3;
-        const row = Math.floor(idx / 3) % 2;
-        const sx = z.minX + 1.05 + col * 1.95;
-        const sy = z.minY + 0.78 + row * 1.55;
+        const col = idx % 4;
+        const row = Math.floor(idx / 4) % 2;
+        const sx = z.minX + 0.95 + col * 1.72;
+        const sy = z.minY + 0.95 + row * 1.95;
         const entry = {
           uid: inst.uid,
           speciesId: inst.speciesId,
@@ -8026,21 +8029,16 @@ import { createModalsSystem } from './js/modals.js';
       ctx.fillStyle = variant === 'albino' ? '#F5EFE6' : '#FFE066';
       ctx.fillText('✦', Math.round(cx - 5), Math.round(dy + 4));
 
-      // Rótulo elegante de variante rara abaixo da criatura (estilo REF6ED4004.jpg)
+      // Enfileira rótulo de variante rara para renderização final anti-sobreposição e sem cortes nas bordas da tela
       const varMeta = VARIANT_META[variant];
       if (varMeta) {
-        const tagText = `✦ ${sp.speciesName} ${varMeta.label}`;
-        ctx.font = 'bold 11px system-ui, sans-serif';
-        const twPx = Math.ceil(ctx.measureText(tagText).width) + 14;
-        const tx = Math.round(footPxX - twPx / 2);
-        const ty = Math.round(footPxY + 6);
-        ctx.fillStyle = 'rgba(22, 28, 28, 0.86)';
-        ctx.fillRect(tx, ty, twPx, 17);
-        ctx.strokeStyle = variant === 'albino' ? '#D6C8B4' : '#F2B844';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(tx + 0.5, ty + 0.5, twPx - 1, 16);
-        ctx.fillStyle = variant === 'albino' ? '#F5EFE6' : '#FFE28A';
-        ctx.fillText(tagText, tx + 7, ty + 12);
+        pendingFloatingTags.push({
+          text: `✦ ${sp.speciesName} ${varMeta.label}`,
+          worldX: footPxX,
+          worldY: footPxY + 6,
+          borderCol: variant === 'albino' ? '#D6C8B4' : '#F2B844',
+          textCol: variant === 'albino' ? '#F5EFE6' : '#FFE28A'
+        });
       }
     }
   }
@@ -8048,9 +8046,11 @@ import { createModalsSystem } from './js/modals.js';
   let lightMaskCanvas = null;
   let lightMaskCtx = null;
   let lastFrameAlertIconCount = 0;
+  const pendingFloatingTags = [];
 
   function renderOverworld(dt = 0) {
     lastFrameAlertIconCount = 0;
+    pendingFloatingTags.length = 0;
     const frame = Math.floor(animTick * 2.5) % 2;
 
     const px = moveState.moving
@@ -8270,8 +8270,8 @@ import { createModalsSystem } from './js/modals.js';
               ? [
                   sx + 16,
                   sy + (p.kind === 'stump' ? 26 : 27),
-                  Math.max(10, Math.min(24, Math.round(plantSpr.width * 0.48))),
-                  p.kind === 'stump' ? 4 : 5,
+                  Math.max(8, Math.min(20, Math.round(plantSpr.width * 0.45))),
+                  p.kind === 'stump' ? 3.8 : Math.max(3.8, Math.round(plantSpr.height * 0.17)),
                   0,
                   true
                 ]
@@ -8323,8 +8323,8 @@ import { createModalsSystem } from './js/modals.js';
                               ? [
                                   sx + 16,
                                   sy + 28,
-                                  Math.max(17, Math.round(fieldSpr.width * 0.46)),
-                                  Math.max(6, Math.round(fieldSpr.height * 0.14)),
+                                  Math.max(10, Math.round(fieldSpr.width * 0.44)),
+                                  Math.max(4.2, Math.round(fieldSpr.height * 0.15)),
                                   0,
                                   true
                                 ]
@@ -8338,7 +8338,7 @@ import { createModalsSystem } from './js/modals.js';
               ctx.drawImage(getObjectTile(p.tile, frame), sx, sy - 2);
             } else if (p.kind === 'amber_node') {
               const glow = 0.20 + Math.sin(animTick * 4 + p.tx + p.ty) * 0.09;
-              pixelEllipse(ctx, sx + 16, sy + 27, 17, 5, `rgba(246, 198, 86, ${glow.toFixed(2)})`);
+              pixelEllipse(ctx, sx + 16, sy + 27, 12, 4, `rgba(246, 198, 86, ${glow.toFixed(2)})`);
               const aSpr = fieldSpr || getNaturePropSprite('amber_node', p.v || 0, p.theme || 'canyon');
               const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
               drawBreakableWithFx(
@@ -8700,7 +8700,7 @@ import { createModalsSystem } from './js/modals.js';
         const cdSleeping = (cd.aiState === 'sleep' || cd.aiState === 'rest') && !cdMoving && Math.hypot(cd.vx || 0, cd.vy || 0) < 0.01 && (cd._realSpeed || 0) < 0.025;
         actors.push({
           y: cfy,
-          shadow: [cfx, cfy - 1, Math.round((cdSleeping ? 24 : 18) * cd.scale * cdWide), Math.max(4.5, Math.round((cdSleeping ? 7.0 : 5.8) * cd.scale)), 0, true],
+          shadow: [cfx, cfy - 1, Math.max(6, Math.round((cdSleeping ? 21 : 16) * cd.scale * cdWide)), Math.max(2.6, Math.round((cdSleeping ? 6.2 : 5.2) * cd.scale)), 0, true],
           draw: () => {
             drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null, cd.walkAnimPhase ?? 0);
             if (cdSleeping) {
@@ -8756,8 +8756,8 @@ import { createModalsSystem } from './js/modals.js';
         const wildWide = spWild.speciesKey === 'braquiossauro' ? 1.05 : 1;
         const isMoving = Boolean(d._isActuallyMoving);
         const isSleeping = (d.aiState === 'sleep' || d.aiState === 'rest') && !isMoving && Math.hypot(d.vx || 0, d.vy || 0) < 0.01 && (d._realSpeed || 0) < 0.025;
-        const shRx = Math.round((isFlyer ? 14 : isSleeping ? 23 : 18) * d.scale * wildWide);
-        const shRy = Math.max(4.0, Math.round((isFlyer ? 4.8 : isSleeping ? 6.8 : 6.0) * d.scale));
+        const shRx = Math.max(6, Math.round((isFlyer ? 13 : isSleeping ? 21 : 16) * d.scale * wildWide));
+        const shRy = Math.max(2.6, Math.round((isFlyer ? 4.4 : isSleeping ? 6.2 : 5.2) * d.scale));
         const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
         actors.push({
           y: fy,
@@ -9017,7 +9017,7 @@ import { createModalsSystem } from './js/modals.js';
         }
         actors.push({
           y: footY - 1,
-          shadow: (compInShallow || isAquaComp) ? null : [footX, footY - 1, Math.round((isFlyer ? 10 : 17) * compScale), Math.max(4.2, Math.round((isFlyer ? 3.5 : 5.8) * compScale)), 0, !isFlyer],
+          shadow: (compInShallow || isAquaComp) ? null : [footX, footY - 1, Math.max(6, Math.round((isFlyer ? 10 : 16) * compScale)), Math.max(2.6, Math.round((isFlyer ? 3.5 : 5.2) * compScale)), 0, !isFlyer],
           draw: () => {
             if (isAquaComp && !compInShallow) {
               // Pequena poça cristalina sob companheiro aquático em terra (para nunca parecer andando como bípede)
@@ -9299,8 +9299,10 @@ import { createModalsSystem } from './js/modals.js';
           const mult = cl.flicker ? firePulse : (0.96 + 0.04 * Math.sin(animTick * 5.2 + cl.x));
           cutRadial(lx, ly, cl.r * mult, cl.str);
         }
-        // Halo ambiente suave no cercado sul para legibilidade dos dinos recrutados à noite
-        cutRadial((-0.5) * TILE_SIZE - camX, 5.2 * TILE_SIZE - camY, 116, 0.56);
+        // Halo ambiente suave no cercado expandido para legibilidade dos dinos recrutados à noite
+        const penCenterX = (CAMP_PEN.minTileX + CAMP_PEN.maxTileX + 1) * 0.5 * TILE_SIZE;
+        const penCenterY = (CAMP_PEN.minTileY + CAMP_PEN.maxTileY + 1) * 0.5 * TILE_SIZE;
+        cutRadial(penCenterX - camX, penCenterY - camY, 164, 0.58);
       }
 
       if (state.activeCampfire && state.activeCampfire.lit !== false) {
@@ -9545,20 +9547,84 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
+      // Renderiza rótulos flutuantes (variantes raras + dica contextual E:) com medição real, anti-sobreposição e clamping dentro da tela
+      const placedLabelRects = [];
+      // Reserva área do minimapa no canto superior direito para nenhum rótulo flutuante ficar atrás dele
+      const minimapBox = { x: Math.max(0, viewW - 196), y: 0, w: 196, h: 204 };
+      const rectsOverlap = (a, b) => !(a.x + a.w + 4 <= b.x || b.x + b.w + 4 <= a.x || a.y + a.h + 3 <= b.y || b.y + b.h + 3 <= a.y);
+      const placeFloatingRect = (prefX, prefY, w, h, preferUp = false) => {
+        const minX = 8;
+        const maxX = Math.max(minX, viewW - w - 8);
+        const minY = 8;
+        const maxY = Math.max(minY, viewH - h - 8);
+        let rx = Math.min(maxX, Math.max(minX, Math.round(prefX)));
+        let ry = Math.min(maxY, Math.max(minY, Math.round(prefY)));
+        const fits = (x, y) => {
+          const cand = { x, y, w, h };
+          if (rectsOverlap(cand, minimapBox)) return false;
+          for (const ex of placedLabelRects) {
+            if (rectsOverlap(cand, ex)) return false;
+          }
+          return true;
+        };
+        if (!fits(rx, ry)) {
+          const step = h + 4;
+          const dirs = preferUp ? [-1, 1] : [1, -1];
+          let found = false;
+          for (let k = 1; k <= 6 && !found; k++) {
+            for (const d of dirs) {
+              const ny = Math.min(maxY, Math.max(minY, ry + d * k * step));
+              if (fits(rx, ny)) { ry = ny; found = true; break; }
+            }
+          }
+          if (!found && rectsOverlap({ x: rx, y: ry, w, h }, minimapBox)) {
+            rx = Math.max(minX, minimapBox.x - w - 8);
+          }
+        }
+        const rect = { x: rx, y: ry, w, h };
+        placedLabelRects.push(rect);
+        return rect;
+      };
+
+      if (pendingFloatingTags.length > 0) {
+        ctx.save();
+        ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+        for (const tag of pendingFloatingTags) {
+          const twPx = Math.ceil(ctx.measureText(tag.text).width) + 14;
+          const thPx = 18;
+          const sxTag = tag.worldX - camX - twPx / 2;
+          const syTag = tag.worldY - camY;
+          if (sxTag + twPx < -24 || sxTag > viewW + 24 || syTag + thPx < -24 || syTag > viewH + 24) continue;
+          const box = placeFloatingRect(sxTag, syTag, twPx, thPx, false);
+          ctx.fillStyle = 'rgba(20, 26, 28, 0.90)';
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+          ctx.strokeStyle = tag.borderCol;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+          ctx.fillStyle = tag.textCol;
+          ctx.fillText(tag.text, box.x + 7, box.y + 13);
+        }
+        ctx.restore();
+      }
+
       if (label) {
+        ctx.save();
+        ctx.font = 'bold 13px system-ui, -apple-system, sans-serif';
+        const measuredW = Math.ceil(ctx.measureText(label).width);
+        const bw = Math.min(viewW - 16, Math.max(112, measuredW + 22));
+        const bh = 26;
         const screenPx = Math.round(px * TILE_SIZE - camX);
         const screenPy = Math.round(py * TILE_SIZE - camY);
-        const bw = Math.max(132, label.length * 10 + 18);
-        const bx = Math.min(viewW - bw - 6, Math.max(6, screenPx - Math.round(bw / 2) + 16));
-        const by = Math.max(6, screenPy - 36);
+        const prefY = screenPy - 48 < 10 ? (screenPy + 34) : (screenPy - 48);
+        const box = placeFloatingRect(screenPx - Math.round(bw / 2) + 16, prefY, bw, bh, true);
         ctx.fillStyle = 'rgba(20, 25, 28, 0.94)';
-        ctx.fillRect(bx, by, bw, 26);
+        ctx.fillRect(box.x, box.y, box.w, box.h);
         ctx.strokeStyle = '#E6A832';
         ctx.lineWidth = 2;
-        ctx.strokeRect(bx + 1, by + 1, bw - 2, 24);
+        ctx.strokeRect(box.x + 1, box.y + 1, box.w - 2, box.h - 2);
         ctx.fillStyle = '#F6CE62';
-        ctx.font = 'bold 14px monospace';
-        ctx.fillText(label, bx + 10, by + 18);
+        ctx.fillText(label, box.x + 11, box.y + 18);
+        ctx.restore();
       }
     } else if (ctxHintEl) {
       ctxHintEl.classList.add('hidden');

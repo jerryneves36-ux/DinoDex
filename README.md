@@ -24,9 +24,9 @@ Jogo **sandbox 16-bit de exploração livre em mundo aberto infinito**, feito em
 - **`js/weather.js`** — clima dinâmico por bioma, partículas recicladas, nuvens de névoa em degradê e vinheta severa.
 - **`js/minimap.js`** — cache de mini-chunks, marcadores de POIs, minimapa 1:1 dinâmico e mapa expandido (`M`).
 - **`js/modals.js`** — telas de título/inicial e modais DinoDex, Laboratório, Equipe & Cercado, Loja e Save & Backup.
-- **Persistência (`dinodex_save_v5`, `version: 6`, `worldVersion: 6`):** limpeza automática de chaves antigas (`dinodex_save_v1`..`dinodex_save_v4` e `dinodex_*` legadas); auto-save contínuo e em `visibilitychange` (`document.hidden === true`) e `pagehide`; confirmação obrigatória em **Nova Expedição** quando já houver save.
+- **Persistência (`dinodex_save_v6`, `version: 6`, `worldVersion: 6`):** limpeza automática de chaves antigas (`dinodex_save_v1`..`dinodex_save_v5` e `dinodex_*` legadas); auto-save contínuo e em `visibilitychange` (`document.hidden === true`) e `pagehide`; confirmação obrigatória em **Nova Expedição** quando já houver save.
 
 ## Executar localmente e publicar
 1. **Local:** sirva a raiz via HTTP (necessário para módulos ES), por exemplo: `python -m http.server 8080` ou `npx serve .` e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). `manifest.webmanifest`, `sw.js` e imports ES usam caminhos relativos (`./`).
-   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v61`**, com **153 ativos** em `PRECACHE_ASSETS`).
+   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v62`**, com **153 ativos** em `PRECACHE_ASSETS`).

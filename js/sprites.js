@@ -573,58 +573,98 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const STAGE_INDEX = { filhote: 0, jovem: 1, adulto: 2, alfa: 3 };
   const SPECIES_SCALE = { compsognato: 0.88, braquiossauro: 1.0, trex: 1, anquilossauro: 0.98 };
 
-  // Escala proporcional realista no overworld em relação ao Explorador (1.0x = 48px)
-  // Filhotes (~0.60x–0.86x), Jovens (~0.98x–1.18x), Adultos (1.50x–1.86x), Alfas/Gigantes (2.02x–2.88x)
+  // Escala adulta calibrada dos 20 dinossauros em relação ao Explorador (1.0x)
+  const DINO_ADULT_TARGET_SCALE = {
+    // Gigantes
+    braquiossauro:     2.40, // 2.3x–2.5x
+    espinossauro:      1.75, // 1.7x–1.8x
+    giganotossauro:    1.70, // 1.65x–1.75x
+    trex:              1.60, // 1.55x–1.65x
+    quetzalcoatlus:    1.70, // 1.6x–1.8x
+    // Grandes
+    carnotauro:        1.35, // 1.3x–1.4x
+    alossauro:         1.35, // 1.3x–1.4x
+    baryonyx:          1.30, // 1.25x–1.35x
+    iguanodonte:       1.30, // 1.25x–1.35x
+    parassaurolofo:    1.30, // 1.25x–1.35x
+    estegossauro:      1.25, // 1.2x–1.3x
+    triceratops:       1.25, // 1.2x–1.3x
+    plesiossauro:      1.38, // 1.3x–1.45x
+    // Médios
+    anquilossauro:     1.10, // 1.05x–1.15x
+    paquicefalossauro: 1.00, // 0.95x–1.05x
+    pteranodon:        1.12, // 1.05x–1.2x
+    ictiossauro:       1.02, // 0.95x–1.1x
+    // Pequenos
+    dilofossauro:      0.90, // 0.85x–0.95x
+    velociraptor:      0.70, // 0.65x–0.75x
+    compsognato:       0.40  // 0.35x–0.45x
+  };
+
+  // Multiplicadores proporcionais por estágio (filhote/jovem proporcionais, adulto = 1.0x, Alfa ampliado com aura)
+  const STAGE_SCALE_MUL = { filhote: 0.54, jovem: 0.76, adulto: 1.00, alfa: 1.12 };
+
+  function getDinoStageTargetScale(speciesId) {
+    const sp = SPECIES_MAP[speciesId];
+    if (!sp) return 1.0;
+    const adultScale = DINO_ADULT_TARGET_SCALE[sp.speciesKey] ?? 1.0;
+    const stageMul = (sp.speciesKey === 'compsognato' && sp.stage === 'filhote')
+      ? 0.68
+      : (STAGE_SCALE_MUL[sp.stage] ?? 1.0);
+    return Math.round(adultScale * stageMul * 100) / 100;
+  }
+
+  // Fallback procedural alinhado às mesmas escalas calibradas em relação ao Explorador (1.0x)
   const DINO_WORLD_SCALES = {
-    1: 0.64,  2: 1.08,  3: 2.02, // Triceratops (Filhote → Jovem → Alfa Adulto)
-    4: 0.60,  5: 0.98,  6: 1.46, // Velociraptor (Filhote → Jovem → Adulto)
-    7: 0.66,  8: 1.12,  9: 1.76, // Plesiossauro (Filhote → Jovem → Adulto)
-    10: 0.66, 47: 1.16, 11: 1.72,// Estegossauro (Filhote → Jovem → Adulto)
-    12: 0.66, 13: 1.66,          // Anquilossauro (Filhote → Adulto — carapaça arredondada + porrete duplo)
-    14: 0.62, 15: 1.42,          // Pteranodon (Filhote → Adulto)
-    16: 0.80, 17: 2.38,          // Braquiossauro (Filhote → Saurópode Gigante Adulto em canvas 118×96, porte colossal + cauda longa fluida)
-    18: 0.68, 19: 1.16, 20: 2.12,// Espinossauro (Filhote → Jovem → Alfa Adulto)
-    21: 0.70, 22: 1.18, 23: 2.18,// T-Rex (Filhote → Jovem → Alfa Adulto)
-    24: 0.56, 25: 0.78,          // Compsognato (Filhote → Adulto)
-    26: 0.62, 27: 1.24,          // Paquicefalossauro (Filhote → Adulto)
-    28: 0.64, 29: 1.38,          // Ictiossauro (Filhote → Adulto)
-    30: 0.72, 31: 2.04,          // Quetzalcoatlus (Filhote → Alfa Adulto)
-    32: 0.66, 33: 1.64,          // Parassaurolofo (Filhote → Adulto)
-    34: 0.68, 35: 1.62,          // Baryonyx (Filhote → Adulto)
-    36: 0.62, 37: 1.36,          // Dilofossauro (Filhote → Adulto)
-    38: 0.68, 39: 1.62,          // Iguanodonte (Filhote → Adulto)
-    40: 0.68, 41: 1.14, 42: 2.04,// Alossauro (Filhote → Jovem → Alfa Adulto)
-    43: 0.56, 44: 1.52,          // Carnotauro (predador médio/corredor ~28-30% menor que T-Rex e Giga)
-    45: 1.18, 46: 2.24           // Giganotossauro (Jovem → Alfa Adulto)
+    1: 0.68,  2: 0.95,  3: 1.40, // Triceratops (Filhote → Jovem → Alfa)
+    4: 0.38,  5: 0.53,  6: 0.70, // Velociraptor (Filhote → Jovem → Adulto)
+    7: 0.75,  8: 1.05,  9: 1.38, // Plesiossauro (Filhote → Jovem → Adulto)
+    10: 0.68, 47: 0.95, 11: 1.25,// Estegossauro (Filhote → Jovem → Adulto)
+    12: 0.59, 13: 1.10,          // Anquilossauro (Filhote → Adulto)
+    14: 0.60, 15: 1.12,          // Pteranodon (Filhote → Adulto)
+    16: 1.30, 17: 2.40,          // Braquiossauro (Filhote → Adulto Gigante)
+    18: 0.95, 19: 1.33, 20: 1.96,// Espinossauro (Filhote → Jovem → Alfa)
+    21: 0.86, 22: 1.22, 23: 1.79,// T-Rex (Filhote → Jovem → Alfa)
+    24: 0.27, 25: 0.40,          // Compsognato (Filhote → Adulto)
+    26: 0.54, 27: 1.00,          // Paquicefalossauro (Filhote → Adulto)
+    28: 0.55, 29: 1.02,          // Ictiossauro (Filhote → Adulto)
+    30: 0.92, 31: 1.90,          // Quetzalcoatlus (Filhote → Alfa)
+    32: 0.70, 33: 1.30,          // Parassaurolofo (Filhote → Adulto)
+    34: 0.70, 35: 1.30,          // Baryonyx (Filhote → Adulto)
+    36: 0.49, 37: 0.90,          // Dilofossauro (Filhote → Adulto)
+    38: 0.70, 39: 1.30,          // Iguanodonte (Filhote → Adulto)
+    40: 0.73, 41: 1.03, 42: 1.51,// Alossauro (Filhote → Jovem → Alfa)
+    43: 0.73, 44: 1.51,          // Carnotauro (Filhote → Alfa)
+    45: 1.29, 46: 1.90           // Giganotossauro (Jovem → Alfa)
   };
 
   function getDinoVisualScale(speciesId) {
     const pngScale = getDinoPngWorldScale(speciesId);
     if (pngScale) return pngScale;
-    return DINO_WORLD_SCALES[speciesId] || 1.0;
+    return getDinoStageTargetScale(speciesId) || DINO_WORLD_SCALES[speciesId] || 1.0;
   }
 
-  // Escala da tabela original (porte biológico) — usada para a categoria de tamanho (Pequeno/Médio/Grande/Gigante)
+  // Escala da tabela calibrada (porte biológico) — usada para a categoria de tamanho (Pequeno/Médio/Grande/Gigante)
   function getDinoBaseScale(speciesId) {
-    return DINO_WORLD_SCALES[speciesId] || 1.0;
+    return getDinoStageTargetScale(speciesId) || DINO_WORLD_SCALES[speciesId] || 1.0;
   }
 
   // Fator de escala na tela de batalha calibrado ao canvas adaptativo para presença realista sem cortes
   function getDinoBattleScale(speciesId) {
     const ws = getDinoVisualScale(speciesId);
     const sp = SPECIES_MAP[speciesId];
-    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.74 : 0.96;
-    if (sp && sp.speciesKey === 'estegossauro') return sp.stage === 'filhote' ? 0.82 : sp.stage === 'jovem' ? 0.94 : 1.06;
-    return Math.max(0.76, Math.min(1.30, 0.56 + ws * 0.33));
+    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.78 : 1.04;
+    if (sp && sp.speciesKey === 'compsognato') return sp.stage === 'filhote' ? 0.62 : 0.72;
+    return Math.max(0.68, Math.min(1.26, 0.54 + ws * 0.36));
   }
 
-  // Raio da hitbox nos pés/base (em tiles) para colisão e início de batalha ao encostar
+  // Raio da hitbox nos pés/base (em tiles) proporcional à escala calibrada de cada espécie/estágio
   function getDinoFootRadius(speciesId) {
     const ws = getDinoVisualScale(speciesId);
     const sp = SPECIES_MAP[speciesId];
-    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.44 : 0.74;
-    if (sp && sp.speciesKey === 'estegossauro') return sp.stage === 'filhote' ? 0.38 : sp.stage === 'jovem' ? 0.48 : 0.60;
-    return Math.max(0.34, Math.min(0.68, 0.22 + ws * 0.18));
+    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.44 : 0.78;
+    if (sp && sp.speciesKey === 'compsognato') return sp.stage === 'filhote' ? 0.22 : 0.26;
+    return Math.max(0.24, Math.min(0.76, 0.16 + ws * 0.24));
   }
 
   const tipOf = (b, t, f) => [b[0] + (t[0] - b[0]) * f, b[1] + (t[1] - b[1]) * f];
@@ -2037,16 +2077,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     triceratops:  { filhote: [53, 32, 26, 29], jovem: [82, 43, 38, 40], adulto: [129, 57, 61, 54] },
     estegossauro: { filhote: [56, 31, 25, 28], jovem: [91, 46, 39, 43], adulto: [133, 63, 54, 60] }
   };
-  // Escalas por estágio para espécies em tira (filhote/jovem reduzidos com nitidez, Alfa ampliado com aura)
-  const STRIP_STAGE_MUL = { filhote: 0.56, jovem: 0.76, adulto: 1, alfa: 1.14 };
-  const STRIP_STAGE_MUL_OVERRIDE = {
-    compsognato: { filhote: 0.72 },
-    quetzalcoatlus: { alfa: 1.12 },
-    trex: { filhote: 0.52, jovem: 0.74, adulto: 0.98, alfa: 1.12 },
-    triceratops: { filhote: 0.50, jovem: 0.72, adulto: 0.96, alfa: 1.10 },
-    estegossauro: { filhote: 0.50, jovem: 0.72, adulto: 0.96, alfa: 1.10 }
-  };
-  const PX_PER_WORLD_SCALE = 58; // referência de largura visual por 1.0 de escala no mapa
+  // Referência geométrica sqrt(fw*fh) correspondente à escala 1.0x relativa ao Explorador (48×52 px)
+  const DINO_VISUAL_REF_PX = 58;
+  const DINO_SLEEP_REF_PX = 54;
 
   const dinoPngImages = new Map(); // chave/arquivo -> HTMLImageElement carregado
   const dinoPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -2284,14 +2317,16 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const sp = SPECIES_MAP[speciesId];
     if (!sp) return null;
     const key = sp.speciesKey;
+    const targetScale = getDinoStageTargetScale(speciesId);
     const strip = DINO_STRIP_DEFS[key];
     const stripFile = strip ? (strip[5] || key) : null;
     const stripImg = stripFile ? dinoPngImages.get(stripFile) : null;
     if (strip && stripImg) {
-      const over = STRIP_STAGE_MUL_OVERRIDE[key] || {};
+      const geomRef = Math.sqrt(strip[0] * strip[1]);
+      const mul = (targetScale * DINO_VISUAL_REF_PX) / geomRef;
       return {
         img: stripImg, frames: 4, fw: strip[0], fh: strip[1], ax: strip[2], ay: strip[3],
-        align: strip[4], mul: over[sp.stage] ?? STRIP_STAGE_MUL[sp.stage] ?? 1, singleFrame: false
+        align: strip[4], mul, targetScale, singleFrame: false
       };
     }
     const stageDefs = DINO_STAGE_DEFS[key];
@@ -2300,9 +2335,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       const def = stageDefs[stageName];
       const img = def ? dinoPngImages.get(`${key}_${stageName}`) : null;
       if (!img) return null;
+      const geomRef = Math.sqrt(def[0] * def[1]);
+      const mul = (targetScale * DINO_VISUAL_REF_PX) / geomRef;
       return {
         img, frames: 1, fw: def[0], fh: def[1], ax: def[2], ay: def[3],
-        align: 'terrestrial', mul: 1, singleFrame: true
+        align: 'terrestrial', mul, targetScale, singleFrame: true
       };
     }
     return null;
@@ -2312,12 +2349,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return Boolean(getDinoPngSource(speciesId));
   }
 
-  // Escala visual derivada da largura real do PNG (relativa ao Explorador de 48 px)
+  // Escala visual calibrada relativa ao Explorador (1.0x) para cada espécie e estágio
   function getDinoPngWorldScale(speciesId) {
     const src = getDinoPngSource(speciesId);
     if (!src) return null;
-    const w = Math.round(src.fw * src.mul);
-    return Math.max(0.5, Math.round((w / PX_PER_WORLD_SCALE) * 100) / 100);
+    return src.targetScale;
   }
 
   /* ---- Reamostragem pixel-art nítida (sem novas cores, contorno escuro preservado) ---- */
@@ -2786,11 +2822,12 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     matchSleepPaletteToStanding(cv, speciesId);
     if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
 
-    const over = STRIP_STAGE_MUL_OVERRIDE[keyName] || {};
-    const mul = over[sp.stage] ?? STRIP_STAGE_MUL[sp.stage] ?? 1;
+    const targetScale = getDinoStageTargetScale(speciesId);
+    const sleepGeom = Math.sqrt(sw * sh);
+    const mul = (targetScale * DINO_SLEEP_REF_PX) / sleepGeom;
     let ax = Math.round(sw * 0.50);
     let ay = Math.max(1, sh - 2);
-    if (Math.abs(mul - 1) > 0.001) {
+    if (Math.abs(mul - 1) > 0.015) {
       const dw = Math.max(1, Math.round(sw * mul));
       const dh = Math.max(1, Math.round(sh * mul));
       cv = crispResample(cv, dw, dh);
@@ -4662,13 +4699,13 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
      ======================================================================== */
   const PLANT_SCALE_STEPS = [0.85, 0.92, 1.00, 1.08, 1.15];
   // Multiplicadores base de escala por categoria de vegetação, pedras, tocos e troncos:
-  // - tocos: 55% | troncos caídos: 62% | pedras: 70% | arbustos de frutas: 70%
+  // - tocos: 55% | troncos caídos: 62% | pedras: reduzidas a ~65% do tamanho anterior (0.46) | arbustos de frutas: 70%
   // - samambaias e matos rasteiros: 65% | taboas: 78% | palmeiras: +10% (1.10x) | árvores grandes: 1.00x
   const PLANT_KIND_BASE_SCALE = {
     stump:        0.55,
     fallen_log:   0.62,
-    boulder:      0.70,
-    river_rock:   0.70,
+    boulder:      0.46,
+    river_rock:   0.46,
     berry_bush:   0.70,
     flower_bush:  0.72,
     fern_ground:  0.65,
@@ -5252,28 +5289,34 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
     if (kind === 'amber_node' || kind === 'amber_crater') {
       objName = 'amber_vein';
+      scale = 0.65; // Veios/depósitos de âmbar reduzidos a ~65% (34×33px)
       flipX = Boolean((v | 0) & 1);
     } else if (kind === 'amber_rock') {
       objName = ((v | 0) & 1) === 0 ? 'rock_large' : 'rock_medium';
+      scale = 0.65; // Pedras/rochas de âmbar reduzidas a ~65%
       flipX = Boolean((v | 0) & 2);
       recolorRock = true;
     } else if (kind === 'mining_rock_large') {
       objName = 'rock_large';
+      scale = 0.65; // Pedras/rochas grandes reduzidas a ~65% (40×33px)
       flipX = Boolean((v | 0) & 1);
       recolorRock = true;
     } else if (kind === 'mining_rock_medium') {
       objName = 'rock_medium';
+      scale = 0.65; // Pedras/rochas médias reduzidas a ~65% (29×23px)
       flipX = Boolean((v | 0) & 1);
       recolorRock = true;
     } else if (kind === 'giant_skeleton') {
       objName = ((v | 0) & 1) === 0 ? 'fossil_skeleton' : 'fossil_ammonite';
+      scale = 0.65; // Fósseis reduzidos a ~65% (43×38 / 38×34px)
       flipX = Boolean((v | 0) & 4);
     } else if (kind === 'dig_spot') {
       objName = ((v | 0) & 1) === 0 ? 'fossil_ammonite' : 'fossil_skeleton';
-      scale = 0.62;
+      scale = 0.44; // Pontos de escavação proporcionais (~68% do tamanho anterior)
       flipX = Boolean((v | 0) & 2);
     } else if (kind === 'nest') {
       objName = 'dino_nest';
+      scale = 0.60; // Ninhos selvagens reduzidos a ~60% (32×22px)
       flipX = Boolean((v | 0) & 1);
     }
     if (!objName) return null;

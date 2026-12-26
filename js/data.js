@@ -828,12 +828,14 @@ export const CAMP_NPCS = [
 
 export const CAMP_STRUCT_MAP = new Map(CAMP_STRUCTURES.map((s) => [`${s.x},${s.y}`, s]));
 
+// Cercado Principal Expandido (+55.6% área interna: 7×4 = 28 tiles, antes 6×3 = 18 tiles)
+// Portão largo centralizado em x = -1..1 (alinhado à avenida central N-S)
 export const CAMP_PEN = {
   minTileX: -3,
-  maxTileX: 2,
+  maxTileX: 3,
   minTileY: 4,
-  maxTileY: 6,
-  gateTilesX: [-1, 0]
+  maxTileY: 7,
+  gateTilesX: [-1, 0, 1]
 };
 
 export const WEATHER_DEFS = {
