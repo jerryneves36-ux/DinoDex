@@ -494,14 +494,37 @@ html.is-fullscreen .bezel-caption {
 
 html:fullscreen .hud-portrait-widget,
 html.is-fullscreen .hud-portrait-widget {
-  top: 12px;
-  left: 12px;
+  top: 16px;
+  left: 16px;
 }
 
 html:fullscreen .minimap-widget,
 html.is-fullscreen .minimap-widget {
-  top: 12px;
-  right: 12px;
+  top: 16px;
+  right: 16px;
+}
+
+html:fullscreen .toast,
+html.is-fullscreen .toast {
+  top: 16px;
+}
+
+html:fullscreen .battle-hud-enemy,
+html.is-fullscreen .battle-hud-enemy {
+  top: 16px;
+  left: 16px;
+}
+
+html:fullscreen .battle-hud-player,
+html.is-fullscreen .battle-hud-player {
+  right: 16px;
+}
+
+html:fullscreen .battle-panel,
+html.is-fullscreen .battle-panel {
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
 }
 
 /* ==========================================================================
@@ -586,11 +609,11 @@ html.is-fullscreen .minimap-widget {
 
 .toast {
   position: absolute;
-  top: 10px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 30;
-  padding: 6px 14px;
+  padding: 7px 14px;
   background: rgba(20, 25, 28, 0.96);
   color: var(--amber-bright);
   border: 2px solid var(--amber);
@@ -598,8 +621,11 @@ html.is-fullscreen .minimap-widget {
   font-family: var(--font-retro);
   font-size: 0.9rem;
   font-weight: 800;
-  white-space: nowrap;
-  max-width: 94%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  box-sizing: border-box;
+  max-width: min(calc(100% - 28px), 680px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -892,7 +918,9 @@ html.is-fullscreen .minimap-widget {
 /* Cards de Status estilo GBA sobre a arena */
 .battle-hud-card {
   position: absolute;
-  width: min(48%, 376px);
+  width: min(calc(50% - 22px), 376px);
+  max-width: calc(100% - 28px);
+  box-sizing: border-box;
   padding: 8px 10px;
   background: rgba(242, 232, 207, 0.97);
   color: var(--ink);
@@ -904,14 +932,18 @@ html.is-fullscreen .minimap-widget {
   gap: 4px;
 }
 
+.battle-hud-card .type-badge {
+  display: none;
+}
+
 .battle-hud-enemy {
-  top: 10px;
-  left: 10px;
+  top: 14px;
+  left: 14px;
 }
 
 .battle-hud-player {
-  bottom: 27%;
-  right: 10px;
+  bottom: max(27%, 152px);
+  right: 14px;
 }
 
 .bhud-top {
@@ -994,10 +1026,11 @@ html.is-fullscreen .minimap-widget {
 /* Painel inferior de batalha */
 .battle-panel {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  max-width: 960px;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  max-width: min(960px, calc(100% - 28px));
+  box-sizing: border-box;
   margin-inline: auto;
   pointer-events: auto;
   display: grid;
@@ -1998,19 +2031,19 @@ html.is-fullscreen .minimap-widget {
   }
 
   .battle-hud-card {
-    width: 48%;
-    padding: 4px 6px;
-    gap: 2px;
+    width: min(calc(50% - 16px), 320px);
+    padding: 6px 8px;
+    gap: 3px;
   }
 
   .battle-hud-enemy {
-    top: 5px;
-    left: 5px;
+    top: 12px;
+    left: 12px;
   }
 
   .battle-hud-player {
-    bottom: 31%;
-    right: 5px;
+    bottom: max(30%, 118px);
+    right: 12px;
   }
 
   .bhud-name {
@@ -2037,10 +2070,10 @@ html.is-fullscreen .minimap-widget {
   .battle-panel {
     grid-template-columns: 0.96fr 1.04fr;
     gap: 5px;
-    padding: 5px;
-    left: 4px;
-    right: 4px;
-    bottom: 4px;
+    padding: 6px;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
   }
 
   .battle-message-box {
@@ -2158,22 +2191,22 @@ html.is-fullscreen .minimap-widget {
 }
 
 .battle-ui:not(.hidden) .battle-hud-enemy {
-  animation: battle-card-in-left 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) 0.25s both;
+  animation: battle-card-in-left 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) 0.08s both;
 }
 
 .battle-ui:not(.hidden) .battle-hud-player {
-  animation: battle-card-in-right 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) 0.35s both;
+  animation: battle-card-in-right 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) 0.12s both;
 }
 
 .battle-ui:not(.hidden) .battle-panel {
-  animation: battle-panel-in 0.36s ease-out 0.4s both;
+  animation: battle-panel-in 0.24s ease-out 0.14s both;
 }
 
 /* Retrato Pixel Art do Explorador na HUD (canto superior esquerdo) */
 .hud-portrait-widget {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 14px;
+  left: 14px;
   z-index: 6;
   display: flex;
   flex-direction: column;
@@ -2286,8 +2319,8 @@ html.is-fullscreen .minimap-widget {
 /* Minimapa discreto no canto superior direito com coordenadas integradas */
 .minimap-widget {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 14px;
+  right: 14px;
   z-index: 6;
   display: flex;
   flex-direction: column;
@@ -3131,8 +3164,8 @@ html.is-fullscreen .minimap-widget {
 
 @media (max-width: 640px) {
   .hud-portrait-widget {
-    top: 6px;
-    left: 6px;
+    top: 12px;
+    left: 12px;
     min-width: 0;
     padding: 2px;
   }
@@ -3147,8 +3180,8 @@ html.is-fullscreen .minimap-widget {
   }
 
   .minimap-widget {
-    top: 6px;
-    right: 6px;
+    top: 12px;
+    right: 12px;
     padding: 4px;
   }
 

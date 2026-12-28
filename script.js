@@ -2178,8 +2178,8 @@ import { createModalsSystem } from './js/modals.js';
       const tLava = t.ground === 14 || Boolean(t.lava);
       if (isAqua) return (tDeep || tShallow) && !tPropSolid;
       if (isSemi) return !tLava && !tPropSolid;
-      // Estritamente terrestre: bloqueado por qualquer água (profunda ou rasa), lava e obstáculos/montanhas sólidos
-      return !tDeep && !tShallow && !tLava && !tPropSolid;
+      // Terrestre: pode caminhar em terra seca e água rasa/margem (com ondulações nos pés), mas bloqueado por água funda, lava e obstáculos/montanhas sólidos
+      return !tDeep && !tLava && !tPropSolid;
     };
     if (!checkPoint(x, y)) return false;
     const r = isAqua ? 0.24 : Math.min(1.18, Math.max(0.32, footRadius * 0.85));
@@ -4357,7 +4357,7 @@ import { createModalsSystem } from './js/modals.js';
 
   const transitionState = {
     timer: 0,
-    duration: 0.85,
+    duration: 0.42,
     pendingBattle: null
   };
 
@@ -10367,7 +10367,7 @@ import { createModalsSystem } from './js/modals.js';
       }
       // Recolhimento suave ao entrar na transição de batalha
       const retractFactor = mode === 'TRANSITION'
-        ? Math.max(0.05, 1 - Math.min(1, transitionState.timer / 0.35))
+        ? Math.max(0.05, 1 - Math.min(1, transitionState.timer / 0.20))
         : 1;
       const compScale = getDinoVisualScale(lead.speciesId) * retractFactor;
       const leadSpKey = SPECIES_MAP[lead.speciesId].speciesKey;
@@ -11088,10 +11088,10 @@ import { createModalsSystem } from './js/modals.js';
       const minimapBox = { x: Math.max(0, viewW - 196), y: 0, w: 196, h: 204 };
       const rectsOverlap = (a, b) => !(a.x + a.w + 4 <= b.x || b.x + b.w + 4 <= a.x || a.y + a.h + 3 <= b.y || b.y + b.h + 3 <= a.y);
       const placeFloatingRect = (prefX, prefY, w, h, preferUp = false) => {
-        const minX = 8;
-        const maxX = Math.max(minX, viewW - w - 8);
-        const minY = 8;
-        const maxY = Math.max(minY, viewH - h - 8);
+        const minX = 14;
+        const maxX = Math.max(minX, viewW - w - 14);
+        const minY = 14;
+        const maxY = Math.max(minY, viewH - h - 14);
         let rx = Math.min(maxX, Math.max(minX, Math.round(prefX)));
         let ry = Math.min(maxY, Math.max(minY, Math.round(prefY)));
         const fits = (x, y) => {
@@ -11208,7 +11208,7 @@ import { createModalsSystem } from './js/modals.js';
     transitionState.timer += dt;
     const t = Math.min(1, transitionState.timer / transitionState.duration);
 
-    if (t < 0.42) {
+    if (t < 0.28) {
       // leve zoom de impacto + flash retrô piscando
       const z = 1 + t * 0.12;
       const sw = viewW / z;
@@ -11219,7 +11219,7 @@ import { createModalsSystem } from './js/modals.js';
         ctx.fillRect(0, 0, viewW, viewH);
       }
     } else {
-      drawBlinds((t - 0.42) / 0.58);
+      drawBlinds((t - 0.28) / 0.72);
     }
 
     if (transitionState.timer >= transitionState.duration) {
@@ -11790,7 +11790,7 @@ import { createModalsSystem } from './js/modals.js';
     const eDrawSize = Math.round(146 * spriteScale * getDinoBattleScale(eDino.speciesId));
     const pDrawSize = Math.round(202 * spriteScale * getDinoBattleScale(pDino.speciesId));
 
-    const introE = Math.min(1, battle.introT / 0.55);
+    const introE = Math.min(1, battle.introT / 0.30);
     const easeIn = 1 - Math.pow(1 - introE, 3);
     const lungeCurve = (target) => (battle.lungeTarget === target && battle.lungeTimer > 0
       ? Math.sin((1 - battle.lungeTimer / 0.22) * Math.PI)
@@ -11887,8 +11887,8 @@ import { createModalsSystem } from './js/modals.js';
     updateDrawBattleFx(dt);
     updateDrawParticles(dt, battle.theme);
 
-    // persianas abrindo na entrada da batalha
-    if (battle.introT < 0.45) drawBlinds(1 - battle.introT / 0.45);
+    // persianas abrindo na entrada da batalha (ágil)
+    if (battle.introT < 0.22) drawBlinds(1 - battle.introT / 0.22);
     ctx.restore();
   }
 
@@ -11950,9 +11950,8 @@ import { createModalsSystem } from './js/modals.js';
 
       nameEl.textContent = formatDinoDisplayName(dino);
       if (sizeEl) sizeEl.textContent = getSizeCategory(dino.speciesId);
-      typeEl.textContent = TYPES[sp.type].label;
-      typeEl.className = `type-badge type-${sp.type}`;
-      stageEl.textContent = sp.stageLabel;
+      if (typeEl) typeEl.classList.add('hidden');
+      if (stageEl) stageEl.textContent = sp.stageLabel;
 
       if (dino.variant && VARIANT_META[dino.variant]) {
         varEl.textContent = `✦ ${VARIANT_META[dino.variant].label}`;
