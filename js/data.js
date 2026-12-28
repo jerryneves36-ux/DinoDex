@@ -882,19 +882,19 @@ export const CAMP_STRUCTURES = [
   { x: -4, y: 4,  propKind: 'camp_sign', v: 0, action: 'storage', label: 'E: 🦖 Cercado Natural', name: 'Placa do Cercado' }
 ];
 
-// Fontes fixas de luz noturna da Vila (fogueira com caldeirão, postes com lampião espalhados e janelas das construções)
+// Fontes fixas de luz noturna da Vila (raios contidos e suaves, sem estourar o branco na neve)
 export const CAMP_NIGHT_LIGHTS = [
-  { x: 0.5,  y: 0.4,  r: 152, str: 0.96, glowR: 92,  rgb: [255, 168, 66],  alpha: 0.36, flicker: true },  // Fogueira Central com Caldeirão
-  { x: -2.6, y: -1.1, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião NW
-  { x: 3.4,  y: -1.1, r: 112, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião NE
-  { x: -3.6, y: 1.9,  r: 110, str: 0.88, glowR: 62,  rgb: [255, 214, 118], alpha: 0.26, flicker: false }, // Poste Lampião SW
-  { x: 5.4,  y: 1.9,  r: 114, str: 0.90, glowR: 64,  rgb: [255, 214, 118], alpha: 0.28, flicker: false }, // Poste Lampião SE / Tendas
-  { x: -3.6, y: -4.1, r: 98,  str: 0.86, glowR: 56,  rgb: [255, 214, 118], alpha: 0.25, flicker: false }, // Poste Lampião Cabana
-  { x: -4.6, y: -2.1, r: 96,  str: 0.85, glowR: 54,  rgb: [255, 214, 118], alpha: 0.24, flicker: false }, // Poste Lampião Lab
-  { x: 0.5,  y: -5.2, r: 136, str: 0.90, glowR: 82,  rgb: [255, 216, 122], alpha: 0.28, flicker: true },  // Janelas/Lampião Cabana
-  { x: -7.5, y: -4.1, r: 126, str: 0.88, glowR: 74,  rgb: [194, 244, 214], alpha: 0.24, flicker: false }, // Laboratório + Terminal
-  { x: -7.5, y: 2.9,  r: 126, str: 0.88, glowR: 74,  rgb: [255, 224, 140], alpha: 0.26, flicker: false }, // Clínica
-  { x: 8.5,  y: -4.1, r: 132, str: 0.90, glowR: 78,  rgb: [255, 212, 116], alpha: 0.28, flicker: false }  // Loja
+  { x: 0.5,  y: 0.4,  r: 82, str: 0.76, glowR: 42, rgb: [255, 168, 66],  alpha: 0.14, flicker: true },  // Fogueira Central com Caldeirão
+  { x: -2.6, y: -1.1, r: 62, str: 0.68, glowR: 32, rgb: [255, 214, 118], alpha: 0.11, flicker: false }, // Poste Lampião NW
+  { x: 3.4,  y: -1.1, r: 62, str: 0.68, glowR: 32, rgb: [255, 214, 118], alpha: 0.11, flicker: false }, // Poste Lampião NE
+  { x: -3.6, y: 1.9,  r: 62, str: 0.68, glowR: 32, rgb: [255, 214, 118], alpha: 0.11, flicker: false }, // Poste Lampião SW
+  { x: 5.4,  y: 1.9,  r: 62, str: 0.68, glowR: 32, rgb: [255, 214, 118], alpha: 0.11, flicker: false }, // Poste Lampião SE / Tendas
+  { x: -3.6, y: -4.1, r: 58, str: 0.66, glowR: 30, rgb: [255, 214, 118], alpha: 0.10, flicker: false }, // Poste Lampião Cabana
+  { x: -4.6, y: -2.1, r: 58, str: 0.66, glowR: 30, rgb: [255, 214, 118], alpha: 0.10, flicker: false }, // Poste Lampião Lab
+  { x: 0.5,  y: -5.2, r: 72, str: 0.68, glowR: 36, rgb: [255, 216, 122], alpha: 0.11, flicker: true },  // Janelas/Lampião Cabana
+  { x: -7.5, y: -4.1, r: 68, str: 0.68, glowR: 34, rgb: [194, 244, 214], alpha: 0.10, flicker: false }, // Laboratório + Terminal
+  { x: -7.5, y: 2.9,  r: 68, str: 0.68, glowR: 34, rgb: [255, 224, 140], alpha: 0.10, flicker: false }, // Clínica
+  { x: 8.5,  y: -4.1, r: 70, str: 0.68, glowR: 36, rgb: [255, 212, 116], alpha: 0.11, flicker: false }  // Loja
 ];
 
 // Equipe de apoio do Acampamento Base posicionada na frente de sua própria construção

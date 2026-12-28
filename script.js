@@ -1096,6 +1096,7 @@ import { createModalsSystem } from './js/modals.js';
     'tree_palm', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine',
     'tree_willow', 'tree_giant', 'tree_fern_giant', 'tree_fern', 'tree_dead'
   ]);
+  const SLEEP_BLOCKING_BUSHES = new Set(['berry_bush', 'flower_bush', 'reeds']);
   const SOLID_OBJECT_PROPS = new Set([
     'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'stump', 'nest', 'struct', 'river_rock',
     'mountain', 'mountain_blocker', 'ruin_prop', 'village_prop', 'village_blocker',
@@ -2181,7 +2182,7 @@ import { createModalsSystem } from './js/modals.js';
       return !tDeep && !tShallow && !tLava && !tPropSolid;
     };
     if (!checkPoint(x, y)) return false;
-    const r = isAqua ? 0.24 : Math.min(0.84, Math.max(0.32, footRadius * 0.85));
+    const r = isAqua ? 0.24 : Math.min(1.18, Math.max(0.32, footRadius * 0.85));
     const rd = r * 0.72;
     return (
       checkPoint(x - r, y) &&
@@ -2193,6 +2194,95 @@ import { createModalsSystem } from './js/modals.js';
       checkPoint(x - rd, y + rd) &&
       checkPoint(x + rd, y + rd)
     );
+  }
+
+  // Valida se TODA a área do sprite deitado (+ margem) está em terreno seco livre (sem água/costa, árvores, arbustos grandes, montanhas ou construções)
+  function canDinoSleepAt(speciesId, x, y, scale = null) {
+    const sp = SPECIES_MAP[speciesId];
+    if (!sp) return false;
+    const sk = sp.speciesKey;
+    if (AQUATIC.has(sk) || FLYING.has(sk)) return false;
+
+    const sc = typeof scale === 'number' ? scale : getDinoVisualScale(speciesId);
+    const sleepSpr = getDinoSleepSprite(speciesId, null);
+    const halfW = Math.max(0.85, (sleepSpr ? sleepSpr.width : 58 * sc) / (2 * TILE_SIZE) + 0.30);
+    const upTiles = Math.max(0.75, (sleepSpr ? sleepSpr.height * 0.65 : 32 * sc) / TILE_SIZE + 0.25);
+    const downTiles = 0.55;
+
+    const isWaterOrShore = (t) => Boolean(
+      !t || isDeepWaterCell(t) || isShallowWaterCell(t) || t.water || t.waterType
+    );
+
+    const minTx = Math.floor(x - halfW);
+    const maxTx = Math.floor(x + halfW);
+    const minTy = Math.floor(y - upTiles);
+    const maxTy = Math.floor(y + downTiles);
+
+    for (let ty = minTy; ty <= maxTy; ty++) {
+      for (let tx = minTx; tx <= maxTx; tx++) {
+        if (state.activeCampfire && state.activeCampfire.x === tx && state.activeCampfire.y === ty) return false;
+        const t = getWorldTileData(tx, ty);
+        if (!t || isWaterOrShore(t)) return false;
+        if (t.lava || t.ground === 14) return false;
+        if (t.solid) return false;
+        if (t.prop && t.prop.kind) {
+          const pk = t.prop.kind;
+          if (SOLID_TRUNK_PROPS.has(pk) || SOLID_OBJECT_PROPS.has(pk) || SLEEP_BLOCKING_BUSHES.has(pk)) {
+            return false;
+          }
+        }
+      }
+    }
+
+    // Margem extra contra água/costa (0.45 tile nas 4 direções)
+    const waterPad = 0.45;
+    for (const [mx, my] of [
+      [x - halfW - waterPad, y],
+      [x + halfW + waterPad, y],
+      [x, y - upTiles - waterPad],
+      [x, y + downTiles + waterPad]
+    ]) {
+      if (isWaterOrShore(getWorldTileData(Math.floor(mx), Math.floor(my)))) return false;
+    }
+
+    // Fileira imediatamente à frente: evita troncos de árvore cruzando o corpo deitado
+    const frontTy = Math.floor(y) + 1;
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      const ft = getWorldTileData(tx, frontTy);
+      if (ft && ft.prop && SOLID_TRUNK_PROPS.has(ft.prop.kind)) return false;
+    }
+    return true;
+  }
+
+  function findNearestSafeSleepSpot(speciesId, x, y, scale, opts = {}) {
+    const ox = Math.floor(x);
+    const oy = Math.floor(y);
+    const maxRad = opts.maxRadius || 6;
+    const requireOutsideCamp = Boolean(opts.requireOutsideCamp);
+    const bounds = opts.bounds || null;
+    let best = null;
+    let bestDistSq = Infinity;
+    for (let rad = 1; rad <= maxRad; rad++) {
+      for (let dy = -rad; dy <= rad; dy++) {
+        for (let dx = -rad; dx <= rad; dx++) {
+          if (Math.abs(dx) !== rad && Math.abs(dy) !== rad) continue;
+          const tx = ox + dx;
+          const ty = oy + dy;
+          const cx = tx + 0.5;
+          const cy = ty + 0.5;
+          if (requireOutsideCamp && (Math.hypot(cx, cy) < 15.0 || isInCampBounds(tx, ty))) continue;
+          if (bounds && (cx < bounds.minX + 0.6 || cx > bounds.maxX - 0.6 || cy < bounds.minY + 0.6 || cy > bounds.maxY - 0.6)) continue;
+          if (!canDinoSleepAt(speciesId, cx, cy, scale)) continue;
+          const dSq = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            best = { x: cx, y: cy };
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return best;
   }
 
   // Gera dinossauros vivos com densidade equilibrada (~45% menor), espaçamento amplo e raridade genuína
@@ -2856,7 +2946,7 @@ import { createModalsSystem } from './js/modals.js';
       }
     }
 
-    const findTreeShelterNear = (cx, cy) => {
+    const findTreeShelterNear = (cx, cy, speciesId = null, scale = null) => {
       const bx = Math.floor(cx);
       const by = Math.floor(cy);
       let best = null;
@@ -2867,16 +2957,16 @@ import { createModalsSystem } from './js/modals.js';
           if (distT > 5.2 || distT >= bestD) continue;
           const tc = getWorldTileData(bx + dx, by + dy);
           if (!tc || !tc.prop || !SWAY_TREES.has(tc.prop.kind)) continue;
-          // Escolhe tile livre logo ao sul/lado da copa da árvore
-          for (const [ox, oy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+          // Escolhe tile seco livre afastado o suficiente do tronco para o sprite deitado não atravessar a árvore
+          for (const [ox, oy] of [[0, 2], [2, 0], [-2, 0], [0, -2], [1, 2], [-1, 2], [0, 1], [1, 0], [-1, 0]]) {
             const sx = bx + dx + ox;
             const sy = by + dy + oy;
             const sc = getWorldTileData(sx, sy);
-            if (sc && !sc.solid && !sc.water && !sc.lava) {
-              bestD = distT;
-              best = { x: sx + 0.5, y: sy + 0.5 };
-              break;
-            }
+            if (!sc || sc.solid || sc.water || sc.shallow || sc.lava) continue;
+            if (speciesId !== null && !canDinoSleepAt(speciesId, sx + 0.5, sy + 0.5, scale)) continue;
+            bestD = distT;
+            best = { x: sx + 0.5, y: sy + 0.5 };
+            break;
           }
         }
       }
@@ -3007,7 +3097,30 @@ import { createModalsSystem } from './js/modals.js';
       if (d.isPredator) d.hunger = Math.min(1.5, (d.hunger ?? (0.35 + (d.phase % 0.4))) + dt * 0.032);
       const curGroundCell = (!isFlyer && !isAqua) ? getWorldTileData(Math.floor(d.x), Math.floor(d.y)) : null;
       const terrestrialInWater = Boolean(!isFlyer && !isAqua && !isSemi && curGroundCell && (isDeepWaterCell(curGroundCell) || isShallowWaterCell(curGroundCell)));
-      const canRestHere = !isAqua && !isFlyer && !terrestrialInWater && (isSemi || canDinoStandAt(sp.speciesKey, d.x, d.y, d.footRadius * 0.75));
+      const canRestHere = !isAqua && !isFlyer && canDinoSleepAt(d.speciesId, d.x, d.y, d.scale);
+      const walkToSafeSleepSpot = () => {
+        const spot = (d.sleepTarget && canDinoSleepAt(d.speciesId, d.sleepTarget.x, d.sleepTarget.y, d.scale))
+          ? d.sleepTarget
+          : findNearestSafeSleepSpot(d.speciesId, d.x, d.y, d.scale, { maxRadius: 6, requireOutsideCamp: true });
+        if (spot && Math.hypot(spot.x - d.x, spot.y - d.y) > 0.45) {
+          d.sleepTarget = spot;
+          d.aiState = 'walk';
+          const angS = Math.atan2(spot.y - d.y, spot.x - d.x);
+          const spdS = d.scale > 1.7 ? 0.85 : 1.15;
+          d.vx = Math.cos(angS) * spdS;
+          d.vy = Math.sin(angS) * spdS;
+          d.aiTimer = 1.4;
+          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          return true;
+        }
+        d.sleepTarget = null;
+        d.aiState = 'idle';
+        d.aiTimer = 2.0;
+        d.restCooldown = 6.0;
+        d.vx = 0;
+        d.vy = 0;
+        return false;
+      };
       const wakeFromRest = () => {
         if (d.aiState === 'sleep' || d.aiState === 'rest') {
           d.restCooldown = Math.max(d.restCooldown || 0, 5.0);
@@ -3283,31 +3396,42 @@ import { createModalsSystem } from './js/modals.js';
               d.vy = Math.sin(ang) * 1.15;
               d.aiTimer = 1.2;
               if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
-            } else if (d.aiState !== 'sleep' && (d.restCooldown || 0) <= 0 && canRestHere) {
-              d.aiState = 'sleep';
-              d.aiTimer = 10 + Math.random() * 8;
-              d.vx = 0;
-              d.vy = 0;
+            } else if (d.aiState !== 'sleep' && (d.restCooldown || 0) <= 0) {
+              if (canRestHere) {
+                d.sleepTarget = null;
+                d.aiState = 'sleep';
+                d.aiTimer = 10 + Math.random() * 8;
+                d.vx = 0;
+                d.vy = 0;
+              } else {
+                walkToSafeSleepSpot();
+              }
             }
           }
         } else if (d.aiState === 'rest' || d.aiState === 'sleep') {
           // Predadores ficam mais ativos à noite: acordam imediatamente para patrulhar e caçar
+          d.sleepTarget = null;
           d.aiState = 'idle';
           d.aiTimer = 0.4;
         }
       } else if (!isNight && isRaining && !d.isPredator && !isAqua && !isFlyer && d.aiState !== 'flee' && d.aiState !== 'protect') {
-        // Chuva (Selva/Floresta): herbívoros procuram abrigo e deitam sob árvores próximas
+        // Chuva (Selva/Floresta): herbívoros procuram abrigo seco e livre sob árvores próximas
         if (d.aiState !== 'rest') {
-          if (!d.rainShelter || Math.hypot(d.rainShelter.x - d.x, d.rainShelter.y - d.y) > 7.5) {
-            d.rainShelter = findTreeShelterNear(d.x, d.y);
+          if (!d.rainShelter || Math.hypot(d.rainShelter.x - d.x, d.rainShelter.y - d.y) > 7.5 || !canDinoSleepAt(d.speciesId, d.rainShelter.x, d.rainShelter.y, d.scale)) {
+            d.rainShelter = findTreeShelterNear(d.x, d.y, d.speciesId, d.scale);
           }
           if (d.rainShelter) {
             const ds = Math.hypot(d.rainShelter.x - d.x, d.rainShelter.y - d.y);
-            if (ds <= 1.25 && (d.restCooldown || 0) <= 0 && canRestHere) {
-              d.aiState = 'rest';
-              d.aiTimer = 8 + Math.random() * 6;
-              d.vx = 0;
-              d.vy = 0;
+            if (ds <= 1.25 && (d.restCooldown || 0) <= 0) {
+              if (canRestHere) {
+                d.sleepTarget = null;
+                d.aiState = 'rest';
+                d.aiTimer = 8 + Math.random() * 6;
+                d.vx = 0;
+                d.vy = 0;
+              } else {
+                walkToSafeSleepSpot();
+              }
             } else if (ds > 1.25) {
               d.aiState = 'walk';
               const ang = Math.atan2(d.rainShelter.y - d.y, d.rainShelter.x - d.x);
@@ -3477,15 +3601,15 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
-      // Garante velocidade rigorosamente zero durante descanso/sono (nunca caminha deitado) e nunca dorme sobre água
+      // Garante velocidade rigorosamente zero durante descanso/sono (nunca caminha deitado) e nunca dorme sobre água ou árvores
       if (d.aiState === 'sleep' || d.aiState === 'rest') {
         if (!canRestHere) {
-          d.aiState = 'idle';
-          d.aiTimer = 0.6;
-          d.restCooldown = 5.0;
+          walkToSafeSleepSpot();
+        } else {
+          d.sleepTarget = null;
+          d.vx = 0;
+          d.vy = 0;
         }
-        d.vx = 0;
-        d.vy = 0;
       }
 
       if (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'watch' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water') {
@@ -5662,16 +5786,35 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
+      const campCanSleep = canDinoSleepAt(d.speciesId, d.x, d.y, d.scale);
       if (isNight && distP >= 1.85 && (d.restCooldown || 0) <= 0) {
-        d.aiState = 'sleep';
-        d.vx = 0;
-        d.vy = 0;
+        if (campCanSleep) {
+          d.sleepTarget = null;
+          d.aiState = 'sleep';
+          d.vx = 0;
+          d.vy = 0;
+        } else {
+          const safeSpot = findNearestSafeSleepSpot(d.speciesId, d.x, d.y, d.scale, { maxRadius: 5, bounds: z });
+          if (safeSpot && Math.hypot(safeSpot.x - d.x, safeSpot.y - d.y) > 0.4) {
+            d.aiState = 'walk';
+            const ang = Math.atan2(safeSpot.y - d.y, safeSpot.x - d.x);
+            d.vx = Math.cos(ang) * 0.62;
+            d.vy = Math.sin(ang) * 0.62;
+            d.aiTimer = 1.2;
+            if (Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
+          } else {
+            d.aiState = 'idle';
+            d.restCooldown = 4.5;
+            d.vx = 0;
+            d.vy = 0;
+          }
+        }
       } else {
         d.aiTimer -= dt;
         if (d.aiTimer <= 0) {
           if (d.aiState === 'idle') {
             // Durante o dia os dinossauros recrutados também tiram cochilos tranquilos no Cercado (~32% das pausas)
-            if (distP >= 2.2 && (d.restCooldown || 0) <= 0 && Math.random() < 0.32) {
+            if (distP >= 2.2 && (d.restCooldown || 0) <= 0 && campCanSleep && Math.random() < 0.32) {
               d.aiState = 'sleep';
               d.aiTimer = 4.2 + Math.random() * 4.5;
               d.vx = 0;
@@ -5701,6 +5844,11 @@ import { createModalsSystem } from './js/modals.js';
       }
 
       if (d.aiState === 'sleep' || d.aiState === 'rest') {
+        if (!campCanSleep) {
+          d.aiState = 'idle';
+          d.aiTimer = 0.8;
+          d.restCooldown = 4.5;
+        }
         d.vx = 0;
         d.vy = 0;
       }
@@ -5988,9 +6136,35 @@ import { createModalsSystem } from './js/modals.js';
         vd._prevX = vd.x;
         vd._prevY = vd.y;
         if (isNight) {
-          vd.aiState = 'sleep';
-          vd.vx = 0;
-          vd.vy = 0;
+          if (canDinoSleepAt(vd.speciesId, vd.x, vd.y, vd.scale)) {
+            vd.aiState = 'sleep';
+            vd.vx = 0;
+            vd.vy = 0;
+          } else {
+            const vSpot = findNearestSafeSleepSpot(vd.speciesId, vd.x, vd.y, vd.scale, { maxRadius: 4 });
+            if (vSpot && Math.hypot(vSpot.x - vd.x, vSpot.y - vd.y) > 0.4 && Math.hypot(vSpot.x - vd.homeX, vSpot.y - vd.homeY) < 4.5) {
+              const ang = Math.atan2(vSpot.y - vd.y, vSpot.x - vd.x);
+              vd.vx = Math.cos(ang) * 0.52;
+              vd.vy = Math.sin(ang) * 0.52;
+              const nx = vd.x + vd.vx * dt;
+              const ny = vd.y + vd.vy * dt;
+              if (!isTileSolidWorld(Math.floor(nx), Math.floor(ny))) {
+                vd.x = nx;
+                vd.y = ny;
+                vd.aiState = 'walk';
+                if (Math.abs(vd.vx) > 0.02) vd.faceRight = vd.vx > 0;
+                vd.walkAnimPhase += dt * 3.1;
+              } else {
+                vd.aiState = 'idle';
+                vd.vx = 0;
+                vd.vy = 0;
+              }
+            } else {
+              vd.aiState = 'idle';
+              vd.vx = 0;
+              vd.vy = 0;
+            }
+          }
         } else {
           vd.aiTimer -= dt;
           if (vd.aiTimer <= 0) {
@@ -8552,44 +8726,25 @@ import { createModalsSystem } from './js/modals.js';
         const sz = q.k === 2 ? 3 : 2;
         ctx.fillRect(Math.round(q.x), Math.round(q.y), sz, sz);
       } else if (theme === 'swamp') {
-        // Faixas sutis de névoa e esporos aquáticos
-        q.x += (10 + q.s * 14) * dt;
-        q.y += Math.sin(t * 0.9 + q.p) * 4 * dt;
-        if (q.x > viewW + 30) { q.x = -30; q.y = Math.random() * viewH; }
-        if (q.k === 0) {
-          // névoa macia: 3 faixas sobrepostas com opacidade baixa
-          const mx = Math.round(q.x);
-          const my = Math.round(q.y);
-          ctx.fillStyle = '#B8ECE4';
-          ctx.globalAlpha = 0.05 + 0.03 * q.s;
-          ctx.fillRect(mx - 10, my - 2, 56, 8);
-          ctx.globalAlpha = 0.07 + 0.04 * q.s;
-          ctx.fillRect(mx, my, 36, 5);
-          ctx.globalAlpha = 0.09 + 0.04 * q.s;
-          ctx.fillRect(mx + 8, my + 1, 20, 3);
-        } else {
-          ctx.globalAlpha = 0.38;
-          ctx.fillStyle = '#9CF0D8';
-          ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
-        }
+        // Esporos suaves / vaga-lumes do pântano (sem faixas retangulares horizontais)
+        q.x += (8 + q.s * 10) * dt;
+        q.y += Math.sin(t * 0.9 + q.p) * 5 * dt;
+        if (q.x > viewW + 12) { q.x = -12; q.y = Math.random() * viewH; }
+        ctx.globalAlpha = 0.28 + 0.16 * Math.abs(Math.sin(t * 2.2 + q.p));
+        ctx.fillStyle = q.k === 0 ? '#C8FFE8' : '#9CF0D8';
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
       } else if (theme === 'canyon') {
-        q.x += (18 + q.s * 22) * dt;
+        q.x += (12 + q.s * 16) * dt;
         q.y += Math.sin(t * 1.3 + q.p) * 5 * dt;
         if (q.x > viewW + 4) { q.x = -4; q.y = Math.random() * viewH; }
         if (q.k === 0) {
-          // brilhos cintilantes dos cristais de âmbar
+          // Pontos cintilantes suaves dos cristais de âmbar (sem riscos horizontais)
           const tw = Math.max(0, Math.sin(t * 3.4 + q.p * 3));
-          ctx.globalAlpha = 0.25 + 0.75 * tw;
+          ctx.globalAlpha = 0.22 + 0.56 * tw;
           ctx.fillStyle = '#FFF2B8';
-          const gx = Math.round(q.x);
-          const gy = Math.round(q.y);
-          ctx.fillRect(gx, gy, 2, 2);
-          if (tw > 0.6) {
-            ctx.fillRect(gx - 2, gy, 6, 1);
-            ctx.fillRect(gx, gy - 2, 1, 6);
-          }
+          ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
         } else {
-          ctx.globalAlpha = 0.32 + 0.32 * q.s;
+          ctx.globalAlpha = 0.28 + 0.28 * q.s;
           ctx.fillStyle = q.k === 1 ? '#FFE29A' : '#E2BA78';
           ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
         }
@@ -8646,11 +8801,19 @@ import { createModalsSystem } from './js/modals.js';
       left:  [[4, 0], [4, 1], [4, -1], [3, 2], [3, -2], ...backMap3.left],
       right: [[-4, 0], [-4, 1], [-4, -1], [-3, 2], [-3, -2], ...backMap3.right]
     };
-    const list = desiredSteps >= 4
-      ? (backMap4[dir] || backMap4.down)
-      : desiredSteps >= 3
-        ? (backMap3[dir] || backMap3.down)
-        : (backMap2[dir] || backMap2.down);
+    const backMap5 = {
+      up:    [[0, 5], [-1, 5], [1, 5], [-2, 4], [2, 4], ...backMap4.up],
+      down:  [[0, -5], [-1, -5], [1, -5], [-2, -4], [2, -4], ...backMap4.down],
+      left:  [[5, 0], [5, 1], [5, -1], [4, 2], [4, -2], ...backMap4.left],
+      right: [[-5, 0], [-5, 1], [-5, -1], [-4, 2], [-4, -2], ...backMap4.right]
+    };
+    const list = desiredSteps >= 5
+      ? (backMap5[dir] || backMap5.down)
+      : desiredSteps >= 4
+        ? (backMap4[dir] || backMap4.down)
+        : desiredSteps >= 3
+          ? (backMap3[dir] || backMap3.down)
+          : (backMap2[dir] || backMap2.down);
     for (const [ox, oy] of list) {
       const tx = px + ox;
       const ty = py + oy;
@@ -8668,7 +8831,7 @@ import { createModalsSystem } from './js/modals.js';
     getDesiredGap() {
       const lead = getActiveLeadCompanion();
       const sc = lead ? getDinoVisualScale(lead.speciesId) : 0.9;
-      return sc >= 1.65 ? 4 : 3; // FollowDistance ampliado: 3 tiles padrão, 4 tiles para grandes/gigantes (nunca cola na mochila!)
+      return sc >= 3.0 ? 5 : sc >= 1.65 ? 4 : 3; // FollowDistance ampliado: 3 padrão, 4 grandes, 5 Braquiossauro
     },
     reset(mapId, px, py) {
       this.mapId = mapId;
@@ -8686,7 +8849,7 @@ import { createModalsSystem } from './js/modals.js';
     },
     begin(prevPx, prevPy) {
       this.trail.push({ x: prevPx, y: prevPy });
-      if (this.trail.length > 9) this.trail.shift();
+      if (this.trail.length > 11) this.trail.shift();
       const gap = this.getDesiredGap();
       const distToNewPlayer = Math.hypot(this.x - moveState.toX, this.y - moveState.toY);
       // Só avança quando ultrapassar a followDistance confortável (3–4 tiles), mantendo respiro da mochila do Explorador!
@@ -9443,18 +9606,18 @@ import { createModalsSystem } from './js/modals.js';
               const oy = 23 - spr.height;
               const coldAura = Math.max(weatherState.snowIntensity || 0, weatherState.blizzardIntensity || 0);
               if (coldAura > 0.12) {
-                const warmR = Math.round(52 + coldAura * 34 + Math.sin(animTick * 4.5 + p.tx) * 4);
-                const wg = ctx.createRadialGradient(sx + 16, sy + 18, 4, sx + 16, sy + 18, warmR);
-                wg.addColorStop(0, `rgba(255, 198, 92, ${(0.36 * coldAura).toFixed(3)})`);
-                wg.addColorStop(0.55, `rgba(255, 148, 48, ${(0.18 * coldAura).toFixed(3)})`);
+                const warmR = Math.round(24 + coldAura * 12 + Math.sin(animTick * 4.5 + p.tx) * 2);
+                const wg = ctx.createRadialGradient(sx + 16, sy + 18, 2, sx + 16, sy + 18, warmR);
+                wg.addColorStop(0, `rgba(255, 198, 92, ${(0.13 * coldAura).toFixed(3)})`);
+                wg.addColorStop(0.55, `rgba(255, 148, 48, ${(0.06 * coldAura).toFixed(3)})`);
                 wg.addColorStop(1, 'rgba(255, 120, 32, 0)');
                 ctx.fillStyle = wg;
                 ctx.beginPath();
                 ctx.arc(sx + 16, sy + 18, warmR, 0, Math.PI * 2);
                 ctx.fill();
               }
-              const pulse = 0.22 + 0.09 * Math.sin(animTick * 8);
-              pixelEllipse(ctx, sx + 16, sy + 19, 19, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
+              const pulse = 0.12 + 0.05 * Math.sin(animTick * 8);
+              pixelEllipse(ctx, sx + 16, sy + 19, 12, 4, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
               ctx.drawImage(spr, sx + ox, sy + oy);
               // Brasas e vapor discreto subindo da fogueira com caldeirão
               const eY = sy + oy + 18 - Math.round((animTick * 14) % 14);
@@ -9478,19 +9641,19 @@ import { createModalsSystem } from './js/modals.js';
               if (p.light) {
                 const coldAura = Math.max(weatherState.snowIntensity || 0, weatherState.blizzardIntensity || 0);
                 if (coldAura > 0.12) {
-                  // Aura quente acolhedora nas fogueiras e braseiros das vilas durante neve/nevasca
-                  const warmR = Math.round(48 + coldAura * 32 + Math.sin(animTick * 4.5 + p.tx) * 4);
-                  const wg = ctx.createRadialGradient(sx + 16, sy + 18, 4, sx + 16, sy + 18, warmR);
-                  wg.addColorStop(0, `rgba(255, 198, 92, ${(0.34 * coldAura).toFixed(3)})`);
-                  wg.addColorStop(0.55, `rgba(255, 148, 48, ${(0.18 * coldAura).toFixed(3)})`);
+                  // Aura quente discreta nas fogueiras e braseiros das vilas durante neve/nevasca
+                  const warmR = Math.round(24 + coldAura * 12 + Math.sin(animTick * 4.5 + p.tx) * 2);
+                  const wg = ctx.createRadialGradient(sx + 16, sy + 18, 2, sx + 16, sy + 18, warmR);
+                  wg.addColorStop(0, `rgba(255, 198, 92, ${(0.13 * coldAura).toFixed(3)})`);
+                  wg.addColorStop(0.55, `rgba(255, 148, 48, ${(0.06 * coldAura).toFixed(3)})`);
                   wg.addColorStop(1, 'rgba(255, 120, 32, 0)');
                   ctx.fillStyle = wg;
                   ctx.beginPath();
                   ctx.arc(sx + 16, sy + 18, warmR, 0, Math.PI * 2);
                   ctx.fill();
                 }
-                const vPulse = 0.18 + 0.08 * Math.sin(animTick * 7 + p.tx + p.ty);
-                pixelEllipse(ctx, sx + 16, sy + 24, Math.min(22, Math.round(spr.width * 0.45)), 6, `rgba(255, 168, 56, ${vPulse.toFixed(2)})`);
+                const vPulse = 0.10 + 0.04 * Math.sin(animTick * 7 + p.tx + p.ty);
+                pixelEllipse(ctx, sx + 16, sy + 24, Math.min(14, Math.round(spr.width * 0.35)), 4, `rgba(255, 168, 56, ${vPulse.toFixed(2)})`);
               }
               ctx.drawImage(spr, sx + ox, sy + oy);
               if (p.light) {
@@ -9508,7 +9671,6 @@ import { createModalsSystem } from './js/modals.js';
               const ox = Math.round((TILE_SIZE - aSpr.width) / 2);
               const oy = 25 - aSpr.height;
               const pulseN = 0.22 + 0.12 * Math.sin(animTick * 5.2 + p.tx + p.ty);
-              pixelEllipse(ctx, sx + 16, sy + 23, 9, 3.2, `rgba(255, 206, 82, ${pulseN.toFixed(2)})`);
               ctx.drawImage(aSpr, sx + ox, sy + oy);
               if (pulseN > 0.28) {
                 ctx.fillStyle = '#FFF6BE';
@@ -9637,8 +9799,8 @@ import { createModalsSystem } from './js/modals.js';
           shadow: [cfX + 16, cfY + (cfLit ? 21 : 26), cfLit ? 24 : 23, 7.5, 0, true],
           draw: () => {
             if (cfLit) {
-              const pulse = 0.22 + 0.09 * Math.sin(animTick * 8);
-              pixelEllipse(ctx, cfX + 16, cfY + 19, 19, 6, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
+              const pulse = 0.12 + 0.05 * Math.sin(animTick * 8);
+              pixelEllipse(ctx, cfX + 16, cfY + 19, 12, 4, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
             }
             if (cfSpr && cfSpr._pngCamp) {
               const ox = Math.round((TILE_SIZE - cfSpr.width) / 2);
@@ -9811,7 +9973,7 @@ import { createModalsSystem } from './js/modals.js';
         const cfy = cd.y * TILE_SIZE + 12;
         if (cfx < camX - 280 || cfx > camX + viewW + 280 || cfy < camY - 260 || cfy > camY + viewH + 280) continue;
         const cdSp = SPECIES_MAP[cd.speciesId];
-        const cdWide = cdSp && cdSp.speciesKey === 'braquiossauro' ? 1.06 : 1;
+        const cdIsSauropod = Boolean(cdSp && cdSp.speciesKey === 'braquiossauro');
         const cdMoving = Boolean(cd._isActuallyMoving);
         const cdSleeping = (cd.aiState === 'sleep' || cd.aiState === 'rest') && !cdMoving && Math.hypot(cd.vx || 0, cd.vy || 0) < 0.001 && (cd._realSpeed || 0) < 0.005;
         actors.push({
@@ -9819,11 +9981,11 @@ import { createModalsSystem } from './js/modals.js';
           shadow: [
             cfx,
             cfy - 1,
-            Math.max(7, Math.round((cdSleeping ? 17.5 : 14.5) * cd.scale * cdWide)),
-            Math.max(2.6, Math.min(12.5, Math.round((cdSleeping ? 5.4 : 4.6) * cd.scale))),
+            Math.max(7, Math.round((cdIsSauropod ? (cdSleeping ? 15.5 : 11.4) : (cdSleeping ? 17.5 : 14.5)) * cd.scale)),
+            Math.max(2.6, Math.min(12.5, Math.round((cdIsSauropod ? (cdSleeping ? 4.8 : 3.3) : (cdSleeping ? 5.4 : 4.6)) * cd.scale))),
             0,
             true,
-            0.22
+            cdIsSauropod ? 0.20 : 0.22
           ],
           draw: () => {
             drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null, cd.walkAnimPhase ?? 0);
@@ -9920,15 +10082,15 @@ import { createModalsSystem } from './js/modals.js';
         const isAqua = AQUATIC.has(spWild.speciesKey);
         const wildCell = (!isFlyer && !isAqua) ? getWorldTileData(Math.floor(d.x), Math.floor(d.y)) : null;
         const wildInWater = Boolean(wildCell && (isShallowWaterCell(wildCell) || isDeepWaterCell(wildCell)));
-        const wildWide = spWild.speciesKey === 'braquiossauro' ? 1.06 : 1;
+        const wildIsSauropod = spWild.speciesKey === 'braquiossauro';
         const isMoving = Boolean(d._isActuallyMoving);
         const isSleeping = (d.aiState === 'sleep' || d.aiState === 'rest') && !isMoving && !wildInWater && Math.hypot(d.vx || 0, d.vy || 0) < 0.001 && (d._realSpeed || 0) < 0.005;
-        const shRx = Math.max(7, Math.round((isFlyer ? 12 : isSleeping ? 17.5 : 14.5) * d.scale * wildWide));
-        const shRy = Math.max(2.6, Math.min(12.5, Math.round((isFlyer ? 4.0 : isSleeping ? 5.4 : 4.6) * d.scale)));
+        const shRx = Math.max(7, Math.round((isFlyer ? 12 : wildIsSauropod ? (isSleeping ? 15.5 : 11.4) : isSleeping ? 17.5 : 14.5) * d.scale));
+        const shRy = Math.max(2.6, Math.min(12.5, Math.round((isFlyer ? 4.0 : wildIsSauropod ? (isSleeping ? 4.8 : 3.3) : isSleeping ? 5.4 : 4.6) * d.scale)));
         const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
         actors.push({
           y: fy,
-          shadow: (isAqua || wildInWater) ? null : [fx, isFlyer ? fy : (fy - 1), shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0, !isFlyer, 0.22],
+          shadow: (isAqua || wildInWater) ? null : [fx, isFlyer ? fy : (fy - 1), shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0, !isFlyer, wildIsSauropod ? 0.20 : 0.22],
           draw: () => {
             const drinkDip = d.aiState === 'drink'
               ? Math.round(Math.abs(Math.sin(animTick * 2.6 + d.phase)) * 3.5)
@@ -10031,7 +10193,6 @@ import { createModalsSystem } from './js/modals.js';
     };
 
     // 5. Dinossauro acompanhante do jogador (escala realista proporcional; recolhe-se automaticamente ao entrar em batalha)
-    let compGlowPos = null;
     if (companion.swapPulse > 0) companion.swapPulse = Math.max(0, companion.swapPulse - dt);
     const activeLead = getActiveLeadCompanion();
     const showCompanion = state.started && activeLead && mode !== 'BATTLE';
@@ -10057,14 +10218,6 @@ import { createModalsSystem } from './js/modals.js';
       const footX = cx * TILE_SIZE + 16;
       const footY = cy * TILE_SIZE + 30;
       const compPassive = getCompanionPassive(lead);
-      if ((lead.variant || (compPassive && compPassive.kind === 'illuminate')) && retractFactor > 0.3) {
-        compGlowPos = {
-          x: footX,
-          y: footY - Math.round(20 * compScale),
-          r: Math.round((compPassive && compPassive.kind === 'illuminate' ? 68 : 28) * Math.max(0.85, compScale)),
-          variant: lead.variant || 'aura'
-        };
-      }
       // Passiva "Faro de Escavações": sinaliza ponto de escavação ou âmbar próximo com pulso verde-dourado
       if (compPassive && compPassive.kind === 'sniff' && mode === 'EXPLORE' && retractFactor > 0.5) {
         let bestSpot = null;
@@ -10188,16 +10341,17 @@ import { createModalsSystem } from './js/modals.js';
         } else {
           companion.walkAnimPhase = 0;
         }
+        const compIsSauropod = leadSpKey === 'braquiossauro';
         actors.push({
           y: footY - 1,
           shadow: (compInShallow || isAquaComp) ? null : [
             footX,
             footY - 1,
-            Math.max(7, Math.round((isFlyer ? 10 : 14.5) * compScale)),
-            Math.max(2.6, Math.min(12, Math.round((isFlyer ? 3.4 : 4.6) * compScale))),
+            Math.max(7, Math.round((isFlyer ? 10 : compIsSauropod ? 11.4 : 14.5) * compScale)),
+            Math.max(2.6, Math.min(12.5, Math.round((isFlyer ? 3.4 : compIsSauropod ? 3.3 : 4.6) * compScale))),
             0,
             !isFlyer,
-            0.22
+            compIsSauropod ? 0.20 : 0.22
           ],
           draw: () => {
             if (isAquaComp && !compInShallow) {
@@ -10507,7 +10661,7 @@ import { createModalsSystem } from './js/modals.js';
 
       const firePulse = 0.90 + 0.10 * Math.sin(animTick * 7.5);
 
-      // Iluminação acolhedora da Vila do Acampamento Base (0,0): fogueira central, caldeirão, postes de lampião e janelas das 4 construções
+      // Iluminação contida da Vila do Acampamento Base (0,0): fogueira, postes e janelas (sem halo ambiente no cercado)
       if (Math.hypot(px, py) < 28) {
         for (const cl of CAMP_NIGHT_LIGHTS) {
           const lx = cl.x * TILE_SIZE - camX;
@@ -10515,63 +10669,54 @@ import { createModalsSystem } from './js/modals.js';
           const mult = cl.flicker ? firePulse : (0.96 + 0.04 * Math.sin(animTick * 5.2 + cl.x));
           cutRadial(lx, ly, cl.r * mult, cl.str);
         }
-        // Halo ambiente suave no cercado expandido para legibilidade dos dinos recrutados à noite
-        const penCenterX = (CAMP_PEN.minTileX + CAMP_PEN.maxTileX + 1) * 0.5 * TILE_SIZE;
-        const penCenterY = (CAMP_PEN.minTileY + CAMP_PEN.maxTileY + 1) * 0.5 * TILE_SIZE;
-        cutRadial(penCenterX - camX, penCenterY - camY, 164, 0.58);
       }
 
       if (state.activeCampfire && state.activeCampfire.lit !== false) {
         const pFireX = state.activeCampfire.x * TILE_SIZE + 16 - camX;
         const pFireY = state.activeCampfire.y * TILE_SIZE + 14 - camY;
-        cutRadial(pFireX, pFireY, 152 * firePulse, 0.96);
+        cutRadial(pFireX, pFireY, 80 * firePulse, 0.78);
       }
       if (state.worldEvents && state.worldEvents.meteorCrater && !state.worldEvents.meteorCrater.collected) {
         const mcX = state.worldEvents.meteorCrater.x * TILE_SIZE + 16 - camX;
         const mcY = state.worldEvents.meteorCrater.y * TILE_SIZE + 16 - camY;
-        cutRadial(mcX, mcY, 94 * firePulse, 0.86);
+        cutRadial(mcX, mcY, 52 * firePulse, 0.66);
       }
 
-      // Lanterna do Explorador (recorta escuridão apenas quando LIGADA; quando desligada mantém círculo mínimo)
+      // Lanterna do Explorador (recorta escuridão APENAS quando LIGADA; desligada não gera halo)
       const lanternOnNow = state.started && isLanternEnabled() && (mode === 'EXPLORE' || mode === 'DIALOGUE');
       let lanternBeam = null;
-      if (state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE')) {
+      if (lanternOnNow && state.started && (mode === 'EXPLORE' || mode === 'DIALOGUE')) {
         const dirHand = { right: [10, -14], left: [-10, -14], down: [6, -12], up: [7, -15] }[state.player.dir] || [6, -12];
         const lOriginX = pFootX + dirHand[0] - camX;
         const lOriginY = pFootY + dirHand[1] - camY;
-        if (lanternOnNow) {
-          const lStats = getLanternStats();
-          const dirAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
-          const lAng = dirAngles[state.player.dir] ?? (Math.PI / 2);
-          const lPulse = 0.96 + 0.04 * Math.sin(animTick * 9.5);
-          const haloR = (68 + lStats.level * 18) * lPulse;
-          const coneLen = (185 + lStats.level * 52) * lPulse;
-          const halfSpread = lStats.halfSpread;
-          lanternBeam = { ox: lOriginX, oy: lOriginY, ang: lAng, spread: halfSpread, len: coneLen, haloR, lv: lStats.level };
+        const lStats = getLanternStats();
+        const dirAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+        const lAng = dirAngles[state.player.dir] ?? (Math.PI / 2);
+        const lPulse = 0.96 + 0.04 * Math.sin(animTick * 9.5);
+        const haloR = (42 + lStats.level * 10) * lPulse;
+        const coneLen = (122 + lStats.level * 28) * lPulse;
+        const halfSpread = lStats.halfSpread;
+        lanternBeam = { ox: lOriginX, oy: lOriginY, ang: lAng, spread: halfSpread, len: coneLen, haloR, lv: lStats.level };
 
-          // Círculo nítido ao redor do jogador + cone de luz suave em 2 passes angulares (sem shadowBlur!)
-          cutRadial(lOriginX, lOriginY, haloR, 0.95);
-          for (const [spMult, str] of [[1.18, 0.50], [0.90, 0.93]]) {
-            lc.save();
-            lc.beginPath();
-            lc.moveTo(lOriginX, lOriginY);
-            lc.arc(lOriginX, lOriginY, coneLen, lAng - halfSpread * spMult, lAng + halfSpread * spMult);
-            lc.closePath();
-            const cg = lc.createRadialGradient(lOriginX, lOriginY, 8, lOriginX, lOriginY, coneLen);
-            cg.addColorStop(0, `rgba(0,0,0,${str})`);
-            cg.addColorStop(0.62, `rgba(0,0,0,${(str * 0.78).toFixed(3)})`);
-            cg.addColorStop(1, 'rgba(0,0,0,0)');
-            lc.fillStyle = cg;
-            lc.fill();
-            lc.restore();
-          }
-        } else {
-          // Lanterna desligada: apenas halo bem fechado de percepção imediata ao redor do Explorador
-          cutRadial(pFootX - camX, pFootY - 12 - camY, 34, 0.34);
+        // Círculo contido ao redor da lanterna + cone de luz suave em 2 passes angulares (sem shadowBlur!)
+        cutRadial(lOriginX, lOriginY, haloR, 0.78);
+        for (const [spMult, str] of [[1.12, 0.38], [0.88, 0.76]]) {
+          lc.save();
+          lc.beginPath();
+          lc.moveTo(lOriginX, lOriginY);
+          lc.arc(lOriginX, lOriginY, coneLen, lAng - halfSpread * spMult, lAng + halfSpread * spMult);
+          lc.closePath();
+          const cg = lc.createRadialGradient(lOriginX, lOriginY, 6, lOriginX, lOriginY, coneLen);
+          cg.addColorStop(0, `rgba(0,0,0,${str})`);
+          cg.addColorStop(0.62, `rgba(0,0,0,${(str * 0.72).toFixed(3)})`);
+          cg.addColorStop(1, 'rgba(0,0,0,0)');
+          lc.fillStyle = cg;
+          lc.fill();
+          lc.restore();
         }
       }
 
-      // Recortes de luz de lava, cristais/veios de âmbar e Aura Luminosa do companheiro
+      // Recortes de luz APENAS para fontes reais de luz (lava e fogueiras/braseiros/tochas com p.light)
       for (const ch of activeChunks) {
         const ox = ch.cx * CHUNK_SIZE;
         const oy = ch.cy * CHUNK_SIZE;
@@ -10581,42 +10726,35 @@ import { createModalsSystem } from './js/modals.js';
             if (!c.lava) continue;
             const lxPx = (ox + lx) * TILE_SIZE + 16 - camX;
             const lyPx = (oy + ly) * TILE_SIZE + 16 - camY;
-            if (lxPx < -60 || lxPx > viewW + 60 || lyPx < -60 || lyPx > viewH + 60) continue;
+            if (lxPx < -40 || lxPx > viewW + 40 || lyPx < -40 || lyPx > viewH + 40) continue;
             const lPulse = 0.88 + 0.12 * Math.sin(animTick * 4 + ox + lx + oy + ly);
-            cutRadial(lxPx, lyPx, 58 * lPulse, 0.72);
+            cutRadial(lxPx, lyPx, 32 * lPulse, 0.54);
           }
         }
         for (const p of ch.props) {
-          if (p.light) {
-            const pxS = p.tx * TILE_SIZE + 16 - camX;
-            const pyS = p.ty * TILE_SIZE + 14 - camY;
-            const vPulse = 0.90 + 0.10 * Math.sin(animTick * 6.5 + p.tx + p.ty);
-            cutRadial(pxS, pyS, 148 * vPulse, 0.92);
-            continue;
-          }
-          if (p.kind !== 'amber_node' && p.kind !== 'amber_nugget' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock' && p.kind !== 'amber_crater') continue;
+          if (!p.light) continue;
           const pxS = p.tx * TILE_SIZE + 16 - camX;
-          const pyS = p.ty * TILE_SIZE + 16 - camY;
-          const aPulse = 0.90 + 0.10 * Math.sin(animTick * 4.5 + p.tx + p.ty);
-          cutRadial(pxS, pyS, (p.kind === 'dig_spot' || p.kind === 'amber_nugget' ? 32 : 48) * aPulse, p.kind === 'dig_spot' ? 0.40 : 0.54);
+          const pyS = p.ty * TILE_SIZE + 14 - camY;
+          const vPulse = 0.90 + 0.10 * Math.sin(animTick * 6.5 + p.tx + p.ty);
+          cutRadial(pxS, pyS, 70 * vPulse, 0.72);
         }
-      }
-      if (compGlowPos && compGlowPos.variant === 'aura') {
-        cutRadial(compGlowPos.x - camX, compGlowPos.y - camY, compGlowPos.r * 1.55, 0.84);
       }
 
       // Aplica a máscara de escuridão já recortada sobre o mundo
       ctx.drawImage(lightMaskCanvas, 0, 0);
 
-      // Toque quente leve ('lighter') nas fontes de luz (sem qualquer overlay vermelho/brilhante nos olhos dos dinossauros!)
-      const glowFactor = Math.min(1, nightDarkness * 1.65);
+      // Toque quente suave ('source-over', amortecido na neve para nunca estourar branco!)
+      const glowFactor = Math.min(1, nightDarkness * 1.45);
+      const snowDamp = currentBiomeDef.id === 'snow' ? 0.52 : 1.0;
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = 'source-over';
       const drawSoftGlow = (gx, gy, r, rCol, gCol, bCol, alpha) => {
         if (gx < -r || gx > viewW + r || gy < -r || gy > viewH + r) return;
+        const aEff = alpha * glowFactor * snowDamp;
+        if (aEff < 0.004) return;
         const grad = ctx.createRadialGradient(gx, gy, 2, gx, gy, r);
-        grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${(alpha * glowFactor).toFixed(3)})`);
-        grad.addColorStop(0.5, `rgba(${rCol},${gCol},${bCol},${(alpha * 0.38 * glowFactor).toFixed(3)})`);
+        grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${aEff.toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(${rCol},${gCol},${bCol},${(aEff * 0.34).toFixed(3)})`);
         grad.addColorStop(1, `rgba(${rCol},${gCol},${bCol},0)`);
         ctx.fillStyle = grad;
         ctx.fillRect(Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
@@ -10633,23 +10771,23 @@ import { createModalsSystem } from './js/modals.js';
       if (state.activeCampfire) {
         const pFireX = state.activeCampfire.x * TILE_SIZE + 16 - camX;
         const pFireY = state.activeCampfire.y * TILE_SIZE + 14 - camY;
-        drawSoftGlow(pFireX, pFireY, 96 * firePulse, 255, 174, 72, 0.38);
+        drawSoftGlow(pFireX, pFireY, 42 * firePulse, 255, 174, 72, 0.14);
       }
       if (state.worldEvents && state.worldEvents.meteorCrater && !state.worldEvents.meteorCrater.collected) {
         const mcX = state.worldEvents.meteorCrater.x * TILE_SIZE + 16 - camX;
         const mcY = state.worldEvents.meteorCrater.y * TILE_SIZE + 16 - camY;
-        drawSoftGlow(mcX, mcY, 64 * firePulse, 255, 160, 74, 0.34);
+        drawSoftGlow(mcX, mcY, 30 * firePulse, 255, 160, 74, 0.12);
       }
       if (lanternBeam) {
-        drawSoftGlow(lanternBeam.ox, lanternBeam.oy, lanternBeam.haloR * 0.85, 255, 224, 146, 0.22);
+        drawSoftGlow(lanternBeam.ox, lanternBeam.oy, lanternBeam.haloR * 0.70, 255, 224, 146, 0.09);
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(lanternBeam.ox, lanternBeam.oy);
         ctx.arc(lanternBeam.ox, lanternBeam.oy, lanternBeam.len, lanternBeam.ang - lanternBeam.spread, lanternBeam.ang + lanternBeam.spread);
         ctx.closePath();
         const coneGrad = ctx.createRadialGradient(lanternBeam.ox, lanternBeam.oy, 4, lanternBeam.ox, lanternBeam.oy, lanternBeam.len);
-        coneGrad.addColorStop(0, `rgba(255, 236, 172, ${(0.18 * glowFactor).toFixed(3)})`);
-        coneGrad.addColorStop(0.55, `rgba(255, 210, 122, ${(0.09 * glowFactor).toFixed(3)})`);
+        coneGrad.addColorStop(0, `rgba(255, 236, 172, ${(0.07 * glowFactor * snowDamp).toFixed(3)})`);
+        coneGrad.addColorStop(0.55, `rgba(255, 210, 122, ${(0.035 * glowFactor * snowDamp).toFixed(3)})`);
         coneGrad.addColorStop(1, 'rgba(255, 196, 92, 0)');
         ctx.fillStyle = coneGrad;
         ctx.fill();
@@ -10664,28 +10802,18 @@ import { createModalsSystem } from './js/modals.js';
             if (!c.lava) continue;
             const lxPx = (ox + lx) * TILE_SIZE + 16 - camX;
             const lyPx = (oy + ly) * TILE_SIZE + 16 - camY;
-            if (lxPx < -48 || lxPx > viewW + 48 || lyPx < -48 || lyPx > viewH + 48) continue;
+            if (lxPx < -32 || lxPx > viewW + 32 || lyPx < -32 || lyPx > viewH + 32) continue;
             const lPulse = 0.85 + 0.15 * Math.sin(animTick * 4 + ox + lx + oy + ly);
-            drawSoftGlow(lxPx, lyPx, 36 * lPulse, 255, 118, 36, 0.32);
+            drawSoftGlow(lxPx, lyPx, 18 * lPulse, 255, 118, 36, 0.11);
           }
         }
         for (const p of ch.props) {
-          if (p.light) {
-            const pxS = p.tx * TILE_SIZE + 16 - camX;
-            const pyS = p.ty * TILE_SIZE + 14 - camY;
-            const vPulse = 0.88 + 0.12 * Math.sin(animTick * 6.5 + p.tx + p.ty);
-            drawSoftGlow(pxS, pyS, 86 * vPulse, 255, 178, 76, 0.36);
-            continue;
-          }
-          if (p.kind !== 'amber_node' && p.kind !== 'amber_nugget' && p.kind !== 'dig_spot' && p.kind !== 'amber_rock' && p.kind !== 'amber_crater') continue;
+          if (!p.light) continue;
           const pxS = p.tx * TILE_SIZE + 16 - camX;
-          const pyS = p.ty * TILE_SIZE + 16 - camY;
-          const aPulse = 0.86 + 0.14 * Math.sin(animTick * 4.5 + p.tx + p.ty);
-          drawSoftGlow(pxS, pyS, (p.kind === 'dig_spot' || p.kind === 'amber_nugget' ? 24 : 36) * aPulse, 255, 206, 78, 0.28);
+          const pyS = p.ty * TILE_SIZE + 14 - camY;
+          const vPulse = 0.88 + 0.12 * Math.sin(animTick * 6.5 + p.tx + p.ty);
+          drawSoftGlow(pxS, pyS, 36 * vPulse, 255, 178, 76, 0.12);
         }
-      }
-      if (compGlowPos && compGlowPos.variant === 'aura') {
-        drawSoftGlow(compGlowPos.x - camX, compGlowPos.y - camY, compGlowPos.r, 255, 222, 134, 0.22);
       }
 
       // Vaga-lumes brilhando à noite nas florestas, pradarias e pântanos
@@ -11301,8 +11429,11 @@ import { createModalsSystem } from './js/modals.js';
       let k = spr.width <= 40 ? 3 : 2;
       const fits = (kk) => ancY * kk <= maxAboveP && ancX * kk <= maxLeftP && (spr.width - ancX) * kk <= maxRightP;
       while (k > 1 && !fits(k)) k -= 1;
-      const dW = spr.width * k;
-      const dH = spr.height * k;
+      const fitP = Math.min(1, maxAboveP / Math.max(1, ancY * k), maxLeftP / Math.max(1, ancX * k), maxRightP / Math.max(1, (spr.width - ancX) * k));
+      const dW = Math.round(spr.width * k * fitP);
+      const dH = Math.round(spr.height * k * fitP);
+      const drawAncX = Math.round(ancX * k * fitP);
+      const drawAncY = Math.round(ancY * k * fitP);
       const bobP = Math.round(Math.sin(animTick * 2.6 + o.phase) * 1.5);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -11310,7 +11441,7 @@ import { createModalsSystem } from './js/modals.js';
       ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
       if (!o.white) {
         // Halo sutil claro atrás do dinossauro na plataforma circular para manter nitidez e contraste
-        const backCy = -Math.round(ancY * k * 0.48);
+        const backCy = -Math.round(drawAncY * 0.48);
         const backR = Math.round(Math.max(dW, dH) * 0.56);
         const bgGlow = ctx.createRadialGradient(0, backCy, 4, 0, backCy, backR);
         bgGlow.addColorStop(0, spr._alfa ? 'rgba(255, 224, 132, 0.24)' : 'rgba(255, 250, 232, 0.16)');
@@ -11320,7 +11451,7 @@ import { createModalsSystem } from './js/modals.js';
         ctx.fillRect(-backR, backCy - backR, backR * 2, backR * 2);
         ctx.filter = 'brightness(1.18) contrast(1.09) saturate(1.08)';
       }
-      ctx.drawImage(o.white ? getWhiteSprite(spr) : spr, 0, 0, spr.width, spr.height, -ancX * k, -ancY * k, dW, dH);
+      ctx.drawImage(o.white ? getWhiteSprite(spr) : spr, 0, 0, spr.width, spr.height, -drawAncX, -drawAncY, dW, dH);
       ctx.filter = 'none';
       ctx.restore();
       return;

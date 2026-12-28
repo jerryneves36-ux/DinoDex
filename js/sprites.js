@@ -576,7 +576,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   // Escala adulta calibrada dos 20 dinossauros (+28% em relação ao Explorador 1.0x)
   const DINO_ADULT_TARGET_SCALE = {
     // Gigantes
-    braquiossauro:     3.05,
+    braquiossauro:     4.35,
     espinossauro:      2.24,
     giganotossauro:    2.18,
     trex:              2.05,
@@ -624,7 +624,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     10: 0.86, 47: 1.22, 11: 1.60,// Estegossauro (Filhote → Jovem → Adulto)
     12: 0.76, 13: 1.40,          // Anquilossauro (Filhote → Adulto)
     14: 0.78, 15: 1.44,          // Pteranodon (Filhote → Adulto)
-    16: 1.65, 17: 3.05,          // Braquiossauro (Filhote → Adulto Gigante)
+    16: 2.35, 17: 4.35,          // Braquiossauro (Filhote → Adulto Gigante)
     18: 1.21, 19: 1.70, 20: 2.51,// Espinossauro (Filhote → Jovem → Alfa)
     21: 1.11, 22: 1.56, 23: 2.30,// T-Rex (Filhote → Jovem → Alfa)
     24: 0.47, 25: 0.60,          // Compsognato (Filhote → Adulto)
@@ -664,7 +664,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   function getDinoFootRadius(speciesId) {
     const ws = getDinoVisualScale(speciesId);
     const sp = SPECIES_MAP[speciesId];
-    if (sp && sp.speciesKey === 'braquiossauro') return sp.stage === 'filhote' ? 0.52 : 0.92;
+    if (sp && sp.speciesKey === 'braquiossauro') return Math.round(Math.max(0.58, Math.min(1.38, 0.24 + ws * 0.25)) * 100) / 100;
     if (sp && sp.speciesKey === 'compsognato') return sp.stage === 'filhote' ? 0.24 : 0.28;
     return Math.max(0.26, Math.min(0.88, 0.16 + ws * 0.22));
   }
@@ -3027,10 +3027,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     if (standMetrics) {
       const sleepMetrics = measureCanvasVisualMass(cv);
       // Preserva exatamente a área corporal opaca (~96% por postura recolhida) respeitando a largura/altura do sprite em pé
+      const isSauropod = keyName === 'braquiossauro';
       const massMul = Math.sqrt((standMetrics.opaqueArea * 0.96) / Math.max(1, sleepMetrics.opaqueArea));
-      const minW = standMetrics.visW * 0.78;
-      const maxW = standMetrics.visW * 1.12;
-      const maxH = standMetrics.visH * 0.92;
+      const minW = standMetrics.visW * (isSauropod ? 0.84 : 0.78);
+      const maxW = standMetrics.visW * (isSauropod ? 1.16 : 1.12);
+      const maxH = standMetrics.visH * (isSauropod ? 0.90 : 0.92);
       mul = massMul;
       if (sleepMetrics.visW * mul < minW) mul = minW / Math.max(1, sleepMetrics.visW);
       if (sleepMetrics.visW * mul > maxW) mul = maxW / Math.max(1, sleepMetrics.visW);

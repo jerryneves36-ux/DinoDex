@@ -361,19 +361,12 @@ export function createWeatherSystem(deps) {
     const nightAlpha = (timeInfo && typeof timeInfo.nightAlpha === 'number') ? timeInfo.nightAlpha : 0;
     ensureWeatherPools();
 
-    // 1. Calor seco do Cânion: ondas sutis de distorção térmica e brilho quente
+    // 1. Calor seco do Cânion: tint quente sutil (sem faixas retangulares horizontais)
     if (weatherState.heatIntensity > 0.03) {
       const h = weatherState.heatIntensity;
       ctx.save();
-      ctx.fillStyle = `rgba(255, 190, 86, ${(h * 0.09).toFixed(3)})`;
+      ctx.fillStyle = `rgba(255, 190, 86, ${(h * 0.06).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
-      for (let i = 0; i < 4; i++) {
-        const y = Math.round(((i + 0.45) / 4) * viewH + Math.sin(animTick * 2.1 + i * 1.7) * 6);
-        const shift = Math.round(Math.sin(animTick * 3.4 + i * 2.3) * 18);
-        ctx.fillStyle = `rgba(255, 224, 150, ${(h * 0.055).toFixed(3)})`;
-        ctx.fillRect(shift, y, viewW, 3);
-        ctx.fillRect(-shift, y + 6, viewW, 2);
-      }
       ctx.restore();
     }
 
@@ -501,28 +494,16 @@ export function createWeatherSystem(deps) {
       ctx.restore();
     }
 
-    // 5. Poeira seca e Tempestade de Areia (Deserto/Cânions: partículas horizontais rápidas + leve redução de visibilidade)
+    // 5. Poeira seca e Tempestade de Areia (Deserto/Cânions: grãos pequenos sem faixas/riscos retangulares horizontais)
     if (weatherState.sandIntensity > 0.03) {
       const sa = weatherState.sandIntensity;
       ctx.save();
-      ctx.fillStyle = `rgba(182, 128, 62, ${(sa * 0.24).toFixed(3)})`;
+      ctx.fillStyle = `rgba(182, 128, 62, ${(sa * 0.22).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
-
-      // Faixas horizontais de poeira varrendo em rajadas
-      if (sa > 0.22) {
-        const bandCount = mobileScale < 1 ? 3 : 5;
-        for (let i = 0; i < bandCount; i++) {
-          const bandW = 280 + (i % 2) * 120;
-          const mx = viewW - (((animTick * (165 + i * 36) + i * 211) % (viewW + bandW)));
-          const my = Math.round(((i + 0.35) / bandCount) * viewH + Math.sin(animTick * 2.2 + i) * 14);
-          ctx.fillStyle = `rgba(228, 178, 108, ${(sa * 0.14).toFixed(3)})`;
-          ctx.fillRect(mx | 0, my, bandW, 16);
-        }
-      }
 
       const count = Math.max(14, Math.min(weatherState.sandPool.length, Math.round(weatherState.sandPool.length * sa * mobileScale)));
       const speedMult = 0.58 + sa * 1.25;
-      ctx.fillStyle = `rgba(246, 210, 148, ${(0.38 + sa * 0.48).toFixed(2)})`;
+      ctx.fillStyle = `rgba(246, 210, 148, ${(0.36 + sa * 0.44).toFixed(2)})`;
       for (let i = 0; i < count; i++) {
         const g = weatherState.sandPool[i];
         g.x -= g.speed * speedMult * dt;
@@ -533,8 +514,8 @@ export function createWeatherSystem(deps) {
         }
         if (g.y < -8) g.y = viewH + 6;
         else if (g.y > viewH + 8) g.y = -6;
-        const wLen = g.w + (sa > 0.45 ? 6 : 2);
-        ctx.fillRect(g.x | 0, g.y | 0, wLen, g.h);
+        const sz = Math.max(1, Math.min(2, g.h));
+        ctx.fillRect(g.x | 0, g.y | 0, sz, sz);
       }
       ctx.restore();
     }
