@@ -2903,6 +2903,67 @@ import { createModalsSystem } from './js/modals.js';
     if (dynamicTracks.length > 110) dynamicTracks.shift();
   }
 
+  // Atualiza orientação horizontal com deadzone maior (especialmente para gigantes como Braquiossauro) e cooldown anti-jitter
+  function updateDinoFacing(d, { dxPx = null, vx = null, force = false } = {}) {
+    if (!d) return;
+    const sp = SPECIES_MAP[d.speciesId];
+    const isGiant = Boolean((sp && sp.speciesKey === 'braquiossauro') || (d.scale || 1) >= 2.2);
+    const dxThresh = isGiant ? 14 : 6;
+    const vxThresh = isGiant ? 0.35 : 0.20;
+    const cooldownDur = isGiant ? 0.32 : 0.26;
+    let desired = null;
+    if (dxPx !== null && Number.isFinite(dxPx) && Math.abs(dxPx) > dxThresh) {
+      desired = dxPx > 0;
+    } else if (vx !== null && Number.isFinite(vx) && Math.abs(vx) > vxThresh) {
+      desired = vx > 0;
+    }
+    if (desired === null || desired === Boolean(d.faceRight)) return;
+    if (!force && (d._facingCooldown || 0) > 0) return;
+    d.faceRight = desired;
+    d._facingCooldown = cooldownDur;
+  }
+
+  // Escolhe uma direção livre ao redor do dino para quebrar loops de colisão/patrulha (ou se afastar de avoidPos)
+  function pickFreePatrolDirection(d, avoidPos = null) {
+    const sp = SPECIES_MAP[d.speciesId];
+    if (!sp) return null;
+    const curAng = (Math.abs(d.vx || 0) > 0.01 || Math.abs(d.vy || 0) > 0.01) ? Math.atan2(d.vy, d.vx) : null;
+    const seedW = getWorldSeed();
+    const isHostileDino = d.isPredator || sp.stage === 'alfa';
+    let bestAng = null;
+    let bestScore = -Infinity;
+    for (let k = 0; k < 12; k++) {
+      const ang = (k * Math.PI) / 6;
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+      let ok = true;
+      for (const distCheck of [1.4, 2.5]) {
+        const cx = d.x + cos * distCheck;
+        const cy = d.y + sin * distCheck;
+        if (Math.hypot(cx, cy) < 15.0 || isInCampBounds(Math.floor(cx), Math.floor(cy))) { ok = false; break; }
+        const vBlock = isHostileDino ? isInVillageSafeZone(cx, cy, seedW) : getVillageNearClearance(cx, cy, seedW);
+        if (vBlock || !canDinoStandAt(sp.speciesKey, cx, cy, d.footRadius)) { ok = false; break; }
+      }
+      if (!ok) continue;
+      let score = Math.random() * 0.25;
+      if (avoidPos) {
+        const awayX = d.x - avoidPos.x;
+        const awayY = d.y - avoidPos.y;
+        const awayLen = Math.hypot(awayX, awayY) || 1;
+        score += (cos * (awayX / awayLen) + sin * (awayY / awayLen)) * 2.5;
+      } else if (curAng !== null) {
+        const dot = Math.cos(ang - curAng);
+        if (dot > 0.7) score -= 1.2;       // Penaliza insistir na direção bloqueada
+        else if (dot < -0.85) score -= 0.6; // Penaliza ping-pong exato de 180°
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestAng = ang;
+      }
+    }
+    return bestAng;
+  }
+
   function updateWildDinos(dt, playerX, playerY) {
     if (encounterCooldown > 0) encounterCooldown = Math.max(0, encounterCooldown - dt);
     // Atualiza tempo de vida das pegadas temporárias
@@ -3094,6 +3155,15 @@ import { createModalsSystem } from './js/modals.js';
       if (d.drinkTimer > 0) d.drinkTimer = Math.max(0, d.drinkTimer - dt);
       if (d.protectTimer > 0) d.protectTimer = Math.max(0, d.protectTimer - dt);
       if (d.restCooldown > 0) d.restCooldown = Math.max(0, d.restCooldown - dt);
+      if (d._facingCooldown > 0) d._facingCooldown = Math.max(0, d._facingCooldown - dt);
+      if (d.aggroCooldown > 0) d.aggroCooldown = Math.max(0, d.aggroCooldown - dt);
+      const canAggro = (d.aggroCooldown || 0) <= 0;
+      if (!canAggro) {
+        d.alertTimer = 0;
+        d.suspicion = 0;
+        d.protectTimer = 0;
+        d.roarTimer = 0;
+      }
       if (d.isPredator) d.hunger = Math.min(1.5, (d.hunger ?? (0.35 + (d.phase % 0.4))) + dt * 0.032);
       const curGroundCell = (!isFlyer && !isAqua) ? getWorldTileData(Math.floor(d.x), Math.floor(d.y)) : null;
       const terrestrialInWater = Boolean(!isFlyer && !isAqua && !isSemi && curGroundCell && (isDeepWaterCell(curGroundCell) || isShallowWaterCell(curGroundCell)));
@@ -3110,7 +3180,7 @@ import { createModalsSystem } from './js/modals.js';
           d.vx = Math.cos(angS) * spdS;
           d.vy = Math.sin(angS) * spdS;
           d.aiTimer = 1.4;
-          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          updateDinoFacing(d, { vx: d.vx });
           return true;
         }
         d.sleepTarget = null;
@@ -3155,7 +3225,7 @@ import { createModalsSystem } from './js/modals.js';
       }
 
       // 0. Proteção de Filhotes e Ninhos: adultos/jovens da mesma espécie (e herbívoros grandes perto de ninhos) entram em alerta (!) e postura defensiva
-      if (sp.stage !== 'filhote' && !isAqua && !isFlyer && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
+      if (canAggro && sp.stage !== 'filhote' && !isAqua && !isFlyer && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
         const myThreatBaby = threatenedBabies.find((tb) => tb.speciesKey === sp.speciesKey && Math.hypot(tb.x - d.x, tb.y - d.y) < 11.2);
         const myThreatNest = (!d.isPredator && LARGE_HERBIVORE_KEYS.has(sp.speciesKey) && threatenedNests.length > 0)
           ? threatenedNests.find((tn) => Math.hypot(tn.x - d.x, tn.y - d.y) < 9.5)
@@ -3179,15 +3249,15 @@ import { createModalsSystem } from './js/modals.js';
       }
 
       // 0b. Suspeita progressiva (? -> !) quando o Explorador se aproxima em Modo Furtivo (C)
-      if (isStealth && playerOutsideCamp && !isAqua && !sameSpeciesCalm && !isAnyDialogOpen() && encounterCooldown <= 0
+      if (canAggro && isStealth && playerOutsideCamp && !isAqua && !sameSpeciesCalm && !isAnyDialogOpen() && encounterCooldown <= 0
         && d.aiState !== 'chase' && d.aiState !== 'roar' && d.aiState !== 'protect' && d.aiState !== 'flee') {
         const suspectBase = d.isPredator ? 6.8 : 5.2;
         const suspectRange = suspectBase * getWeatherStealthFactor() * (inStealthCover ? 0.56 : 1.0);
         if (distToPlayer < suspectRange) {
           const rate = distToPlayer < suspectRange * 0.52 ? 0.68 : 0.34;
           d.suspicion = Math.min(1.05, (d.suspicion || 0) + dt * rate);
-          if (d.suspicion >= 0.20 && d.aiState !== 'sleep' && Math.abs(pCenterX - d.x) > 0.15) {
-            d.faceRight = pCenterX > d.x;
+          if (d.suspicion >= 0.20 && d.aiState !== 'sleep') {
+            updateDinoFacing(d, { dxPx: (pCenterX - d.x) * TILE_SIZE });
           }
           if (d.suspicion >= 1.0) {
             d.suspicion = 0;
@@ -3211,12 +3281,12 @@ import { createModalsSystem } from './js/modals.js';
       }
 
       if (d.aiState === 'protect') {
-        if (d.protectTimer > 0 && distToPlayer < 8.8 && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
+        if (canAggro && d.protectTimer > 0 && distToPlayer < 8.8 && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
           const protAng = Math.atan2(pCenterY - d.y, pCenterX - d.x);
           const protSpeed = d.scale > 1.75 ? 1.85 : 2.15;
           d.vx = Math.cos(protAng) * protSpeed;
           d.vy = Math.sin(protAng) * protSpeed;
-          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          updateDinoFacing(d, { vx: d.vx });
         } else {
           d.aiState = 'idle';
           d.aiTimer = 1.4;
@@ -3247,7 +3317,7 @@ import { createModalsSystem } from './js/modals.js';
           const fleeSpeed = d.scale > 1.8 ? 1.6 : 2.2;
           d.vx = Math.cos(awayAng) * fleeSpeed;
           d.vy = Math.sin(awayAng) * fleeSpeed;
-          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          updateDinoFacing(d, { vx: d.vx });
         } else {
           d.aiState = 'idle';
           d.aiTimer = 1.2 + Math.random() * 1.8;
@@ -3257,7 +3327,7 @@ import { createModalsSystem } from './js/modals.js';
       }
 
       // B. Comportamento de Predadores Territoriais (Gigantes rugem antes de investir; predadores ficam mais ativos à noite/entardecer; chuva reduz detecção)
-      if (d.isPredator && !isAqua && d.aiState !== 'protect' && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
+      if (canAggro && d.isPredator && !isAqua && d.aiState !== 'protect' && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
         const nightSightBoost = (isNocturnalPred && (isNight || isDusk)) ? 1.28 : (isNight ? 1.15 : 1.0);
         const sightRange = (isGiantTerritorial ? 6.2 : 5.6) * nightSightBoost * detectMult;
         const territoryLimit = isGiantTerritorial ? 9.2 : 8.8;
@@ -3268,7 +3338,7 @@ import { createModalsSystem } from './js/modals.js';
         if (d.aiState === 'roar') {
           d.vx = 0;
           d.vy = 0;
-          if (Math.abs(pCenterX - d.x) > 0.15) d.faceRight = pCenterX > d.x;
+          updateDinoFacing(d, { dxPx: (pCenterX - d.x) * TILE_SIZE });
           if (d.roarTimer <= 0) {
             if (distToPlayer < chaseRange && distHome < territoryLimit + 1.4) {
               d.aiState = 'chase';
@@ -3289,7 +3359,7 @@ import { createModalsSystem } from './js/modals.js';
             d.alertTimer = 1.1;
             d.vx = 0;
             d.vy = 0;
-            if (Math.abs(pCenterX - d.x) > 0.15) d.faceRight = pCenterX > d.x;
+            updateDinoFacing(d, { dxPx: (pCenterX - d.x) * TILE_SIZE });
             Sound.roar(true);
             showToast(`⚠ ${sp.speciesName} rugiu em defesa de seu território!`);
           } else {
@@ -3303,14 +3373,14 @@ import { createModalsSystem } from './js/modals.js';
           const chaseSpeed = (d.scale > 1.75 ? 1.95 : 2.30) * (isRaining && isSemi ? 1.12 : 1) * noctBoost;
           d.vx = Math.cos(chaseAng) * chaseSpeed;
           d.vy = Math.sin(chaseAng) * chaseSpeed;
-          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          updateDinoFacing(d, { vx: d.vx });
         } else if (d.aiState === 'chase') {
           d.aiState = 'walk';
           d.aiTimer = 2.0;
           const backAng = Math.atan2(d.homeY - d.y, d.homeX - d.x);
           d.vx = Math.cos(backAng) * 1.35;
           d.vy = Math.sin(backAng) * 1.35;
-          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          updateDinoFacing(d, { vx: d.vx });
         }
       } else if (d.aiState === 'chase' || d.aiState === 'roar') {
         d.aiState = 'idle';
@@ -3337,7 +3407,7 @@ import { createModalsSystem } from './js/modals.js';
             const spHunt = (d.scale > 1.7 ? 1.65 : 2.08) * (isNocturnalPred && (isNight || isDusk) ? 1.15 : 1.0);
             d.vx = Math.cos(ang) * spHunt;
             d.vy = Math.sin(ang) * spHunt;
-            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            updateDinoFacing(d, { vx: d.vx });
             if (preyDist < 4.6 && !prey.isNestGuard) {
               prey.aiState = 'flee';
               prey.fleeTimer = Math.max(prey.fleeTimer || 0, 2.0);
@@ -3377,12 +3447,12 @@ import { createModalsSystem } from './js/modals.js';
               const ang = Math.atan2(wy - d.y, wx - d.x);
               d.vx = Math.cos(ang) * 0.95;
               d.vy = Math.sin(ang) * 0.95;
-              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+              updateDinoFacing(d, { vx: d.vx });
             } else {
               const patrolAng = animTick * 0.45 + d.phase;
               d.vx = Math.cos(patrolAng) * 0.32;
               d.vy = Math.sin(patrolAng) * 0.32;
-              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+              updateDinoFacing(d, { vx: d.vx });
             }
           } else {
             // Herbívoros (em manada ou solitários) aproximam-se do ponto de descanso e deitam dormindo (Zzz)
@@ -3395,7 +3465,7 @@ import { createModalsSystem } from './js/modals.js';
               d.vx = Math.cos(ang) * 1.15;
               d.vy = Math.sin(ang) * 1.15;
               d.aiTimer = 1.2;
-              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+              updateDinoFacing(d, { vx: d.vx });
             } else if (d.aiState !== 'sleep' && (d.restCooldown || 0) <= 0) {
               if (canRestHere) {
                 d.sleepTarget = null;
@@ -3439,7 +3509,7 @@ import { createModalsSystem } from './js/modals.js';
               d.vx = Math.cos(ang) * spSh;
               d.vy = Math.sin(ang) * spSh;
               d.aiTimer = 1.1;
-              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+              updateDinoFacing(d, { vx: d.vx });
             }
           }
         }
@@ -3471,7 +3541,7 @@ import { createModalsSystem } from './js/modals.js';
           const followSpd = bestParentDist > 4.0 ? 1.85 : 1.38;
           d.vx = Math.cos(ang) * followSpd;
           d.vy = Math.sin(ang) * followSpd;
-          if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+          updateDinoFacing(d, { vx: d.vx });
         } else if (d.aiState === 'follow_parent') {
           d.aiState = 'idle';
           d.aiTimer = 1.2 + Math.random() * 1.4;
@@ -3500,14 +3570,14 @@ import { createModalsSystem } from './js/modals.js';
             d.drinkWaterY = herdWater.waterY;
             d.vx = 0;
             d.vy = 0;
-            if (Math.abs(herdWater.waterX - d.x) > 0.15) d.faceRight = herdWater.waterX > d.x;
+            if (Math.abs(herdWater.waterX - d.x) > 0.15) updateDinoFacing(d, { dxPx: (herdWater.waterX - d.x) * TILE_SIZE });
           } else {
             d.aiState = 'migrate_water';
             const ang = Math.atan2(herdWater.bankY - d.y, herdWater.bankX - d.x);
             const migSpeed = d.scale > 1.7 ? 1.0 : 1.32;
             d.vx = Math.cos(ang) * migSpeed;
             d.vy = Math.sin(ang) * migSpeed;
-            if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+            updateDinoFacing(d, { vx: d.vx });
           }
         } else if (d.aiState === 'migrate_water') {
           d.aiState = 'idle';
@@ -3530,7 +3600,7 @@ import { createModalsSystem } from './js/modals.js';
             d.drinkTimer = 3.4 + Math.random() * 2.2;
             d.drinkWaterX = foundWater.x;
             d.drinkWaterY = foundWater.y;
-            if (Math.abs(foundWater.x - d.x) > 0.2) d.faceRight = foundWater.x > d.x;
+            if (Math.abs(foundWater.x - d.x) > 0.2) updateDinoFacing(d, { dxPx: (foundWater.x - d.x) * TILE_SIZE });
           }
         }
       } else if (d.aiState === 'migrate_water' || d.aiState === 'drink') {
@@ -3550,7 +3620,7 @@ import { createModalsSystem } from './js/modals.js';
             d.aiTimer = 2.6 + Math.random() * 2.4;
             d.vx = 0;
             d.vy = 0;
-            if (gx !== 0) d.faceRight = gx > 0;
+            if (gx !== 0) updateDinoFacing(d, { dxPx: gx * TILE_SIZE });
             break;
           }
         }
@@ -3589,7 +3659,7 @@ import { createModalsSystem } from './js/modals.js';
               const baseSpeed = (isFlyer ? 1.85 : d.scale > 1.7 ? 0.85 : d.scale < 0.9 ? 1.55 : 1.2) * rainBoost * noctBoost;
               d.vx = Math.cos(angle) * baseSpeed;
               d.vy = Math.sin(angle) * baseSpeed;
-              if (Math.abs(d.vx) > 0.08) d.faceRight = d.vx > 0;
+              updateDinoFacing(d, { vx: d.vx });
             }
           } else {
             d.aiState = 'idle';
@@ -3625,7 +3695,7 @@ import { createModalsSystem } from './js/modals.js';
             if (spdNow > 0.01) {
               d.vx = Math.cos(awayAng) * spdNow;
               d.vy = Math.sin(awayAng) * spdNow;
-              if (Math.abs(d.vx) > 0.01) d.faceRight = d.vx > 0;
+              if (Math.abs(d.vx) > 0.01) updateDinoFacing(d, { vx: d.vx });
             } else {
               d.aiState = 'idle';
               d.vx = 0;
@@ -3633,7 +3703,7 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
         }
-        if (Math.abs(d.vx) > 0.01) d.faceRight = d.vx > 0;
+        if (Math.abs(d.vx) > 0.01) updateDinoFacing(d, { vx: d.vx });
         const curTile = getWorldTileData(Math.floor(d.x), Math.floor(d.y));
         const wadeSlow = (!isFlyer && !isAqua && !isSemi && isShallowWaterCell(curTile)) ? 0.78 : 1.0;
         const stepDx = d.vx * dt * wadeSlow;
@@ -3682,12 +3752,28 @@ import { createModalsSystem } from './js/modals.js';
               d.aiState = 'idle';
               d.vx = 0;
               d.vy = 0;
+              d._stallTimer = 0;
+            } else {
+              d._stallTimer = (d._stallTimer || 0) + dt * 2.0;
             }
           } else {
-            d.vx = -d.vx;
-            d.vy = -d.vy;
-            if (Math.abs(d.vx) > 0.01) d.faceRight = d.vx > 0;
-            d.aiTimer = Math.min(d.aiTimer, 0.5);
+            d._stallTimer = (d._stallTimer || 0) + dt * 2.4;
+            if (d._stallTimer >= 0.35) {
+              d._stallTimer = 0;
+              const freeAng = pickFreePatrolDirection(d);
+              if (freeAng !== null) {
+                const spdNow = Math.max(0.55, Math.hypot(d.vx || 0, d.vy || 0));
+                d.vx = Math.cos(freeAng) * spdNow;
+                d.vy = Math.sin(freeAng) * spdNow;
+                d.aiTimer = 1.6 + Math.random() * 1.4;
+                updateDinoFacing(d, { vx: d.vx });
+              } else {
+                d.aiState = 'idle';
+                d.vx = 0;
+                d.vy = 0;
+                d.aiTimer = 2.0 + Math.random() * 1.2;
+              }
+            }
           }
         } else {
           d.x = nx;
@@ -3727,7 +3813,7 @@ import { createModalsSystem } from './js/modals.js';
       const distPlayerNow = Math.hypot(d.x - pCenterX, d.y - pCenterY);
       const isHostile = d.aiState === 'chase' || d.aiState === 'protect' || d.aiState === 'roar';
       const minComfortSep = isFlyer ? 0 : (isHostile ? (d.footRadius + 0.72) : (d.footRadius + 1.95));
-      if (encounterCooldown <= 0 && !isAnyDialogOpen()) {
+      if (canAggro && encounterCooldown <= 0 && !isAnyDialogOpen()) {
         const allowStealthPass = isStealth && d.aiState !== 'chase' && d.aiState !== 'protect';
         const triggerRadius = allowStealthPass ? 0 : (d.footRadius + 0.36);
         if (triggerRadius > 0 && distPlayerNow < triggerRadius) {
@@ -3807,16 +3893,37 @@ import { createModalsSystem } from './js/modals.js';
       const realDist = Math.hypot(realDx, realDy);
       const realSpeed = realDist / safeDt;
 
-      // Orientação horizontal sempre alinhada ao movimento real (nunca anda de ré!)
-      if (Math.abs(realDx) > 0.0012) {
-        d.faceRight = realDx > 0;
-      } else if (Math.abs(d.vx || 0) > 0.015 && (d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'watch' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water')) {
-        d.faceRight = d.vx > 0;
-      }
+      // Orientação horizontal estável (deadzone + cooldown anti-jitter, nunca pisca esquerda ↔ direita!)
+      const isMovingState = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'watch' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water';
+      updateDinoFacing(d, { dxPx: realDx * TILE_SIZE, vx: isMovingState ? d.vx : null });
 
       // Animação contínua de passadas sincronizada à distância percorrida (trava em idle ao parar mantendo a última direção!)
       d._realSpeed = realSpeed;
       const cmdSpeed = Math.hypot(d.vx || 0, d.vy || 0);
+      if (cmdSpeed > 0.08 && realSpeed < 0.08 && d.aiState !== 'sleep' && d.aiState !== 'rest') {
+        d._stallTimer = (d._stallTimer || 0) + dt;
+      } else if (realSpeed >= 0.14) {
+        d._stallTimer = 0;
+      }
+      if ((d._stallTimer || 0) >= 0.45) {
+        d._stallTimer = 0;
+        if (d.aiState === 'walk' || d.aiState === 'watch' || d.aiState === 'follow_parent' || d.aiState === 'hunt_prey' || d.aiState === 'migrate_water') {
+          const freeAng = pickFreePatrolDirection(d);
+          if (freeAng !== null) {
+            const spdNow = Math.max(0.55, cmdSpeed);
+            d.aiState = 'walk';
+            d.vx = Math.cos(freeAng) * spdNow;
+            d.vy = Math.sin(freeAng) * spdNow;
+            d.aiTimer = 1.6 + Math.random() * 1.4;
+            updateDinoFacing(d, { vx: d.vx });
+          } else {
+            d.aiState = 'idle';
+            d.vx = 0;
+            d.vy = 0;
+            d.aiTimer = 2.0;
+          }
+        }
+      }
       if ((d.aiState === 'sleep' || d.aiState === 'rest') && (realSpeed > 0.004 || cmdSpeed > 0.001 || realDist > 0.0005)) {
         // Se foi empurrado ou iniciou movimento, acorda imediatamente e reseta o timer de descanso (nunca anda deitado!)
         d.aiState = cmdSpeed > 0.001 ? 'walk' : 'idle';
@@ -5705,7 +5812,7 @@ import { createModalsSystem } from './js/modals.js';
     else if (d.x > maxX) { d.x = maxX; if (d.vx > 0) { d.vx = -Math.abs(d.vx) * 0.7; bounced = true; } }
     if (d.y < minY) { d.y = minY; if (d.vy < 0) { d.vy = Math.abs(d.vy) * 0.7; bounced = true; } }
     else if (d.y > maxY) { d.y = maxY; if (d.vy > 0) { d.vy = -Math.abs(d.vy) * 0.7; bounced = true; } }
-    if (bounced && Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
+    if (bounced && Math.abs(d.vx) > 0.05) updateDinoFacing(d, { vx: d.vx });
   }
 
   function syncCampDinos() {
@@ -5771,11 +5878,12 @@ import { createModalsSystem } from './js/modals.js';
       d._prevY = d.y;
       if (d.reactTimer > 0) d.reactTimer = Math.max(0, d.reactTimer - dt);
       if (d.restCooldown > 0) d.restCooldown = Math.max(0, d.restCooldown - dt);
+      if (d._facingCooldown > 0) d._facingCooldown = Math.max(0, d._facingCooldown - dt);
       const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
 
       // Reação amigável ao Explorador se aproximar (só vira para olhar se estiver parado!)
       if (distP < 2.65) {
-        if (d.aiState !== 'walk' && Math.abs(pCenterX - d.x) > 0.12) d.faceRight = pCenterX > d.x;
+        if (d.aiState !== 'walk') updateDinoFacing(d, { dxPx: (pCenterX - d.x) * TILE_SIZE });
         if (d.reactTimer <= 0.15) d.reactTimer = 1.8;
         if ((d.aiState === 'sleep' || d.aiState === 'rest') && distP < 1.85) {
           d.aiState = 'idle';
@@ -5801,7 +5909,7 @@ import { createModalsSystem } from './js/modals.js';
             d.vx = Math.cos(ang) * 0.62;
             d.vy = Math.sin(ang) * 0.62;
             d.aiTimer = 1.2;
-            if (Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
+            if (Math.abs(d.vx) > 0.05) updateDinoFacing(d, { vx: d.vx });
           } else {
             d.aiState = 'idle';
             d.restCooldown = 4.5;
@@ -5831,7 +5939,7 @@ import { createModalsSystem } from './js/modals.js';
               const spd = 0.56 + Math.random() * 0.24;
               d.vx = Math.cos(ang) * spd;
               d.vy = Math.sin(ang) * spd;
-              if (Math.abs(d.vx) > 0.05) d.faceRight = d.vx > 0;
+              if (Math.abs(d.vx) > 0.05) updateDinoFacing(d, { vx: d.vx });
             }
           } else {
             if (d.aiState === 'sleep' || d.aiState === 'rest') d.restCooldown = 4.5;
@@ -5918,10 +6026,18 @@ import { createModalsSystem } from './js/modals.js';
         d.restCooldown = Math.max(d.restCooldown || 0, 5.0);
         if (d.aiState === 'idle') { d.vx = 0; d.vy = 0; }
       }
-      if (Math.abs(realDx) > 0.0012) {
-        d.faceRight = realDx > 0;
-      } else if (d.aiState === 'walk' && Math.abs(d.vx || 0) > 0.015) {
-        d.faceRight = d.vx > 0;
+      updateDinoFacing(d, { dxPx: realDx * TILE_SIZE, vx: d.aiState === 'walk' ? d.vx : null });
+      if (cmdSpeed > 0.08 && realSpeed < 0.08 && d.aiState === 'walk') {
+        d._stallTimer = (d._stallTimer || 0) + dt;
+        if (d._stallTimer >= 0.45) {
+          d._stallTimer = 0;
+          d.aiState = 'idle';
+          d.vx = 0;
+          d.vy = 0;
+          d.aiTimer = 2.0;
+        }
+      } else if (realSpeed >= 0.14) {
+        d._stallTimer = 0;
       }
       if (d.aiState === 'sleep' || d.aiState === 'rest') {
         d.vx = 0;
@@ -6133,6 +6249,7 @@ import { createModalsSystem } from './js/modals.js';
         const key = `${vlg.id}_dino_${di}`;
         const vd = villageDinoStateMap.get(key);
         if (!vd) continue;
+        if (vd._facingCooldown > 0) vd._facingCooldown = Math.max(0, vd._facingCooldown - dt);
         vd._prevX = vd.x;
         vd._prevY = vd.y;
         if (isNight) {
@@ -6152,7 +6269,7 @@ import { createModalsSystem } from './js/modals.js';
                 vd.x = nx;
                 vd.y = ny;
                 vd.aiState = 'walk';
-                if (Math.abs(vd.vx) > 0.02) vd.faceRight = vd.vx > 0;
+                updateDinoFacing(vd, { vx: vd.vx });
                 vd.walkAnimPhase += dt * 3.1;
               } else {
                 vd.aiState = 'idle';
@@ -6192,7 +6309,7 @@ import { createModalsSystem } from './js/modals.js';
             if (Math.hypot(nx - vd.homeX, ny - vd.homeY) < 4.2 && !isTileSolidWorld(Math.floor(nx), Math.floor(ny))) {
               vd.x = nx;
               vd.y = ny;
-              if (Math.abs(vd.vx) > 0.02) vd.faceRight = vd.vx > 0;
+              updateDinoFacing(vd, { vx: vd.vx });
               vd.walkAnimPhase += dt * 3.1;
             } else {
               vd.aiState = 'idle';
@@ -6204,6 +6321,18 @@ import { createModalsSystem } from './js/modals.js';
         }
         vd._realSpeed = Math.hypot(vd.x - vd._prevX, vd.y - vd._prevY) / Math.max(0.001, dt);
         vd._isActuallyMoving = vd.aiState === 'walk' && vd._realSpeed > 0.04;
+        if (vd.aiState === 'walk' && vd._realSpeed < 0.08) {
+          vd._stallTimer = (vd._stallTimer || 0) + dt;
+          if (vd._stallTimer >= 0.45) {
+            vd._stallTimer = 0;
+            vd.aiState = 'idle';
+            vd.vx = 0;
+            vd.vy = 0;
+            vd.aiTimer = 2.0;
+          }
+        } else if (vd._realSpeed >= 0.14) {
+          vd._stallTimer = 0;
+        }
         if (!vd._isActuallyMoving) vd.walkAnimPhase = 0;
         activeDinos.push(vd);
       }
@@ -8267,20 +8396,51 @@ import { createModalsSystem } from './js/modals.js';
     runNextBattleStep();
   }
 
+  function resetWildDinoAfterFlee(worldDinoId) {
+    const pCenterX = state.player.x + 0.5;
+    const pCenterY = state.player.y + 0.5;
+    if (companion.reaction && companion.reaction.kind === 'predator') {
+      companion.reaction = null;
+    }
+    for (const d of getActiveWildDinos()) {
+      const distP = Math.hypot(d.x - pCenterX, d.y - pCenterY);
+      const isTarget = Boolean(worldDinoId && d.id === worldDinoId);
+      const wasHostileNear = distP < 6.5 && (d.aiState === 'chase' || d.aiState === 'roar' || d.aiState === 'protect' || (d.alertTimer || 0) > 0);
+      if (!isTarget && !wasHostileNear) continue;
+      d.alertTimer = 0;
+      d.suspicion = 0;
+      d.protectTimer = 0;
+      d.roarTimer = 0;
+      d._stallTimer = 0;
+      d.aggroCooldown = 4.2; // 4.2s sem voltar a perseguir o Explorador
+      const awayAng = pickFreePatrolDirection(d, { x: pCenterX, y: pCenterY }) ?? Math.atan2(d.y - pCenterY, d.x - pCenterX);
+      const spd = d.scale > 1.7 ? 1.15 : 1.45;
+      d.aiState = 'walk';
+      d.aiTimer = 2.8 + Math.random() * 1.4;
+      d.vx = Math.cos(awayAng) * spd;
+      d.vy = Math.sin(awayAng) * spd;
+      updateDinoFacing(d, { vx: d.vx, force: true });
+    }
+  }
+
   function tryRunFromBattle() {
     Sound.back();
-    encounterCooldown = 2.4;
+    const fledDinoId = battle && battle.worldDinoId ? battle.worldDinoId : null;
+    encounterCooldown = 3.5;
     battle.queue = [
       { text: 'Você escapou em segurança para a trilha!' },
-      { action: () => endBattle(true) }
+      { action: () => endBattle(true, { fledWorldDinoId: fledDinoId }) }
     ];
     runNextBattleStep();
   }
 
-  function endBattle(shouldSave) {
+  function endBattle(shouldSave, opts = {}) {
     battle = null;
     mode = 'EXPLORE';
     encounterCooldown = Math.max(encounterCooldown, 1.4);
+    if (opts && opts.fledWorldDinoId) {
+      resetWildDinoAfterFlee(opts.fledWorldDinoId);
+    }
     document.getElementById('battle-ui').classList.add('hidden');
     if (shouldSave) saveGame(false);
     updateTopHud();
