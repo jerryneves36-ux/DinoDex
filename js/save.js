@@ -145,8 +145,11 @@ export function createSaveSystem({
 
   function validateSaveData(data) {
     if (!data || typeof data !== 'object') return false;
+    if (typeof data.worldVersion === 'number' && data.worldVersion < 8) return false;
+    if (typeof data.version === 'number' && data.version < 8) return false;
     if (!Array.isArray(data.party) || data.party.length === 0) return false;
     if (!data.player || typeof data.player.x !== 'number' || typeof data.player.y !== 'number') return false;
+    if (!Number.isFinite(data.player.x) || !Number.isFinite(data.player.y)) return false;
     for (const d of data.party) {
       if (!d || !SPECIES_MAP[d.speciesId]) return false;
     }
@@ -187,8 +190,8 @@ export function createSaveSystem({
 
     return {
       ...base,
-      version: 6,
-      worldVersion: 6,
+      version: 8,
+      worldVersion: 8,
       worldSeed,
       started: true,
       player: playerPos,
@@ -288,8 +291,16 @@ export function createSaveSystem({
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return validateSaveData(parsed) ? migrateLoadedState(parsed) : null;
+      if (!parsed || typeof parsed !== 'object' ||
+          (typeof parsed.version === 'number' && parsed.version < 8) ||
+          (typeof parsed.worldVersion === 'number' && parsed.worldVersion < 8) ||
+          !validateSaveData(parsed)) {
+        localStorage.removeItem(SAVE_KEY);
+        return null;
+      }
+      return migrateLoadedState(parsed);
     } catch {
+      try { localStorage.removeItem(SAVE_KEY); } catch {}
       return null;
     }
   }

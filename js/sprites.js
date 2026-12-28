@@ -598,7 +598,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     // Pequenos
     dilofossauro:      1.15,
     velociraptor:      0.90,
-    compsognato:       0.52
+    compsognato:       0.60
   };
 
   // Multiplicadores proporcionais por estágio (filhote/jovem proporcionais, adulto = 1.0x, Alfa ampliado com aura)
@@ -609,15 +609,17 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     if (!sp) return 1.0;
     const adultScale = DINO_ADULT_TARGET_SCALE[sp.speciesKey] ?? 1.0;
     const stageMul = (sp.speciesKey === 'compsognato' && sp.stage === 'filhote')
-      ? 0.72
-      : (STAGE_SCALE_MUL[sp.stage] ?? 1.0);
+      ? 0.78
+      : (sp.speciesKey === 'velociraptor' && sp.stage === 'filhote')
+        ? 0.60
+        : (STAGE_SCALE_MUL[sp.stage] ?? 1.0);
     return Math.round(adultScale * stageMul * 100) / 100;
   }
 
   // Fallback procedural alinhado às mesmas escalas calibradas (+28%) em relação ao Explorador (1.0x)
   const DINO_WORLD_SCALES = {
     1: 0.86,  2: 1.22,  3: 1.79, // Triceratops (Filhote → Jovem → Alfa)
-    4: 0.49,  5: 0.68,  6: 0.90, // Velociraptor (Filhote → Jovem → Adulto)
+    4: 0.54,  5: 0.68,  6: 0.90, // Velociraptor (Filhote → Jovem → Adulto)
     7: 0.95,  8: 1.34,  9: 1.76, // Plesiossauro (Filhote → Jovem → Adulto)
     10: 0.86, 47: 1.22, 11: 1.60,// Estegossauro (Filhote → Jovem → Adulto)
     12: 0.76, 13: 1.40,          // Anquilossauro (Filhote → Adulto)
@@ -625,7 +627,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     16: 1.65, 17: 3.05,          // Braquiossauro (Filhote → Adulto Gigante)
     18: 1.21, 19: 1.70, 20: 2.51,// Espinossauro (Filhote → Jovem → Alfa)
     21: 1.11, 22: 1.56, 23: 2.30,// T-Rex (Filhote → Jovem → Alfa)
-    24: 0.37, 25: 0.52,          // Compsognato (Filhote → Adulto)
+    24: 0.47, 25: 0.60,          // Compsognato (Filhote → Adulto)
     26: 0.69, 27: 1.28,          // Paquicefalossauro (Filhote → Adulto)
     28: 0.70, 29: 1.30,          // Ictiossauro (Filhote → Adulto)
     30: 1.18, 31: 2.44,          // Quetzalcoatlus (Filhote → Alfa)
@@ -2470,13 +2472,14 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const oImg = oc.createImageData(dw, dh);
     const o = oImg.data;
     const darkIdx = new Int32Array(dw * dh).fill(-1);
+    const darkFrac = new Float32Array(dw * dh);
     const fx = sw / dw;
     const fy = sh / dh;
     const downscale = fx > 1.001 || fy > 1.001;
-    // Protege sprites pequenos (ex.: Compsognato): evita que pixels de contorno engulam o corpo colorido ou quebrem patas/cauda
+    // Protege sprites pequenos (ex.: Compsognato e Velociraptor Filhote): preserva contorno escuro nítido sem engolir o corpo colorido
     const isSmallTarget = Math.min(dw, dh) <= 36;
-    const alphaCut = isSmallTarget ? 0.36 : 0.50;
-    const darkRatioCut = isSmallTarget ? 0.62 : 0.34;
+    const alphaCut = isSmallTarget ? 0.34 : 0.50;
+    const darkRatioCut = isSmallTarget ? 0.44 : 0.34;
     for (let ty = 0; ty < dh; ty++) {
       const y0 = ty * fy;
       const y1 = y0 + fy;
@@ -2517,10 +2520,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         }
         const oi = (ty * dw + tx) * 4;
         if (total <= 0 || opaqueW / total < alphaCut || bestI < 0) continue;
+        const dRatio = darkW / opaqueW;
         let pick;
-        if (downscale && darkW / opaqueW >= darkRatioCut) {
+        if (downscale && dRatio >= darkRatioCut) {
           pick = darkestI;
-        } else if (isSmallTarget && bestColorI >= 0 && (darkW / opaqueW) < 0.54) {
+        } else if (isSmallTarget && bestColorI >= 0 && dRatio < 0.44) {
           // Em sprites pequenos, prioriza a cor viva do corpo em vez de deixar o contorno dominar o interior
           pick = bestColorI;
         } else {
@@ -2531,9 +2535,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         o[oi + 2] = sData[pick + 2];
         o[oi + 3] = 255;
         darkIdx[ty * dw + tx] = darkestI;
+        darkFrac[ty * dw + tx] = dRatio;
       }
     }
-    // Reforça o contorno escuro na silhueta após reduzir (em sprites pequenos, só reforça se houver interior colorido adjacente para nunca escurecer o corpo inteiro!)
+    // Reforça o contorno escuro na silhueta após reduzir (em sprites pequenos, preserva contorno contínuo sem escurecer o miolo colorido!)
     if (downscale) {
       const isOpaque = (x, y) => x >= 0 && y >= 0 && x < dw && y < dh && o[(y * dw + x) * 4 + 3] > 0;
       const isInterior = (x, y) => isOpaque(x, y) && isOpaque(x - 1, y) && isOpaque(x + 1, y) && isOpaque(x, y - 1) && isOpaque(x, y + 1);
@@ -2542,13 +2547,15 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         for (let x = 0; x < dw; x++) {
           if (!isOpaque(x, y)) continue;
           if (isInterior(x, y)) continue;
-          if (isSmallTarget) {
-            // Só reforça contorno em sprites pequenos onde existe massa interior vizinha (preserva pernas/cauda/pescoço finos coloridos)
-            const touchesInterior = isInterior(x - 1, y) || isInterior(x + 1, y) || isInterior(x, y - 1) || isInterior(x, y + 1);
-            if (!touchesInterior) continue;
-          }
           const di = darkIdx[y * dw + x];
-          if (di >= 0) edges.push([(y * dw + x) * 4, di]);
+          if (di < 0) continue;
+          if (isSmallTarget) {
+            const touchesInterior = isInterior(x - 1, y) || isInterior(x + 1, y) || isInterior(x, y - 1) || isInterior(x, y + 1);
+            const lumD = sData[di] * 0.299 + sData[di + 1] * 0.587 + sData[di + 2] * 0.114;
+            if (lumD >= 68) continue;
+            if (!touchesInterior && darkFrac[y * dw + x] < 0.30) continue;
+          }
+          edges.push([(y * dw + x) * 4, di]);
         }
       }
       for (const [oi, di] of edges) {
@@ -2670,11 +2677,24 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
+  // Espécies cuja pose neutra/parada (ambas as patas firmes no chão) está no quadro 1 da tira de 4 quadros
+  const DINO_IDLE_FRAME_SWAP = new Set(['velociraptor', 'compsognato']);
+  function resolveDinoPngFrameIndex(speciesId, logicalFrame) {
+    const sp = SPECIES_MAP[speciesId];
+    const f = Math.abs(logicalFrame | 0) & 3;
+    if (sp && DINO_IDLE_FRAME_SWAP.has(sp.speciesKey)) {
+      if (f === 0) return 1;
+      if (f === 1) return 0;
+    }
+    return f;
+  }
+
   // Quadro PNG final (estágio + variante) em escala 1:1 de exibição, cacheado em spriteCache
   function getDinoPngFrame(speciesId, variant, frame) {
     const src = getDinoPngSource(speciesId);
     if (!src) return null;
     const f = src.frames > 1 ? (frame % src.frames) : 0;
+    const srcFrame = src.frames === 4 ? resolveDinoPngFrameIndex(speciesId, f) : f;
     const key = `png_${speciesId}_${variant || 'normal'}_f${f}`;
     if (spriteCache.has(key)) {
       spriteCacheStats.hits += 1;
@@ -2685,11 +2705,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     let cv = makeOffscreen(src.fw, src.fh);
     const c = cv.getContext('2d', { willReadFrequently: true });
     c.imageSmoothingEnabled = false;
-    c.drawImage(src.img, f * src.fw, 0, src.fw, src.fh, 0, 0, src.fw, src.fh);
+    c.drawImage(src.img, srcFrame * src.fw, 0, src.fw, src.fh, 0, 0, src.fw, src.fh);
     if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
     let ax = src.ax;
     let ay = src.ay;
-    if (Math.abs(src.mul - 1) > 0.001) {
+    if (Math.abs(src.mul - 1) > 0.04) {
       const dw = Math.round(src.fw * src.mul);
       const dh = Math.round(src.fh * src.mul);
       const scaled = crispResample(cv, dw, dh);
@@ -3418,7 +3438,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       c.imageSmoothingEnabled = false;
       const row = dir === 'up' ? 1 : (dir === 'left' || dir === 'right') ? 2 : 0;
       const col = action === 'discover' ? 0 : fIdx;
-      const dipY = stealth ? 2 : 0;
+      const dipY = 0;
 
       c.save();
       if (dir === 'right') {
@@ -5394,15 +5414,86 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return getNaturePropSpriteProcedural('boulder', v, theme);
     }
 
-    const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
-    const c = cv.getContext('2d', { willReadFrequently: true });
-    c.imageSmoothingEnabled = false;
+    const rawCv = makeOffscreen(img.naturalWidth, img.naturalHeight);
+    const rc = rawCv.getContext('2d', { willReadFrequently: true });
+    rc.imageSmoothingEnabled = false;
     if (flipX) {
-      c.translate(cv.width, 0);
-      c.scale(-1, 1);
+      rc.translate(rawCv.width, 0);
+      rc.scale(-1, 1);
     }
-    c.drawImage(img, 0, 0);
-    recolorMountainBiomeCanvas(cv, biomeGroup);
+    rc.drawImage(img, 0, 0);
+    recolorMountainBiomeCanvas(rawCv, biomeGroup);
+
+    // Trim automático de margens transparentes nos 4 lados e cálculo real da base sólida (_footY / _baseHalfW)
+    const rawW = rawCv.width;
+    const rawH = rawCv.height;
+    const rawData = rc.getImageData(0, 0, rawW, rawH).data;
+    let minX = rawW;
+    let maxX = -1;
+    let minY = rawH;
+    let maxY = -1;
+    for (let y = 0; y < rawH; y++) {
+      for (let x = 0; x < rawW; x++) {
+        if (rawData[(y * rawW + x) * 4 + 3] >= 128) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    let cv = rawCv;
+    if (maxX >= minX && maxY >= minY && (minX > 0 || minY > 0 || maxX < rawW - 1 || maxY < rawH - 1)) {
+      const tw = maxX - minX + 1;
+      const th = maxY - minY + 1;
+      cv = makeOffscreen(tw, th);
+      const tc = cv.getContext('2d', { willReadFrequently: true });
+      tc.imageSmoothingEnabled = false;
+      tc.drawImage(rawCv, minX, minY, tw, th, 0, 0, tw, th);
+    }
+    const w = cv.width;
+    const h = cv.height;
+    const td = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+    const rowCounts = new Int32Array(h);
+    const rowSpans = new Int32Array(h);
+    let maxRowW = 0;
+    const halfY = Math.floor(h * 0.5);
+    for (let y = 0; y < h; y++) {
+      let cOp = 0;
+      let lx = w;
+      let rx = -1;
+      for (let x = 0; x < w; x++) {
+        if (td[(y * w + x) * 4 + 3] >= 128) {
+          cOp++;
+          if (x < lx) lx = x;
+          if (x > rx) rx = x;
+        }
+      }
+      rowCounts[y] = cOp;
+      rowSpans[y] = rx >= lx ? (rx - lx + 1) : 0;
+      if (y >= halfY && cOp > maxRowW) maxRowW = cOp;
+    }
+    const footMinY = Math.max(Math.floor(h * 0.86), h - 10);
+    let footRow = h - 1;
+    const thresh = maxRowW * 0.22;
+    for (let y = h - 1; y >= footMinY; y--) {
+      if (rowCounts[y] >= thresh) {
+        footRow = y;
+        break;
+      }
+    }
+    let spanSum = 0;
+    let spanN = 0;
+    for (let y = Math.max(0, footRow - 6); y <= footRow; y++) {
+      if (rowSpans[y] > 0) {
+        spanSum += rowSpans[y];
+        spanN++;
+      }
+    }
+    const baseHalfW = spanN > 0 ? (spanSum / spanN) * 0.5 : w * 0.34;
+
+    cv._footY = footRow + 1;
+    cv._baseHalfW = Math.max(12, Math.round(baseHalfW));
     cv._pngMountain = true;
     cv._pngName = pngName;
     cv._biomeGroup = biomeGroup;
