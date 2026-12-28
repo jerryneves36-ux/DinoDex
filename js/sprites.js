@@ -2183,15 +2183,23 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const TERRAIN_PNG_DIR = './assets/sprites/terrain/';
   const TERRAIN_PNG_FILES = [
     'lava_bubble_0', 'lava_bubble_1', 'lava_bubble_2',
+    'shore_bank_a', 'shore_bank_b', 'shore_corner_out', 'shore_grass_sand',
     'snow_patch_a', 'snow_patch_b',
     'swamp_mud_a', 'swamp_mud_b',
-    'tile_dirt_path', 'tile_grass', 'tile_lava', 'tile_sand', 'tile_snow',
-    'tile_volcanic_rock', 'tile_water', 'tile_water_shore',
-    'trans_grass_dirt_a', 'trans_grass_dirt_b', 'trans_grass_sand_a', 'trans_grass_sand_b',
-    'trans_sand_water_a', 'trans_sand_water_b', 'trans_snow_dirt_a', 'trans_snow_dirt_b',
-    'trans_volcano_lava_a', 'trans_volcano_lava_b',
-    'volcanic_crack_a', 'volcanic_crack_b',
-    'water_ripple_0', 'water_ripple_1', 'water_ripple_2'
+    'tile_dirt_path', 'tile_grass',
+    'tile_grass_0', 'tile_grass_1', 'tile_grass_2', 'tile_grass_3',
+    'tile_grass_4', 'tile_grass_5', 'tile_grass_6', 'tile_grass_7',
+    'tile_grass_dirt_0', 'tile_grass_dirt_1', 'tile_grass_dirt_2', 'tile_grass_dirt_3',
+    'tile_lava', 'tile_sand', 'tile_snow',
+    'tile_volcanic_rock', 'tile_water', 'tile_water_mid', 'tile_water_shore',
+    'trans_grass_dirt_a', 'trans_grass_dirt_b',
+    'trans_grass_sand_a', 'trans_grass_sand_b', 'trans_grass_sand_c',
+    'trans_sand_water_a', 'trans_sand_water_b',
+    'trans_snow_dirt_a', 'trans_snow_dirt_b',
+    'trans_snow_grass_a', 'trans_snow_grass_b',
+    'trans_volcano_grass', 'trans_volcano_lava_a', 'trans_volcano_lava_b', 'trans_volcano_sand',
+    'trans_water_ice_a', 'trans_water_ice_b', 'trans_water_ice_corner', 'trans_water_ice_floe',
+    'volcanic_crack_a', 'volcanic_crack_b'
   ];
   const terrainPngImages = new Map();
   const terrainPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -2199,11 +2207,16 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const PLANT_PNG_DIR = './assets/sprites/plants/';
   const PLANT_PNG_FILES = [
     'tree_birch', 'tree_leaf', 'tree_giant', 'tree_ancient', 'tree_pine',
-    'tree_palm', 'tree_round', 'tree_cycad', 'tree_palm_curved', 'tree_dead',
+    'tree_palm', 'tree_round', 'tree_cycad', 'tree_palm_curved',
+    'tree_dead', 'tree_dead_tall', 'tree_dead_acacia',
     'vines_hanging', 'trunk_vines', 'stump', 'fallen_log',
-    'bush_flowers', 'bush_berries', 'fern', 'agave', 'reeds', 'mushrooms',
-    'moss_patch', 'sprout', 'grass_tuft', 'wildflowers_mixed', 'flowers_golden',
-    'clover_patch', 'fallen_leaves', 'mossy_rock'
+    'bush_flowers', 'bush_berries', 'fern', 'agave', 'reeds',
+    'sprout', 'grass_tuft', 'grass_tuft_2', 'grass_tuft_3', 'grass_tuft_4',
+    'wildflower_yellow', 'wildflower_white', 'wildflower_pink', 'wildflower_purple', 'clover_new',
+    'mushroom_red', 'mushroom_brown', 'mushroom_white',
+    'pebbles_moss', 'pebbles_small', 'root_ground', 'twig_log',
+    'low_bush_berries', 'low_bush_leaf', 'low_bush_scrub', 'low_bush_round',
+    'mossy_rock'
   ];
   const plantPngImages = new Map();
   const plantPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -4445,25 +4458,22 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   function paintPngGroundTile(c, id, f, v) {
     if (terrainPngImages.size === 0) return false;
     c.imageSmoothingEnabled = false;
-    if (id === 0) {
-      const base = makeSeamlessTerrainTile('tile_grass');
+    if (id === 0 || id === 28) {
+      // 8 variações sem emenda de grama nova da Selva/Pradaria (alternância determinística)
+      const grassPool = [0, 0, 0, 4, 4, 1, 1, 2, 3, 5, 6, 0, 4, 1, 2, 7];
+      const gi = grassPool[Math.abs(v | 0) % grassPool.length];
+      const mode = id === 28 ? 'sanctuary_grass' : undefined;
+      const base = makeSeamlessTerrainTile(`tile_grass_${gi}`, mode ? { mode } : {}) || makeSeamlessTerrainTile('tile_grass', mode ? { mode } : {});
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
-      paintTerrainMicroVariant(c, 'grass', v);
       return true;
     }
     if (id === 24) {
-      const base = makeSeamlessTerrainTile('tile_grass', { mode: 'forest_grass' });
+      const forestPool = [0, 1, 1, 4, 3, 0, 1, 4, 5, 3, 1, 0, 4, 1, 3, 5];
+      const fi = forestPool[Math.abs(v | 0) % forestPool.length];
+      const base = makeSeamlessTerrainTile(`tile_grass_${fi}`, { mode: 'forest_grass' }) || makeSeamlessTerrainTile('tile_grass', { mode: 'forest_grass' });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
-      paintTerrainMicroVariant(c, 'forest_grass', v);
-      return true;
-    }
-    if (id === 28) {
-      const base = makeSeamlessTerrainTile('tile_grass', { mode: 'sanctuary_grass' });
-      if (!base) return false;
-      drawSeamlessVariant(c, base, v, true, true);
-      paintTerrainMicroVariant(c, 'sanctuary_grass', v);
       return true;
     }
     if (id === 2) {
@@ -4513,20 +4523,13 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, false);
-      if ((v & 7) === 2) {
-        const rip = getTerrainTransitionPng(f ? 'water_ripple_2' : 'water_ripple_1', 0, false, 'ripple_only');
-        if (rip) c.drawImage(rip, 0, 0);
-      }
       return true;
     }
     if (id === 30) {
-      const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, mode: 'shallow_water' });
+      const wName = (f && terrainPngImages.has('tile_water_mid')) ? 'tile_water_mid' : 'tile_water_shore';
+      const base = makeSeamlessTerrainTile(wName, { seamlessSpan: 4 }) || makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, mode: 'shallow_water' });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, false);
-      if ((v & 7) === 1) {
-        const rip = getTerrainTransitionPng(f ? 'water_ripple_1' : 'water_ripple_0', 0, false, 'ripple_only');
-        if (rip) c.drawImage(rip, 0, 0);
-      }
       return true;
     }
     if (id === 20) {
@@ -4536,7 +4539,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 36) {
-      const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, mode: 'swamp_shallow' });
+      const wName = terrainPngImages.has('tile_water_mid') ? 'tile_water_mid' : 'tile_water';
+      const base = makeSeamlessTerrainTile(wName, { seamlessSpan: 4, mode: 'swamp_shallow' });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, false);
       return true;
@@ -4888,7 +4892,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const c = cv.getContext('2d');
     const img = c.getImageData(0, 0, cv.width, cv.height);
     const d = img.data;
-    const isDeadTree = pngName === 'tree_dead';
+    const isDeadTree = pngName === 'tree_dead' || pngName === 'tree_dead_tall' || pngName === 'tree_dead_acacia';
 
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 128) continue;
@@ -4963,7 +4967,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       }
     }
 
-    if (biomeGroup === 'snow' && pngName !== 'fallen_leaves') {
+    if (biomeGroup === 'snow') {
       applyTopFrostHighlight(d, cv.width, cv.height, isDeadTree ? 0.65 : 0.92);
     }
     c.putImageData(img, 0, 0);
@@ -5058,8 +5062,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         return 'tree_birch';
       case 'tree_pine':
         return 'tree_pine';
-      case 'tree_dead':
-        return 'tree_dead';
+      case 'tree_dead': {
+        const deadPool = ['tree_dead_tall', 'tree_dead_acacia', 'tree_dead'];
+        return deadPool[(v + varSlot) % deadPool.length];
+      }
       case 'tree_fern':
       case 'tree_fern_giant':
         return 'tree_cycad';
@@ -5074,8 +5080,13 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         return ((v + varSlot) % 3 === 0) ? 'tree_birch' : (((v + varSlot) & 1) === 0 ? 'tree_round' : 'tree_leaf');
       case 'tree_leaf':
         return ((v + varSlot) & 1) === 0 ? 'tree_leaf' : 'tree_round';
-      case 'flower_bush':
+      case 'flower_bush': {
+        if (biomeGroup === 'lush') {
+          const bPool = ['bush_flowers', 'low_bush_berries', 'low_bush_round'];
+          return bPool[(v + varSlot) % bPool.length];
+        }
         return 'bush_flowers';
+      }
       case 'berry_bush':
         return 'bush_berries';
       case 'fern_ground':
@@ -5084,22 +5095,28 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         return 'agave';
       case 'reeds':
         return 'reeds';
-      case 'mushrooms':
-        return 'mushrooms';
+      case 'mushrooms': {
+        const mPool = ['mushroom_red', 'mushroom_brown', 'mushroom_white'];
+        return mPool[(v + varSlot) % mPool.length];
+      }
       case 'grass_tuft': {
         if (biomeGroup === 'arid') {
-          const pool = ['grass_tuft', 'grass_tuft', 'grass_tuft', 'fallen_leaves'];
+          const pool = ['grass_tuft', 'grass_tuft_2', 'grass_tuft_3', 'pebbles_small', 'twig_log', 'root_ground'];
           return pool[(v + varSlot) % pool.length];
         }
         if (biomeGroup === 'volcano') {
-          const pool = ['grass_tuft', 'grass_tuft', 'fallen_leaves'];
+          const pool = ['grass_tuft_2', 'pebbles_small', 'twig_log', 'root_ground'];
           return pool[(v + varSlot) % pool.length];
         }
         if (biomeGroup === 'snow') {
-          const pool = ['grass_tuft', 'grass_tuft', 'clover_patch'];
+          const pool = ['grass_tuft', 'grass_tuft_3', 'pebbles_small', 'low_bush_scrub'];
           return pool[(v + varSlot) % pool.length];
         }
-        const pool = ['grass_tuft', 'wildflowers_mixed', 'flowers_golden', 'clover_patch', 'moss_patch', 'fallen_leaves', 'sprout', 'grass_tuft'];
+        const pool = [
+          'grass_tuft', 'grass_tuft_2', 'grass_tuft_3', 'grass_tuft_4',
+          'wildflower_yellow', 'wildflower_white', 'wildflower_pink', 'wildflower_purple', 'clover_new',
+          'pebbles_moss', 'root_ground', 'twig_log', 'low_bush_leaf', 'low_bush_scrub', 'sprout'
+        ];
         return pool[(v + varSlot) % pool.length];
       }
       default:
@@ -5186,7 +5203,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     outCv._biomeGroup = biomeGroup;
     outCv._scaleFactor = sc;
     outCv._flipped = flipX;
-    outCv._groundMat = pngName === 'moss_patch' || pngName === 'clover_patch' || pngName === 'fallen_leaves' || pngName === 'wildflowers_mixed';
+    outCv._groundMat = pngName === 'pebbles_moss' || pngName === 'pebbles_small' || pngName === 'root_ground' || pngName === 'twig_log' || pngName === 'clover_new';
     spriteCache.set(cacheKey, outCv);
     return outCv;
   }
@@ -5443,6 +5460,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         }
       }
     }
+    const MOUNTAIN_VISUAL_SCALE = 1.18; // +18% de escala visual com base/sombra recalculadas após o trim
     let cv = rawCv;
     if (maxX >= minX && maxY >= minY && (minX > 0 || minY > 0 || maxX < rawW - 1 || maxY < rawH - 1)) {
       const tw = maxX - minX + 1;
@@ -5452,6 +5470,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       tc.imageSmoothingEnabled = false;
       tc.drawImage(rawCv, minX, minY, tw, th, 0, 0, tw, th);
     }
+    cv = crispResample(
+      cv,
+      Math.max(1, Math.round(cv.width * MOUNTAIN_VISUAL_SCALE)),
+      Math.max(1, Math.round(cv.height * MOUNTAIN_VISUAL_SCALE))
+    );
     const w = cv.width;
     const h = cv.height;
     const td = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
