@@ -121,12 +121,17 @@ import { createModalsSystem } from './js/modals.js';
     return (state && typeof state.worldSeed === 'number') ? state.worldSeed : 133742;
   }
 
+  // Escala geográfica das regiões de bioma (2,5× maior sem alterar densidades de props/recursos)
+  const BIOME_REGION_SCALE = 2.5;
+  const BIOME_MOISTURE_FREQ = 0.016 / BIOME_REGION_SCALE; // 0.0064
+  const BIOME_HEAT_FREQ = 0.014 / BIOME_REGION_SCALE;     // 0.0056
+
   function getBiomeAt(tx, ty) {
     if (isInCampBounds(tx, ty)) return 'camp';
     const seed = getWorldSeed();
     const dist = Math.hypot(tx, ty);
-    const moisture = fbm2D(tx * 0.016, ty * 0.016, seed + 101, 3);
-    const heat = fbm2D(tx * 0.014, ty * 0.014, seed + 307, 3);
+    const moisture = fbm2D(tx * BIOME_MOISTURE_FREQ, ty * BIOME_MOISTURE_FREQ, seed + 101, 3);
+    const heat = fbm2D(tx * BIOME_HEAT_FREQ, ty * BIOME_HEAT_FREQ, seed + 307, 3);
 
     // Campos Abertos / Pradarias amplas ao redor do Acampamento (0, 0)
     if (dist < 30) {
@@ -172,15 +177,24 @@ import { createModalsSystem } from './js/modals.js';
       }
       return true;
     };
+    const villageAreaMatchesBiome = (cx, cy, def) => {
+      const r = Math.round((def.clearRadius || 12) * 0.65);
+      return (
+        def.targetBiomes.includes(getBiomeAt(cx + r, cy)) &&
+        def.targetBiomes.includes(getBiomeAt(cx - r, cy)) &&
+        def.targetBiomes.includes(getBiomeAt(cx, cy + r)) &&
+        def.targetBiomes.includes(getBiomeAt(cx, cy - r))
+      );
+    };
 
     for (let vi = 0; vi < VILLAGE_DEFS.length; vi++) {
       const def = VILLAGE_DEFS[vi];
       let found = null;
       const angleOff = hashInt2(vi + 11, vi * 17 + 3, seed + 4409) * Math.PI * 2;
 
-      // 1a passada: busca anéis no bioma alvo preferindo áreas fora do centro de rios
-      for (let rad = def.minDist; rad <= def.maxDist && !found; rad += 4) {
-        const steps = 32;
+      // 1a passada: busca anéis no bioma alvo preferindo áreas inteiras no bioma e fora do centro de rios
+      for (let rad = def.minDist; rad <= def.maxDist && !found; rad += 5) {
+        const steps = 48;
         for (let ai = 0; ai < steps; ai++) {
           const ang = angleOff + (ai / steps) * Math.PI * 2;
           const cx = Math.round(Math.cos(ang) * rad);
@@ -188,6 +202,7 @@ import { createModalsSystem } from './js/modals.js';
           if (!isFarFromOthers(cx, cy)) continue;
           const b = getBiomeAt(cx, cy);
           if (!def.targetBiomes.includes(b)) continue;
+          if (!villageAreaMatchesBiome(cx, cy, def)) continue;
           // Evita centro de rios principais quando possível
           const rf = fbm2D(cx * 0.024, cy * 0.024, seed + 701, 3);
           if (b !== 'volcano' && Math.abs(rf - 0.5) * 2 < 0.14) continue;
@@ -195,11 +210,29 @@ import { createModalsSystem } from './js/modals.js';
           break;
         }
       }
-      // 2a passada (fallback ampliado até 240 tiles caso seed rara)
+      // 2a passada (fallback ampliado até 640 tiles preservando área inteira no bioma)
       if (!found) {
-        for (let rad = def.minDist; rad <= 240 && !found; rad += 6) {
-          for (let ai = 0; ai < 36; ai++) {
-            const ang = angleOff + (ai / 36) * Math.PI * 2;
+        for (let rad = def.minDist; rad <= 640 && !found; rad += 6) {
+          const steps = 64;
+          for (let ai = 0; ai < steps; ai++) {
+            const ang = angleOff + (ai / steps) * Math.PI * 2;
+            const cx = Math.round(Math.cos(ang) * rad);
+            const cy = Math.round(Math.sin(ang) * rad);
+            if (!isFarFromOthers(cx, cy)) continue;
+            const b = getBiomeAt(cx, cy);
+            if (!def.targetBiomes.includes(b)) continue;
+            if (!villageAreaMatchesBiome(cx, cy, def)) continue;
+            found = { x: cx, y: cy, biome: b };
+            break;
+          }
+        }
+      }
+      // 2b passada (fallback de borda no bioma alvo até 900 tiles)
+      if (!found) {
+        for (let rad = def.minDist; rad <= 900 && !found; rad += 8) {
+          const steps = 72;
+          for (let ai = 0; ai < steps; ai++) {
+            const ang = angleOff + (ai / steps) * Math.PI * 2;
             const cx = Math.round(Math.cos(ang) * rad);
             const cy = Math.round(Math.sin(ang) * rad);
             if (!isFarFromOthers(cx, cy)) continue;
@@ -13192,10 +13225,13 @@ import { createModalsSystem } from './js/modals.js';
               }
             }
           }
+          const actualBiome = getBiomeAt(v.x, v.y);
           return {
             id: v.id,
             name: v.def.name,
             biome: v.biome,
+            actualBiome,
+            inTargetBiome: v.def.targetBiomes.includes(actualBiome),
             x: v.x,
             y: v.y,
             distBase: Math.round(distBase * 10) / 10,
