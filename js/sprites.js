@@ -2410,34 +2410,57 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return { ...plantPngStatus, failed: [...plantPngStatus.failed] };
   }
 
-  // Descreve a fonte PNG de um estágio (prioriza tira animada de 4 quadros; fallback para quadro estático ou procedural).
-  function getDinoPngSource(speciesId) {
+  // Descreve a fonte PNG de um estágio.
+  // - T-Rex adulto/alfa usa sempre trex_adulto.png (batalha, UI, mapa e seguidor) para manter a anatomia de adulto.
+  // - Em batalha/UI (opts.preferStageSprite), prioriza sempre DINO_STAGE_DEFS para todas as espécies com estágios dedicados.
+  function getDinoPngSource(speciesId, opts = {}) {
     const sp = SPECIES_MAP[speciesId];
     if (!sp) return null;
     const key = sp.speciesKey;
     const targetScale = getDinoStageTargetScale(speciesId);
+    const stageDefs = DINO_STAGE_DEFS[key];
+    const stageName = sp.stage === 'alfa' ? 'adulto' : sp.stage;
+    const preferStage = Boolean(opts.preferStageSprite) || (key === 'trex' && (sp.stage === 'adulto' || sp.stage === 'alfa'));
+    if (preferStage && stageDefs) {
+      const def = stageDefs[stageName];
+      const img = def ? dinoPngImages.get(`${key}_${stageName}`) : null;
+      if (img) {
+        const fw = (img.naturalWidth > 0) ? img.naturalWidth : def[0];
+        const fh = (img.naturalHeight > 0) ? img.naturalHeight : def[1];
+        const ax = def[2] * (fw / def[0]);
+        const ay = def[3] * (fh / def[1]);
+        const geomRef = Math.sqrt(fw * fh);
+        const mul = opts.nativeScale ? 1 : ((targetScale * DINO_VISUAL_REF_PX) / geomRef);
+        return {
+          img, frames: 1, fw, fh, ax, ay,
+          align: 'terrestrial', mul, targetScale, singleFrame: true, stageFile: `${key}_${stageName}`
+        };
+      }
+    }
     const strip = DINO_STRIP_DEFS[key];
     const stripFile = strip ? (strip[5] || key) : null;
     const stripImg = stripFile ? dinoPngImages.get(stripFile) : null;
     if (strip && stripImg) {
       const geomRef = Math.sqrt(strip[0] * strip[1]);
-      const mul = (targetScale * DINO_VISUAL_REF_PX) / geomRef;
+      const mul = opts.nativeScale ? 1 : ((targetScale * DINO_VISUAL_REF_PX) / geomRef);
       return {
         img: stripImg, frames: 4, fw: strip[0], fh: strip[1], ax: strip[2], ay: strip[3],
-        align: strip[4], mul, targetScale, singleFrame: false
+        align: strip[4], mul, targetScale, singleFrame: false, stripFile
       };
     }
-    const stageDefs = DINO_STAGE_DEFS[key];
     if (stageDefs) {
-      const stageName = sp.stage === 'alfa' ? 'adulto' : sp.stage;
       const def = stageDefs[stageName];
       const img = def ? dinoPngImages.get(`${key}_${stageName}`) : null;
       if (!img) return null;
-      const geomRef = Math.sqrt(def[0] * def[1]);
-      const mul = (targetScale * DINO_VISUAL_REF_PX) / geomRef;
+      const fw = (img.naturalWidth > 0) ? img.naturalWidth : def[0];
+      const fh = (img.naturalHeight > 0) ? img.naturalHeight : def[1];
+      const ax = def[2] * (fw / def[0]);
+      const ay = def[3] * (fh / def[1]);
+      const geomRef = Math.sqrt(fw * fh);
+      const mul = opts.nativeScale ? 1 : ((targetScale * DINO_VISUAL_REF_PX) / geomRef);
       return {
-        img, frames: 1, fw: def[0], fh: def[1], ax: def[2], ay: def[3],
-        align: 'terrestrial', mul, targetScale, singleFrame: true
+        img, frames: 1, fw, fh, ax, ay,
+        align: 'terrestrial', mul, targetScale, singleFrame: true, stageFile: `${key}_${stageName}`
       };
     }
     return null;
@@ -2683,13 +2706,16 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return f;
   }
 
-  // Quadro PNG final (estágio + variante) em escala 1:1 de exibição, cacheado em spriteCache
-  function getDinoPngFrame(speciesId, variant, frame) {
-    const src = getDinoPngSource(speciesId);
+  // Quadro PNG final (estágio + variante) em escala de exibição ou nativa 1:1 (batalha/UI), cacheado em spriteCache
+  function getDinoPngFrame(speciesId, variant, frame, opts = {}) {
+    const src = getDinoPngSource(speciesId, opts);
     if (!src) return null;
     const f = src.frames > 1 ? (frame % src.frames) : 0;
     const srcFrame = src.frames === 4 ? resolveDinoPngFrameIndex(speciesId, f) : f;
-    const key = `png_${speciesId}_${variant || 'normal'}_f${f}`;
+    const isNative = Boolean(opts.nativeScale);
+    const key = isNative
+      ? `pngbat_${speciesId}_${variant || 'normal'}_f${f}`
+      : `png_${speciesId}_${variant || 'normal'}_f${f}`;
     if (spriteCache.has(key)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(key);
@@ -2718,7 +2744,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       }
       if (maxFootY >= startY) ay = maxFootY + 1;
     }
-    if (Math.abs(src.mul - 1) > 0.04) {
+    if (!isNative && Math.abs(src.mul - 1) > 0.04) {
       const dw = Math.round(src.fw * src.mul);
       const dh = Math.round(src.fh * src.mul);
       const scaled = crispResample(cv, dw, dh);
@@ -2727,6 +2753,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       cv = scaled;
     }
     tagPngCanvas(cv, src, sp, ax, ay);
+    cv._sourceFile = src.stageFile || src.stripFile || '';
     spriteCache.set(key, cv);
     return cv;
   }
@@ -2738,7 +2765,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     cc.translate(srcCv.width, 0);
     cc.scale(-1, 1);
     cc.drawImage(srcCv, 0, 0);
-    for (const k of ['_png', '_isSmoothDino', '_anchorPxY', '_align', '_singleFrame', '_alfa', '_battleAnchorY', '_footY']) c[k] = srcCv[k];
+    for (const k of ['_png', '_isSmoothDino', '_anchorPxY', '_align', '_singleFrame', '_alfa', '_battleAnchorY', '_footY', '_sourceFile']) c[k] = srcCv[k];
     c._anchorPxX = srcCv.width - srcCv._anchorPxX;
     c._footX = c._anchorPxX / c.width;
     return c;
@@ -2753,7 +2780,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const dw = Math.max(1, Math.round(cv.width * q));
     const dh = Math.max(1, Math.round(cv.height * q));
     const out = crispResample(cv, dw, dh);
-    for (const k of ['_png', '_isSmoothDino', '_align', '_singleFrame', '_alfa']) out[k] = cv[k];
+    for (const k of ['_png', '_isSmoothDino', '_align', '_singleFrame', '_alfa', '_sourceFile']) out[k] = cv[k];
     out._anchorPxX = Math.round(cv._anchorPxX * (dw / cv.width));
     out._anchorPxY = Math.round(cv._anchorPxY * (dh / cv.height));
     out._battleAnchorY = Math.round((cv._battleAnchorY ?? cv._anchorPxY) * (dh / cv.height));
@@ -2768,7 +2795,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return walkFrame & 3;
   }
 
-  // Sprite de batalha/UI unificado em alta resolução suave (3× = 192px) no spriteCache (frente = adversário, costas = jogador)
+  // Sprite de batalha/UI unificado (prioriza sprite dedicado de estágio em resolução nativa 1:1 sem dupla reamostragem)
   function getDinoSprite(speciesId, view = 'front', variant = null) {
     if (hasDinoPng(speciesId)) {
       const pngKey = `pngview_${speciesId}_${view}_${variant || 'normal'}`;
@@ -2776,7 +2803,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         spriteCacheStats.hits += 1;
         return spriteCache.get(pngKey);
       }
-      const base = getDinoPngFrame(speciesId, variant, 0);
+      const base = getDinoPngFrame(speciesId, variant, 0, { preferStageSprite: true, nativeScale: true });
       const out = view === 'back' ? flipPngCanvas(base) : base;
       spriteCache.set(pngKey, out);
       return out;
@@ -3972,37 +3999,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
-  // Lago/rio congelado da Tundra Nevada: superfície contínua, estática e seamless (zero risco vertical/horizontal 32×32)
-  function paintIce(c, v) {
-    const rng = mulberry32((1520 + (v | 0) * 179) >>> 0);
+  // Lago/rio congelado da Tundra Nevada: base uniforme, estática e 100% seamless (micro-detalhes em coordenadas de mundo no bakeChunkCanvas)
+  function paintIce(c) {
     c.fillStyle = '#89CBE0';
     c.fillRect(0, 0, 32, 32);
-
-    // Manchas horizontais translúcidas suaves afastadas >=4px das bordas externas
-    c.fillStyle = 'rgba(54, 118, 148, 0.10)';
-    for (let i = 0; i < 2; i++) {
-      const x = 4 + ((rng() * 14) | 0);
-      const y = 4 + ((rng() * 19) | 0);
-      const w = 5 + ((rng() * 5) | 0);
-      const h = 2 + ((rng() * 3) | 0);
-      c.fillRect(x, y, w, h);
-    }
-    c.fillStyle = 'rgba(196, 238, 250, 0.13)';
-    for (let i = 0; i < 2; i++) {
-      const x = 4 + ((rng() * 14) | 0);
-      const y = 4 + ((rng() * 20) | 0);
-      const w = 5 + ((rng() * 5) | 0);
-      const h = 2 + ((rng() * 2) | 0);
-      c.fillRect(x, y, w, h);
-    }
-
-    // Microtextura discreta de geada fina no miolo interno (>=5px das bordas)
-    for (let i = 0; i < 10; i++) {
-      const gx = 5 + ((rng() * 20) | 0);
-      const gy = 5 + ((rng() * 20) | 0);
-      c.fillStyle = i % 3 === 0 ? 'rgba(236, 250, 255, 0.22)' : 'rgba(66, 134, 162, 0.12)';
-      c.fillRect(gx, gy, (i % 4 === 0) ? 2 : 1, 1);
-    }
   }
 
   function paintPortal(c, frame) {
@@ -4015,7 +4015,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     c.fillRect(14, 15 + (frame ? 1 : 0), 4, 4);
   }
 
-  const ANIMATED_GROUND = new Set([1, 6, 12, 14, 15, 16, 21, 25, 27, 31]);
+  const ANIMATED_GROUND = new Set();
   const tileCache = new Map();
 
   /* ========================================================================
@@ -4217,9 +4217,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         if (d[i + 3] < 32) continue;
         const r = d[i], g = d[i + 1], b = d[i + 2];
         if (mode === 'forest_grass') {
-          d[i]     = Math.max(12, Math.round(r * 0.56));
-          d[i + 1] = Math.max(24, Math.round(g * 0.72));
-          d[i + 2] = Math.max(14, Math.round(b * 0.64));
+          d[i]     = Math.min(255, Math.max(18, Math.round(r * 0.75 + 6)));
+          d[i + 1] = Math.min(255, Math.max(32, Math.round(g * 0.86 + 6)));
+          d[i + 2] = Math.min(255, Math.max(18, Math.round(b * 0.77 + 4)));
         } else if (mode === 'sanctuary_grass') {
           d[i]     = Math.max(18, Math.round(r * 0.76));
           d[i + 1] = Math.min(255, Math.round(g * 0.98 + 8));
@@ -4514,140 +4514,56 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
-  // Areia 100% contínua (bordas 4px uniformes, zero diagonais 45° espelhadas e zero risco vertical)
-  function paintNaturalSand(c, v = 0) {
-    const rng = mulberry32((8123 + (v | 0) * 1429) >>> 0);
+  // Areia 100% contínua e uniforme (micro-detalhes em coordenadas de mundo no bakeChunkCanvas)
+  function paintNaturalSand(c) {
     c.fillStyle = '#DFC285';
     c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
-    c.fillStyle = 'rgba(196, 160, 100, 0.15)';
-    for (let i = 0; i < 2; i++) {
-      const x = 4 + ((rng() * 14) | 0);
-      const y = 5 + ((rng() * 21) | 0);
-      const w = 6 + ((rng() * 5) | 0);
-      const h = (i & 1) ? 1 : 2;
-      c.fillRect(x, y, w, h);
-    }
-    c.fillStyle = 'rgba(255, 245, 210, 0.16)';
-    for (let i = 0; i < 2; i++) {
-      const x = 4 + ((rng() * 15) | 0);
-      const y = 5 + ((rng() * 21) | 0);
-      const w = 5 + ((rng() * 5) | 0);
-      c.fillRect(x, y, w, 1);
-    }
-    c.fillStyle = 'rgba(166, 134, 82, 0.28)';
-    for (let i = 0; i < 1 + (v & 1); i++) {
-      const x = 5 + ((rng() * 20) | 0);
-      const y = 5 + ((rng() * 21) | 0);
-      c.fillRect(x, y, 2, 1);
-    }
   }
 
-  // Terra escura/lama do Pântano 100% contínua (faixa externa 4px intacta = costura zero; miolo com manchas úmidas e grânulos sutis)
-  function paintNaturalSwampMud(c, v = 0) {
-    const rng = mulberry32((8377 + (v | 0) * 1553) >>> 0);
+  // Terra escura/lama do Pântano 100% contínua e uniforme (micro-detalhes úmidos/musgo em coordenadas de mundo no bakeChunkCanvas)
+  function paintNaturalSwampMud(c) {
     c.fillStyle = '#534937';
     c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
-    // 3 a 4 manchas úmidas orgânicas irregulares de baixo contraste em [4..26]
-    const wetCount = 3 + (v & 1);
-    for (let i = 0; i < wetCount; i++) {
-      const x = 4 + ((rng() * 16) | 0);
-      const y = 4 + ((rng() * 20) | 0);
-      const w = 4 + ((rng() * 3) | 0);
-      const h = 2;
-      c.fillStyle = (i & 1) === 0 ? 'rgba(34, 30, 20, 0.18)' : 'rgba(98, 90, 64, 0.14)';
-      c.fillRect(x, y, w, h);
-      if (y + 2 <= 26) c.fillRect(x + 1, y + 2, Math.max(2, w - 2), 1);
-      // Micro-brilho difuso de umidade em parte das manchas
-      if (i < 2) {
-        c.fillStyle = 'rgba(142, 138, 108, 0.16)';
-        c.fillRect(x + 1, y, Math.min(2, w - 2), 1);
-      }
-    }
-    // 5 a 7 grânulos/pedrinhas muito discretas em [4..26]
-    const speckCount = 5 + (v % 3);
-    for (let i = 0; i < speckCount; i++) {
-      const x = 4 + ((rng() * 22) | 0);
-      const y = 4 + ((rng() * 22) | 0);
-      c.fillStyle = (i % 3 === 0)
-        ? 'rgba(32, 28, 20, 0.28)'
-        : (i % 3 === 1)
-          ? 'rgba(64, 72, 48, 0.22)'
-          : 'rgba(122, 110, 82, 0.22)';
-      c.fillRect(x, y, (i === 0 || i === 3) ? 2 : 1, 1);
-    }
   }
 
-  // Rocha vulcânica / basalto 100% contínua (faixa externa 4px uniforme = costura zero; SEM rachaduras laranjas fixas)
-  function paintNaturalVolcanicRock(c, v = 0) {
-    const rng = mulberry32((9187 + (v | 0) * 1693) >>> 0);
+  // Rocha vulcânica / basalto 100% contínua e uniforme (micro-detalhes e rachaduras ramificadas em coordenadas de mundo no bakeChunkCanvas)
+  function paintNaturalVolcanicRock(c) {
     c.fillStyle = '#3B373D';
     c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
-    // 3 a 4 placas/manchas sutis de cinza vulcânico e basalto em [4..26]
-    const slabCount = 3 + (v & 1);
-    for (let i = 0; i < slabCount; i++) {
-      const w = 4 + ((rng() * 4) | 0);
-      const h = 2 + (i & 1);
-      const x = 4 + ((rng() * (27 - w - 3)) | 0);
-      const y = 4 + ((rng() * (27 - h - 3)) | 0);
-      c.fillStyle = (i & 1) === 0 ? 'rgba(28, 25, 31, 0.20)' : 'rgba(82, 76, 86, 0.14)';
-      c.fillRect(x, y, w, h);
-    }
-    // 5 a 7 grãos minerais/pedrinhas muito discretas em [4..26]
-    const grainCount = 5 + (v % 3);
-    for (let i = 0; i < grainCount; i++) {
-      const x = 4 + ((rng() * 22) | 0);
-      const y = 4 + ((rng() * 22) | 0);
-      c.fillStyle = (i & 1) === 0 ? 'rgba(24, 21, 27, 0.28)' : 'rgba(104, 98, 108, 0.20)';
-      c.fillRect(x, y, (i === 0 || i === 3) ? 2 : 1, 1);
-    }
-    // Pequena fenda seca fina (cinza escuro, sem laranja) em metade das variantes
-    if ((v & 1) === 0) {
-      let fx = 6 + ((rng() * 14) | 0);
-      let fy = 7 + ((rng() * 14) | 0);
-      const len = 3 + ((rng() * 2) | 0);
-      c.fillStyle = 'rgba(20, 18, 22, 0.30)';
-      for (let s = 0; s < len; s++) {
-        if (fx >= 4 && fx <= 26 && fy >= 4 && fy <= 26) c.fillRect(fx, fy, 1, 1);
-        fx += 1;
-        if (rng() < 0.45) fy += (rng() < 0.5 ? 1 : -1);
-      }
-    }
   }
 
   function paintPngGroundTile(c, id, f, v) {
     if (terrainPngImages.size === 0) return false;
     c.imageSmoothingEnabled = false;
     if (id === 0 || id === 28) {
-      // Base unificada preservando textura natural no miolo com bordas 100% convergentes (zero costura)
-      const opts = { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 4, borderBlendWeight: 1.0, contrastSoften: 0.24 };
+      // Base suave sem moldura 32×32 (micro-detalhes contínuos em coordenadas de mundo no bakeChunkCanvas)
+      const opts = { seamlessSpan: 5, flattenGrad: 0.98, borderBlend: 8, borderBlendWeight: 1.0, contrastSoften: 0.72 };
       if (id === 28) opts.mode = 'sanctuary_grass';
       const base = makeSeamlessTerrainTile('tile_grass_0', opts);
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
-      paintTerrainMicroVariant(c, id === 28 ? 'sanctuary_grass' : 'grass', v);
       return true;
     }
     if (id === 24) {
-      const opts = { mode: 'forest_grass', seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 4, borderBlendWeight: 1.0, contrastSoften: 0.26 };
+      // Grama escura clareada para reduzir contraste exagerado com a grama clara
+      const opts = { mode: 'forest_grass', seamlessSpan: 5, flattenGrad: 0.98, borderBlend: 8, borderBlendWeight: 1.0, contrastSoften: 0.74 };
       const base = makeSeamlessTerrainTile('tile_grass_0', opts);
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
-      paintTerrainMicroVariant(c, 'forest_grass', v);
       return true;
     }
     if (id === 2) {
-      // Extrai o miolo puro de terra batida (sem cantos verdes) com bordas 100% contínuas
-      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, seamlessSpan: 5, flattenGrad: 0.95, borderBlend: 5, borderBlendWeight: 1.0, contrastSoften: 0.32 });
+      // Base de terra uniforme sem diferenças de brilho entre tiles vizinhos
+      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, seamlessSpan: 5, flattenGrad: 0.98, borderBlend: 8, borderBlendWeight: 1.0, contrastSoften: 0.86 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
-      paintTerrainMicroVariant(c, 'dirt', v);
       return true;
     }
     if (id === 11) {
-      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, mode: 'canyon_soil', seamlessSpan: 5, flattenGrad: 0.95, borderBlend: 5, borderBlendWeight: 1.0, contrastSoften: 0.32 });
+      // Base de areia vermelha uniforme (micro-detalhes contínuos aplicados no bakeChunkCanvas)
+      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, mode: 'canyon_soil', seamlessSpan: 5, flattenGrad: 0.98, borderBlend: 8, borderBlendWeight: 1.0, contrastSoften: 0.86 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
-      paintTerrainMicroVariant(c, 'canyon', v);
       return true;
     }
     if (id === 29) {
@@ -4655,10 +4571,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 33) {
-      const base = makeSeamlessTerrainTile('tile_snow', { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 1.0, contrastSoften: 0.45 });
+      // Base de neve uniforme sem linhas verticais/horizontais entre tiles vizinhos
+      const base = makeSeamlessTerrainTile('tile_snow', { seamlessSpan: 5, flattenGrad: 0.98, borderBlend: 8, borderBlendWeight: 1.0, contrastSoften: 0.86 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
-      paintTerrainMicroVariant(c, 'snow', v);
       return true;
     }
     if (id === 13 || id === 26) {
@@ -4686,8 +4602,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 14) {
-      const tileName = ((v & 3) === 1 || (v & 3) === 2) ? `lava_bubble_${((v & 3) + f) % 3}` : 'tile_lava';
-      const base = makeSeamlessTerrainTile(tileName, { seamlessSpan: 4 }) || makeSeamlessTerrainTile('tile_lava', { seamlessSpan: 4 });
+      // Lava 100% estática e contínua (sem troca de frames e maxBorderDiff === 0)
+      const base = makeSeamlessTerrainTile('tile_lava', { flattenGrad: 0.96, borderBlend: 5, borderBlendWeight: 1.0, contrastSoften: 0.28 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       return true;

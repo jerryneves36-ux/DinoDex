@@ -1218,8 +1218,10 @@ import { createModalsSystem } from './js/modals.js';
     return terrainSolid;
   }
 
-  const ANIMATED_GROUND_IDS = new Set([14]);
+  const ANIMATED_GROUND_IDS = new Set();
   let sharedChunkImgData = null;
+  const dryWarpDX = new Float32Array(81);
+  const dryWarpDY = new Float32Array(81);
   const groundSpritePixelMap = new WeakMap();
   let bakedChunkSurfaceSeed = null;
   const bakedChunkSurfaceCache = new Map();
@@ -1386,149 +1388,100 @@ import { createModalsSystem } from './js/modals.js';
           blendTilePixel(getNbPixels(nb, dxOff, dyOff), locX, locY, px + locX, py + locY, alpha);
         };
 
-        // 0. Variação orgânica contínua de luz solar e sombra de nuvem amostrada em sub-blocos 4×4 (suave até na neve)
-        if (!cell.water && cell.ground !== 14) {
+        // 0. Luz solar + variação contínua macro serão aplicadas após o blend bilinear seco para zero costura na borda
+        const applyDrySunAndMacro = (cellG) => {
+          if (cellG === 14 || cellG === 34) return;
           const seedSun = worldSeed + 311;
-          const sunMult = cell.ground === 33 ? 0.55 : 1.0;
+          const sunMult = cellG === 33 ? 0.55 : 1.0;
           for (let sy4 = 0; sy4 < 32; sy4 += 4) {
             for (let sx4 = 0; sx4 < 32; sx4 += 4) {
               const sunPatch = fbm2D((tx + (sx4 + 2) / 32) * 0.13, (ty + (sy4 + 2) / 32) * 0.13, seedSun, 2);
               if (sunPatch > 0.60) {
-                const a = Math.min(0.065, (sunPatch - 0.60) * 0.22) * sunMult;
-                blendRectColor(px + sx4, py + sy4, 4, 4, 255, 228, 136, a);
+                blendRectColor(px + sx4, py + sy4, 4, 4, 255, 228, 136, Math.min(0.065, (sunPatch - 0.60) * 0.22) * sunMult);
               } else if (sunPatch < 0.39) {
-                const a = Math.min(0.070, (0.39 - sunPatch) * 0.24) * sunMult;
-                blendRectColor(px + sx4, py + sy4, 4, 4, 18, 36, 20, a);
+                blendRectColor(px + sx4, py + sy4, 4, 4, 18, 36, 20, Math.min(0.070, (0.39 - sunPatch) * 0.24) * sunMult);
               }
             }
           }
-        }
-
-        // 0b. Micro-detalhes contínuos em coordenadas de mundo para grama clara (0/28), grama escura (24) e lama (19)
-        if (cell.ground === 0 || cell.ground === 24 || cell.ground === 28 || cell.ground === 19) {
-          const isMudG = cell.ground === 19;
-          const isDarkGrass = cell.ground === 24;
-          const microNoiseSeed = worldSeed + 2143;
-          const hiR = isMudG ? 126 : isDarkGrass ? 96 : 176;
-          const hiG = isMudG ? 114 : isDarkGrass ? 152 : 214;
-          const hiB = isMudG ? 84 : isDarkGrass ? 74 : 92;
-          const loR = isMudG ? 26 : 22;
-          const loG = isMudG ? 24 : 46;
-          const loB = isMudG ? 16 : 18;
-          for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-            for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-              const mNoise = fbm2D((tx + (sx4 + 2) / 32) * 0.28, (ty + (sy4 + 2) / 32) * 0.28, microNoiseSeed, 2);
-              if (mNoise > 0.57) {
-                const a = Math.min(isMudG ? 0.095 : 0.085, (mNoise - 0.57) * 0.34);
-                blendRectColor(px + sx4, py + sy4, 4, 4, hiR, hiG, hiB, a);
-              } else if (mNoise < 0.43) {
-                const a = Math.min(isMudG ? 0.11 : 0.085, (0.43 - mNoise) * 0.36);
-                blendRectColor(px + sx4, py + sy4, 4, 4, loR, loG, loB, a);
+          if (cellG === 0 || cellG === 24 || cellG === 28) {
+            const isDarkGrass = cellG === 24;
+            const hiR = isDarkGrass ? 108 : 176;
+            const hiG = isDarkGrass ? 156 : 214;
+            const hiB = isDarkGrass ? 82 : 94;
+            const loR = isDarkGrass ? 34 : 44;
+            const loG = isDarkGrass ? 62 : 70;
+            const loB = isDarkGrass ? 28 : 26;
+            const mSeed = worldSeed + 2143;
+            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+                const mN = fbm2D((tx + (sx4 + 2) / 32) * 0.24, (ty + (sy4 + 2) / 32) * 0.24, mSeed, 2);
+                if (mN > 0.56) blendRectColor(px + sx4, py + sy4, 4, 4, hiR, hiG, hiB, Math.min(0.08, (mN - 0.56) * 0.28));
+                else if (mN < 0.44) blendRectColor(px + sx4, py + sy4, 4, 4, loR, loG, loB, Math.min(0.075, (0.44 - mN) * 0.26));
+              }
+            }
+          } else if (cellG === 19) {
+            const wetSeed = worldSeed + 2207;
+            const mossSeed = worldSeed + 2239;
+            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+                const wx4 = tx + (sx4 + 2) / 32;
+                const wy4 = ty + (sy4 + 2) / 32;
+                const wetN = fbm2D(wx4 * 0.19, wy4 * 0.19, wetSeed, 2);
+                const mossN = fbm2D(wx4 * 0.15, wy4 * 0.15, mossSeed, 2);
+                if (wetN < 0.45) blendRectColor(px + sx4, py + sy4, 4, 4, 24, 21, 15, Math.min(0.22, (0.45 - wetN) * 0.72));
+                else if (wetN > 0.59) blendRectColor(px + sx4, py + sy4, 4, 4, 102, 92, 68, Math.min(0.09, (wetN - 0.59) * 0.30));
+                if (mossN > 0.58) blendRectColor(px + sx4, py + sy4, 4, 4, 38, 56, 32, Math.min(0.18, (mossN - 0.58) * 0.58));
+              }
+            }
+          } else if (cellG === 33) {
+            const snowSeed = worldSeed + 2311;
+            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+                const sN = fbm2D((tx + (sx4 + 2) / 32) * 0.15, (ty + (sy4 + 2) / 32) * 0.15, snowSeed, 2);
+                if (sN < 0.45) blendRectColor(px + sx4, py + sy4, 4, 4, 152, 186, 214, Math.min(0.15, (0.45 - sN) * 0.48));
+                else if (sN > 0.58) blendRectColor(px + sx4, py + sy4, 4, 4, 250, 253, 255, Math.min(0.14, (sN - 0.58) * 0.42));
+              }
+            }
+          } else if (cellG === 29 || cellG === 11) {
+            const isRed = cellG === 11;
+            const sandSeed = worldSeed + 2399;
+            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+                const sN = fbm2D((tx + (sx4 + 2) / 32) * 0.17, (ty + (sy4 + 2) / 32) * 0.17, sandSeed, 2);
+                if (sN > 0.57) {
+                  if (isRed) blendRectColor(px + sx4, py + sy4, 4, 4, 218, 158, 102, Math.min(0.085, (sN - 0.57) * 0.28));
+                  else blendRectColor(px + sx4, py + sy4, 4, 4, 250, 232, 178, Math.min(0.10, (sN - 0.57) * 0.34));
+                } else if (sN < 0.43) {
+                  if (isRed) blendRectColor(px + sx4, py + sy4, 4, 4, 134, 80, 44, Math.min(0.095, (0.43 - sN) * 0.32));
+                  else blendRectColor(px + sx4, py + sy4, 4, 4, 192, 156, 98, Math.min(0.09, (0.43 - sN) * 0.30));
+                }
+              }
+            }
+          } else if (cellG === 2) {
+            const dirtSeed = worldSeed + 2473;
+            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+                const dN = fbm2D((tx + (sx4 + 2) / 32) * 0.19, (ty + (sy4 + 2) / 32) * 0.19, dirtSeed, 2);
+                if (dN > 0.57) blendRectColor(px + sx4, py + sy4, 4, 4, 186, 154, 112, Math.min(0.08, (dN - 0.57) * 0.28));
+                else if (dN < 0.43) blendRectColor(px + sx4, py + sy4, 4, 4, 88, 66, 44, Math.min(0.09, (0.43 - dN) * 0.30));
+              }
+            }
+          } else if (cellG === 13 || cellG === 26) {
+            const ashSeed = worldSeed + 2633;
+            const scorchSeed = worldSeed + 2719;
+            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+                const wx4 = tx + (sx4 + 2) / 32;
+                const wy4 = ty + (sy4 + 2) / 32;
+                const ashField = fbm2D(wx4 * 0.11, wy4 * 0.11, ashSeed, 2);
+                const scorchField = fbm2D(wx4 * 0.20, wy4 * 0.20, scorchSeed, 2);
+                if (ashField > 0.55) blendRectColor(px + sx4, py + sy4, 4, 4, 86, 82, 92, Math.min(0.14, (ashField - 0.55) * 0.42));
+                else if (ashField < 0.43) blendRectColor(px + sx4, py + sy4, 4, 4, 22, 19, 25, Math.min(0.16, (0.43 - ashField) * 0.46));
+                if (scorchField > 0.59) blendRectColor(px + sx4, py + sy4, 4, 4, 78, 52, 42, Math.min(0.13, (scorchField - 0.59) * 0.42));
               }
             }
           }
-          const mrng = mulberry32((((tx * 73856093) ^ (ty * 19349663) ^ (worldSeed + 3571)) >>> 0));
-          if (isMudG) {
-            const wPatches = 1 + ((mrng() * 2) | 0);
-            for (let i = 0; i < wPatches; i++) {
-              const mx = 3 + ((mrng() * 21) | 0);
-              const my = 3 + ((mrng() * 22) | 0);
-              blendRectColor(px + mx, py + my, 3, 2, 28, 26, 18, 0.20);
-              blendRectColor(px + mx + 1, py + my + 2, 2, 1, 28, 26, 18, 0.20);
-              blendRectColor(px + mx + 1, py + my, 1, 1, 148, 144, 116, 0.15);
-            }
-            const gCnt = 4 + ((mrng() * 3) | 0);
-            for (let i = 0; i < gCnt; i++) {
-              const gx = 3 + ((mrng() * 24) | 0);
-              const gy = 3 + ((mrng() * 24) | 0);
-              const aG = 0.24 + mrng() * 0.10;
-              if ((i & 1) === 0) blendRectColor(px + gx, py + gy, (i === 0) ? 2 : 1, 1, 30, 26, 18, aG);
-              else blendRectColor(px + gx, py + gy, (i === 0) ? 2 : 1, 1, 128, 114, 84, aG);
-            }
-          } else {
-            const tuftCnt = 2 + ((mrng() * 2) | 0);
-            for (let i = 0; i < tuftCnt; i++) {
-              const ux = 3 + ((mrng() * 22) | 0);
-              const uy = 4 + ((mrng() * 22) | 0);
-              const aT = 0.36 + mrng() * 0.10;
-              if (isDarkGrass) {
-                blendRectColor(px + ux, py + uy, 2, 1, 34, 68, 28, aT);
-                blendRectColor(px + ux + (i & 1), py + uy - 1, 1, 1, 92, 148, 68, aT);
-              } else {
-                blendRectColor(px + ux, py + uy, 2, 1, 74, 114, 42, aT);
-                blendRectColor(px + ux + (i & 1), py + uy - 1, 1, 1, 164, 204, 92, aT);
-              }
-            }
-            const gCnt = 4 + ((mrng() * 3) | 0);
-            for (let i = 0; i < gCnt; i++) {
-              const gx = 3 + ((mrng() * 24) | 0);
-              const gy = 3 + ((mrng() * 24) | 0);
-              const aG = 0.22 + mrng() * 0.10;
-              if (isDarkGrass) {
-                if ((i & 1) === 0) blendRectColor(px + gx, py + gy, 1, 1, 22, 46, 20, aG);
-                else blendRectColor(px + gx, py + gy, 1, 1, 102, 154, 72, aG);
-              } else {
-                if ((i & 1) === 0) blendRectColor(px + gx, py + gy, 1, 1, 56, 86, 28, aG);
-                else blendRectColor(px + gx, py + gy, 1, 1, 182, 218, 104, aG);
-              }
-            }
-          }
-        }
-
-        // 0c. Anti-tiling contínuo do bioma vulcânico (cinza liso, placas maiores/menores e fendas secas por coordenada de mundo)
-        if (cell.ground === 13 || cell.ground === 26) {
-          const ashSeed = worldSeed + 2633;
-          const slabSeed = worldSeed + 2719;
-          for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-            for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-              const wx4 = tx + (sx4 + 2) / 32;
-              const wy4 = ty + (sy4 + 2) / 32;
-              const ashField = fbm2D(wx4 * 0.09, wy4 * 0.09, ashSeed, 2);
-              const slabField = fbm2D(wx4 * 0.22, wy4 * 0.22, slabSeed, 2);
-              if (ashField > 0.56) {
-                const a = Math.min(0.14, (ashField - 0.56) * 0.42);
-                blendRectColor(px + sx4, py + sy4, 4, 4, 92, 86, 94, a);
-              } else if (ashField < 0.43) {
-                const a = Math.min(0.15, (0.43 - ashField) * 0.44);
-                blendRectColor(px + sx4, py + sy4, 4, 4, 22, 19, 25, a);
-              }
-              if (slabField > 0.61 && ashField < 0.58) {
-                const aS = Math.min(0.08, (slabField - 0.61) * 0.28);
-                blendRectColor(px + sx4, py + sy4, 4, 4, 84, 78, 88, aS);
-              }
-            }
-          }
-          const vrng = mulberry32((((tx * 73856093) ^ (ty * 19349663) ^ (worldSeed + 4111)) >>> 0));
-          const ashCenter = fbm2D((tx + 0.5) * 0.09, (ty + 0.5) * 0.09, ashSeed, 2);
-          if (ashCenter < 0.58) {
-            const pCnt = 1 + (vrng() < 0.55 ? 1 : 0);
-            for (let i = 0; i < pCnt; i++) {
-              const isLarge = vrng() < 0.45;
-              const pw = isLarge ? (6 + ((vrng() * 6) | 0)) : (3 + ((vrng() * 3) | 0));
-              const ph = isLarge ? (3 + ((vrng() * 3) | 0)) : (2 + ((vrng() * 2) | 0));
-              const rx0 = 2 + ((vrng() * Math.max(1, 27 - pw)) | 0);
-              const ry0 = 2 + ((vrng() * Math.max(1, 27 - ph)) | 0);
-              blendRectColor(px + rx0 + 1, py + ry0 + ph - 1, Math.max(1, pw - 1), 1, 22, 19, 25, 0.24);
-              blendRectColor(px + rx0, py + ry0, pw, ph, 74, 68, 78, 0.18);
-              if (pw >= 5 && ph >= 3) {
-                blendRectColor(px + rx0, py + ry0 + ph - 1, 1, 1, 22, 19, 25, 0.20);
-                blendRectColor(px + rx0 + 1, py + ry0, Math.max(1, pw - 3), 1, 104, 98, 110, 0.14);
-              }
-            }
-          }
-          if (vrng() < 0.35) {
-            let cxF = 4 + ((vrng() * 18) | 0);
-            let cyF = 4 + ((vrng() * 18) | 0);
-            const stepsF = 4 + ((vrng() * 4) | 0);
-            const dXF = vrng() < 0.5 ? 1 : -1;
-            const dYF = vrng() < 0.5 ? 1 : -1;
-            for (let s = 0; s < stepsF; s++) {
-              if (cxF >= 3 && cxF <= 28 && cyF >= 3 && cyF <= 28) blendRectColor(px + cxF, py + cyF, 1, 1, 18, 15, 20, 0.32);
-              if (vrng() < 0.72) cxF += dXF;
-              if (vrng() < 0.55) cyF += dYF;
-            }
-          }
-        }
+        };
 
         // 1. Autotiling orgânico de 8 direções
         const nU = neighborGround(lx, ly - 1);
@@ -1546,7 +1499,7 @@ import { createModalsSystem } from './js/modals.js';
           const isIce = cell.ground === 34;
           const isSwamp = !isIce && cell.biome === 'swamp';
 
-          // 1a-gelo. Superfície contínua translúcida em sub-blocos 4×4 + rachaduras orgânicas esparsas
+          // 1a-gelo. Superfície contínua translúcida em sub-blocos 4×4 (trincas e brilhos contínuos aplicados no passe de mundo)
           if (isIce) {
             for (let sy4 = 0; sy4 < 32; sy4 += 4) {
               for (let sx4 = 0; sx4 < 32; sx4 += 4) {
@@ -1560,41 +1513,6 @@ import { createModalsSystem } from './js/modals.js';
                   blendRectColor(px + sx4, py + sy4, 4, 4, 232, 248, 255, Math.min(0.20, (iceFrost - 0.58) * 0.52));
                 }
               }
-            }
-            const crackHash = hashInt2(tx, ty, worldSeed + 1657);
-            if (crackHash < 0.30) {
-              const crng = mulberry32((((tx * 73856093) ^ (ty * 19349663) ^ (worldSeed + 1699)) >>> 0));
-              let cx0 = 6 + ((crng() * 18) | 0);
-              let cy0 = 6 + ((crng() * 18) | 0);
-              let dirX = crng() < 0.5 ? 1 : -1;
-              let dirY = crng() < 0.5 ? 1 : -1;
-              const steps = 6 + ((crng() * 8) | 0);
-              for (let s = 0; s < steps; s++) {
-                if (cx0 >= 2 && cx0 <= 29 && cy0 >= 2 && cy0 <= 29) {
-                  blendRectColor(px + cx0, py + cy0 + 1, 1, 1, 54, 114, 144, 0.30);
-                  blendRectColor(px + cx0, py + cy0, 1, 1, 236, 251, 255, 0.58);
-                }
-                if (s === 3 && crng() < 0.55) {
-                  let bx = cx0;
-                  let by = cy0;
-                  const bDirX = -dirX;
-                  for (let b = 0; b < 4; b++) {
-                    bx += (crng() < 0.7 ? bDirX : 0);
-                    by += (crng() < 0.7 ? dirY : 0);
-                    if (bx >= 2 && bx <= 29 && by >= 2 && by <= 29) {
-                      blendRectColor(px + bx, py + by, 1, 1, 230, 248, 255, 0.42);
-                    }
-                  }
-                }
-                if (crng() < 0.65) cx0 += dirX;
-                if (crng() < 0.58) cy0 += dirY;
-                if (crng() < 0.14) dirY = -dirY;
-              }
-            }
-            if (hashInt2(tx, ty, worldSeed + 1721) < 0.14) {
-              const gx = px + 5 + ((Math.abs(tx * 19 + ty * 11)) % 22);
-              const gy = py + 5 + ((Math.abs(tx * 13 + ty * 23)) % 22);
-              blendRectColor(gx, gy, 2, 1, 236, 252, 255, 0.34);
             }
           }
 
@@ -2088,129 +2006,114 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
         } else {
-          // Transições orgânicas de borda em 1×1px entre terrenos secos
-          const groundBlendPrio = (g) => {
-            if (g === 33) return 11;
-            if (g === 24) return 10;
-            if (g === 28) return 9;
-            if (g === 0)  return 8;
-            if (g === 19) return 7;
-            if (g === 2)  return 6;
-            if (g === 29) return 5;
-            if (g === 11) return 4;
-            if (g === 26) return 3;
-            if (g === 13) return 2;
-            return 0;
-          };
-          const myBlendP = groundBlendPrio(cell.ground);
-          const canBlendFrom = (nb) => Boolean(
-            nb && nb.ground !== cell.ground && !nb.water && nb.ground !== 14 && nb.ground !== 34 &&
-            groundBlendPrio(nb.ground) > myBlendP
+          // Transições orgânicas bilineares com domain warp em coordenadas de mundo (zero cortes retos, zero degraus de 90°)
+          const myG = cell.ground;
+          const isDryId = (g) => g !== 4 && g !== 20 && g !== 30 && g !== 36 && g !== 14 && g !== 34;
+          const nSame = (nb) => !nb || nb.ground === myG || !isDryId(nb.ground);
+          const hasDryDiff = isDryId(myG) && (
+            !nSame(nU) || !nSame(nD) || !nSame(nL) || !nSame(nR) ||
+            !nSame(nUL) || !nSame(nUR) || !nSame(nDL) || !nSame(nDR)
           );
-
-          const nb8List = [
-            { nb: nU,  dx: 0,  dy: -1, dir: 'u' },
-            { nb: nD,  dx: 0,  dy: 1,  dir: 'd' },
-            { nb: nL,  dx: -1, dy: 0,  dir: 'l' },
-            { nb: nR,  dx: 1,  dy: 0,  dir: 'r' },
-            { nb: nUL, dx: -1, dy: -1, dir: 'ul' },
-            { nb: nUR, dx: 1,  dy: -1, dir: 'ur' },
-            { nb: nDL, dx: -1, dy: 1,  dir: 'dl' },
-            { nb: nDR, dx: 1,  dy: 1,  dir: 'dr' }
-          ];
-          const blendGroups = new Map();
-          for (const item of nb8List) {
-            if (!canBlendFrom(item.nb)) continue;
-            const gId = item.nb.ground;
-            if (!blendGroups.has(gId)) blendGroups.set(gId, { gId, prio: groundBlendPrio(gId), sides: {}, ref: item });
-            blendGroups.get(gId).sides[item.dir] = true;
-          }
-          if (blendGroups.size > 0) {
-            const orderedGroups = Array.from(blendGroups.values()).sort((a, b) => a.prio - b.prio);
-            const seedMaskA = worldSeed + 7121;
-            const seedMaskB = worldSeed + 7333;
-            const sminG = (a, b, k = 9) => {
-              const h = Math.max(k - Math.abs(a - b), 0) / k;
-              return Math.min(a, b) - h * h * k * 0.25;
+          if (hasDryDiff) {
+            const safeDryG = (nb) => (nb && isDryId(nb.ground)) ? nb.ground : myG;
+            const gGrid = [
+              safeDryG(nUL), safeDryG(nU), safeDryG(nUR),
+              safeDryG(nL),  myG,          safeDryG(nR),
+              safeDryG(nDL), safeDryG(nD), safeDryG(nDR)
+            ];
+            const pGrid = new Array(9);
+            const seedWX = worldSeed + 7103;
+            const seedWX2 = worldSeed + 7129;
+            const seedWY = worldSeed + 7151;
+            const seedWY2 = worldSeed + 7177;
+            const getPixIdx = (gi, oxOff, oyOff) => {
+              let arr = pGrid[gi];
+              if (!arr) {
+                arr = getGroundTilePixels(gGrid[gi], 0, tileVariantAt(tx + oxOff, ty + oyOff));
+                pGrid[gi] = arr;
+              }
+              return arr;
             };
-            const reach = 13.0;
-            const solidCut = reach * 0.22;
-            for (const grp of orderedGroups) {
-              const s = grp.sides;
-              const nbPix = getGroundTilePixels(grp.gId, frame, tileVariantAt(tx + grp.ref.dx, ty + grp.ref.dy));
-              for (let ly2 = 0; ly2 < 32; ly2++) {
-                for (let lx2 = 0; lx2 < 32; lx2++) {
-                  const cx2 = lx2 + 0.5;
-                  const cy2 = ly2 + 0.5;
-                  let dMin = 99;
-                  if (s.u) dMin = sminG(dMin, cy2, 9);
-                  if (s.d) dMin = sminG(dMin, 32 - cy2, 9);
-                  if (s.l) dMin = sminG(dMin, cx2, 9);
-                  if (s.r) dMin = sminG(dMin, 32 - cx2, 9);
-                  if (s.ul && !s.u && !s.l) dMin = sminG(dMin, Math.hypot(cx2, cy2), 9);
-                  if (s.ur && !s.u && !s.r) dMin = sminG(dMin, Math.hypot(32 - cx2, cy2), 9);
-                  if (s.dl && !s.d && !s.l) dMin = sminG(dMin, Math.hypot(cx2, 32 - cy2), 9);
-                  if (s.dr && !s.d && !s.r) dMin = sminG(dMin, Math.hypot(32 - cx2, 32 - cy2), 9);
-                  const R = 18;
-                  if (s.u && s.l && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
-                  if (s.u && s.r && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
-                  if (s.d && s.l && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
-                  if (s.d && s.r && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
-                  if (dMin > reach + 8) continue;
-
-                  const wx = tx * 32 + cx2;
-                  const wy = ty * 32 + cy2;
-                  const nNoise = (fbm2D(wx * 0.08, wy * 0.08, seedMaskA + grp.gId * 17, 2) - 0.5) * 9.8
-                               + (fbm2D(wx * 0.19, wy * 0.19, seedMaskB + grp.gId * 31, 1) - 0.5) * 3.4;
-                  const effD = dMin + nNoise;
-                  if (effD >= reach) continue;
-                  if (effD <= solidCut) {
-                    blendTilePixel(nbPix, lx2, ly2, px + lx2, py + ly2, 1);
-                  } else {
-                    const rawA = Math.max(0, Math.min(1, 1 - (effD - solidCut) / (reach - solidCut)));
-                    const qA = Math.round(rawA * 12) / 12;
-                    if (qA >= 0.08) blendTilePixel(nbPix, lx2, ly2, px + lx2, py + ly2, qA);
-                  }
-                }
+            const smoothS = (e0, e1, v) => {
+              const t = v <= e0 ? 0 : v >= e1 ? 1 : (v - e0) / (e1 - e0);
+              return t * t * (3 - 2 * t);
+            };
+            const wxBase = tx * 32;
+            const wyBase = ty * 32;
+            // Amostragem 4×4px (grade 9×9 coincidente com bordas dos tiles vizinhos -> continuidade C0, ~16× menos fbm2D)
+            for (let ny = 0; ny <= 8; ny++) {
+              const wyN = wyBase + ny * 4;
+              const row = ny * 9;
+              for (let nx = 0; nx <= 8; nx++) {
+                const wxN = wxBase + nx * 4;
+                dryWarpDX[row + nx] = (fbm2D(wxN * 0.055, wyN * 0.055, seedWX, 2) - 0.5) * 20.0
+                                    + (fbm2D(wxN * 0.14, wyN * 0.14, seedWX2, 1) - 0.5) * 5.5;
+                dryWarpDY[row + nx] = (fbm2D(wxN * 0.055, wyN * 0.055, seedWY, 2) - 0.5) * 20.0
+                                    + (fbm2D(wxN * 0.14, wyN * 0.14, seedWY2, 1) - 0.5) * 5.5;
+              }
+            }
+            for (let ly2 = 0; ly2 < 32; ly2++) {
+              const wy = wyBase + ly2 + 0.5;
+              const cy4 = ly2 >> 2;
+              const fy4 = ((ly2 & 3) + 0.5) * 0.25;
+              const r0 = cy4 * 9;
+              const r1 = r0 + 9;
+              const dyRow = ((py + ly2) << 9);
+              for (let lx2 = 0; lx2 < 32; lx2++) {
+                const wx = wxBase + lx2 + 0.5;
+                const cx4 = lx2 >> 2;
+                const fx4 = ((lx2 & 3) + 0.5) * 0.25;
+                const b00 = r0 + cx4;
+                const b10 = b00 + 1;
+                const b01 = r1 + cx4;
+                const b11 = b01 + 1;
+                const ifx4 = 1 - fx4;
+                const ify4 = 1 - fy4;
+                const dwx = (dryWarpDX[b00] * ifx4 + dryWarpDX[b10] * fx4) * ify4
+                          + (dryWarpDX[b01] * ifx4 + dryWarpDX[b11] * fx4) * fy4;
+                const dwy = (dryWarpDY[b00] * ifx4 + dryWarpDY[b10] * fx4) * ify4
+                          + (dryWarpDY[b01] * ifx4 + dryWarpDY[b11] * fx4) * fy4;
+                const uwx = wx + dwx;
+                const uwy = wy + dwy;
+                const gx = uwx * 0.03125 - 0.5;
+                const gy = uwy * 0.03125 - 0.5;
+                let ix = Math.floor(gx);
+                let iy = Math.floor(gy);
+                const sx = smoothS(0.18, 0.82, gx - ix);
+                const sy = smoothS(0.18, 0.82, gy - iy);
+                // Índices relativos ao tile atual (tx, ty) limitados à vizinhança 3×3
+                let rx0 = ix - tx;
+                let ry0 = iy - ty;
+                let rx1 = rx0 + 1;
+                let ry1 = ry0 + 1;
+                if (rx0 < -1) rx0 = -1; else if (rx0 > 1) rx0 = 1;
+                if (ry0 < -1) ry0 = -1; else if (ry0 > 1) ry0 = 1;
+                if (rx1 < -1) rx1 = -1; else if (rx1 > 1) rx1 = 1;
+                if (ry1 < -1) ry1 = -1; else if (ry1 > 1) ry1 = 1;
+                const i00 = (ry0 + 1) * 3 + (rx0 + 1);
+                const i10 = (ry0 + 1) * 3 + (rx1 + 1);
+                const i01 = (ry1 + 1) * 3 + (rx0 + 1);
+                const i11 = (ry1 + 1) * 3 + (rx1 + 1);
+                const g00 = gGrid[i00], g10 = gGrid[i10], g01 = gGrid[i01], g11 = gGrid[i11];
+                if (g00 === myG && g10 === myG && g01 === myG && g11 === myG) continue;
+                const si = (((wyBase + ly2) & 31) << 5 | ((wxBase + lx2) & 31)) << 2;
+                const a00 = getPixIdx(i00, rx0, ry0);
+                const a10 = getPixIdx(i10, rx1, ry0);
+                const a01 = getPixIdx(i01, rx0, ry1);
+                const a11 = getPixIdx(i11, rx1, ry1);
+                const w00 = (1 - sx) * (1 - sy);
+                const w10 = sx * (1 - sy);
+                const w01 = (1 - sx) * sy;
+                const w11 = sx * sy;
+                const di = (dyRow + px + lx2) << 2;
+                dst[di]     = (a00[si] * w00 + a10[si] * w10 + a01[si] * w01 + a11[si] * w11 + 0.5) | 0;
+                dst[di + 1] = (a00[si + 1] * w00 + a10[si + 1] * w10 + a01[si + 1] * w01 + a11[si + 1] * w11 + 0.5) | 0;
+                dst[di + 2] = (a00[si + 2] * w00 + a10[si + 2] * w10 + a01[si + 2] * w01 + a11[si + 2] * w11 + 0.5) | 0;
+                dst[di + 3] = 255;
               }
             }
           }
-
-          // 1d. Fendas finas esporádicas com brilho sutil de brasa/magma em coordenadas de mundo
-          if (cell.ground === 13 && !cell.prop) {
-            const heatZone = fbm2D(tx * 0.14, ty * 0.14, worldSeed + 6101, 2);
-            if (heatZone > 0.56 && hashInt2(tx, ty, worldSeed + 6133) < 0.18) {
-              const erng = mulberry32((((tx * 73856093) ^ (ty * 19349663) ^ (worldSeed + 6199)) >>> 0));
-              let ex = 6 + ((erng() * 14) | 0);
-              let ey = 6 + ((erng() * 14) | 0);
-              const eDx = erng() < 0.5 ? 1 : -1;
-              const eDy = erng() < 0.5 ? 1 : -1;
-              const eSteps = 6 + ((erng() * 6) | 0);
-              const pts = [];
-              for (let s = 0; s < eSteps; s++) {
-                if (ex >= 4 && ex <= 27 && ey >= 4 && ey <= 27) pts.push([ex, ey]);
-                if (erng() < 0.68) ex += eDx;
-                if (erng() < 0.58) ey += eDy;
-                if (erng() < 0.18 && pts.length > 2) {
-                  const [bx0, by0] = pts[pts.length - 1];
-                  const bx1 = bx0 - eDx;
-                  const by1 = by0 + eDy;
-                  if (bx1 >= 4 && bx1 <= 27 && by1 >= 4 && by1 <= 27) pts.push([bx1, by1]);
-                }
-              }
-              for (let i = 1; i < pts.length - 1; i++) {
-                blendRectColor(px + pts[i][0] - 1, py + pts[i][1] - 1, 3, 3, 224, 96, 26, 0.14);
-              }
-              for (const [cxE, cyE] of pts) {
-                blendRectColor(px + cxE, py + cyE + 1, 1, 1, 28, 16, 14, 0.42);
-              }
-              for (let i = 0; i < pts.length; i++) {
-                const isHot = i === (pts.length >> 1) || i === (pts.length >> 1) + 1;
-                if (isHot) blendRectColor(px + pts[i][0], py + pts[i][1], 1, 1, 234, 136, 52, 1);
-                else blendRectColor(px + pts[i][0], py + pts[i][1], 1, 1, 200, 78, 26, 1);
-              }
-            }
-          }
+          if (isDryId(myG)) applyDrySunAndMacro(myG);
         }
 
         // 2. Decoração orgânica limpa do solo
@@ -2236,8 +2139,8 @@ import { createModalsSystem } from './js/modals.js';
               if (r < 0.026) kind = 'pebble';
               else if (r >= 0.026 && r < 0.056) kind = 'bones';
             } else if (theme === 'volcano') {
-              if (r < 0.09) kind = 'crack';
-              else if (r >= 0.09 && r < 0.114) kind = 'pebble';
+              // Sem risquinhos laranja soltos; rachaduras ramificadas escuras são desenhadas no passe contínuo de mundo
+              if (r >= 0.09 && r < 0.114) kind = 'pebble';
             } else {
               if (r >= 0.032 && r < 0.044) kind = 'pebble';
             }
@@ -2248,6 +2151,248 @@ import { createModalsSystem } from './js/modals.js';
           }
         }
       }
+    }
+
+    // 3. Passe contínuo de micro-detalhes em coordenadas de mundo (grades jittered primas 19, 29, 37, 47)
+    //    Cruza livremente as bordas 32×32 e de chunks 512×512 (zero grade e zero alteração na água 4/20/30/36 ou lava 14)
+    {
+      const worldPx0 = ox * TILE_SIZE;
+      const worldPy0 = oy * TILE_SIZE;
+      const groundAtLocal = (lx, ly) => {
+        if (lx < 0 || lx >= pxW || ly < 0 || ly >= pxW) return -1;
+        const cc = chunk.cells[ly >> 5][lx >> 5];
+        if (!cc || cc.water) return -1;
+        return cc.ground;
+      };
+      const putWorldPx = (lx, ly, expectedG, rC, gC, bC, alpha, w = 1, h = 1) => {
+        if (lx < 0 || ly < 0 || lx >= pxW || ly >= pxW) return;
+        const gg = groundAtLocal(lx, ly);
+        if (gg === -1 || gg === 14) return;
+        if (expectedG !== -2) {
+          if (expectedG === -10) {
+            if (gg !== 0 && gg !== 24 && gg !== 28) return;
+          } else if (expectedG === -11) {
+            if (gg !== 29 && gg !== 11) return;
+          } else if (expectedG === -12) {
+            if (gg !== 13 && gg !== 26) return;
+          } else if (gg !== expectedG) {
+            return;
+          }
+        }
+        blendRectColor(lx, ly, w, h, rC, gC, bC, alpha);
+      };
+      const iterateGrid = (step, salt, fn) => {
+        const gx0 = Math.floor((worldPx0 - step) / step);
+        const gx1 = Math.floor((worldPx0 + pxW + step) / step);
+        const gy0 = Math.floor((worldPy0 - step) / step);
+        const gy1 = Math.floor((worldPy0 + pxW + step) / step);
+        for (let gy = gy0; gy <= gy1; gy++) {
+          for (let gx = gx0; gx <= gx1; gx++) {
+            const h1 = hashInt2(gx, gy, worldSeed + salt);
+            const h2 = hashInt2(gx, gy, worldSeed + salt + 97);
+            const h3 = hashInt2(gx, gy, worldSeed + salt + 211);
+            const h4 = hashInt2(gx, gy, worldSeed + salt + 353);
+            const wx = gx * step + Math.floor(h1 * (step - 2)) + 1;
+            const wy = gy * step + Math.floor(h2 * (step - 2)) + 1;
+            const lx = wx - worldPx0;
+            const ly = wy - worldPy0;
+            if (lx < -8 || lx >= pxW + 8 || ly < -8 || ly >= pxW + 8) continue;
+            // Determina o terreno na célula usando coordenadas do chunk (com fallback sampleWorldTile fora da borda)
+            let gAt = -1;
+            if (lx >= 0 && lx < pxW && ly >= 0 && ly < pxW) {
+              const cc = chunk.cells[ly >> 5][lx >> 5];
+              gAt = (cc && !cc.water) ? cc.ground : -1;
+            } else {
+              const sw = sampleWorldTile(Math.floor(wx / 32), Math.floor(wy / 32));
+              gAt = (sw && !sw.water) ? sw.ground : -1;
+            }
+            if (gAt === -1 || gAt === 14) continue;
+            fn(lx, ly, wx, wy, gAt, h3, h4, gx, gy);
+          }
+        }
+      };
+
+      // Passo 19px: micro-tufos, grãos, pedrinhas, fuligem e brilhos discretos
+      iterateGrid(19, 8111, (lx, ly, wx, wy, g, h3, h4) => {
+        if (g === 0 || g === 28 || g === 24) {
+          const isDark = g === 24;
+          if (h3 < 0.42) {
+            // Micro-tufo de capim
+            putWorldPx(lx, ly, -10, isDark ? 36 : 74, isDark ? 66 : 114, isDark ? 32 : 42, 0.34, 2, 1);
+            putWorldPx(lx + (h4 < 0.5 ? 0 : 1), ly - 1, -10, isDark ? 104 : 162, isDark ? 156 : 204, isDark ? 76 : 92, 0.34, 1, 1);
+            if (h4 > 0.68) putWorldPx(lx + 2, ly - 1, -10, isDark ? 88 : 134, isDark ? 136 : 176, isDark ? 62 : 76, 0.28, 1, 1);
+          } else {
+            // Grão discreto de folhagem/solo
+            if (h4 < 0.5) putWorldPx(lx, ly, -10, isDark ? 28 : 58, isDark ? 52 : 86, isDark ? 24 : 30, 0.22, h3 > 0.78 ? 2 : 1, 1);
+            else putWorldPx(lx, ly, -10, isDark ? 112 : 182, isDark ? 162 : 216, isDark ? 84 : 104, 0.22, 1, 1);
+          }
+        } else if (g === 19) {
+          // Lama: grumos escuros irregulares e poucos grãos (evita excesso de pontinhos claros)
+          if (h3 < 0.55) {
+            putWorldPx(lx, ly, 19, 28, 24, 17, 0.28, 2, 1);
+            if (h4 < 0.55) putWorldPx(lx + 1, ly + 1, 19, 32, 28, 19, 0.24, 1, 1);
+          } else if (h3 < 0.80) {
+            putWorldPx(lx, ly, 19, 44, 58, 34, 0.22, 2, 1);
+          } else {
+            putWorldPx(lx, ly, 19, 108, 98, 72, 0.16, 1, 1);
+          }
+        } else if (g === 29 || g === 11) {
+          const isRed = g === 11;
+          if (h3 < 0.30) {
+            // Pedrinha discreta
+            putWorldPx(lx, ly, -11, isRed ? 112 : 162, isRed ? 68 : 130, isRed ? 38 : 80, 0.32, 2, 1);
+            putWorldPx(lx, ly - 1, -11, isRed ? 222 : 252, isRed ? 164 : 238, isRed ? 108 : 190, 0.28, 1, 1);
+          } else if (h3 < 0.72) {
+            putWorldPx(lx, ly, -11, isRed ? 132 : 184, isRed ? 78 : 148, isRed ? 44 : 92, 0.22, 1, 1);
+          } else {
+            putWorldPx(lx, ly, -11, isRed ? 226 : 255, isRed ? 168 : 244, isRed ? 112 : 204, 0.20, 1, 1);
+          }
+        } else if (g === 2) {
+          // Terra: pedrinhas discretas e micro-riscos irregulares
+          if (h3 < 0.34) {
+            putWorldPx(lx, ly, 2, 92, 72, 48, 0.30, 2, 1);
+            putWorldPx(lx, ly, 2, 206, 178, 134, 0.22, 1, 1);
+          } else if (h3 < 0.54) {
+            const dxS = h4 < 0.5 ? 1 : -1;
+            putWorldPx(lx, ly, 2, 82, 62, 40, 0.22, 1, 1);
+            putWorldPx(lx + dxS, ly + 1, 2, 82, 62, 40, 0.20, 2, 1);
+          } else {
+            putWorldPx(lx, ly, 2, h4 < 0.5 ? 86 : 190, h4 < 0.5 ? 66 : 158, h4 < 0.5 ? 42 : 114, 0.20, 1, 1);
+          }
+        } else if (g === 33) {
+          // Neve: micro-brilhos / cristais e sombrinhas azuladas sutis
+          if (h3 < 0.45) putWorldPx(lx, ly, 33, 255, 255, 255, 0.45, h4 > 0.7 ? 2 : 1, 1);
+          else putWorldPx(lx, ly, 33, 152, 186, 214, 0.24, 2, 1);
+        } else if (g === 34) {
+          // Gelo: micro-brilho / geada fina
+          if (h3 < 0.50) putWorldPx(lx, ly, 34, 236, 252, 255, 0.32, h4 > 0.6 ? 2 : 1, 1);
+          else putWorldPx(lx, ly, 34, 58, 122, 152, 0.16, 2, 1);
+        } else if (g === 13 || g === 26) {
+          // Vulcânico: grânulos minerais e fuligem sutil
+          if (h3 < 0.45) putWorldPx(lx, ly, -12, 20, 17, 22, 0.30, h4 > 0.7 ? 2 : 1, 1);
+          else if (h3 < 0.78) putWorldPx(lx, ly, -12, 92, 86, 98, 0.22, 1, 1);
+          else putWorldPx(lx, ly, -12, 98, 62, 48, 0.20, 2, 1);
+        }
+      });
+
+      // Passo 29px: ondinhas suaves de vento (areia clara/vermelha) e ondulações azuladas (neve)
+      iterateGrid(29, 8377, (lx, ly, wx, wy, g, h3, h4) => {
+        if (g === 29 || g === 11) {
+          const isRed = g === 11;
+          const len = 5 + ((h3 * 4) | 0);
+          for (let s = 0; s < len; s++) {
+            const yy = ly + (s >= 2 && s <= len - 3 ? 1 : 0);
+            putWorldPx(lx + s - 2, yy, -11, isRed ? 128 : 186, isRed ? 74 : 150, isRed ? 42 : 94, 0.20, 1, 1);
+            putWorldPx(lx + s - 2, yy - 1, -11, isRed ? 228 : 255, isRed ? 170 : 244, isRed ? 114 : 204, 0.18, 1, 1);
+          }
+        } else if (g === 33) {
+          const len = 5 + ((h3 * 5) | 0);
+          for (let s = 0; s < len; s++) {
+            const yy = ly + (s >= 2 && s <= len - 3 ? 1 : 0);
+            putWorldPx(lx + s - 2, yy, 33, 148, 184, 212, 0.22, 1, 1);
+            putWorldPx(lx + s - 2, yy - 1, 33, 255, 255, 255, 0.34, 1, 1);
+          }
+        }
+      });
+
+      // Passo 37px: manchas irregulares maiores (lama, terra, basalto)
+      iterateGrid(37, 8641, (lx, ly, wx, wy, g, h3, h4) => {
+        if (g === 19) {
+          const w = 4 + ((h3 * 4) | 0);
+          const h = 2 + ((h4 * 2) | 0);
+          if (h3 < 0.65) {
+            putWorldPx(lx, ly, 19, 26, 23, 16, 0.20, w, h);
+            putWorldPx(lx + 1, ly - 1, 19, 26, 23, 16, 0.14, Math.max(2, w - 2), 1);
+          } else {
+            putWorldPx(lx, ly, 19, 40, 58, 34, 0.20, w, h);
+          }
+        } else if (g === 2) {
+          const w = 3 + ((h3 * 4) | 0);
+          putWorldPx(lx, ly, 2, h4 < 0.5 ? 92 : 178, h4 < 0.5 ? 70 : 146, h4 < 0.5 ? 46 : 104, 0.14, w, 2);
+        } else if (g === 13 || g === 26) {
+          const w = 4 + ((h3 * 5) | 0);
+          const h = 2 + ((h4 * 2) | 0);
+          if (h3 < 0.55) {
+            putWorldPx(lx, ly, -12, 74, 70, 82, 0.18, w, h);
+            putWorldPx(lx, ly + h - 1, -12, 22, 18, 24, 0.24, w, 1);
+          } else {
+            putWorldPx(lx, ly, -12, 78, 52, 42, 0.18, w, h);
+          }
+        }
+      });
+
+      // Passo 47px: rachaduras irregulares e ramificadas no vulcânico (brilho sutil apenas no miolo) e trincas finas no gelo
+      iterateGrid(47, 8923, (lx, ly, wx, wy, g, h3, h4, gx, gy) => {
+        if ((g === 13 || g === 26) && h3 < 0.42) {
+          const crng = mulberry32((((gx * 73856093) ^ (gy * 19349663) ^ (worldSeed + 9011)) >>> 0));
+          const steps = 6 + ((crng() * 5) | 0);
+          const dX = crng() < 0.5 ? 1 : -1;
+          const dY = crng() < 0.5 ? 1 : -1;
+          const mainPts = [];
+          let cxF = lx;
+          let cyF = ly;
+          for (let s = 0; s < steps; s++) {
+            mainPts.push([cxF, cyF]);
+            if (crng() < 0.72) cxF += dX;
+            if (crng() < 0.56) cyF += dY;
+            if (crng() < 0.18) cxF -= dX;
+          }
+          // 1–2 ramificações curtas escuras
+          const branches = [];
+          const bCount = crng() < 0.65 ? 2 : 1;
+          for (let b = 0; b < bCount; b++) {
+            const pivotIdx = Math.max(1, Math.min(mainPts.length - 2, ((mainPts.length * (0.35 + b * 0.3)) | 0)));
+            let [bx, by] = mainPts[pivotIdx];
+            const bDirX = b === 0 ? -dX : dX;
+            const bDirY = b === 0 ? dY : -dY;
+            const bLen = 2 + ((crng() * 3) | 0);
+            for (let s = 0; s < bLen; s++) {
+              bx += (crng() < 0.7 ? bDirX : 0);
+              by += (crng() < 0.7 ? bDirY : 0);
+              branches.push([bx, by]);
+            }
+          }
+          // Borda sutil marrom-escorado + sulco escuro da rachadura
+          for (const [rx, ry] of mainPts) putWorldPx(rx, ry + 1, -12, 74, 46, 36, 0.32, 1, 1);
+          for (const [rx, ry] of branches) putWorldPx(rx, ry, -12, 22, 18, 22, 0.82, 1, 1);
+          for (const [rx, ry] of mainPts) putWorldPx(rx, ry, -12, 22, 18, 22, 0.92, 1, 1);
+          // Brilho sutil de lava/brasa APENAS nos 2–3 pixels do miolo central / bifurcação
+          const hotZone = fbm2D(wx * 0.0045, wy * 0.0045, worldSeed + 6101, 2);
+          if (hotZone > 0.44 && mainPts.length >= 4) {
+            const mid = mainPts.length >> 1;
+            for (let k = Math.max(1, mid - 1); k <= Math.min(mainPts.length - 2, mid + 1); k++) {
+              const [hx, hy] = mainPts[k];
+              putWorldPx(hx, hy, -12, 217, 84, 30, 0.88, 1, 1);
+            }
+            if (h4 > 0.48) {
+              const [hx, hy] = mainPts[mid];
+              putWorldPx(hx, hy, -12, 240, 140, 46, 0.92, 1, 1);
+            }
+          }
+        } else if (g === 34 && h3 < 0.32) {
+          const crng = mulberry32((((gx * 73856093) ^ (gy * 19349663) ^ (worldSeed + 9157)) >>> 0));
+          let cx0 = lx;
+          let cy0 = ly;
+          let dirX = crng() < 0.5 ? 1 : -1;
+          let dirY = crng() < 0.5 ? 1 : -1;
+          const steps = 6 + ((crng() * 7) | 0);
+          for (let s = 0; s < steps; s++) {
+            putWorldPx(cx0, cy0 + 1, 34, 54, 114, 144, 0.28, 1, 1);
+            putWorldPx(cx0, cy0, 34, 236, 251, 255, 0.54, 1, 1);
+            if (s === 3 && crng() < 0.5) {
+              let bx = cx0, by = cy0;
+              for (let b = 0; b < 4; b++) {
+                bx += (crng() < 0.7 ? -dirX : 0);
+                by += (crng() < 0.7 ? dirY : 0);
+                putWorldPx(bx, by, 34, 230, 248, 255, 0.38, 1, 1);
+              }
+            }
+            if (crng() < 0.65) cx0 += dirX;
+            if (crng() < 0.58) cy0 += dirY;
+            if (crng() < 0.14) dirY = -dirY;
+          }
+        }
+      });
     }
 
     c.putImageData(sharedChunkImgData, 0, 0);
@@ -9029,7 +9174,7 @@ import { createModalsSystem } from './js/modals.js';
     swamp:     [['mushroom', 0.07], ['root', 0.06], ['tuft', 0.10]],
     canyon:    [['bone', 0.05], ['tuft', 0.05], ['crack', 0.05], ['pebble', 0.02]],
     forest:    [['mushroom', 0.07], ['root', 0.09], ['leaves', 0.07], ['flower', 0.03]],
-    volcano:   [['crack', 0.10], ['ember', 0.04], ['bone', 0.015], ['pebble', 0.02]],
+    volcano:   [['ember', 0.02], ['bone', 0.015], ['pebble', 0.02]],
     sanctuary: [['flower', 0.14], ['crystal', 0.05], ['tuft', 0.05]]
   };
 
@@ -9150,7 +9295,7 @@ import { createModalsSystem } from './js/modals.js';
     particleTheme = theme;
     particles.length = 0;
     const rng = mulberry32(77);
-    const n = theme === 'volcano' ? 36 : theme === 'snow' ? 42 : theme === 'swamp' ? 22 : theme === 'sanctuary' ? 28 : 24;
+    const n = theme === 'volcano' ? 8 : theme === 'snow' ? 42 : theme === 'swamp' ? 22 : theme === 'sanctuary' ? 28 : 24;
     for (let i = 0; i < n; i++) {
       particles.push({ x: rng() * viewW, y: rng() * viewH, s: rng(), p: rng() * 6.28, k: (rng() * 3) | 0 });
     }
@@ -9171,13 +9316,13 @@ import { createModalsSystem } from './js/modals.js';
         const sz = q.k === 0 ? 3 : 2;
         ctx.fillRect(Math.round(q.x), Math.round(q.y), sz, sz);
       } else if (theme === 'volcano') {
-        q.y -= (16 + q.s * 26) * dt;
-        q.x += Math.sin(t * 1.6 + q.p) * 12 * dt;
+        q.y -= (14 + q.s * 20) * dt;
+        q.x += Math.sin(t * 1.4 + q.p) * 10 * dt;
         if (q.y < -4) { q.y = viewH + 4; q.x = Math.random() * viewW; }
-        const a = 0.35 + 0.45 * Math.abs(Math.sin(t * 4 + q.p));
-        ctx.globalAlpha = q.k === 2 ? a * 0.55 : a;
-        ctx.fillStyle = q.k === 0 ? '#FF9A3C' : q.k === 1 ? '#FFD25A' : '#8A7A80';
-        const sz = q.k === 2 ? 3 : 2;
+        const a = 0.22 + 0.24 * Math.abs(Math.sin(t * 3.2 + q.p));
+        ctx.globalAlpha = q.k === 2 ? a * 0.45 : a;
+        ctx.fillStyle = q.k === 0 ? '#E8883A' : q.k === 1 ? '#F0C060' : '#7A6E74';
+        const sz = q.k === 2 ? 2 : 1;
         ctx.fillRect(Math.round(q.x), Math.round(q.y), sz, sz);
       } else if (theme === 'swamp') {
         // Esporos suaves / vaga-lumes do pântano (sem faixas retangulares horizontais)
@@ -12215,11 +12360,11 @@ import { createModalsSystem } from './js/modals.js';
         c.fillRect(mx - 3, horizon - 28, 6, 6);
       }
     } else {
-      // Volcano
-      const vx = Math.round(372 * sx);
+      // Volcano (posicionado à esquerda para não alinhar fios de lava sob a boca do dino adversário)
+      const vx = Math.round(205 * sx);
       pixelCircle(c, vx, horizon - 8, 110, 'rgba(255, 110, 40, 0.12)');
-      drawSkyline(c, makeRidge([[60, 130, 56], [200, 120, 70], [560, 130, 76], [620, 90, 60]], 8, 11), horizon, '#4A2A2A', '#331C1E');
-      drawSkyline(c, makeRidge([[372, 210, 146]], 14, 17), horizon, '#3A2A2E', '#241A1E');
+      drawSkyline(c, makeRidge([[50, 120, 56], [355, 130, 62], [560, 130, 74], [620, 90, 60]], 8, 11), horizon, '#4A2A2A', '#331C1E');
+      drawSkyline(c, makeRidge([[205, 210, 146]], 14, 17), horizon, '#3A2A2E', '#241A1E');
       c.fillStyle = '#E8561E';
       for (let i = 0; i < 4; i++) {
         let x = vx + (i - 1.5) * 6;
@@ -12303,7 +12448,7 @@ import { createModalsSystem } from './js/modals.js';
     const t = animTick;
     const sx = viewW / 640;
     if (theme === 'volcano') {
-      const vx = Math.round(372 * sx);
+      const vx = Math.round(205 * sx);
       const pulse = 0.5 + 0.5 * Math.sin(t * 3);
       ctx.fillStyle = `rgba(255, 150, 50, ${0.18 + pulse * 0.22})`;
       ctx.fillRect(vx - 12, horizon - 150, 28, 8);
@@ -12385,6 +12530,7 @@ import { createModalsSystem } from './js/modals.js';
     if (w) return w;
     w = makeOffscreen(spr.width, spr.height);
     const c = w.getContext('2d');
+    c.imageSmoothingEnabled = false;
     c.drawImage(spr, 0, 0);
     c.globalCompositeOperation = 'source-in';
     c.fillStyle = '#FFFFFF';
@@ -12396,7 +12542,7 @@ import { createModalsSystem } from './js/modals.js';
   function drawBattleDino(spr, cx, groundY, size, o) {
     const breath = Math.sin(animTick * 2.4 + o.phase);
     if (spr._png) {
-      // PNG próprio: ampliação inteira nítida (2× padrão, 3× nos muito pequenos), reduzida até caber sem cortes
+      // PNG próprio: resolução nativa 1:1 com ampliação inteira nítida (imageSmoothingEnabled = false, sem ctx.filter)
       const maxAboveP = Math.max(60, groundY - 8);
       const maxLeftP = Math.max(60, cx - 6);
       const maxRightP = Math.max(60, viewW - cx - 6);
@@ -12406,17 +12552,19 @@ import { createModalsSystem } from './js/modals.js';
       const fits = (kk) => ancY * kk <= maxAboveP && ancX * kk <= maxLeftP && (spr.width - ancX) * kk <= maxRightP;
       while (k > 1 && !fits(k)) k -= 1;
       const fitP = Math.min(1, maxAboveP / Math.max(1, ancY * k), maxLeftP / Math.max(1, ancX * k), maxRightP / Math.max(1, (spr.width - ancX) * k));
-      const dW = Math.round(spr.width * k * fitP);
-      const dH = Math.round(spr.height * k * fitP);
-      const drawAncX = Math.round(ancX * k * fitP);
-      const drawAncY = Math.round(ancY * k * fitP);
+      const useSpr = (fitP < 0.999) ? getScaledPngSprite(spr, k * fitP) : spr;
+      const dW = (fitP < 0.999) ? useSpr.width : (spr.width * k);
+      const dH = (fitP < 0.999) ? useSpr.height : (spr.height * k);
+      const drawAncX = (fitP < 0.999) ? useSpr._anchorPxX : (ancX * k);
+      const drawAncY = (fitP < 0.999) ? (useSpr._battleAnchorY ?? useSpr._anchorPxY) : (ancY * k);
       const bobP = Math.round(Math.sin(animTick * 2.6 + o.phase) * 1.5);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
+      ctx.filter = 'none';
       ctx.translate(Math.round(cx + o.dx), Math.round(groundY + o.dy + bobP));
       ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
       if (!o.white) {
-        // Halo sutil claro atrás do dinossauro na plataforma circular para manter nitidez e contraste
+        // Halo sutil claro atrás do dinossauro na plataforma circular para manter nitidez e contraste sem filtrar o sprite
         const backCy = -Math.round(drawAncY * 0.48);
         const backR = Math.round(Math.max(dW, dH) * 0.56);
         const bgGlow = ctx.createRadialGradient(0, backCy, 4, 0, backCy, backR);
@@ -12425,10 +12573,8 @@ import { createModalsSystem } from './js/modals.js';
         bgGlow.addColorStop(1, 'rgba(255, 248, 224, 0)');
         ctx.fillStyle = bgGlow;
         ctx.fillRect(-backR, backCy - backR, backR * 2, backR * 2);
-        ctx.filter = 'brightness(1.18) contrast(1.09) saturate(1.08)';
       }
-      ctx.drawImage(o.white ? getWhiteSprite(spr) : spr, 0, 0, spr.width, spr.height, -drawAncX, -drawAncY, dW, dH);
-      ctx.filter = 'none';
+      ctx.drawImage(o.white ? getWhiteSprite(useSpr) : useSpr, 0, 0, useSpr.width, useSpr.height, -Math.round(drawAncX), -Math.round(drawAncY), Math.round(dW), Math.round(dH));
       ctx.restore();
       return;
     }
@@ -12451,8 +12597,8 @@ import { createModalsSystem } from './js/modals.js';
     const anchorX = Math.round(drawW * fxRatio);
     const anchorY = Math.round(drawH * fyRatio);
     ctx.save();
-    ctx.imageSmoothingEnabled = Boolean(spr._isSmoothDino);
-    if (spr._isSmoothDino) ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingEnabled = false;
+    ctx.filter = 'none';
     ctx.translate(Math.round(cx + o.dx), Math.round(groundY + o.dy + Math.round(breath * 1.5)));
     ctx.scale(1 - breath * 0.014, 1 + breath * 0.028);
     ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
@@ -12597,7 +12743,9 @@ import { createModalsSystem } from './js/modals.js';
     if (pDino.hp <= 0 && settled) battle.faintP += dt;
 
     ctx.save();
-    if (battle.shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    ctx.imageSmoothingEnabled = false;
+    ctx.filter = 'none';
+    if (battle.shakeTimer > 0) ctx.translate(Math.round((Math.random() - 0.5) * 8), Math.round((Math.random() - 0.5) * 8));
 
     ctx.drawImage(getBattleBg(battle.theme), 0, 0);
     drawBattleBackdropMotion(battle.theme);
@@ -14492,10 +14640,10 @@ import { createModalsSystem } from './js/modals.js';
               // Todos os 8 objetos de campo de objetos_base.jpeg em jogo com sombra de contato e Y-sorting
               { dx: -4, dy: -2, kind: 'amber_rock', v: 0, theme: 'valley' },      // rock_large.png
               { dx: -2, dy: -2, kind: 'amber_rock', v: 1, theme: 'valley' },      // rock_medium.png
-              { dx:  0, dy: -2, kind: 'amber_node', v: 0, theme: 'valley' },      // amber_vein.png
+              { dx:  0, dy: -2, kind: 'amber_node', v: 0, theme: 'valley' },      // veio de âmbar
               { dx:  2, dy: -2, kind: 'giant_skeleton', v: 0, theme: 'valley' },  // fossil_skeleton.png
               { dx:  4, dy: -2, kind: 'giant_skeleton', v: 1, theme: 'valley' },  // fossil_ammonite.png
-              { dx: -3, dy:  2, kind: 'nest', v: 0, theme: 'valley' },            // dino_nest.png
+              { dx: -3, dy:  2, kind: 'nest', v: 0, theme: 'valley' },            // ninho de dino
               { dx: -1, dy:  2, kind: 'dig_spot', v: 0, theme: 'valley' },        // ponto de escavação amonite
               { dx:  3, dy:  2, kind: 'camp_fire_out', v: 0, theme: 'valley' }    // campfire_out.png (fogueira apagada)
             ]

@@ -555,7 +555,7 @@ export function createWeatherSystem(deps) {
       ctx.fillStyle = `rgba(64, 30, 22, ${(ash * 0.14).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      const count = Math.max(14, Math.min(weatherState.ashPool.length, Math.round(weatherState.ashPool.length * ash * mobileScale)));
+      const count = Math.max(6, Math.min(weatherState.ashPool.length, Math.round(weatherState.ashPool.length * 0.45 * ash * mobileScale)));
       for (let i = 0; i < count; i++) {
         const a = weatherState.ashPool[i];
         a.x += (Math.sin(animTick * 1.3 + a.phase) * 20 - 12) * dt;
@@ -574,16 +574,14 @@ export function createWeatherSystem(deps) {
         if (a.ember) {
           const glow = 0.65 + 0.35 * Math.sin(animTick * 6.5 + a.phase);
           if (nightGlow > 0.08) {
-            ctx.fillStyle = `rgba(255, 118, 28, ${(0.36 * glow * ash * nightGlow).toFixed(2)})`;
-            ctx.fillRect(ax - 2, ay - 2, a.size + 4, a.size + 4);
-            ctx.fillStyle = `rgba(255, 226, 128, ${(0.92 * glow * ash).toFixed(2)})`;
+            ctx.fillStyle = `rgba(255, 210, 110, ${(0.72 * glow * ash).toFixed(2)})`;
             ctx.fillRect(ax, ay, a.size, a.size);
           } else {
-            ctx.fillStyle = `rgba(255, 148, 52, ${(glow * ash).toFixed(2)})`;
+            ctx.fillStyle = `rgba(235, 138, 48, ${(0.68 * glow * ash).toFixed(2)})`;
             ctx.fillRect(ax, ay, a.size, a.size);
           }
         } else {
-          ctx.fillStyle = `rgba(182, 174, 168, ${(0.55 * ash).toFixed(2)})`;
+          ctx.fillStyle = `rgba(170, 162, 156, ${(0.38 * ash).toFixed(2)})`;
           ctx.fillRect(ax, ay, a.size, a.size);
         }
       }
