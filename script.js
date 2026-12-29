@@ -2942,7 +2942,7 @@ import { createModalsSystem } from './js/modals.js';
       speciesName: sp.speciesName,
       stageLabel: sp.stageLabel,
       t: 0,
-      dur: 18 + Math.random() * 7
+      dur: typeof dino.dur === 'number' ? dino.dur : (10 + Math.random() * 4)
     });
     if (dynamicTracks.length > 110) dynamicTracks.shift();
   }
@@ -9063,12 +9063,12 @@ import { createModalsSystem } from './js/modals.js';
     return { x: px + list[0][0], y: py + list[0][1] };
   }
 
-  const MAX_COMPANION_LEASH = 18.0;
+  const MAX_COMPANION_LEASH = 22.0;
   const companion = {
     mapId: '', x: -3, y: 2, fromX: -3, fromY: 2, toX: -3, toY: 2, moving: false, faceRight: true,
     vx: 0, vy: 0, facingCooldown: 0,
     leadUid: '', swapPulse: 0, trail: [],
-    path: [], pathTimer: 0, pathGoalX: null, pathGoalY: null, _avoidSide: 1,
+    path: [], pathTimer: 0, pathGoalX: null, pathGoalY: null, _avoidSide: 1, stallTimer: 0,
     reaction: null,     // { kind: 'rare'|'predator'|'fossil', label: string, color: string, border: string, timer: number }
     scanTimer: 0,
     alertedKeys: new Set(),
@@ -9096,6 +9096,7 @@ import { createModalsSystem } from './js/modals.js';
       this.pathTimer = 0;
       this.pathGoalX = null;
       this.pathGoalY = null;
+      this.stallTimer = 0;
       this.faceRight = px >= spot.x;
     },
     begin(prevPx, prevPy) {
@@ -9128,7 +9129,7 @@ import { createModalsSystem } from './js/modals.js';
       const isSemi = SEMI_AQUATIC.has(spKey);
       const isTerrestrial = !isFlyer && !isAqua && !isSemi;
       const compScale = getDinoVisualScale(lead.speciesId);
-      const compR = Math.min(0.66, Math.max(0.32, getDinoFootRadius(lead.speciesId) * 0.68));
+      const compR = Math.min(0.38, Math.max(0.22, getDinoFootRadius(lead.speciesId) * 0.42));
       const pCell = getWorldTileData(Math.round(px), Math.round(py));
       const playerInWater = Boolean(pCell && (pCell.water || pCell.shallow));
 
@@ -9203,8 +9204,8 @@ import { createModalsSystem } from './js/modals.js';
         if (isFlyer) return [{ x: goalTx, y: goalTy }];
         const midX = Math.round((startTx + goalTx) * 0.5);
         const midY = Math.round((startTy + goalTy) * 0.5);
-        const minX = midX - 16, maxX = midX + 16;
-        const minY = midY - 16, maxY = midY + 16;
+        const minX = midX - 20, maxX = midX + 20;
+        const minY = midY - 20, maxY = midY + 20;
         const keyOf = (x, y) => `${x},${y}`;
         const startKey = keyOf(startTx, startTy);
         const goalKey = keyOf(goalTx, goalTy);
@@ -9217,7 +9218,7 @@ import { createModalsSystem } from './js/modals.js';
         open[0].f = open[0].h;
         let bestNode = open[0];
         let expansions = 0;
-        const MAX_EXPANSIONS = 220;
+        const MAX_EXPANSIONS = 420;
         const dirs = [
           [1, 0, 1.0], [-1, 0, 1.0], [0, 1, 1.0], [0, -1, 1.0],
           [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]
@@ -9259,12 +9260,15 @@ import { createModalsSystem } from './js/modals.js';
             const nk = keyOf(nx, ny);
             if (closed.has(nk)) continue;
 
+            if (isCampFenceEdgeBlocked(cur.x, cur.y, nx, ny)) continue;
             const w = tileBlockWeight(nx, ny);
             if (w >= 3) continue;
             if (w === 1 && !allowShallowExit) continue;
 
-            // Sem cortar quinas de lagoas, pedras ou construções na diagonal
+            // Sem cortar quinas de lagoas, pedras, cercas ou construções na diagonal
             if (dx !== 0 && dy !== 0) {
+              if (isCampFenceEdgeBlocked(cur.x, cur.y, cur.x + dx, cur.y)) continue;
+              if (isCampFenceEdgeBlocked(cur.x, cur.y, cur.x, cur.y + dy)) continue;
               const wx = tileBlockWeight(cur.x + dx, cur.y);
               const wy = tileBlockWeight(cur.x, cur.y + dy);
               if (wx >= 3 || wy >= 3) continue;
@@ -9274,10 +9278,8 @@ import { createModalsSystem } from './js/modals.js';
             let stepCost = moveCost;
             if (w === 1) stepCost += 8.0;
             stepCost += wildPenaltyAt(nx, ny);
-            if (nx === goalTx && ny === goalTy) {
-              // Permite finalizar no destino do jogador mesmo evitando atravessar em cima
-            } else if (Math.hypot(nx - px, ny - py) < 0.9) {
-              stepCost += 1.2;
+            if (Math.hypot(nx - px, ny - py) < 1.15) {
+              stepCost += 25.0; // Contorna sempre ao redor do Explorador (não cruza por cima!)
             }
 
             const tentG = cur.g + stepCost;
@@ -9291,6 +9293,25 @@ import { createModalsSystem } from './js/modals.js';
           }
         }
         return bestNode.k !== startKey ? reconstruct(bestNode) : [];
+      };
+
+      const findFollowAnchor = (pX, pY, gDist) => {
+        const angBack = Math.atan2(this.y - pY, this.x - pX);
+        const angleOffsets = [0, 0.55, -0.55, 1.15, -1.15, 1.85, -1.85, 2.55, -2.55, Math.PI];
+        const radii = [gDist, Math.max(1.8, gDist - 0.7)];
+        const minOk = Math.max(1.55, gDist * 0.62);
+        for (let ri = 0; ri < radii.length; ri++) {
+          const rad = radii[ri];
+          for (let ai = 0; ai < angleOffsets.length; ai++) {
+            const ang = angBack + angleOffsets[ai];
+            const ax = Math.round(pX + Math.cos(ang) * rad);
+            const ay = Math.round(pY + Math.sin(ang) * rad);
+            if (tileBlockWeight(ax, ay) !== 0) continue;
+            if (Math.hypot(ax - pX, ay - pY) < minOk) continue;
+            return { x: ax, y: ay };
+          }
+        }
+        return { x: Math.round(pX), y: Math.round(pY) };
       };
 
       const findNearestDrySpotTowardPlayer = () => {
@@ -9360,9 +9381,10 @@ import { createModalsSystem } from './js/modals.js';
               const dry = findNearestDrySpotTowardPlayer();
               this.path = dry ? [dry] : [];
             } else {
+              const anchor = findFollowAnchor(px, py, gap);
               this.path = findCompanionPath(
                 Math.round(this.x), Math.round(this.y),
-                Math.round(px), Math.round(py),
+                anchor.x, anchor.y,
                 startInShallow
               );
             }
@@ -9439,6 +9461,23 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
+      // Proteção tangencial do raio pessoal do Explorador (evita cruzar por cima da cabeça/boné)
+      const minPlayerSep = Math.max(1.45, Math.min(2.6, gap * 0.56));
+      if (distToPlayer < minPlayerSep + 0.35 && distToPlayer > 0.01) {
+        const rPx = (this.x - px) / distToPlayer;
+        const rPy = (this.y - py) / distToPlayer;
+        const radialDot = desVx * rPx + desVy * rPy;
+        if (radialDot < 0) {
+          desVx -= radialDot * rPx;
+          desVy -= radialDot * rPy;
+        }
+        if (distToPlayer < minPlayerSep) {
+          const pushOut = ((minPlayerSep - distToPlayer) / minPlayerSep) * 3.0;
+          desVx += rPx * pushOut;
+          desVy += rPy * pushOut;
+        }
+      }
+
       const blend = 1 - Math.exp(-13 * safeDt);
       this.vx += (desVx - this.vx) * blend;
       this.vy += (desVy - this.vy) * blend;
@@ -9480,7 +9519,50 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
-      const movedDist = Math.hypot(movedX, movedY);
+      let movedDist = Math.hypot(movedX, movedY);
+      if (movedDist < 0.005) {
+        this.stallTimer = (this.stallTimer || 0) + safeDt;
+        if (this.stallTimer > 0.30) {
+          this.pathTimer = 0;
+          this.path = [];
+          this._avoidSide = -(this._avoidSide || 1);
+          const btx = Math.round(this.x);
+          const bty = Math.round(this.y);
+          let bestNb = null;
+          let bestScore = Infinity;
+          for (let oy = -1; oy <= 1; oy++) {
+            for (let ox = -1; ox <= 1; ox++) {
+              if (ox === 0 && oy === 0) continue;
+              const ntx = btx + ox;
+              const nty = bty + oy;
+              if (isCampFenceEdgeBlocked(btx, bty, ntx, nty)) continue;
+              if (tileBlockWeight(ntx, nty) !== 0) continue;
+              const scDist = Math.hypot(ntx - goalX, nty - goalY) + Math.hypot(ntx - px, nty - py) * 0.25;
+              if (scDist < bestScore) {
+                bestScore = scDist;
+                bestNb = { x: ntx, y: nty };
+              }
+            }
+          }
+          if (bestNb) {
+            const ddx = bestNb.x - this.x;
+            const ddy = bestNb.y - this.y;
+            const dd = Math.hypot(ddx, ddy);
+            if (dd > 0.001) {
+              const nud = Math.min(0.18, maxSpd * safeDt, dd);
+              movedX = (ddx / dd) * nud;
+              movedY = (ddy / dd) * nud;
+              this.x += movedX;
+              this.y += movedY;
+              movedDist = nud;
+            }
+          }
+          this.stallTimer = 0.10;
+        }
+      } else {
+        this.stallTimer = 0;
+      }
+
       if (movedDist > 0.002) {
         this.vx = movedX / safeDt;
         this.vy = movedY / safeDt;
@@ -9504,6 +9586,7 @@ import { createModalsSystem } from './js/modals.js';
             vy: this.vy,
             faceRight: this.faceRight,
             scale: compScale,
+            dur: 6.5,
             _trackFootSide: this._trackFootSide || 1
           });
           this._trackFootSide = -(this._trackFootSide || 1);
@@ -9526,8 +9609,8 @@ import { createModalsSystem } from './js/modals.js';
 
   function syncCompanion() {
     const distP = Math.hypot(companion.x - state.player.x, companion.y - state.player.y);
-    // Só reposiciona se trocar de mapa ou ultrapassar o leash longo (14 tiles / fora da tela)
-    if (companion.mapId !== 'world' || distP > MAX_COMPANION_LEASH) {
+    // Só reposiciona se trocar de mapa ou ultrapassar o leash longo estando fora da tela
+    if (companion.mapId !== 'world' || (distP > MAX_COMPANION_LEASH && isTileOffscreen(Math.round(companion.x), Math.round(companion.y), 2))) {
       companion.reset('world', state.player.x, state.player.y);
     }
     const lead = getActiveLeadCompanion();
@@ -10336,30 +10419,24 @@ import { createModalsSystem } from './js/modals.js';
     for (const tr of dynamicTracks) {
       if (tr.x < camX - 28 || tr.x > camX + viewW + 28 || tr.y < camY - 28 || tr.y > camY + viewH + 28) continue;
       const life = Math.max(0, 1 - tr.t / tr.dur);
-      const baseAlpha = tr.snow ? 0.68 : tr.grass ? 0.74 : 0.56;
+      const baseAlpha = tr.snow ? 0.42 : tr.grass ? 0.22 : 0.30;
       const alpha = life * baseAlpha;
-      const r = Math.max(2, Math.round(2.6 * tr.scale));
+      const r = Math.max(1.6, Math.round(2.0 * tr.scale));
       ctx.save();
       ctx.translate(Math.round(tr.x), Math.round(tr.y));
       ctx.rotate(tr.angle);
       if (tr.snow) {
         // Borda sutil de neve deslocada ao redor da pegada afundada
-        ctx.fillStyle = `rgba(248, 253, 255, ${(life * 0.44).toFixed(2)})`;
+        ctx.fillStyle = `rgba(248, 253, 255, ${(life * 0.30).toFixed(2)})`;
         ctx.beginPath();
-        ctx.ellipse(0, 1, Math.max(2.5, r * 1.35), Math.max(2, r * 1.05), 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 1, Math.max(2.2, r * 1.25), Math.max(1.8, r * 0.95), 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = `rgba(54, 82, 112, ${alpha.toFixed(2)})`;
       } else if (tr.grass) {
-        // Borda sutil de relva amassada mais clara para destacar a pegada escura sobre a grama da Pradaria/Floresta
-        ctx.fillStyle = tr.forest
-          ? `rgba(92, 134, 62, ${(life * 0.46).toFixed(2)})`
-          : `rgba(154, 182, 86, ${(life * 0.48).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.ellipse(0, 0.5, Math.max(2.4, r * 1.28), Math.max(2, r * 1.02), 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Pegada discreta na grama (sem elipse clara/mancha escura destacada sob o dino)
         ctx.fillStyle = tr.forest
           ? `rgba(22, 34, 16, ${alpha.toFixed(2)})`
-          : `rgba(34, 46, 20, ${alpha.toFixed(2)})`;
+          : `rgba(32, 44, 18, ${alpha.toFixed(2)})`;
       } else {
         ctx.fillStyle = `rgba(40, 28, 18, ${alpha.toFixed(2)})`;
       }
@@ -10824,7 +10901,7 @@ import { createModalsSystem } from './js/modals.js';
       const compCell = getWorldTileData(Math.round(cx), Math.round(cy));
       const compInShallow = !isFlyer && isShallowWaterCell(compCell);
       const footX = cx * TILE_SIZE + 16;
-      const footY = cy * TILE_SIZE + 30;
+      const footY = cy * TILE_SIZE + 29;
       const compPassive = getCompanionPassive(lead);
       // Passiva "Faro de Escavações": sinaliza ponto de escavação ou âmbar próximo com pulso verde-dourado
       if (compPassive && compPassive.kind === 'sniff' && mode === 'EXPLORE' && retractFactor > 0.5) {
@@ -10951,15 +11028,15 @@ import { createModalsSystem } from './js/modals.js';
         }
         const compIsSauropod = leadSpKey === 'braquiossauro';
         actors.push({
-          y: footY - 1,
+          y: footY,
           shadow: (compInShallow || isAquaComp) ? null : [
             footX,
-            footY - 1,
-            Math.max(7, Math.round((isFlyer ? 10 : compIsSauropod ? 11.4 : 14.5) * compScale)),
-            Math.max(2.6, Math.min(12.5, Math.round((isFlyer ? 3.4 : compIsSauropod ? 3.3 : 4.6) * compScale))),
+            footY,
+            Math.max(6, Math.round((isFlyer ? 9 : compIsSauropod ? 11.0 : 10.2) * compScale)),
+            Math.max(2.2, Math.min(9.5, Math.round((isFlyer ? 3.0 : compIsSauropod ? 3.2 : 3.4) * compScale))),
             0,
-            !isFlyer,
-            compIsSauropod ? 0.20 : 0.22
+            true,
+            0.16
           ],
           draw: () => {
             if (isAquaComp && !compInShallow) {
@@ -11158,7 +11235,7 @@ import { createModalsSystem } from './js/modals.js';
         const shContact = getOvalShadowSprite(rx, ry, contactA);
         if (softA >= 0.03) {
           const shSoft = getOvalShadowSprite(sRx + 1, ry + 0.5, softA);
-          ctx.drawImage(shSoft, Math.round(sx + Math.round(sOffX * 0.12) - shSoft.width / 2), Math.round(sy - shSoft.height / 2));
+          ctx.drawImage(shSoft, Math.round(sx - shSoft.width / 2), Math.round(sy - shSoft.height / 2));
         }
         ctx.drawImage(shContact, Math.round(sx - shContact.width / 2), Math.round(sy - shContact.height / 2));
       } else {
