@@ -458,8 +458,8 @@ export function createWeatherSystem(deps) {
       ctx.stroke();
 
       // Pool fixo de respingos e ondulações de poças (zero alocação por frame, limite adaptativo no mobile)
-      weatherState.rainSplashTick += dt * (r * 22 + st * 28) * mobileScale;
       const spPool = weatherState.splashPool;
+      weatherState.rainSplashTick = Math.min(spPool.length, weatherState.rainSplashTick + dt * (r * 22 + st * 28) * mobileScale);
       while (weatherState.rainSplashTick >= 1) {
         weatherState.rainSplashTick -= 1;
         const slot = spPool[weatherState.splashCursor];

@@ -2123,9 +2123,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const mountainPngStatus = { requested: 0, loaded: 0, failed: [] };
 
   const RUINAS_AMBAR_DIR = './assets/sprites/ruinas_ambar/';
-  const RUINA_PNG_FILES = [
-    'ruina_arco', 'ruina_muro', 'ruina_pilar', 'ruina_coluna', 'ruina_degraus', 'ruina_escombros'
-  ];
   const AMBAR_PNG_FILES = [
     'ambar_veio_rocha', 'ambar_afloramento', 'ambar_mosquito', 'ambar_aglomerado', 'ambar_pepita', 'ambar_cristal'
   ];
@@ -2136,7 +2133,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const NINHOS_OVOS_DIR = './assets/sprites/ninhos_ovos/';
   const NINHOS_OVOS_FILES = [
     'ninho_floresta', 'ninho_deserto', 'ninho_pantano', 'ninho_gelo', 'ninho_vulcao',
-    'ovo_verde', 'ovo_listrado', 'ovo_vermelho', 'ovo_eclodindo', 'ovo_casca', 'ovo_dourado'
+    'ovo_dourado'
   ];
   const ninhosOvosPngImages = new Map();
   const ninhosOvosPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -2145,7 +2142,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const VILA_ASTECA_FILES = [
     'asteca_casa', 'asteca_oca', 'asteca_templo_menor', 'asteca_mercado', 'asteca_plantacao',
     'asteca_piramide', 'asteca_totem', 'asteca_fonte', 'asteca_estatua_tri', 'asteca_estatua_raptor',
-    'asteca_cabeca', 'asteca_obelisco_fogo', 'asteca_braseiro', 'asteca_suprimentos',
+    'asteca_obelisco_fogo', 'asteca_braseiro', 'asteca_suprimentos',
     'npc_asteca_1', 'npc_asteca_2', 'npc_asteca_3'
   ];
   const vilaAstecaPngImages = new Map();
@@ -2171,7 +2168,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
   const OBJECT_PNG_FILES = [
     'campfire_lit', 'campfire_out', 'rock_large', 'rock_medium',
-    'fossil_skeleton', 'fossil_ammonite', 'amber_vein', 'dino_nest'
+    'fossil_skeleton', 'fossil_ammonite'
   ];
   const objectPngImages = new Map();
   const objectPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -2183,23 +2180,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const TERRAIN_PNG_DIR = './assets/sprites/terrain/';
   const TERRAIN_PNG_FILES = [
     'lava_bubble_0', 'lava_bubble_1', 'lava_bubble_2',
-    'shore_bank_a', 'shore_bank_b', 'shore_corner_out', 'shore_grass_sand',
-    'snow_patch_a', 'snow_patch_b',
-    'swamp_mud_a', 'swamp_mud_b',
-    'tile_dirt_path', 'tile_grass',
-    'tile_grass_0', 'tile_grass_1', 'tile_grass_2', 'tile_grass_3',
-    'tile_grass_4', 'tile_grass_5', 'tile_grass_6', 'tile_grass_7',
-    'tile_grass_dirt_0', 'tile_grass_dirt_1', 'tile_grass_dirt_2', 'tile_grass_dirt_3',
-    'tile_lava', 'tile_sand', 'tile_snow',
-    'tile_volcanic_rock', 'tile_water', 'tile_water_mid', 'tile_water_shore',
-    'trans_grass_dirt_a', 'trans_grass_dirt_b',
-    'trans_grass_sand_a', 'trans_grass_sand_b', 'trans_grass_sand_c',
-    'trans_sand_water_a', 'trans_sand_water_b',
-    'trans_snow_dirt_a', 'trans_snow_dirt_b',
-    'trans_snow_grass_a', 'trans_snow_grass_b',
-    'trans_volcano_grass', 'trans_volcano_lava_a', 'trans_volcano_lava_b', 'trans_volcano_sand',
-    'trans_water_ice_a', 'trans_water_ice_b', 'trans_water_ice_corner', 'trans_water_ice_floe',
-    'volcanic_crack_a', 'volcanic_crack_b'
+    'tile_dirt_path', 'tile_grass_0', 'tile_lava', 'tile_snow'
   ];
   const terrainPngImages = new Map();
   const terrainPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -4435,75 +4416,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
-  // Retorna tile PNG de transição ou detalhe de terrenos.jpeg (rotacionado/espelhado em tileCache a 1:1)
-  function getTerrainTransitionPng(name, rotSteps = 0, flipX = false, tintMode = null) {
-    const r = ((rotSteps | 0) % 4 + 4) % 4;
-    const key = `ter_tr_${name}_r${r}_${flipX ? 1 : 0}_${tintMode || 'raw'}`;
-    if (tileCache.has(key)) return tileCache.get(key);
-    const img = terrainPngImages.get(name);
-    if (!img) return null;
-    const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
-    const c = cv.getContext('2d', { willReadFrequently: Boolean(tintMode) });
-    c.imageSmoothingEnabled = false;
-    c.save();
-    c.translate(cv.width / 2, cv.height / 2);
-    if (r) c.rotate(r * (Math.PI / 2));
-    if (flipX) c.scale(-1, 1);
-    c.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
-    c.restore();
-    if (tintMode === 'ripple_only') {
-      const imgData = c.getImageData(0, 0, cv.width, cv.height);
-      const d = imgData.data;
-      const w = cv.width, h = cv.height;
-      // Mede a luminosidade média da borda externa de water_ripple_* para isolar apenas os anéis claros da ondulação
-      let borderSum = 0, borderCnt = 0;
-      for (let x = 0; x < w; x++) {
-        const iT = x * 4, iB = ((h - 1) * w + x) * 4;
-        borderSum += (d[iT] * 0.299 + d[iT + 1] * 0.587 + d[iT + 2] * 0.114);
-        borderSum += (d[iB] * 0.299 + d[iB + 1] * 0.587 + d[iB + 2] * 0.114);
-        borderCnt += 2;
-      }
-      const bgLum = borderSum / Math.max(1, borderCnt);
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const i = (y * w + x) * 4;
-          const edgeDist = Math.min(x, y, w - 1 - x, h - 1 - y);
-          const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
-          const diff = lum - bgLum;
-          if (diff < 14 || edgeDist < 3) {
-            d[i + 3] = 0;
-          } else {
-            d[i + 3] = Math.min(210, Math.round((diff - 10) * 4.2));
-          }
-        }
-      }
-      c.putImageData(imgData, 0, 0);
-    } else if (tintMode === 'magma_only') {
-      const imgData = c.getImageData(0, 0, cv.width, cv.height);
-      const d = imgData.data;
-      const w = cv.width, h = cv.height;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const i = (y * w + x) * 4;
-          const edgeDist = Math.min(x, y, w - 1 - x, h - 1 - y);
-          const rC = d[i], gC = d[i + 1], bC = d[i + 2];
-          const isMagma = (rC > bC + 28 && rC > 82) || (rC > gC + 20 && rC > 72);
-          if (!isMagma || edgeDist < 2) {
-            d[i + 3] = 0;
-          } else if (edgeDist === 2) {
-            d[i + 3] = Math.round(d[i + 3] * 0.55);
-          }
-        }
-      }
-      c.putImageData(imgData, 0, 0);
-    } else if (tintMode) {
-      recolorTerrainPieceCanvas(cv, tintMode);
-    }
-    tileCache.set(key, cv);
-    return cv;
-  }
-
-  // Adapta peças de penhasco e escadas de pedra de terrenos.jpeg à paleta de cada bioma (Cânion, Neve, Vulcânico, Floresta)
+// Adapta peças de penhasco e escadas de pedra de terrenos.jpeg à paleta de cada bioma (Cânion, Neve, Vulcânico, Floresta)
   function recolorTerrainPieceCanvas(cv, biomeKey) {
     if (!biomeKey || biomeKey === 'meadow' || biomeKey === 'camp' || biomeKey === 'valley') return cv;
     const c = cv.getContext('2d', { willReadFrequently: true });
@@ -4708,7 +4621,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       // Base unificada preservando textura natural no miolo com bordas 100% convergentes (zero costura)
       const opts = { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 4, borderBlendWeight: 1.0, contrastSoften: 0.24 };
       if (id === 28) opts.mode = 'sanctuary_grass';
-      const base = makeSeamlessTerrainTile('tile_grass_0', opts) || makeSeamlessTerrainTile('tile_grass', opts);
+      const base = makeSeamlessTerrainTile('tile_grass_0', opts);
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, id === 28 ? 'sanctuary_grass' : 'grass', v);
@@ -4716,7 +4629,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
     if (id === 24) {
       const opts = { mode: 'forest_grass', seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 4, borderBlendWeight: 1.0, contrastSoften: 0.26 };
-      const base = makeSeamlessTerrainTile('tile_grass_0', opts) || makeSeamlessTerrainTile('tile_grass', opts);
+      const base = makeSeamlessTerrainTile('tile_grass_0', opts);
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'forest_grass', v);
@@ -5647,31 +5560,12 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
-  function getMountainPropVariant(v = 0, theme = 'valley', tx = 0, ty = 0) {
-    const biomeGroup = themeToBiomeGroup(theme);
-    const idx = ((Math.abs(v | 0) % MOUNTAIN_PNG_FILES.length) + MOUNTAIN_PNG_FILES.length) % MOUNTAIN_PNG_FILES.length;
-    const pngName = MOUNTAIN_PNG_FILES[idx];
-    const flipX = (Math.abs((Math.imul(tx | 0, 73856093) ^ Math.imul(ty | 0, 19349663)) | 0) & 1) === 1;
-    const cacheKey = `mtn_${pngName}_${biomeGroup}_${flipX ? 'f' : 'n'}`;
-    if (spriteCache.has(cacheKey)) {
-      spriteCacheStats.hits += 1;
-      return spriteCache.get(cacheKey);
-    }
-    spriteCacheStats.misses += 1;
-
-    const img = mountainPngImages.get(pngName);
-    if (!img) {
-      // Fallback procedural automático caso o PNG da montanha não carregue
-      return getNaturePropSpriteProcedural('boulder', v, theme);
-    }
-
+  function getMountainBaseCanvas(pngName, biomeGroup, img) {
+    const baseKey = `mtn_base_${pngName}_${biomeGroup}`;
+    if (spriteCache.has(baseKey)) return spriteCache.get(baseKey);
     const rawCv = makeOffscreen(img.naturalWidth, img.naturalHeight);
     const rc = rawCv.getContext('2d', { willReadFrequently: true });
     rc.imageSmoothingEnabled = false;
-    if (flipX) {
-      rc.translate(rawCv.width, 0);
-      rc.scale(-1, 1);
-    }
     rc.drawImage(img, 0, 0);
     recolorMountainBiomeCanvas(rawCv, biomeGroup);
 
@@ -5748,81 +5642,54 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       }
     }
     const baseHalfW = spanN > 0 ? (spanSum / spanN) * 0.5 : w * 0.34;
-
     cv._footY = footRow + 1;
     cv._baseHalfW = Math.max(12, Math.round(baseHalfW));
     cv._pngMountain = true;
     cv._pngName = pngName;
     cv._biomeGroup = biomeGroup;
-    cv._flipped = flipX;
-    spriteCache.set(cacheKey, cv);
+    cv._flipped = false;
+    spriteCache.set(baseKey, cv);
     return cv;
   }
 
-  // Ruínas antigas (L1 de ruinas_ambar.jpeg) com leve recoloração por bioma via spriteCache
-  function getRuinPropCanvas(v = 0, theme = 'valley', flipX = false) {
+  function getMountainPropVariant(v = 0, theme = 'valley', tx = 0, ty = 0) {
     const biomeGroup = themeToBiomeGroup(theme);
-    const idx = ((Math.abs(v | 0) % RUINA_PNG_FILES.length) + RUINA_PNG_FILES.length) % RUINA_PNG_FILES.length;
-    const pngName = RUINA_PNG_FILES[idx];
-    const img = ruinasAmbarPngImages.get(pngName);
-    if (!img) return null;
-    const cacheKey = `ruin_png_${pngName}_${biomeGroup}_${flipX ? 'f' : 'n'}`;
+    const idx = ((Math.abs(v | 0) % MOUNTAIN_PNG_FILES.length) + MOUNTAIN_PNG_FILES.length) % MOUNTAIN_PNG_FILES.length;
+    const pngName = MOUNTAIN_PNG_FILES[idx];
+    const flipX = (Math.abs((Math.imul(tx | 0, 73856093) ^ Math.imul(ty | 0, 19349663)) | 0) & 1) === 1;
+    const cacheKey = `mtn_${pngName}_${biomeGroup}_${flipX ? 'f' : 'n'}`;
     if (spriteCache.has(cacheKey)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(cacheKey);
     }
     spriteCacheStats.misses += 1;
 
-    const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
-    const c = cv.getContext('2d', { willReadFrequently: biomeGroup !== 'lush' });
-    c.imageSmoothingEnabled = false;
-    if (flipX) {
-      c.translate(cv.width, 0);
-      c.scale(-1, 1);
+    const img = mountainPngImages.get(pngName);
+    if (!img) {
+      return getNaturePropSpriteProcedural('boulder', v, theme);
     }
-    c.drawImage(img, 0, 0);
-
-    if (biomeGroup !== 'lush') {
-      const idata = c.getImageData(0, 0, cv.width, cv.height);
-      const d = idata.data;
-      for (let i = 0; i < d.length; i += 4) {
-        if (d[i + 3] < 128) continue;
-        const r = d[i], g = d[i + 1], b = d[i + 2];
-        const lum = r * 0.299 + g * 0.587 + b * 0.114;
-        if (lum < 44) continue;
-        const isVine = g > r * 1.04 && g > b * 1.08;
-        if (biomeGroup === 'arid') {
-          if (isVine) {
-            d[i] = Math.min(255, Math.round(lum * 1.05));
-            d[i + 1] = Math.min(255, Math.round(lum * 0.96));
-            d[i + 2] = Math.round(lum * 0.54);
-          } else {
-            d[i] = Math.min(255, Math.round(r * 1.12 + 8));
-            d[i + 1] = Math.min(255, Math.round(g * 1.00));
-            d[i + 2] = Math.max(0, Math.round(b * 0.80 - 4));
-          }
-        } else if (biomeGroup === 'volcano') {
-          const dark = lum * 0.62;
-          d[i] = Math.max(20, Math.round(dark * 0.96 + r * 0.08));
-          d[i + 1] = Math.max(19, Math.round(dark * 0.94 + g * 0.06));
-          d[i + 2] = Math.max(24, Math.round(dark * 1.04 + b * 0.08));
-        } else if (biomeGroup === 'snow') {
-          const cool = lum * 0.96;
-          d[i] = Math.min(255, Math.round(cool * 0.86 + 10));
-          d[i + 1] = Math.min(255, Math.round(cool * 0.94 + 16));
-          d[i + 2] = Math.min(255, Math.round(cool * 1.06 + 24));
-        }
-      }
-      if (biomeGroup === 'snow') applyTopFrostHighlight(d, cv.width, cv.height, 0.82);
-      c.putImageData(idata, 0, 0);
+    const baseCv = getMountainBaseCanvas(pngName, biomeGroup, img);
+    if (!flipX) {
+      spriteCache.set(cacheKey, baseCv);
+      return baseCv;
     }
-
-    cv._pngObj = true;
-    cv._pngRuin = true;
-    cv._pngName = pngName;
-    spriteCache.set(cacheKey, cv);
-    return cv;
+    const fl = makeOffscreen(baseCv.width, baseCv.height);
+    const fc = fl.getContext('2d');
+    fc.imageSmoothingEnabled = false;
+    fc.translate(baseCv.width, 0);
+    fc.scale(-1, 1);
+    fc.drawImage(baseCv, 0, 0);
+    fl._footY = baseCv._footY;
+    fl._baseHalfW = baseCv._baseHalfW;
+    fl._pngMountain = true;
+    fl._pngName = pngName;
+    fl._biomeGroup = biomeGroup;
+    fl._flipped = true;
+    spriteCache.set(cacheKey, fl);
+    return fl;
   }
+
+
 
   // Construções das 4 vilas escaladas em +24% (+20% a +30% pedido) mantendo props menores em escala 1:1
   const VILLAGE_BUILDING_SET = new Set([
@@ -5992,20 +5859,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
-  function getEggPngCanvas(eggName = 'ovo_verde') {
-    const img = ninhosOvosPngImages.get(eggName) || ninhosOvosPngImages.get('ovo_verde');
-    if (!img) return null;
-    const cacheKey = `egg_png_${eggName}`;
-    if (spriteCache.has(cacheKey)) return spriteCache.get(cacheKey);
-    const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
-    const c = cv.getContext('2d');
-    c.imageSmoothingEnabled = false;
-    c.drawImage(img, 0, 0);
-    spriteCache.set(cacheKey, cv);
-    return cv;
-  }
-
-  // Retorna PNG de objeto de campo (ruinas_ambar, ninhos_ovos, objetos_base) adaptado por bioma em spriteCache
+// Retorna PNG de objeto de campo (ruinas_ambar, ninhos_ovos, objetos_base) adaptado por bioma em spriteCache
   function getFieldObjectPngCanvas(kind, v = 0, theme = 'valley') {
     const biomeGroup = themeToBiomeGroup(theme);
 
@@ -6109,11 +5963,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     let flipX = false;
     let recolorRock = false;
 
-    if (kind === 'amber_node' || kind === 'amber_rock' || kind === 'amber_crater') {
-      objName = 'amber_vein';
-      scale = 0.44;
-      flipX = false;
-    } else if (kind === 'mining_rock_large') {
+    if (kind === 'mining_rock_large') {
       objName = 'rock_large';
       scale = 0.44;
       flipX = Boolean((v | 0) & 1);
@@ -6131,10 +5981,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       objName = ((v | 0) & 1) === 0 ? 'fossil_ammonite' : 'fossil_skeleton';
       scale = 0.30;
       flipX = Boolean((v | 0) & 2);
-    } else if (kind === 'nest') {
-      objName = 'dino_nest';
-      scale = 0.38;
-      flipX = Boolean((v | 0) & 1);
     }
     if (!objName) return null;
     const img = objectPngImages.get(objName);
@@ -8668,10 +8514,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     prewarmPlantBiomeVariants,
     getPlantPropVariant,
     getMountainPropVariant,
-    getRuinPropCanvas,
     getVillagePropPngCanvas,
     getVillageNpcSprite,
-    getEggPngCanvas,
     getCampPropPngCanvas,
     getDinoIconUrl,
     getExplorerActionSprite,
@@ -8680,7 +8524,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     pick,
     tileCache,
     getGroundTile,
-    getTerrainTransitionPng,
     getNaturePropSprite,
     getObjectTile
   };

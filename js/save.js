@@ -2,8 +2,12 @@
    DinoDex • Módulo de Persistência e Save (ES Module nativo)
    ========================================================================== */
 
-export const SAVE_KEY = 'dinodex_save_v9';
-export const LEGACY_SAVE_KEYS = ['dinodex_save_v1', 'dinodex_save_v2', 'dinodex_save_v3', 'dinodex_save_v4', 'dinodex_save_v5', 'dinodex_save_v6', 'dinodex_save_v7', 'dinodex_save_v8'];
+export const SAVE_KEY = 'dinodex_save_v10';
+export const LEGACY_SAVE_KEYS = [
+  'dinodex_save_v1', 'dinodex_save_v2', 'dinodex_save_v3', 'dinodex_save_v4',
+  'dinodex_save_v5', 'dinodex_save_v6', 'dinodex_save_v7', 'dinodex_save_v8',
+  'dinodex_save_v9'
+];
 
 export function createSaveSystem({
   SPECIES_MAP,
@@ -88,10 +92,79 @@ export function createSaveSystem({
     };
   }
 
+  const SAVE_SCHEMA_VERSION = 10;
+
+  function toSafeInt(value, fallback = 0, min = 0, max = 9999999) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.max(min, Math.min(max, Math.floor(num)));
+  }
+
+  function sanitizeCoord(value, fallback = 0) {
+    const num = Number(value);
+    if (!Number.isFinite(num) || Math.abs(num) > 100000) return fallback;
+    return Math.round(num);
+  }
+
+  function sanitizeStringArray(arr, maxLen = 500) {
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < arr.length; i += 1) {
+      const val = arr[i];
+      if (typeof val !== 'string' || !val || val.length > 96) continue;
+      if (seen.has(val)) continue;
+      seen.add(val);
+      out.push(val);
+      if (out.length >= maxLen) break;
+    }
+    return out;
+  }
+
+  function sanitizeExploredChunks(arr) {
+    if (!Array.isArray(arr)) return [];
+    const re = /^-?\d+,-?\d+$/;
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < arr.length; i += 1) {
+      const ck = arr[i];
+      if (typeof ck !== 'string' || !re.test(ck)) continue;
+      const [cxStr, cyStr] = ck.split(',');
+      const cx = Number(cxStr);
+      const cy = Number(cyStr);
+      if (!Number.isFinite(cx) || !Number.isFinite(cy) || Math.abs(cx) > 10000 || Math.abs(cy) > 10000) continue;
+      const norm = `${Math.trunc(cx)},${Math.trunc(cy)}`;
+      if (seen.has(norm)) continue;
+      seen.add(norm);
+      out.push(norm);
+    }
+    return out.length > 2500 ? out.slice(out.length - 2500) : out;
+  }
+
+  function sanitizePoiMarkers(arr) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    for (let i = 0; i < arr.length && out.length < 600; i += 1) {
+      const m = arr[i];
+      if (!m || typeof m !== 'object' || typeof m.type !== 'string' || !m.type) continue;
+      const mx = Number(m.x);
+      const my = Number(m.y);
+      if (!Number.isFinite(mx) || !Number.isFinite(my) || Math.abs(mx) > 100000 || Math.abs(my) > 100000) continue;
+      out.push({
+        ...m,
+        type: m.type.slice(0, 32),
+        x: Math.round(mx),
+        y: Math.round(my),
+        label: typeof m.label === 'string' ? m.label.slice(0, 64) : (m.label || '')
+      });
+    }
+    return out;
+  }
+
   function createFreshState() {
     return {
-      version: 9,
-      worldVersion: 9,
+      version: SAVE_SCHEMA_VERSION,
+      worldVersion: SAVE_SCHEMA_VERSION,
       worldSeed: generateWorldSeed(),
       started: false,
       player: { x: 0, y: 2, dir: 'down' },
@@ -143,15 +216,19 @@ export function createSaveSystem({
     };
   }
 
-  function validateSaveData(data) {
-    if (!data || typeof data !== 'object') return false;
-    if (typeof data.worldVersion === 'number' && data.worldVersion < 9) return false;
-    if (typeof data.version === 'number' && data.version < 9) return false;
+  function validateSaveData(data, { strictVersion = true } = {}) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+    if (strictVersion) {
+      if (data.version !== SAVE_SCHEMA_VERSION || data.worldVersion !== SAVE_SCHEMA_VERSION) return false;
+    } else {
+      if (typeof data.worldVersion === 'number' && data.worldVersion < 4) return false;
+    }
     if (!Array.isArray(data.party) || data.party.length === 0) return false;
     if (!data.player || typeof data.player.x !== 'number' || typeof data.player.y !== 'number') return false;
     if (!Number.isFinite(data.player.x) || !Number.isFinite(data.player.y)) return false;
+    if (Math.abs(data.player.x) > 100000 || Math.abs(data.player.y) > 100000) return false;
     for (const d of data.party) {
-      if (!d || !SPECIES_MAP[d.speciesId]) return false;
+      if (!d || typeof d !== 'object' || !SPECIES_MAP[d.speciesId]) return false;
     }
     return true;
   }
@@ -159,97 +236,138 @@ export function createSaveSystem({
   // Sanitiza e normaliza dados carregados (localStorage ou backup .json) para o formato biológico atual
   function migrateLoadedState(parsed) {
     const base = createFreshState();
-    const isSandboxSave = parsed.worldVersion >= 4 && typeof parsed.worldSeed === 'number';
-    const worldSeed = typeof parsed.worldSeed === 'number' ? (parsed.worldSeed >>> 0) : base.worldSeed;
+    const isSandboxSave = parsed.worldVersion >= 4 && typeof parsed.worldSeed === 'number' && Number.isFinite(parsed.worldSeed);
+    const rawSeed = Number(parsed.worldSeed);
+    const worldSeed = (Number.isFinite(rawSeed) && rawSeed > 0) ? ((rawSeed >>> 0) || 133742) : base.worldSeed;
 
+    const validDirs = ['up', 'down', 'left', 'right'];
     const playerPos = isSandboxSave && parsed.player && typeof parsed.player.x === 'number' && typeof parsed.player.y === 'number'
-      ? { x: Math.round(parsed.player.x), y: Math.round(parsed.player.y), dir: parsed.player.dir || 'down' }
+      ? {
+          x: sanitizeCoord(parsed.player.x, 0),
+          y: sanitizeCoord(parsed.player.y, 2),
+          dir: validDirs.includes(parsed.player.dir) ? parsed.player.dir : 'down'
+        }
       : { x: 0, y: 2, dir: 'down' };
 
     const sanitizeDino = (raw) => {
+      if (!raw || typeof raw !== 'object') return null;
       const sp = SPECIES_MAP[raw.speciesId];
       if (!sp) return null;
       const stats = calcStats(raw.speciesId);
-      const ratio = raw.maxHp > 0 ? Math.max(0, Math.min(1, raw.hp / raw.maxHp)) : 1;
-      const cleanMoves = Array.isArray(raw.moves) && raw.moves.length > 0 && raw.moves.every((m) => MOVES[m.id])
-        ? raw.moves.map((m) => ({ id: m.id, pp: Math.min(MOVES[m.id].pp, Math.max(0, m.pp ?? MOVES[m.id].pp)), maxPp: MOVES[m.id].pp }))
+      const rawMax = Number(raw.maxHp);
+      const rawHp = Number(raw.hp);
+      const ratio = (Number.isFinite(rawMax) && rawMax > 0 && Number.isFinite(rawHp))
+        ? Math.max(0, Math.min(1, rawHp / rawMax))
+        : 1;
+      const cleanMoves = Array.isArray(raw.moves) && raw.moves.length > 0 && raw.moves.every((m) => m && MOVES[m.id])
+        ? raw.moves.map((m) => ({
+            id: m.id,
+            pp: Math.min(MOVES[m.id].pp, Math.max(0, Number.isFinite(Number(m.pp)) ? Math.floor(Number(m.pp)) : MOVES[m.id].pp)),
+            maxPp: MOVES[m.id].pp
+          }))
         : buildMovesFor(raw.speciesId);
+      const safeVariant = (raw.variant === 'albino' || raw.variant === 'melanico') ? raw.variant : null;
       return {
-        uid: raw.uid || `d_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        uid: (typeof raw.uid === 'string' && raw.uid) ? raw.uid.slice(0, 64) : `d_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         speciesId: raw.speciesId,
-        growth: typeof raw.growth === 'number' ? Math.max(0, raw.growth) : 0,
-        hp: raw.hp <= 0 ? 0 : Math.max(1, Math.round(stats.maxHp * ratio)),
+        growth: (typeof raw.growth === 'number' && Number.isFinite(raw.growth)) ? Math.max(0, raw.growth) : 0,
+        growthSec: (typeof raw.growthSec === 'number' && Number.isFinite(raw.growthSec)) ? Math.max(0, raw.growthSec) : 0,
+        hp: (Number.isFinite(rawHp) && rawHp <= 0) ? 0 : Math.max(1, Math.round(stats.maxHp * ratio)),
         maxHp: stats.maxHp,
         atk: stats.atk,
         def: stats.def,
         spd: stats.spd,
-        variant: raw.variant || null,
+        variant: safeVariant,
         moves: cleanMoves
       };
     };
 
+    const cleanBag = { ...base.bag };
+    if (parsed.bag && typeof parsed.bag === 'object' && !Array.isArray(parsed.bag)) {
+      for (const k of Object.keys(base.bag)) {
+        if (Object.prototype.hasOwnProperty.call(parsed.bag, k)) {
+          cleanBag[k] = toSafeInt(parsed.bag[k], base.bag[k], 0, 99999);
+        }
+      }
+    }
+
+    const cleanChopped = {};
+    if (parsed.choppedTrees && typeof parsed.choppedTrees === 'object' && !Array.isArray(parsed.choppedTrees)) {
+      const entries = Object.entries(parsed.choppedTrees);
+      for (let i = 0; i < entries.length && i < 1500; i += 1) {
+        const [k, v] = entries[i];
+        const nv = Number(v);
+        if (typeof k === 'string' && /^-?\d+,-?\d+$/.test(k) && Number.isFinite(nv)) {
+          cleanChopped[k] = nv;
+        }
+      }
+    }
+
+    const cleanParty = Array.isArray(parsed.party) ? parsed.party.map(sanitizeDino).filter(Boolean).slice(0, 6) : [];
+    const cleanStorage = Array.isArray(parsed.storage) ? parsed.storage.map(sanitizeDino).filter(Boolean).slice(0, 120) : [];
+
     return {
       ...base,
-      version: 9,
-      worldVersion: 9,
+      version: SAVE_SCHEMA_VERSION,
+      worldVersion: SAVE_SCHEMA_VERSION,
       worldSeed,
       started: true,
       player: playerPos,
-      credits: typeof parsed.credits === 'number' ? parsed.credits : base.credits,
-      fragments: typeof parsed.fragments === 'number' ? parsed.fragments : 0,
-      fossils: typeof parsed.fossils === 'number' ? Math.max(0, parsed.fossils) : 0,
-      wood: typeof parsed.wood === 'number' ? Math.max(0, parsed.wood) : 0,
-      dayCycles: typeof parsed.dayCycles === 'number' ? Math.max(0, parsed.dayCycles) : 0,
+      credits: toSafeInt(parsed.credits, base.credits, 0, 9999999),
+      fragments: toSafeInt(parsed.fragments, 0, 0, 9999999),
+      fossils: toSafeInt(parsed.fossils, 0, 0, 9999999),
+      wood: toSafeInt(parsed.wood, 0, 0, 9999999),
+      dayCycles: toSafeInt(parsed.dayCycles, 0, 0, 9999999),
       lanternOn: typeof parsed.lanternOn === 'boolean' ? parsed.lanternOn : false,
       upgrades: {
-        lantern: Math.max(0, Math.min(3, Number(parsed.upgrades?.lantern) || 0)),
-        boots: Math.max(0, Math.min(3, Number(parsed.upgrades?.boots) || 0)),
-        tools: Math.max(0, Math.min(2, Number(parsed.upgrades?.tools) || 0)),
-        backpack: Math.max(0, Math.min(3, Number(parsed.upgrades?.backpack) || 0))
+        lantern: toSafeInt(parsed.upgrades?.lantern, 0, 0, 3),
+        boots: toSafeInt(parsed.upgrades?.boots, 0, 0, 3),
+        tools: toSafeInt(parsed.upgrades?.tools, 0, 0, 2),
+        backpack: toSafeInt(parsed.upgrades?.backpack, 0, 0, 3)
       },
-      choppedTrees: (parsed.choppedTrees && typeof parsed.choppedTrees === 'object' && !Array.isArray(parsed.choppedTrees)) ? parsed.choppedTrees : {},
-      brokenProps: Array.isArray(parsed.brokenProps) ? parsed.brokenProps.map(String) : [],
-      activeCampfire: (parsed.activeCampfire && typeof parsed.activeCampfire.x === 'number' && typeof parsed.activeCampfire.y === 'number')
-        ? { x: Math.round(parsed.activeCampfire.x), y: Math.round(parsed.activeCampfire.y), lit: parsed.activeCampfire.lit !== false }
+      choppedTrees: cleanChopped,
+      brokenProps: sanitizeStringArray(parsed.brokenProps, 2000),
+      activeCampfire: (parsed.activeCampfire && typeof parsed.activeCampfire.x === 'number' && typeof parsed.activeCampfire.y === 'number' && Number.isFinite(parsed.activeCampfire.x) && Number.isFinite(parsed.activeCampfire.y))
+        ? { x: sanitizeCoord(parsed.activeCampfire.x, 0), y: sanitizeCoord(parsed.activeCampfire.y, 0), lit: parsed.activeCampfire.lit !== false }
         : null,
-      minedAmber: Array.isArray(parsed.minedAmber) ? parsed.minedAmber : [],
-      dugSpots: Array.isArray(parsed.dugSpots) ? parsed.dugSpots : [],
-      foragedSpots: Array.isArray(parsed.foragedSpots) ? parsed.foragedSpots : [],
-      exploredChunks: Array.isArray(parsed.exploredChunks) ? parsed.exploredChunks : [],
-      poiMarkers: Array.isArray(parsed.poiMarkers) ? parsed.poiMarkers : [],
-      discoveredPois: Array.isArray(parsed.discoveredPois) ? parsed.discoveredPois : [],
-      lootedPois: Array.isArray(parsed.lootedPois) ? parsed.lootedPois : [],
-      scannedNests: Array.isArray(parsed.scannedNests) ? parsed.scannedNests : [],
+      minedAmber: sanitizeStringArray(parsed.minedAmber, 1000),
+      dugSpots: sanitizeStringArray(parsed.dugSpots, 1000),
+      foragedSpots: sanitizeStringArray(parsed.foragedSpots, 1000),
+      exploredChunks: sanitizeExploredChunks(parsed.exploredChunks),
+      poiMarkers: sanitizePoiMarkers(parsed.poiMarkers),
+      discoveredPois: sanitizeStringArray(parsed.discoveredPois, 1000),
+      lootedPois: sanitizeStringArray(parsed.lootedPois, 1000),
+      scannedNests: sanitizeStringArray(parsed.scannedNests, 1000),
       incubatingEggs: Array.isArray(parsed.incubatingEggs)
         ? parsed.incubatingEggs
             .filter((e) => e && typeof e.speciesId === 'number' && SPECIES_MAP[e.speciesId])
             .slice(0, 3)
             .map((e) => ({
-              id: e.id || `egg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              id: (typeof e.id === 'string' && e.id) ? e.id.slice(0, 64) : `egg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
               speciesId: e.speciesId,
-              speciesName: e.speciesName || SPECIES_MAP[e.speciesId].speciesName,
-              collectedCycle: typeof e.collectedCycle === 'number' ? e.collectedCycle : 0,
-              readyCycle: typeof e.readyCycle === 'number' ? e.readyCycle : 1,
-              variant: e.variant || null
+              speciesName: typeof e.speciesName === 'string' ? e.speciesName.slice(0, 64) : SPECIES_MAP[e.speciesId].speciesName,
+              collectedCycle: toSafeInt(e.collectedCycle, 0, 0, 9999999),
+              readyCycle: toSafeInt(e.readyCycle, 1, 0, 9999999),
+              variant: (e.variant === 'albino' || e.variant === 'melanico') ? e.variant : null
             }))
         : [],
       worldEvents: {
-        meteorCrater: (parsed.worldEvents && parsed.worldEvents.meteorCrater && typeof parsed.worldEvents.meteorCrater.x === 'number' && typeof parsed.worldEvents.meteorCrater.y === 'number' && !parsed.worldEvents.meteorCrater.collected)
+        meteorCrater: (parsed.worldEvents && parsed.worldEvents.meteorCrater && typeof parsed.worldEvents.meteorCrater.x === 'number' && typeof parsed.worldEvents.meteorCrater.y === 'number' && Number.isFinite(parsed.worldEvents.meteorCrater.x) && Number.isFinite(parsed.worldEvents.meteorCrater.y) && !parsed.worldEvents.meteorCrater.collected)
           ? {
-              x: Math.round(parsed.worldEvents.meteorCrater.x),
-              y: Math.round(parsed.worldEvents.meteorCrater.y),
-              createdCycle: typeof parsed.worldEvents.meteorCrater.createdCycle === 'number' ? parsed.worldEvents.meteorCrater.createdCycle : 0,
+              x: sanitizeCoord(parsed.worldEvents.meteorCrater.x, 0),
+              y: sanitizeCoord(parsed.worldEvents.meteorCrater.y, 0),
+              createdCycle: toSafeInt(parsed.worldEvents.meteorCrater.createdCycle, 0, 0, 9999999),
               collected: false
             }
           : null
       },
-      steps: typeof parsed.steps === 'number' ? parsed.steps : 0,
-      party: Array.isArray(parsed.party) ? parsed.party.map(sanitizeDino).filter(Boolean) : [],
-      storage: Array.isArray(parsed.storage) ? parsed.storage.map(sanitizeDino).filter(Boolean) : [],
-      bag: { ...base.bag, ...(parsed.bag || {}) },
-      dexSeen: Array.isArray(parsed.dexSeen) ? parsed.dexSeen : [],
-      dexCaught: Array.isArray(parsed.dexCaught) ? parsed.dexCaught : [],
-      dexVariants: parsed.dexVariants || {},
+      steps: toSafeInt(parsed.steps, 0, 0, 99999999),
+      party: cleanParty,
+      storage: cleanStorage,
+      bag: cleanBag,
+      dexSeen: Array.isArray(parsed.dexSeen) ? [...new Set(parsed.dexSeen.filter((id) => Boolean(SPECIES_MAP[id])))] : [],
+      dexCaught: Array.isArray(parsed.dexCaught) ? [...new Set(parsed.dexCaught.filter((id) => Boolean(SPECIES_MAP[id])))] : [],
+      dexVariants: (parsed.dexVariants && typeof parsed.dexVariants === 'object' && !Array.isArray(parsed.dexVariants)) ? parsed.dexVariants : {},
       missions: sanitizeMissionsState(parsed.missions),
       tutorial: sanitizeTutorialState(parsed.tutorial, parsed),
       weather: {
@@ -261,26 +379,59 @@ export function createSaveSystem({
           ? parsed.weather.biome
           : 'camp'
       },
-      savedAt: parsed.savedAt || null
+      savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : null
     };
   }
 
-  function cleanupLegacyStorage() {
+  function cleanupLegacyStorage({ includeCurrent = false } = {}) {
+    // 1. Limpa localStorage (v1..v9 e qualquer chave dinodex* antiga ou corrompida)
     try {
-      // Remove saves antigos (dinodex_save_v1, dinodex_save_v2, dinodex_save_v3 e chaves legadas) sem migração
       for (const key of LEGACY_SAVE_KEYS) {
         localStorage.removeItem(key);
       }
+      if (includeCurrent) localStorage.removeItem(SAVE_KEY);
       const keysToRemove = [];
       for (let i = 0; i < localStorage.length; i += 1) {
         const key = localStorage.key(i);
-        if (!key || key === SAVE_KEY) continue;
-        if (/^dinodex[_-]/i.test(key)) {
+        if (!key || (!includeCurrent && key === SAVE_KEY)) continue;
+        if (/^dinodex/i.test(key)) {
           keysToRemove.push(key);
         }
       }
       for (const key of keysToRemove) {
         localStorage.removeItem(key);
+      }
+    } catch {}
+
+    // 2. Limpa sessionStorage com prefixo dinodex
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const sKeys = [];
+        for (let i = 0; i < sessionStorage.length; i += 1) {
+          const key = sessionStorage.key(i);
+          if (key && /^dinodex/i.test(key)) sKeys.push(key);
+        }
+        for (const key of sKeys) sessionStorage.removeItem(key);
+      }
+    } catch {}
+
+    // 3. Limpa eventual banco IndexedDB legado (assíncrono, não bloqueante)
+    try {
+      if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
+        indexedDB.deleteDatabase('dinodex');
+        indexedDB.deleteDatabase('dinodex_db');
+        if (typeof indexedDB.databases === 'function') {
+          indexedDB.databases()
+            .then((dbs) => {
+              if (!Array.isArray(dbs)) return;
+              for (const db of dbs) {
+                if (db && typeof db.name === 'string' && /^dinodex/i.test(db.name)) {
+                  try { indexedDB.deleteDatabase(db.name); } catch {}
+                }
+              }
+            })
+            .catch(() => {});
+        }
       }
     } catch {}
   }
@@ -291,14 +442,16 @@ export function createSaveSystem({
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' ||
-          (typeof parsed.version === 'number' && parsed.version < 9) ||
-          (typeof parsed.worldVersion === 'number' && parsed.worldVersion < 9) ||
-          !validateSaveData(parsed)) {
+      if (!validateSaveData(parsed, { strictVersion: true })) {
         localStorage.removeItem(SAVE_KEY);
         return null;
       }
-      return migrateLoadedState(parsed);
+      const migrated = migrateLoadedState(parsed);
+      if (migrated.started && migrated.party.length === 0) {
+        localStorage.removeItem(SAVE_KEY);
+        return null;
+      }
+      return migrated;
     } catch {
       try { localStorage.removeItem(SAVE_KEY); } catch {}
       return null;
@@ -307,6 +460,8 @@ export function createSaveSystem({
 
   function saveState(state, silent = false) {
     if (!state || !state.started) return;
+    state.version = SAVE_SCHEMA_VERSION;
+    state.worldVersion = SAVE_SCHEMA_VERSION;
     const weatherState = getWeatherState ? getWeatherState() : null;
     if (weatherState) {
       state.weather = {
@@ -325,9 +480,7 @@ export function createSaveSystem({
   }
 
   function clearSavedState() {
-    try {
-      localStorage.removeItem(SAVE_KEY);
-    } catch {}
+    cleanupLegacyStorage({ includeCurrent: true });
   }
 
   function exportSaveFile(state) {
@@ -348,10 +501,14 @@ export function createSaveSystem({
   function parseImportedSaveText(text) {
     try {
       const parsed = JSON.parse(String(text));
-      if (!validateSaveData(parsed)) {
+      if (!validateSaveData(parsed, { strictVersion: false })) {
         return { ok: false, message: 'Arquivo JSON inválido para DinoDex.' };
       }
-      return { ok: true, state: migrateLoadedState(parsed) };
+      const migrated = migrateLoadedState(parsed);
+      if (migrated.party.length === 0) {
+        return { ok: false, message: 'Backup sem dinossauros válidos na equipe.' };
+      }
+      return { ok: true, state: migrated };
     } catch {
       return { ok: false, message: 'Erro ao ler o arquivo JSON.' };
     }

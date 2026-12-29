@@ -120,10 +120,6 @@ export function createMinimapSystem(deps) {
       } else if (m.type === 'amber' || m.type === 'crater') {
         mc.fillStyle = '#2B1806'; mc.fillRect(mx - 3, my - 3, 6, 6);
         mc.fillStyle = '#F5AE24'; mc.fillRect(mx - 2, my - 2, 4, 4);
-      } else if (m.type === 'ruins') {
-        mc.fillStyle = '#1B2226'; mc.fillRect(mx - 3, my - 3, 7, 7);
-        mc.fillStyle = '#B8C2C8'; mc.fillRect(mx - 2, my - 2, 5, 5);
-        mc.fillStyle = '#56A364'; mc.fillRect(mx - 1, my - 2, 2, 2);
       } else if (m.type === 'skeleton') {
         mc.fillStyle = '#241C14'; mc.fillRect(mx - 3, my - 3, 7, 7);
         mc.fillStyle = '#F3EBD8'; mc.fillRect(mx - 2, my - 2, 5, 5);
