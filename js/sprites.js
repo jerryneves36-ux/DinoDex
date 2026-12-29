@@ -4025,8 +4025,32 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
      Etapa 4: Terrenos Sem Emendas, Transições, Penhascos e Escadas PNG
      (assets/sprites/terrain/*.png — pré-processados em tileCache a 1:1)
      ======================================================================== */
+  const terrainRefAvgCache = new Map();
+  function getTerrainRefAvg(refName) {
+    if (!refName) return null;
+    if (terrainRefAvgCache.has(refName)) return terrainRefAvgCache.get(refName);
+    const refImg = terrainPngImages.get(refName);
+    if (!refImg) return null;
+    const rc = makeOffscreen(TILE_SIZE, TILE_SIZE).getContext('2d', { willReadFrequently: true });
+    rc.imageSmoothingEnabled = false;
+    rc.drawImage(refImg, 0, 0, TILE_SIZE, TILE_SIZE);
+    const rd = rc.getImageData(0, 0, TILE_SIZE, TILE_SIZE).data;
+    let sr = 0, sg = 0, sb = 0, cnt = 0;
+    for (let i = 0; i < rd.length; i += 4) {
+      if (rd[i + 3] < 32) continue;
+      sr += rd[i]; sg += rd[i + 1]; sb += rd[i + 2]; cnt++;
+    }
+    const avg = cnt > 0 ? [sr / cnt, sg / cnt, sb / cnt] : null;
+    terrainRefAvgCache.set(refName, avg);
+    return avg;
+  }
+
   function makeSeamlessTerrainTile(name, opts = {}) {
-    const cacheKey = `ter_base_${name}_${opts.pureCenter || 0}_${opts.mode || 'raw'}`;
+    const refName = opts.matchRef || '';
+    const borderBlend = opts.borderBlend ?? 0;
+    const flatOpt = opts.flattenGrad !== undefined ? opts.flattenGrad : (name === 'tile_water' ? 0.78 : 0.62);
+    const spanOpt = opts.seamlessSpan ?? 3;
+    const cacheKey = `ter_base_${name}_${opts.pureCenter || 0}_${opts.mode || 'raw'}_${refName}_${borderBlend}_${Math.round(flatOpt * 100)}_${spanOpt}`;
     if (tileCache.has(cacheKey)) return tileCache.get(cacheKey);
     const img = terrainPngImages.get(name);
     if (!img) return null;
@@ -4051,8 +4075,31 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const imgData = sc.getImageData(0, 0, w, h);
     const d = imgData.data;
 
+    // 0. Equalização da média RGB com o tile de referência (elimina quadrados escuros/claros entre variantes)
+    if (refName) {
+      const refAvg = getTerrainRefAvg(refName);
+      if (refAvg) {
+        let cr = 0, cg = 0, cb = 0, cCnt = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 32) continue;
+          cr += d[i]; cg += d[i + 1]; cb += d[i + 2]; cCnt++;
+        }
+        if (cCnt > 0) {
+          const dr = refAvg[0] - (cr / cCnt);
+          const dg = refAvg[1] - (cg / cCnt);
+          const db = refAvg[2] - (cb / cCnt);
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 32) continue;
+            d[i]     = Math.max(0, Math.min(255, Math.round(d[i] + dr)));
+            d[i + 1] = Math.max(0, Math.min(255, Math.round(d[i + 1] + dg)));
+            d[i + 2] = Math.max(0, Math.min(255, Math.round(d[i + 2] + db)));
+          }
+        }
+      }
+    }
+
     // 1. Nivelamento suave de gradiente de baixa frequência (linhas/colunas) para permitir espelhamento flipX/flipY 100% sem xadrez
-    const flatStrength = opts.flattenGrad ?? (name === 'tile_water' ? 0.78 : 0.62);
+    const flatStrength = flatOpt;
     if (flatStrength > 0) {
       let totR = 0, totG = 0, totB = 0;
       const rowR = new Float32Array(h), rowG = new Float32Array(h), rowB = new Float32Array(h);
@@ -4099,7 +4146,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       const wy = ((y % h) + h) % h;
       return (wy * w + wx) * 4;
     };
-    const span = opts.seamlessSpan ?? 3;
+    const span = spanOpt;
     if (span > 0) {
       for (let y = 0; y < h; y++) {
         for (let k = 0; k < span; k++) {
@@ -4125,6 +4172,30 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
           for (let ch = 0; ch < 3; ch++) {
             d[iT + ch] = Math.round(copyH[iT + ch] * (1 - wMix) + copyH[oppT + ch] * wMix);
             d[iB + ch] = Math.round(copyH[iB + ch] * (1 - wMix) + copyH[oppB + ch] * wMix);
+          }
+        }
+      }
+    }
+
+    // 2b. Feather suave nas bordas externas em direção à média RGB final (zera costuras entre variantes adjacentes)
+    if (borderBlend > 0) {
+      let aR = 0, aG = 0, aB = 0, aCnt = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 32) continue;
+        aR += d[i]; aG += d[i + 1]; aB += d[i + 2]; aCnt++;
+      }
+      if (aCnt > 0) {
+        const avgR = aR / aCnt, avgG = aG / aCnt, avgB = aB / aCnt;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const dEdge = Math.min(x, y, (w - 1) - x, (h - 1) - y);
+            if (dEdge >= borderBlend) continue;
+            const i = (y * w + x) * 4;
+            if (d[i + 3] < 32) continue;
+            const wB = ((borderBlend - dEdge) / borderBlend) * 0.48;
+            d[i]     = Math.round(d[i] * (1 - wB) + avgR * wB);
+            d[i + 1] = Math.round(d[i + 1] * (1 - wB) + avgG * wB);
+            d[i + 2] = Math.round(d[i + 2] * (1 - wB) + avgB * wB);
           }
         }
       }
@@ -4195,14 +4266,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
     if (kind === 'grass' || kind === 'forest_grass' || kind === 'sanctuary_grass') {
       const isForest = kind === 'forest_grass';
-      // Leve variação orgânica de tom solar/musgo na célula (muito sutil: alpha 0.025..0.035)
-      if (varIdx === 1) {
-        c.fillStyle = 'rgba(218, 240, 120, 0.032)';
-        c.fillRect(0, 0, 32, 32);
-      } else if (varIdx === 2) {
-        c.fillStyle = 'rgba(24, 52, 22, 0.036)';
-        c.fillRect(0, 0, 32, 32);
-      }
       const bladeDark = isForest ? '#22461E' : '#4C742B';
       const bladeMid  = isForest ? '#386B2E' : '#65943B';
       const bladeHi   = isForest ? '#649E48' : '#9DC258';
@@ -4241,13 +4304,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     } else if (kind === 'sand' || kind === 'dirt' || kind === 'canyon') {
       const isSand = kind === 'sand';
       const isCanyon = kind === 'canyon';
-      if (varIdx === 1) {
-        c.fillStyle = 'rgba(255, 244, 204, 0.035)';
-        c.fillRect(0, 0, 32, 32);
-      } else if (varIdx === 2) {
-        c.fillStyle = 'rgba(64, 42, 22, 0.038)';
-        c.fillRect(0, 0, 32, 32);
-      }
       const ripSh = isSand ? 'rgba(176, 142, 88, 0.34)' : isCanyon ? 'rgba(110, 68, 38, 0.32)' : 'rgba(104, 82, 48, 0.30)';
       const ripHi = isSand ? 'rgba(255, 238, 192, 0.38)' : 'rgba(228, 198, 146, 0.28)';
       const pebDark = isSand ? '#A68858' : isCanyon ? '#6E462A' : '#6C5A3C';
@@ -4283,15 +4339,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         c.fillRect(px, py, 1, 1);
       }
     } else if (kind === 'snow') {
-      // Variação sutil de tom azulado frio / branco luminoso
-      if (varIdx === 1) {
-        c.fillStyle = 'rgba(148, 196, 228, 0.055)';
-        c.fillRect(0, 0, 32, 32);
-      } else if (varIdx === 2) {
-        c.fillStyle = 'rgba(255, 255, 255, 0.055)';
-        c.fillRect(0, 0, 32, 32);
-      }
-
       // Marcas e ondulações suaves de vento na neve
       const wx = rx(5, 18), wy = rx(6, 25);
       c.fillStyle = 'rgba(154, 188, 212, 0.42)';
@@ -4328,13 +4375,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         c.fillRect(tx + 1, ty - 2, 1, 1);
       }
     } else if (kind === 'volcanic') {
-      if (varIdx === 1) {
-        c.fillStyle = 'rgba(255, 190, 140, 0.025)';
-        c.fillRect(0, 0, 32, 32);
-      } else if (varIdx === 2) {
-        c.fillStyle = 'rgba(12, 10, 14, 0.045)';
-        c.fillRect(0, 0, 32, 32);
-      }
     }
   }
 
@@ -4462,15 +4502,36 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
+  function drawWaterSeamlessFrame(c, base, v, f) {
+    if (!f) {
+      drawSeamlessVariant(c, base, v, true, false);
+      return;
+    }
+    // Frame 1: deslocamento toroidal suave (2px em X, 1px em Y) da MESMA textura — zero diferença de brilho/piscada!
+    const tmp = makeOffscreen(TILE_SIZE, TILE_SIZE);
+    const tc = tmp.getContext('2d');
+    tc.imageSmoothingEnabled = false;
+    drawSeamlessVariant(tc, base, v, true, false);
+    const sx = 2;
+    const sy = 1;
+    const rw = TILE_SIZE - sx;
+    const rh = TILE_SIZE - sy;
+    c.drawImage(tmp, 0, 0, rw, rh, sx, sy, rw, rh);
+    c.drawImage(tmp, rw, 0, sx, rh, 0, sy, sx, rh);
+    c.drawImage(tmp, 0, rh, rw, sy, sx, 0, rw, sy);
+    c.drawImage(tmp, rw, rh, sx, sy, 0, 0, sx, sy);
+  }
+
   function paintPngGroundTile(c, id, f, v) {
     if (terrainPngImages.size === 0) return false;
     c.imageSmoothingEnabled = false;
     if (id === 0 || id === 28) {
-      // 8 variações sem emenda de grama nova da Selva/Pradaria (alternância determinística)
-      const grassPool = [0, 0, 0, 4, 4, 1, 1, 2, 3, 5, 6, 0, 4, 1, 2, 7];
+      // Variações sem emenda de grama da Selva/Pradaria equalizadas com tile_grass_0 (sem tile_grass_7 contrastante)
+      const grassPool = [0, 0, 0, 4, 4, 2, 5, 6, 0, 4, 1, 2, 3, 5, 6, 4];
       const gi = grassPool[Math.abs(v | 0) % grassPool.length];
-      const mode = id === 28 ? 'sanctuary_grass' : undefined;
-      const base = makeSeamlessTerrainTile(`tile_grass_${gi}`, mode ? { mode } : {}) || makeSeamlessTerrainTile('tile_grass', mode ? { mode } : {});
+      const opts = { matchRef: 'tile_grass_0', seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 };
+      if (id === 28) opts.mode = 'sanctuary_grass';
+      const base = makeSeamlessTerrainTile(`tile_grass_${gi}`, opts) || makeSeamlessTerrainTile('tile_grass', opts);
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       return true;
@@ -4478,42 +4539,43 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     if (id === 24) {
       const forestPool = [0, 1, 1, 4, 3, 0, 1, 4, 5, 3, 1, 0, 4, 1, 3, 5];
       const fi = forestPool[Math.abs(v | 0) % forestPool.length];
-      const base = makeSeamlessTerrainTile(`tile_grass_${fi}`, { mode: 'forest_grass' }) || makeSeamlessTerrainTile('tile_grass', { mode: 'forest_grass' });
+      const opts = { mode: 'forest_grass', matchRef: 'tile_grass_0', seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 };
+      const base = makeSeamlessTerrainTile(`tile_grass_${fi}`, opts) || makeSeamlessTerrainTile('tile_grass', opts);
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       return true;
     }
     if (id === 2) {
       // Extrai o miolo puro de terra batida (sem cantos verdes de grama) para estradas contínuas sem manchas verdes internas
-      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6 });
+      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'dirt', v);
       return true;
     }
     if (id === 11) {
-      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, mode: 'canyon_soil' });
+      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, mode: 'canyon_soil', seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'canyon', v);
       return true;
     }
     if (id === 29) {
-      const base = makeSeamlessTerrainTile('tile_sand');
+      const base = makeSeamlessTerrainTile('tile_sand', { seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'sand', v);
       return true;
     }
     if (id === 33) {
-      const base = makeSeamlessTerrainTile('tile_snow');
+      const base = makeSeamlessTerrainTile('tile_snow', { seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'snow', v);
       return true;
     }
     if (id === 13 || id === 26) {
-      const base = makeSeamlessTerrainTile('tile_volcanic_rock');
+      const base = makeSeamlessTerrainTile('tile_volcanic_rock', { seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'volcanic', v);
@@ -4521,35 +4583,36 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
     if (id === 19) {
       const mudName = ((v & 1) === 0 && terrainPngImages.has('swamp_mud_a')) ? 'swamp_mud_a' : 'swamp_mud_b';
-      const base = makeSeamlessTerrainTile(mudName);
+      const base = makeSeamlessTerrainTile(mudName, { matchRef: 'swamp_mud_a', seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       return true;
     }
     if (id === 4) {
-      const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4 });
+      const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, flattenGrad: 0.92 });
       if (!base) return false;
-      drawSeamlessVariant(c, base, v, true, false);
+      drawWaterSeamlessFrame(c, base, v, f);
       return true;
     }
     if (id === 30) {
-      const wName = (f && terrainPngImages.has('tile_water_mid')) ? 'tile_water_mid' : 'tile_water_shore';
-      const base = makeSeamlessTerrainTile(wName, { seamlessSpan: 4 }) || makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, mode: 'shallow_water' });
+      // Usa sempre a mesma textura nos frames 0 e 1 (nunca troca entre tile_water_shore e tile_water_mid!)
+      const wName = terrainPngImages.has('tile_water_mid') ? 'tile_water_mid' : 'tile_water_shore';
+      const base = makeSeamlessTerrainTile(wName, { seamlessSpan: 4, flattenGrad: 0.92 }) || makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, flattenGrad: 0.92, mode: 'shallow_water' });
       if (!base) return false;
-      drawSeamlessVariant(c, base, v, true, false);
+      drawWaterSeamlessFrame(c, base, v, f);
       return true;
     }
     if (id === 20) {
-      const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, mode: 'swamp_deep' });
+      const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, flattenGrad: 0.92, mode: 'swamp_deep' });
       if (!base) return false;
-      drawSeamlessVariant(c, base, v, true, false);
+      drawWaterSeamlessFrame(c, base, v, f);
       return true;
     }
     if (id === 36) {
       const wName = terrainPngImages.has('tile_water_mid') ? 'tile_water_mid' : 'tile_water';
-      const base = makeSeamlessTerrainTile(wName, { seamlessSpan: 4, mode: 'swamp_shallow' });
+      const base = makeSeamlessTerrainTile(wName, { seamlessSpan: 4, flattenGrad: 0.92, mode: 'swamp_shallow' });
       if (!base) return false;
-      drawSeamlessVariant(c, base, v, true, false);
+      drawWaterSeamlessFrame(c, base, v, f);
       return true;
     }
     if (id === 14) {
@@ -5056,7 +5119,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   }
 
   // Escolhe qual PNG de assets/sprites/plants representa cada prop + sub-variante determinística
-  function resolvePlantPngName(kind, v, biomeGroup, varSlot) {
+  function resolvePlantPngName(kind, v, biomeGroup, varSlot, theme = '') {
     switch (kind) {
       case 'boulder':
       case 'river_rock':
@@ -5103,10 +5166,16 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 'reeds':
         return 'reeds';
       case 'mushrooms': {
-        const mPool = ['mushroom_red', 'mushroom_brown', 'mushroom_white'];
+        const mPool = theme === 'swamp'
+          ? ['mushroom_brown', 'mushroom_red']
+          : ['mushroom_red', 'mushroom_brown', 'mushroom_white'];
         return mPool[(v + varSlot) % mPool.length];
       }
       case 'grass_tuft': {
+        if (theme === 'swamp') {
+          const pool = ['grass_tuft', 'grass_tuft_2', 'grass_tuft_3', 'reeds'];
+          return pool[(v + varSlot) % pool.length];
+        }
         if (biomeGroup === 'arid') {
           const pool = ['grass_tuft', 'grass_tuft_2', 'grass_tuft_3', 'pebbles_small', 'twig_log', 'root_ground'];
           return pool[(v + varSlot) % pool.length];
@@ -5142,7 +5211,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const flipX = hasCoords ? (((hBits >>> 3) & 1) === 1) : false;
     const subSlot = (hBits >>> 4) & 7;
 
-    const pngName = resolvePlantPngName(kind, Math.abs(v | 0), biomeGroup, subSlot);
+    const pngName = resolvePlantPngName(kind, Math.abs(v | 0), biomeGroup, subSlot, theme);
     if (!pngName || !plantPngImages.has(pngName)) {
       // Fallback automático para o desenho procedural caso o PNG não exista ou tenha falhado
       return getNaturePropSpriteProcedural(kind, v, theme);
@@ -5893,7 +5962,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       if (slot === 2) return getFieldObjectPngCanvas('mining_rock_large', v, theme);
     }
     const biomeGroup = themeToBiomeGroup(theme);
-    const pngName = resolvePlantPngName(kind, Math.abs(v | 0), biomeGroup, Math.abs(v | 0) & 7);
+    const pngName = resolvePlantPngName(kind, Math.abs(v | 0), biomeGroup, Math.abs(v | 0) & 7, theme);
     if (pngName && plantPngImages.has(pngName)) {
       return getPlantPropVariant(kind, v, theme, v * 4, v * 8);
     }

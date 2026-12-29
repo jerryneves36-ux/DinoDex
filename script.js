@@ -864,14 +864,14 @@ import { createModalsSystem } from './js/modals.js';
         const kind = rSub < 0.48 ? 'tree_willow' : rSub < 0.78 ? 'tree_palm' : 'tree_fern_giant';
         return { ground, biome, solid: true, prop: { kind, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (foliagePatch > 0.56 && rMain > 0.84 && rMain <= 0.955) {
-        const swLow = rSub < 0.58 ? 'reeds' : rSub < 0.82 ? 'fern_ground' : 'mushrooms';
+      if (foliagePatch > 0.68 && rMain > 0.90 && rMain <= 0.950) {
+        const swLow = rSub < 0.65 ? 'reeds' : rSub < 0.92 ? 'fern_ground' : 'mushrooms';
         return { ground, biome, solid: false, prop: { kind: swLow, tx, ty, v, theme }, water: false, shallow: false };
       }
       if (canPlaceSparseRockOrLog && rMain > 0.978) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false };
       if (canPlaceSparseRockOrLog && rMain > 0.958 && rMain <= 0.978) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (canPlaceSparseRockOrLog && rMain > 0.940 && rMain <= 0.958 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
-      if (foliagePatch > 0.52 && rMain < 0.36) {
+      if (foliagePatch > 0.66 && rMain < 0.14) {
         return { ground, biome, solid: false, prop: { kind: fernPatch > 0.55 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
       }
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
@@ -1539,28 +1539,32 @@ import { createModalsSystem } from './js/modals.js';
                     if (shUR) { const dc = Math.hypot(32 - cx2, cy2); if (dc < dMin) dMin = dc; }
                     if (shDL) { const dc = Math.hypot(cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
                     if (shDR) { const dc = Math.hypot(32 - cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
-                    if (dMin > 21) continue;
-                    // Curva convexa suave onde duas faces adjacentes são água rasa
-                    if (shU && shL) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(18 - cx2, 18 - cy2)));
-                    if (shU && shR) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(cx2 - 14, 18 - cy2)));
-                    if (shD && shL) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(18 - cx2, cy2 - 14)));
-                    if (shD && shR) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(cx2 - 14, cy2 - 14)));
+                    if (dMin > 23) continue;
+                    // Curva convexa suave restrita ao próprio quadrante (evita formar poça fechada no lado oposto!)
+                    const R = 16;
+                    if (shU && shL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
+                    if (shU && shR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
+                    if (shD && shL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
+                    if (shD && shR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
                     const wx = tx * 32 + cx2;
                     const wy = ty * 32 + cy2;
-                    const nW = (fbm2D(wx * 0.085, wy * 0.085, shMaskSeedA, 2) - 0.5) * 10.5
-                             + (fbm2D(wx * 0.21, wy * 0.21, shMaskSeedB, 1) - 0.5) * 3.6;
+                    const nW = (fbm2D(wx * 0.085, wy * 0.085, shMaskSeedA, 2) - 0.5) * 6.0
+                             + (fbm2D(wx * 0.21, wy * 0.21, shMaskSeedB, 1) - 0.5) * 2.4;
                     const effD = dMin + nW;
-                    const reach = 10.5;
-                    if (effD < reach - 3.6) {
+                    const reach = 13.5;
+                    if (effD < reach * 0.54) {
                       c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                    } else if (effD < reach + 3.6) {
-                      const t = (effD - (reach - 3.6)) / 7.2; // 0 perto da borda -> 1 fundo
+                    } else if (effD < reach * 0.80) {
+                      const t = (effD - reach * 0.54) / (reach * 0.26);
                       const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
                       if (t < 1 - bayer) {
                         c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                      } else if (t < 0.72) {
+                      }
+                    } else if (effD < reach) {
+                      const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
+                      if (bayer < 0.58) {
                         c.save();
-                        c.globalAlpha = 0.36;
+                        c.globalAlpha = 0.44;
                         c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
                         c.restore();
                       }
@@ -1711,26 +1715,27 @@ import { createModalsSystem } from './js/modals.js';
                 const cx2 = lx + 0.5;
                 const cy2 = ly + 0.5;
                 let dMin = 99;
-                if (openU) dMin = sminShore(dMin, cy2, 10);
-                if (openD) dMin = sminShore(dMin, 32 - cy2, 10);
-                if (openL) dMin = sminShore(dMin, cx2, 10);
-                if (openR) dMin = sminShore(dMin, 32 - cx2, 10);
-                if (openUL && !openU && !openL) dMin = sminShore(dMin, Math.hypot(cx2, cy2), 10);
-                if (openUR && !openU && !openR) dMin = sminShore(dMin, Math.hypot(32 - cx2, cy2), 10);
-                if (openDL && !openD && !openL) dMin = sminShore(dMin, Math.hypot(cx2, 32 - cy2), 10);
-                if (openDR && !openD && !openR) dMin = sminShore(dMin, Math.hypot(32 - cx2, 32 - cy2), 10);
-                // Suaviza quinas externas convexas para formar curva orgânica e fluida
-                if (openU && openL) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(18 - cx2, 18 - cy2)));
-                if (openU && openR) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(cx2 - 14, 18 - cy2)));
-                if (openD && openL) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(18 - cx2, cy2 - 14)));
-                if (openD && openR) dMin = Math.min(dMin, Math.max(0, 18 - Math.hypot(cx2 - 14, cy2 - 14)));
+                if (openU) dMin = Math.min(dMin, cy2);
+                if (openD) dMin = Math.min(dMin, 32 - cy2);
+                if (openL) dMin = Math.min(dMin, cx2);
+                if (openR) dMin = Math.min(dMin, 32 - cx2);
+                if (openUL && !openU && !openL) dMin = Math.min(dMin, Math.hypot(cx2, cy2));
+                if (openUR && !openU && !openR) dMin = Math.min(dMin, Math.hypot(32 - cx2, cy2));
+                if (openDL && !openD && !openL) dMin = Math.min(dMin, Math.hypot(cx2, 32 - cy2));
+                if (openDR && !openD && !openR) dMin = Math.min(dMin, Math.hypot(32 - cx2, 32 - cy2));
+                // Suaviza quinas externas convexas APENAS no próprio quadrante (elimina a poça oval fechada no lado oposto!)
+                const R = 16;
+                if (openU && openL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
+                if (openU && openR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
+                if (openD && openL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
+                if (openD && openR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
                 if (dMin > 18) continue;
 
                 const wx = tx * 32 + cx2;
                 const wy = ty * 32 + cy2;
-                const nW = (fbm2D(wx * 0.065, wy * 0.065, shoreNoiseSeedA, 2) - 0.5) * 6.5
-                         + (fbm2D(wx * 0.16, wy * 0.16, shoreNoiseSeedB, 1) - 0.5) * 2.2;
-                const animWave = isIce ? 0 : Math.sin(wx * 0.18 + wy * 0.18 + foamWavePhase) * 0.6;
+                const nW = (fbm2D(wx * 0.065, wy * 0.065, shoreNoiseSeedA, 2) - 0.5) * 6.0
+                         + (fbm2D(wx * 0.16, wy * 0.16, shoreNoiseSeedB, 1) - 0.5) * 2.0;
+                const foamShift = isIce ? 0 : (frame ? 0.45 : 0);
                 const effD = dMin + nW;
 
                 if (isIce) {
@@ -1748,7 +1753,6 @@ import { createModalsSystem } from './js/modals.js';
                     }
                   }
                 } else {
-                  const effAnim = effD + animWave;
                   if (effD < 5.2) {
                     const pick = pickNearestLandNb(cx2, cy2);
                     paintNbGround(pick.nb, pick.dxOff, pick.dyOff, lx, ly, 1, 1);
@@ -1756,10 +1760,10 @@ import { createModalsSystem } from './js/modals.js';
                     const pick = pickNearestLandNb(cx2, cy2);
                     c.fillStyle = wetTintFor(pick.nb);
                     c.fillRect(px + lx, py + ly, 1, 1);
-                  } else if (effAnim < 8.9) {
+                  } else if (effD < 8.8 + foamShift) {
                     c.fillStyle = foamMainCol;
                     c.fillRect(px + lx, py + ly, 1, 1);
-                  } else if (effAnim < 11.4) {
+                  } else if (effD < 11.2 + foamShift) {
                     c.fillStyle = waterDropCol;
                     c.fillRect(px + lx, py + ly, 1, 1);
                   }
@@ -1768,45 +1772,33 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
 
-          // Vegetação subaquática discreta na água rasa (perto da margem, translúcida e limpa)
-          if (!isIce && cell.shallow && !openU && !cell.prop) {
+          // Vegetação subaquática discreta na água rasa (fora do pântano para evitar retângulos soltos)
+          if (!isIce && !isSwamp && cell.shallow && !openU && !cell.prop) {
             const weedHash = hashInt2(tx, ty, 7907);
             if (weedHash < 0.082) {
               const wx = px + 9 + ((Math.abs(tx * 13 + ty * 7)) % 13);
               const wy = py + 12 + ((Math.abs(tx * 5 + ty * 11)) % 10);
               const sw = frame ? 1 : 0;
-              c.fillStyle = isSwamp ? 'rgba(30, 84, 62, 0.44)' : 'rgba(34, 102, 86, 0.36)';
+              c.fillStyle = 'rgba(34, 102, 86, 0.36)';
               c.fillRect(wx + sw, wy - 4, 2, 5);
               c.fillRect(wx + 3 - sw, wy - 2, 2, 4);
               c.fillRect(wx - 2, wy - 1, 2, 3);
-              c.fillStyle = isSwamp ? 'rgba(84, 150, 108, 0.34)' : 'rgba(78, 162, 134, 0.32)';
+              c.fillStyle = 'rgba(78, 162, 134, 0.32)';
               c.fillRect(wx + sw, wy - 4, 1, 2);
               c.fillRect(wx + 3 - sw, wy - 2, 1, 2);
             }
           }
 
-          // Detalhes aquáticos limpos (ZERO pedras/blocos soltos dentro do rio; apenas ondulações sutis e vitórias-régias raras no pântano)
-          if (!isIce && !openU && !openD && !openL && !openR && !cell.prop) {
+          // Detalhes aquáticos limpos (ZERO blocos/retângulos soltos dentro do rio ou pântano)
+          if (!isIce && !isSwamp && !openU && !openD && !openL && !openR && !cell.prop) {
             const waterDecor = hashInt2(tx, ty, 7823);
-            if (!isSwamp && waterDecor < 0.032) {
-              // Ondulação sutil de superfície (sem pedra submersa)
+            if (waterDecor < 0.032) {
+              // Ondulação sutil de superfície
               const rx = px + 16;
               const ry = py + 16;
               c.strokeStyle = frame ? 'rgba(224, 250, 255, 0.42)' : 'rgba(224, 250, 255, 0.24)';
               c.lineWidth = 1;
               c.beginPath(); c.ellipse(rx, ry, frame ? 7.0 : 5.2, frame ? 2.6 : 2.0, 0, 0, Math.PI * 2); c.stroke();
-            } else if (isSwamp && waterDecor >= 0.032 && waterDecor < 0.075) {
-              // Vitória-régia ocasional apenas no pântano
-              const lx = px + 16;
-              const ly = py + 15;
-              c.fillStyle = 'rgba(14, 48, 62, 0.32)';
-              c.fillRect(lx - 4, ly, 9, 4);
-              c.fillStyle = '#336E34';
-              c.fillRect(lx - 4, ly - 2, 8, 5);
-              c.fillStyle = '#64A84C';
-              c.fillRect(lx - 3, ly - 2, 6, 3);
-              c.fillStyle = '#A8D466';
-              c.fillRect(lx - 2, ly - 1, 3, 1);
             }
           }
         } else if (cell.ground === 14) {
@@ -1964,14 +1956,16 @@ import { createModalsSystem } from './js/modals.js';
           // Transições orgânicas de borda por máscara de distância arredondada + ruído fbm2D + dithering Bayer 4×4 + manchas orgânicas
           // (elimina linhas retas de grade e efeito "pente" entre grama clara/escura, pântano, terra, areia, cânion, basalto e neve!)
           const groundBlendPrio = (g) => {
-            if (g === 33) return 9; // Neve avança organicamente sobre bordas adjacentes
-            if (g === 24) return 8; // Floresta (grama escura)
-            if (g === 0 || g === 28) return 7; // Grama clara / Santuário
-            if (g === 19) return 6; // Pântano
-            if (g === 2)  return 5; // Trilha de terra
-            if (g === 29) return 4; // Areia
-            if (g === 11) return 3; // Solo de cânion
-            if (g === 13 || g === 26) return 2; // Basalto vulcânico
+            if (g === 33) return 11; // Neve avança organicamente sobre bordas adjacentes
+            if (g === 24) return 10; // Floresta (grama escura)
+            if (g === 28) return 9;  // Santuário
+            if (g === 0)  return 8;  // Grama clara
+            if (g === 19) return 7;  // Pântano
+            if (g === 2)  return 6;  // Trilha de terra
+            if (g === 29) return 5;  // Areia
+            if (g === 11) return 4;  // Solo de cânion
+            if (g === 26) return 3;  // Borda vulcânica
+            if (g === 13) return 2;  // Basalto vulcânico
             return 0;
           };
           const myBlendP = groundBlendPrio(cell.ground);
@@ -2005,46 +1999,51 @@ import { createModalsSystem } from './js/modals.js';
               const s = grp.sides;
               const refNb = grp.ref.nb;
               const nbSpr = getGroundTile(grp.gId, frame, tileVariantAt(tx + grp.ref.dx, ty + grp.ref.dy));
-              // Máscara orgânica contínua em células 2×2 (SDF smooth-min 8 direções + ruído global + Bayer 4×4)
-              const sminB = (a, b, k = 9) => {
-                const h = Math.max(k - Math.abs(a - b), 0) / k;
-                return Math.min(a, b) - h * h * k * 0.25;
-              };
+              // Máscara orgânica contínua em células 2×2 (SDF 8 direções + ruído global + Bayer 4×4)
               for (let ly2 = 0; ly2 < 32; ly2 += 2) {
                 for (let lx2 = 0; lx2 < 32; lx2 += 2) {
                   const cx2 = lx2 + 1;
                   const cy2 = ly2 + 1;
                   let dMin = 99;
-                  if (s.u) dMin = sminB(dMin, cy2, 9);
-                  if (s.d) dMin = sminB(dMin, 32 - cy2, 9);
-                  if (s.l) dMin = sminB(dMin, cx2, 9);
-                  if (s.r) dMin = sminB(dMin, 32 - cx2, 9);
-                  if (s.ul && !s.u && !s.l) dMin = sminB(dMin, Math.hypot(cx2, cy2), 9);
-                  if (s.ur && !s.u && !s.r) dMin = sminB(dMin, Math.hypot(32 - cx2, cy2), 9);
-                  if (s.dl && !s.d && !s.l) dMin = sminB(dMin, Math.hypot(cx2, 32 - cy2), 9);
-                  if (s.dr && !s.d && !s.r) dMin = sminB(dMin, Math.hypot(32 - cx2, 32 - cy2), 9);
-                  if (dMin > 22) continue;
+                  if (s.u) dMin = Math.min(dMin, cy2);
+                  if (s.d) dMin = Math.min(dMin, 32 - cy2);
+                  if (s.l) dMin = Math.min(dMin, cx2);
+                  if (s.r) dMin = Math.min(dMin, 32 - cx2);
+                  if (s.ul && !s.u && !s.l) dMin = Math.min(dMin, Math.hypot(cx2, cy2));
+                  if (s.ur && !s.u && !s.r) dMin = Math.min(dMin, Math.hypot(32 - cx2, cy2));
+                  if (s.dl && !s.d && !s.l) dMin = Math.min(dMin, Math.hypot(cx2, 32 - cy2));
+                  if (s.dr && !s.d && !s.r) dMin = Math.min(dMin, Math.hypot(32 - cx2, 32 - cy2));
+                  if (dMin > 24) continue;
 
-                  // Arredondamento convexo amplo (R=19) em quinas internas
-                  if (s.u && s.l) dMin = Math.min(dMin, Math.max(0, 19 - Math.hypot(19 - cx2, 19 - cy2)));
-                  if (s.u && s.r) dMin = Math.min(dMin, Math.max(0, 19 - Math.hypot(cx2 - 13, 19 - cy2)));
-                  if (s.d && s.l) dMin = Math.min(dMin, Math.max(0, 19 - Math.hypot(19 - cx2, cy2 - 13)));
-                  if (s.d && s.r) dMin = Math.min(dMin, Math.max(0, 19 - Math.hypot(cx2 - 13, cy2 - 13)));
+                  // Arredondamento convexo restrito ao próprio quadrante (evita bolhas/poças isoladas no lado oposto)
+                  const R = 16;
+                  if (s.u && s.l && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
+                  if (s.u && s.r && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
+                  if (s.d && s.l && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
+                  if (s.d && s.r && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
 
                   const wx = tx * 32 + cx2;
                   const wy = ty * 32 + cy2;
-                  const nNoise = (fbm2D(wx * 0.085, wy * 0.085, seedMaskA + grp.gId * 17, 2) - 0.5) * 11.4
-                               + (fbm2D(wx * 0.21, wy * 0.21, seedMaskB + grp.gId * 31, 1) - 0.5) * 4.4;
+                  const nNoise = (fbm2D(wx * 0.085, wy * 0.085, seedMaskA + grp.gId * 17, 2) - 0.5) * 10.2
+                               + (fbm2D(wx * 0.21, wy * 0.21, seedMaskB + grp.gId * 31, 1) - 0.5) * 4.0;
                   const effD = dMin + nNoise;
-                  const reach = 9.0;
+                  const reach = 11.5;
 
-                  if (effD < reach - 3.4) {
+                  if (effD < reach - 3.8) {
                     c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                  } else if (effD < reach + 4.2) {
-                    const t = (effD - (reach - 3.4)) / 7.6;
+                  } else if (effD < reach + 2.6) {
+                    const t = (effD - (reach - 3.8)) / 6.4;
                     const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
                     if (t < 1 - bayer) {
                       c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                    }
+                  } else if (effD < reach + 5.1) {
+                    const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
+                    if (bayer < 0.55) {
+                      c.save();
+                      c.globalAlpha = 0.36;
+                      c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                      c.restore();
                     }
                   }
                 }
@@ -2092,7 +2091,7 @@ import { createModalsSystem } from './js/modals.js';
         if (!cell.solid && !cell.water && cell.ground !== 2 && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 33 && cell.ground !== 34 && cell.biome !== 'snow') {
           const r = hashInt2(tx, ty, 4441);
           const theme = BIOME_DEFS[cell.biome].theme;
-          if ((theme === 'valley' || theme === 'forest' || theme === 'swamp') && r < 0.032) {
+          if ((theme === 'valley' || theme === 'forest') && r < 0.032) {
             // Samambaia rasteira delicada bem esparsa pelo gramado
             const fx = px + 8 + ((Math.abs(tx * 7 + ty * 13)) % 14);
             const fy = py + 10 + ((Math.abs(tx * 11 + ty * 5)) % 12);
@@ -2106,7 +2105,8 @@ import { createModalsSystem } from './js/modals.js';
           } else {
             let kind = null;
             if (theme === 'swamp') {
-              if (r >= 0.032 && r < 0.12) kind = r < 0.07 ? 'root' : 'shroom';
+              // Solo do pântano limpo: sem root/shroom pixelados soltos
+              kind = null;
             } else if (theme === 'forest') {
               if (r >= 0.032 && r < 0.14) kind = r < 0.095 ? 'leaf' : 'shroom';
             } else if (theme === 'canyon') {
@@ -4416,7 +4416,15 @@ import { createModalsSystem } from './js/modals.js';
 
   let battle = null;
 
-  function showToast(msg) {
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+    const el = document.getElementById('toast');
+    if (el) el.classList.add('hidden');
+  }
+
+  function showToast(msg, opts = null) {
+    if ((mode === 'BATTLE' || mode === 'TRANSITION') && !(opts && opts.allowInBattle)) return;
     const el = document.getElementById('toast');
     el.textContent = msg;
     el.classList.remove('hidden');
@@ -8017,6 +8025,7 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   function triggerBattle(config) {
+    hideToast();
     mode = 'TRANSITION';
     transitionState.timer = 0;
     transitionState.pendingBattle = config;
@@ -8030,6 +8039,7 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   function beginBattle(config) {
+    hideToast();
     if (firstAlivePartyIndex() < 0) healFullParty();
     const activeIdx = Math.max(0, firstAlivePartyIndex());
     const enemy = config.enemyTeam[0];
@@ -8136,7 +8146,7 @@ import { createModalsSystem } from './js/modals.js';
     const eDino = getActiveEnemyDino();
     const moveSlot = pDino.moves[moveIdx];
     if (!moveSlot || moveSlot.pp <= 0) {
-      showToast('Sem PP neste golpe!');
+      showToast('Sem PP neste golpe!', { allowInBattle: true });
       return;
     }
 
@@ -8335,7 +8345,7 @@ import { createModalsSystem } from './js/modals.js';
     if (item.kind === 'heal') {
       const dino = getActivePlayerDino();
       if (dino.hp >= dino.maxHp) {
-        showToast('HP já está cheio!');
+        showToast('HP já está cheio!', { allowInBattle: true });
         return;
       }
       state.bag[itemId] -= 1;
@@ -9092,18 +9102,29 @@ import { createModalsSystem } from './js/modals.js';
       const isFlyer = FLYING.has(spKey);
       const isAqua = AQUATIC.has(spKey);
       const isSemi = SEMI_AQUATIC.has(spKey);
-      const canCompWalkTo = (nx, ny) => {
-        if (isFlyer) return true;
-        const t = getWorldTileData(Math.round(nx), Math.round(ny));
-        if (!t) return false;
-        const tLava = t.ground === 14 || Boolean(t.lava);
-        if (tLava) return false;
-        const tPropSolid = Boolean(t.prop && t.prop.kind && (SOLID_TRUNK_PROPS.has(t.prop.kind) || SOLID_OBJECT_PROPS.has(t.prop.kind)));
-        if (tPropSolid) return false;
-        const tDeep = isDeepWaterCell(t);
-        if (isAqua || isSemi) return true;
-        return !tDeep;
+      const compR = Math.min(0.68, Math.max(0.36, getDinoFootRadius(lead.speciesId) * 0.72));
+      const compSampleOffsets = [
+        [0, 0],
+        [compR, 0],
+        [-compR, 0],
+        [0, compR * 0.72],
+        [0, -compR * 0.72]
+      ];
+      const countCompBlocked = (nx, ny) => {
+        if (isFlyer) return 0;
+        let hits = 0;
+        for (const [ox, oy] of compSampleOffsets) {
+          const t = getWorldTileData(Math.round(nx + ox), Math.round(ny + oy));
+          if (!t) { hits += 2; continue; }
+          if (t.ground === 14 || Boolean(t.lava)) { hits += 2; continue; }
+          const tPropSolid = Boolean(t.prop && t.prop.kind && (SOLID_TRUNK_PROPS.has(t.prop.kind) || SOLID_OBJECT_PROPS.has(t.prop.kind)));
+          if (tPropSolid) { hits += 1; continue; }
+          if (t.solid && !t.water && !t.shallow) { hits += 1; continue; }
+          if (ox === 0 && oy === 0 && !(isAqua || isSemi) && isDeepWaterCell(t)) { hits += 2; }
+        }
+        return hits;
       };
+      const canCompWalkTo = (nx, ny) => countCompBlocked(nx, ny) === 0;
 
       const distToPlayer = Math.hypot(this.x - px, this.y - py);
       let goalX = this.x;
@@ -9178,11 +9199,13 @@ import { createModalsSystem } from './js/modals.js';
       ];
       let movedX = 0;
       let movedY = 0;
+      const curBlocked = countCompBlocked(this.x, this.y);
       for (const [cxStep, cyStep] of candidates) {
         if (Math.hypot(cxStep, cyStep) < 0.001) continue;
         const nx = this.x + cxStep;
         const ny = this.y + cyStep;
-        if (canCompWalkTo(nx, ny)) {
+        const nextBlocked = countCompBlocked(nx, ny);
+        if (nextBlocked === 0 || (curBlocked > 0 && nextBlocked < curBlocked)) {
           this.x = nx;
           this.y = ny;
           movedX = cxStep;
@@ -9853,8 +9876,22 @@ import { createModalsSystem } from './js/modals.js';
               const ox = Math.round((TILE_SIZE - dw) / 2);
               const oy = TILE_SIZE - dh + 3;
               const splitH = Math.round(dh * (p.kind === 'tree_palm' ? 0.56 : 0.66));
-              ctx.drawImage(spr, 0, 0, dw, splitH, sx + ox + sway, sy + oy, dw, splitH);
-              ctx.drawImage(spr, 0, splitH, dw, dh - splitH, sx + ox + Math.round(chopShake * 0.4), sy + oy + splitH, dw, dh - splitH);
+              const canopyLeft = sx + ox - 8;
+              const canopyRight = sx + ox + dw + 8;
+              const canopyTop = sy + oy - 6;
+              const treeFadeFor = (entX, entY) => entY < propSortY - 2 && entY > canopyTop && entX >= canopyLeft && entX <= canopyRight;
+              const playerBehindTree = dh >= 44 && treeFadeFor(px * TILE_SIZE + 16, py * TILE_SIZE + 28);
+              const compBehindTree = dh >= 44 && Boolean(getActiveLeadCompanion()) && treeFadeFor(companion.x * TILE_SIZE + 16, companion.y * TILE_SIZE + 28);
+              if (playerBehindTree || compBehindTree) {
+                ctx.save();
+                ctx.globalAlpha = 0.55;
+                ctx.drawImage(spr, 0, 0, dw, splitH, sx + ox + sway, sy + oy, dw, splitH);
+                ctx.drawImage(spr, 0, splitH, dw, dh - splitH, sx + ox + Math.round(chopShake * 0.4), sy + oy + splitH, dw, dh - splitH);
+                ctx.restore();
+              } else {
+                ctx.drawImage(spr, 0, 0, dw, splitH, sx + ox + sway, sy + oy, dw, splitH);
+                ctx.drawImage(spr, 0, splitH, dw, dh - splitH, sx + ox + Math.round(chopShake * 0.4), sy + oy + splitH, dw, dh - splitH);
+              }
               if (chopRec && chopRec.hits > 0) {
                 const bw = 28;
                 const bx = sx + 2;
