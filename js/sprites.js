@@ -4664,6 +4664,43 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
+  // Rocha vulcânica / basalto 100% contínua (faixa externa 4px uniforme = costura zero; SEM rachaduras laranjas fixas)
+  function paintNaturalVolcanicRock(c, v = 0) {
+    const rng = mulberry32((9187 + (v | 0) * 1693) >>> 0);
+    c.fillStyle = '#3B373D';
+    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+    // 3 a 4 placas/manchas sutis de cinza vulcânico e basalto em [4..26]
+    const slabCount = 3 + (v & 1);
+    for (let i = 0; i < slabCount; i++) {
+      const w = 4 + ((rng() * 4) | 0);
+      const h = 2 + (i & 1);
+      const x = 4 + ((rng() * (27 - w - 3)) | 0);
+      const y = 4 + ((rng() * (27 - h - 3)) | 0);
+      c.fillStyle = (i & 1) === 0 ? 'rgba(28, 25, 31, 0.20)' : 'rgba(82, 76, 86, 0.14)';
+      c.fillRect(x, y, w, h);
+    }
+    // 5 a 7 grãos minerais/pedrinhas muito discretas em [4..26]
+    const grainCount = 5 + (v % 3);
+    for (let i = 0; i < grainCount; i++) {
+      const x = 4 + ((rng() * 22) | 0);
+      const y = 4 + ((rng() * 22) | 0);
+      c.fillStyle = (i & 1) === 0 ? 'rgba(24, 21, 27, 0.28)' : 'rgba(104, 98, 108, 0.20)';
+      c.fillRect(x, y, (i === 0 || i === 3) ? 2 : 1, 1);
+    }
+    // Pequena fenda seca fina (cinza escuro, sem laranja) em metade das variantes
+    if ((v & 1) === 0) {
+      let fx = 6 + ((rng() * 14) | 0);
+      let fy = 7 + ((rng() * 14) | 0);
+      const len = 3 + ((rng() * 2) | 0);
+      c.fillStyle = 'rgba(20, 18, 22, 0.30)';
+      for (let s = 0; s < len; s++) {
+        if (fx >= 4 && fx <= 26 && fy >= 4 && fy <= 26) c.fillRect(fx, fy, 1, 1);
+        fx += 1;
+        if (rng() < 0.45) fy += (rng() < 0.5 ? 1 : -1);
+      }
+    }
+  }
+
   function paintPngGroundTile(c, id, f, v) {
     if (terrainPngImages.size === 0) return false;
     c.imageSmoothingEnabled = false;
@@ -4712,10 +4749,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 13 || id === 26) {
-      const base = makeSeamlessTerrainTile('tile_volcanic_rock', { seamlessSpan: 5, flattenGrad: 0.95, borderBlend: 5, borderBlendWeight: 1.0, contrastSoften: 0.28 });
-      if (!base) return false;
-      drawSeamlessVariant(c, base, v, true, true);
-      paintTerrainMicroVariant(c, 'volcanic', v);
+      paintNaturalVolcanicRock(c, v);
       return true;
     }
     if (id === 19) {
