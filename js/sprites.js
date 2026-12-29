@@ -3976,35 +3976,36 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
-  // Lago/rio congelado da Tundra Nevada: superfície contínua de gelo translúcido sem risco diagonal repetido
-  function paintIce(c, v, frame) {
-    const rng = mulberry32(1520 + v * 79);
-    // Base contínua e uniforme de gelo translúcido (sem gradiente vertical por tile para eliminar emendas de grade)
+  // Lago/rio congelado da Tundra Nevada: superfície contínua, estática e seamless (zero risco vertical/horizontal 32×32)
+  function paintIce(c, v) {
+    const rng = mulberry32((1520 + (v | 0) * 179) >>> 0);
     c.fillStyle = '#89CBE0';
     c.fillRect(0, 0, 32, 32);
 
-    // Nuvens suaves translúcidas de profundidade sob o gelo (wrap seamless entre tiles)
-    c.fillStyle = 'rgba(54, 118, 148, 0.13)';
-    for (let i = 0; i < 5; i++) {
-      wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 7 + ((rng() * 8) | 0), 3 + ((rng() * 4) | 0));
+    // Manchas horizontais translúcidas suaves afastadas >=4px das bordas externas
+    c.fillStyle = 'rgba(54, 118, 148, 0.10)';
+    for (let i = 0; i < 2; i++) {
+      const x = 4 + ((rng() * 14) | 0);
+      const y = 4 + ((rng() * 19) | 0);
+      const w = 5 + ((rng() * 5) | 0);
+      const h = 2 + ((rng() * 3) | 0);
+      c.fillRect(x, y, w, h);
     }
-    c.fillStyle = 'rgba(196, 238, 250, 0.15)';
-    for (let i = 0; i < 4; i++) {
-      wrapRect(c, (rng() * 32) | 0, (rng() * 32) | 0, 6 + ((rng() * 7) | 0), 2 + ((rng() * 4) | 0));
+    c.fillStyle = 'rgba(196, 238, 250, 0.13)';
+    for (let i = 0; i < 2; i++) {
+      const x = 4 + ((rng() * 14) | 0);
+      const y = 4 + ((rng() * 20) | 0);
+      const w = 5 + ((rng() * 5) | 0);
+      const h = 2 + ((rng() * 2) | 0);
+      c.fillRect(x, y, w, h);
     }
 
-    // Microtextura sutil de geada/neve fina sobre o gelo (orgânica e sem padrão linear repetido)
-    for (let i = 0; i < 18; i++) {
-      const gx = (rng() * 32) | 0;
-      const gy = (rng() * 32) | 0;
-      c.fillStyle = i % 3 === 0 ? 'rgba(236, 250, 255, 0.26)' : 'rgba(66, 134, 162, 0.14)';
+    // Microtextura discreta de geada fina no miolo interno (>=5px das bordas)
+    for (let i = 0; i < 10; i++) {
+      const gx = 5 + ((rng() * 20) | 0);
+      const gy = 5 + ((rng() * 20) | 0);
+      c.fillStyle = i % 3 === 0 ? 'rgba(236, 250, 255, 0.22)' : 'rgba(66, 134, 162, 0.12)';
       c.fillRect(gx, gy, (i % 4 === 0) ? 2 : 1, 1);
-    }
-
-    // Brilho ambiente muito sutil que pulsa suavemente entre os quadros
-    if (frame) {
-      c.fillStyle = 'rgba(240, 252, 255, 0.12)';
-      wrapRect(c, 4 + v * 9, 6 + v * 7, 5, 2);
     }
   }
 
@@ -4018,7 +4019,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     c.fillRect(14, 15 + (frame ? 1 : 0), 4, 4);
   }
 
-  const ANIMATED_GROUND = new Set([1, 6, 12, 14, 15, 16, 21, 25, 27, 31, 34]);
+  const ANIMATED_GROUND = new Set([1, 6, 12, 14, 15, 16, 21, 25, 27, 31]);
   const tileCache = new Map();
 
   /* ========================================================================
@@ -4351,25 +4352,25 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         c.fillRect(px, py, 1, 1);
       }
     } else if (kind === 'snow') {
-      // Marcas e ondulações suaves de vento na neve
-      const wx = rx(5, 18), wy = rx(6, 25);
-      c.fillStyle = 'rgba(154, 188, 212, 0.42)';
+      // Marcas e ondulações suaves de vento na neve (afastadas >=6px das bordas para zero costura)
+      const wx = rx(6, 17), wy = rx(7, 23);
+      c.fillStyle = 'rgba(154, 188, 212, 0.36)';
       c.fillRect(wx, wy, 7, 1);
       c.fillRect(wx + 2, wy + 1, 4, 1);
-      c.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      c.fillStyle = 'rgba(255, 255, 255, 0.62)';
       c.fillRect(wx + 1, wy - 1, 6, 1);
 
       if (varIdx === 1 || varIdx === 0) {
         // Pequeno montinho de neve acumulada (crista branca + base azul-gelo suave)
-        const mx = rx(6, 21), my = rx(7, 24);
-        c.fillStyle = 'rgba(146, 180, 206, 0.48)';
+        const mx = rx(6, 19), my = rx(7, 22);
+        c.fillStyle = 'rgba(146, 180, 206, 0.42)';
         c.fillRect(mx, my + 1, 6, 2);
         c.fillStyle = '#F7FCFF';
         c.fillRect(mx + 1, my - 1, 4, 2);
         c.fillRect(mx, my, 6, 1);
       } else if (varIdx === 2 && (sub & 1) === 0) {
         // Pedrinha fria semi-coberta saindo da neve
-        const px = rx(6, 24), py = rx(6, 24);
+        const px = rx(6, 22), py = rx(6, 22);
         c.fillStyle = '#5D7386';
         c.fillRect(px, py, 3, 2);
         c.fillStyle = '#9EB6C8';
@@ -4378,7 +4379,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         c.fillRect(px + 1, py - 1, 2, 1);
       } else if (varIdx === 3 && (sub & 1) === 1) {
         // Tufinho seco gelado despontando da neve
-        const tx = rx(6, 24), ty = rx(7, 24);
+        const tx = rx(6, 22), ty = rx(7, 22);
         c.fillStyle = '#6A726C';
         c.fillRect(tx, ty, 3, 1);
         c.fillRect(tx, ty - 1, 1, 1);
@@ -4646,7 +4647,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 33) {
-      const base = makeSeamlessTerrainTile('tile_snow', { seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
+      const base = makeSeamlessTerrainTile('tile_snow', { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 0.88, contrastSoften: 0.45 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'snow', v);

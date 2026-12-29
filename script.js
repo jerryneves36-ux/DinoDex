@@ -1399,13 +1399,12 @@ import { createModalsSystem } from './js/modals.js';
                 if (crng() < 0.14) dirY = -dirY;
               }
             }
-            // Cintilação cristalina discreta e esparsa (em apenas ~14% dos tiles)
+            // Cintilação cristalina discreta, estática e esparsa (em apenas ~14% dos tiles)
             if (hashInt2(tx, ty, worldSeed + 1721) < 0.14) {
-              const gx = px + 5 + ((Math.abs(tx * 19 + ty * 11 + (frame ? 3 : 0))) % 22);
+              const gx = px + 5 + ((Math.abs(tx * 19 + ty * 11)) % 22);
               const gy = py + 5 + ((Math.abs(tx * 13 + ty * 23)) % 22);
-              c.fillStyle = frame ? 'rgba(255, 255, 255, 0.72)' : 'rgba(236, 252, 255, 0.45)';
+              c.fillStyle = 'rgba(236, 252, 255, 0.34)';
               c.fillRect(gx, gy, 2, 1);
-              if (frame) c.fillRect(gx, gy - 1, 1, 3);
             }
           }
 
@@ -1730,18 +1729,15 @@ import { createModalsSystem } from './js/modals.js';
                 const effD = dMin + nW;
 
                 if (isIce) {
-                  if (effD < 5.5) {
+                  if (effD < 6.4) {
                     const pick = pickNearestLandNb(cx2, cy2);
                     paintNbGround(pick.nb, pick.dxOff, pick.dyOff, lx, ly, 1, 1);
-                  } else if (effD < 8.2) {
-                    c.fillStyle = wetDefaultCol;
+                  } else if (effD < 9.2) {
+                    c.fillStyle = 'rgba(202, 234, 248, 0.56)';
                     c.fillRect(px + lx, py + ly, 1, 1);
-                  } else if (effD < 10.6) {
-                    const bayer = (BAYER4[(ly >> 1) & 3][(lx >> 1) & 3] + 0.5) / 16;
-                    if ((effD - 8.2) / 2.4 < 1 - bayer) {
-                      c.fillStyle = foamMainCol;
-                      c.fillRect(px + lx, py + ly, 1, 1);
-                    }
+                  } else if (effD < 11.8) {
+                    c.fillStyle = 'rgba(182, 226, 244, 0.28)';
+                    c.fillRect(px + lx, py + ly, 1, 1);
                   }
                 } else {
                   if (effD < 5.2) {
@@ -1888,7 +1884,7 @@ import { createModalsSystem } from './js/modals.js';
           if (!openU && !openR && !isLava(nUR)) roundLavaInner(1, 0, nUR, 1, -1);
           if (!openD && !openL && !isLava(nDL)) roundLavaInner(0, 1, nDL, -1, 1);
           if (!openD && !openR && !isLava(nDR)) roundLavaInner(1, 1, nDR, 1, 1);
-        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 26 && cell.ground !== 14 && cell.ground !== 29) {
+        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 26 && cell.ground !== 14) {
           // Margem úmida orgânica junto à água/gelo usando distância arredondada + ruído fbm2D + dithering Bayer 4×4 (zero efeito pente!)
           const wU = Boolean(nU && (nU.water || nU.ground === 34));
           const wD = Boolean(nD && (nD.water || nD.ground === 34));
@@ -1898,7 +1894,7 @@ import { createModalsSystem } from './js/modals.js';
           const wUR = Boolean(nUR && (nUR.water || nUR.ground === 34));
           const wDL = Boolean(nDL && (nDL.water || nDL.ground === 34));
           const wDR = Boolean(nDR && (nDR.water || nDR.ground === 34));
-          if (wU || wD || wL || wR || wUL || wUR || wDL || wDR) {
+          if (cell.ground !== 29 && (wU || wD || wL || wR || wUL || wUR || wDL || wDR)) {
             const nearIce = Boolean(
               (nU && nU.ground === 34) || (nD && nD.ground === 34) ||
               (nL && nL.ground === 34) || (nR && nR.ground === 34)
