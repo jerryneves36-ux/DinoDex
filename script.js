@@ -9039,6 +9039,27 @@ import { createModalsSystem } from './js/modals.js';
         : desiredSteps >= 3
           ? (backMap3[dir] || backMap3.down)
           : (backMap2[dir] || backMap2.down);
+    const lead = getActiveLeadCompanion();
+    const spKey = (lead && SPECIES_MAP[lead.speciesId]) ? SPECIES_MAP[lead.speciesId].speciesKey : '';
+    const isFlyer = FLYING.has(spKey);
+    const isAqua = AQUATIC.has(spKey);
+    const isSemi = SEMI_AQUATIC.has(spKey);
+    const isTerrestrial = !isFlyer && !isAqua && !isSemi;
+    const pCell = getWorldTileData(Math.round(px), Math.round(py));
+    const playerInWater = Boolean(pCell && (pCell.water || pCell.shallow));
+
+    for (const [ox, oy] of list) {
+      const tx = px + ox;
+      const ty = py + oy;
+      if (isTileSolidWorld(tx, ty)) continue;
+      const c = getWorldTileData(tx, ty);
+      if (!c || c.lava || c.ground === 14) continue;
+      if (isTerrestrial) {
+        if (isDeepWaterCell(c)) continue;
+        if (!playerInWater && (c.water || c.shallow)) continue;
+      }
+      return { x: tx, y: ty };
+    }
     for (const [ox, oy] of list) {
       const tx = px + ox;
       const ty = py + oy;
@@ -9047,18 +9068,19 @@ import { createModalsSystem } from './js/modals.js';
     return { x: px + list[0][0], y: py + list[0][1] };
   }
 
-  const MAX_COMPANION_LEASH = 14.0;
+  const MAX_COMPANION_LEASH = 18.0;
   const companion = {
     mapId: '', x: -3, y: 2, fromX: -3, fromY: 2, toX: -3, toY: 2, moving: false, faceRight: true,
     vx: 0, vy: 0, facingCooldown: 0,
     leadUid: '', swapPulse: 0, trail: [],
+    path: [], pathTimer: 0, pathGoalX: null, pathGoalY: null, _avoidSide: 1,
     reaction: null,     // { kind: 'rare'|'predator'|'fossil', label: string, color: string, border: string, timer: number }
     scanTimer: 0,
     alertedKeys: new Set(),
     getDesiredGap() {
       const lead = getActiveLeadCompanion();
       const sc = lead ? getDinoVisualScale(lead.speciesId) : 0.9;
-      return sc >= 3.0 ? 5 : sc >= 1.65 ? 4 : 3; // FollowDistance ampliado: 3 padrão, 4 grandes, 5 Braquiossauro
+      return sc >= 3.0 ? 4.8 : sc >= 1.65 ? 3.8 : sc >= 1.15 ? 3.1 : 2.6;
     },
     reset(mapId, px, py) {
       this.mapId = mapId;
@@ -9075,6 +9097,10 @@ import { createModalsSystem } from './js/modals.js';
       this.facingCooldown = 0;
       this.moving = false;
       this.trail = [{ x: px, y: py }];
+      this.path = [];
+      this.pathTimer = 0;
+      this.pathGoalX = null;
+      this.pathGoalY = null;
       this.faceRight = px >= spot.x;
     },
     begin(prevPx, prevPy) {
@@ -9096,13 +9122,21 @@ import { createModalsSystem } from './js/modals.js';
         this.vy = 0;
         return;
       }
-      if (this.facingCooldown > 0) this.facingCooldown = Math.max(0, this.facingCooldown - dt);
+      const safeDt = Math.min(0.05, Math.max(0.001, dt));
+      if (this.facingCooldown > 0) this.facingCooldown = Math.max(0, this.facingCooldown - safeDt);
+      if (this.pathTimer > 0) this.pathTimer = Math.max(0, this.pathTimer - safeDt);
+
       const gap = this.getDesiredGap();
       const spKey = SPECIES_MAP[lead.speciesId] ? SPECIES_MAP[lead.speciesId].speciesKey : '';
       const isFlyer = FLYING.has(spKey);
       const isAqua = AQUATIC.has(spKey);
       const isSemi = SEMI_AQUATIC.has(spKey);
-      const compR = Math.min(0.68, Math.max(0.36, getDinoFootRadius(lead.speciesId) * 0.72));
+      const isTerrestrial = !isFlyer && !isAqua && !isSemi;
+      const compScale = getDinoVisualScale(lead.speciesId);
+      const compR = Math.min(0.66, Math.max(0.32, getDinoFootRadius(lead.speciesId) * 0.68));
+      const pCell = getWorldTileData(Math.round(px), Math.round(py));
+      const playerInWater = Boolean(pCell && (pCell.water || pCell.shallow));
+
       const compSampleOffsets = [
         [0, 0],
         [compR, 0],
@@ -9110,60 +9144,264 @@ import { createModalsSystem } from './js/modals.js';
         [0, compR * 0.72],
         [0, -compR * 0.72]
       ];
+      const tileBlockWeight = (tx, ty) => {
+        if (isFlyer) return 0;
+        const t = getWorldTileData(tx, ty);
+        if (!t || t.ground === 14 || Boolean(t.lava)) return 3;
+        const tPropSolid = Boolean(t.prop && t.prop.kind && (SOLID_TRUNK_PROPS.has(t.prop.kind) || SOLID_OBJECT_PROPS.has(t.prop.kind)));
+        if (tPropSolid) return 3;
+        if (t.solid && !t.water && !t.shallow) return 3;
+        if (isTerrestrial) {
+          if (isDeepWaterCell(t)) return 3;
+          if (!playerInWater && (t.water || t.shallow)) return 1;
+        }
+        return 0;
+      };
       const countCompBlocked = (nx, ny) => {
         if (isFlyer) return 0;
         let hits = 0;
         for (const [ox, oy] of compSampleOffsets) {
-          const t = getWorldTileData(Math.round(nx + ox), Math.round(ny + oy));
-          if (!t) { hits += 2; continue; }
-          if (t.ground === 14 || Boolean(t.lava)) { hits += 2; continue; }
-          const tPropSolid = Boolean(t.prop && t.prop.kind && (SOLID_TRUNK_PROPS.has(t.prop.kind) || SOLID_OBJECT_PROPS.has(t.prop.kind)));
-          if (tPropSolid) { hits += 1; continue; }
-          if (t.solid && !t.water && !t.shallow) { hits += 1; continue; }
-          if (ox === 0 && oy === 0 && !(isAqua || isSemi) && isDeepWaterCell(t)) { hits += 2; }
+          hits += tileBlockWeight(Math.round(nx + ox), Math.round(ny + oy));
         }
         return hits;
       };
-      const canCompWalkTo = (nx, ny) => countCompBlocked(nx, ny) === 0;
+
+      // Dinos selvagens próximos para contorno e separação suave
+      const nearWild = [];
+      if (!isFlyer) {
+        const allWild = getActiveWildDinos();
+        for (let i = 0; i < allWild.length; i++) {
+          const wd = allWild[i];
+          if (Math.hypot(wd.x - this.x, wd.y - this.y) < 8.5) {
+            nearWild.push(wd);
+          }
+        }
+      }
+
+      const wildPenaltyAt = (tx, ty) => {
+        let pen = 0;
+        for (let i = 0; i < nearWild.length; i++) {
+          const d = Math.hypot(nearWild[i].x - tx, nearWild[i].y - ty);
+          if (d < 1.15) pen += 5.0;
+        }
+        return pen;
+      };
+
+      const hasClearLine = (x0, y0, x1, y1) => {
+        if (isFlyer) return true;
+        const dist = Math.hypot(x1 - x0, y1 - y0);
+        if (dist < 0.05) return true;
+        const steps = Math.max(1, Math.ceil(dist / 0.45));
+        for (let s = 1; s < steps; s++) {
+          const t = s / steps;
+          const sx = x0 + (x1 - x0) * t;
+          const sy = y0 + (y1 - y0) * t;
+          if (countCompBlocked(sx, sy) > 0) return false;
+          for (let i = 0; i < nearWild.length; i++) {
+            if (Math.hypot(nearWild[i].x - sx, nearWild[i].y - sy) < 0.95) return false;
+          }
+        }
+        return true;
+      };
+
+      const findCompanionPath = (startTx, startTy, goalTx, goalTy, allowShallowExit) => {
+        if (isFlyer) return [{ x: goalTx, y: goalTy }];
+        const midX = Math.round((startTx + goalTx) * 0.5);
+        const midY = Math.round((startTy + goalTy) * 0.5);
+        const minX = midX - 16, maxX = midX + 16;
+        const minY = midY - 16, maxY = midY + 16;
+        const keyOf = (x, y) => `${x},${y}`;
+        const startKey = keyOf(startTx, startTy);
+        const goalKey = keyOf(goalTx, goalTy);
+        if (startKey === goalKey) return [];
+
+        const gScore = new Map([[startKey, 0]]);
+        const cameFrom = new Map();
+        const closed = new Set();
+        const open = [{ x: startTx, y: startTy, k: startKey, g: 0, h: Math.hypot(goalTx - startTx, goalTy - startTy) }];
+        open[0].f = open[0].h;
+        let bestNode = open[0];
+        let expansions = 0;
+        const MAX_EXPANSIONS = 220;
+        const dirs = [
+          [1, 0, 1.0], [-1, 0, 1.0], [0, 1, 1.0], [0, -1, 1.0],
+          [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]
+        ];
+
+        const reconstruct = (node) => {
+          const out = [];
+          let curK = node.k;
+          let cur = { x: node.x, y: node.y };
+          while (curK !== startKey) {
+            out.push(cur);
+            const prev = cameFrom.get(curK);
+            if (!prev) break;
+            cur = prev;
+            curK = keyOf(cur.x, cur.y);
+          }
+          out.reverse();
+          return out;
+        };
+
+        while (open.length > 0 && expansions < MAX_EXPANSIONS) {
+          let bestIdx = 0;
+          for (let i = 1; i < open.length; i++) {
+            if (open[i].f < open[bestIdx].f) bestIdx = i;
+          }
+          const cur = open.splice(bestIdx, 1)[0];
+          if (closed.has(cur.k)) continue;
+          closed.add(cur.k);
+          expansions++;
+
+          if (cur.h < bestNode.h) bestNode = cur;
+          if (cur.k === goalKey) return reconstruct(cur);
+
+          for (let d = 0; d < dirs.length; d++) {
+            const [dx, dy, moveCost] = dirs[d];
+            const nx = cur.x + dx;
+            const ny = cur.y + dy;
+            if (nx < minX || nx > maxX || ny < minY || ny > maxY) continue;
+            const nk = keyOf(nx, ny);
+            if (closed.has(nk)) continue;
+
+            const w = tileBlockWeight(nx, ny);
+            if (w >= 3) continue;
+            if (w === 1 && !allowShallowExit) continue;
+
+            // Sem cortar quinas de lagoas, pedras ou construções na diagonal
+            if (dx !== 0 && dy !== 0) {
+              const wx = tileBlockWeight(cur.x + dx, cur.y);
+              const wy = tileBlockWeight(cur.x, cur.y + dy);
+              if (wx >= 3 || wy >= 3) continue;
+              if (!allowShallowExit && (wx === 1 || wy === 1)) continue;
+            }
+
+            let stepCost = moveCost;
+            if (w === 1) stepCost += 8.0;
+            stepCost += wildPenaltyAt(nx, ny);
+            if (nx === goalTx && ny === goalTy) {
+              // Permite finalizar no destino do jogador mesmo evitando atravessar em cima
+            } else if (Math.hypot(nx - px, ny - py) < 0.9) {
+              stepCost += 1.2;
+            }
+
+            const tentG = cur.g + stepCost;
+            const prevG = gScore.get(nk);
+            if (prevG === undefined || tentG < prevG) {
+              gScore.set(nk, tentG);
+              cameFrom.set(nk, { x: cur.x, y: cur.y });
+              const h = Math.hypot(goalTx - nx, goalTy - ny);
+              open.push({ x: nx, y: ny, k: nk, g: tentG, h, f: tentG + h });
+            }
+          }
+        }
+        return bestNode.k !== startKey ? reconstruct(bestNode) : [];
+      };
+
+      const findNearestDrySpotTowardPlayer = () => {
+        let best = null;
+        let bestScore = Infinity;
+        const baseX = Math.round(this.x);
+        const baseY = Math.round(this.y);
+        for (let r = 1; r <= 5; r++) {
+          for (let oy = -r; oy <= r; oy++) {
+            for (let ox = -r; ox <= r; ox++) {
+              if (Math.abs(ox) !== r && Math.abs(oy) !== r) continue;
+              const tx = baseX + ox;
+              const ty = baseY + oy;
+              if (tileBlockWeight(tx, ty) !== 0) continue;
+              const score = Math.hypot(tx - this.x, ty - this.y) + Math.hypot(tx - px, ty - py) * 0.45;
+              if (score < bestScore) {
+                bestScore = score;
+                best = { x: tx, y: ty };
+              }
+            }
+          }
+          if (best) return best;
+        }
+        return null;
+      };
 
       const distToPlayer = Math.hypot(this.x - px, this.y - py);
+      const minComfort = Math.max(1.55, gap - 0.75);
+      const maxComfort = gap + 0.45;
+      const curBlocked = countCompBlocked(this.x, this.y);
+      const centerWeight = tileBlockWeight(Math.round(this.x), Math.round(this.y));
+      const startInShallow = isTerrestrial && !playerInWater && centerWeight === 1;
+
+      // Mantém trilha limpa de pontos já alcançados
+      while (this.trail.length > 1 && Math.hypot(this.trail[0].x - this.x, this.trail[0].y - this.y) < 0.55) {
+        this.trail.shift();
+      }
+
       let goalX = this.x;
       let goalY = this.y;
       let shouldMove = false;
 
-      // Mantém trilha limpa de pontos já alcançados
-      while (this.trail.length > 1 && Math.hypot(this.trail[0].x - this.x, this.trail[0].y - this.y) < 0.45) {
-        this.trail.shift();
-      }
-
-      if (distToPlayer > gap + 0.45) {
-        // Segue o ponto da trilha mais próximo à distância desejada atrás do jogador
-        let picked = null;
-        for (let i = 0; i < this.trail.length; i++) {
-          const wp = this.trail[i];
-          if (Math.hypot(wp.x - px, wp.y - py) >= gap * 0.8) {
-            picked = wp;
-            break;
+      if (distToPlayer > maxComfort || startInShallow) {
+        shouldMove = true;
+        if (!startInShallow && hasClearLine(this.x, this.y, px, py)) {
+          this.path = [];
+          let picked = null;
+          for (let i = 0; i < this.trail.length; i++) {
+            const wp = this.trail[i];
+            if (Math.hypot(wp.x - px, wp.y - py) >= gap * 0.8 && hasClearLine(this.x, this.y, wp.x, wp.y)) {
+              picked = wp;
+              break;
+            }
+          }
+          if (picked) {
+            goalX = picked.x;
+            goalY = picked.y;
+          } else {
+            const angBack = Math.atan2(this.y - py, this.x - px);
+            goalX = px + Math.cos(angBack) * gap;
+            goalY = py + Math.sin(angBack) * gap;
+          }
+        } else {
+          const playerMovedSincePath = this.pathGoalX === null || Math.hypot(px - this.pathGoalX, py - this.pathGoalY) > 1.2;
+          if (this.path.length === 0 || this.pathTimer <= 0 || playerMovedSincePath) {
+            if (startInShallow && distToPlayer <= maxComfort) {
+              const dry = findNearestDrySpotTowardPlayer();
+              this.path = dry ? [dry] : [];
+            } else {
+              this.path = findCompanionPath(
+                Math.round(this.x), Math.round(this.y),
+                Math.round(px), Math.round(py),
+                startInShallow
+              );
+            }
+            this.pathTimer = 0.18;
+            this.pathGoalX = px;
+            this.pathGoalY = py;
+          }
+          while (this.path.length > 1 && Math.hypot(this.path[0].x - this.x, this.path[0].y - this.y) < 0.55) {
+            this.path.shift();
+          }
+          if (this.path.length > 0) {
+            goalX = this.path[0].x;
+            goalY = this.path[0].y;
+            if (!startInShallow && distToPlayer <= maxComfort && this.path.length === 1 && Math.hypot(goalX - px, goalY - py) < gap - 0.3 && hasClearLine(this.x, this.y, goalX, goalY)) {
+              shouldMove = false;
+            }
+          } else {
+            shouldMove = false;
           }
         }
-        if (picked) {
-          goalX = picked.x;
-          goalY = picked.y;
-        } else {
-          // Mira suavemente em um ponto atrás do jogador na linha atual
-          const angBack = Math.atan2(this.y - py, this.x - px);
-          goalX = px + Math.cos(angBack) * gap;
-          goalY = py + Math.sin(angBack) * gap;
-        }
-        shouldMove = true;
-      } else if (distToPlayer < Math.max(1.75, gap - 0.85)) {
-        // Se o jogador aproximou demais, recua caminhando suavemente (nunca teleporta!)
+      } else if (distToPlayer < minComfort) {
+        this.path = [];
         const awayAng = distToPlayer > 0.05
           ? Math.atan2(this.y - py, this.x - px)
           : Math.atan2(state.player.dir === 'up' ? 1 : state.player.dir === 'down' ? -1 : 0, state.player.dir === 'left' ? 1 : -1);
-        goalX = px + Math.cos(awayAng) * gap;
-        goalY = py + Math.sin(awayAng) * gap;
-        shouldMove = true;
+        const testBackX = this.x + Math.cos(awayAng) * 0.45;
+        const testBackY = this.y + Math.sin(awayAng) * 0.45;
+        if (countCompBlocked(testBackX, testBackY) === 0) {
+          goalX = px + Math.cos(awayAng) * gap;
+          goalY = py + Math.sin(awayAng) * gap;
+          shouldMove = true;
+        }
+      } else {
+        this.path = [];
       }
 
       if (!shouldMove) {
@@ -9184,51 +9422,84 @@ import { createModalsSystem } from './js/modals.js';
       }
 
       const baseSpd = explorerState.isSprinting() ? 6.6 : 4.6;
-      const catchupBoost = distToPlayer > gap + 2.5 ? Math.min(2.8, (distToPlayer - (gap + 2.5)) * 0.75) : 0;
-      const spd = baseSpd + catchupBoost;
-      const step = Math.min(rem, spd * dt);
+      const catchupBoost = distToPlayer > gap + 2.2 ? Math.min(3.0, (distToPlayer - (gap + 2.2)) * 0.75) : 0;
+      const maxSpd = baseSpd + catchupBoost;
+      const targetSpd = Math.min(maxSpd, rem / Math.max(0.05, safeDt));
       const ux = dx / rem;
       const uy = dy / rem;
+      let desVx = ux * targetSpd;
+      let desVy = uy * targetSpd;
 
+      // Separação leve de dinos selvagens próximos para evitar sobreposição
+      for (let i = 0; i < nearWild.length; i++) {
+        const wd = nearWild[i];
+        const rx = this.x - wd.x;
+        const ry = this.y - wd.y;
+        const rd = Math.hypot(rx, ry);
+        const minSep = compR + 0.85;
+        if (rd > 0.001 && rd < minSep) {
+          const push = ((minSep - rd) / minSep) * 2.4;
+          desVx += (rx / rd) * push;
+          desVy += (ry / rd) * push;
+        }
+      }
+
+      const blend = 1 - Math.exp(-13 * safeDt);
+      this.vx += (desVx - this.vx) * blend;
+      this.vy += (desVy - this.vy) * blend;
+      const curSpd = Math.hypot(this.vx, this.vy);
+      if (curSpd > maxSpd && curSpd > 0.001) {
+        const k = maxSpd / curSpd;
+        this.vx *= k;
+        this.vy *= k;
+      }
+
+      const sx = this.vx * safeDt;
+      const sy = this.vy * safeDt;
+      const step = Math.hypot(sx, sy);
+      const side = this._avoidSide || 1;
       const candidates = [
-        [ux * step, uy * step],
-        [ux * step, 0],
-        [0, uy * step],
-        [-uy * step * 0.85, ux * step * 0.85],
-        [uy * step * 0.85, -ux * step * 0.85]
+        [sx, sy],
+        [sx, 0],
+        [0, sy],
+        [-uy * step * 0.65 * side, ux * step * 0.65 * side],
+        [uy * step * 0.65 * side, -ux * step * 0.65 * side]
       ];
       let movedX = 0;
       let movedY = 0;
-      const curBlocked = countCompBlocked(this.x, this.y);
-      for (const [cxStep, cyStep] of candidates) {
-        if (Math.hypot(cxStep, cyStep) < 0.001) continue;
+      for (let ci = 0; ci < candidates.length; ci++) {
+        const [cxStep, cyStep] = candidates[ci];
+        if (Math.hypot(cxStep, cyStep) < 0.0005) continue;
         const nx = this.x + cxStep;
         const ny = this.y + cyStep;
         const nextBlocked = countCompBlocked(nx, ny);
-        if (nextBlocked === 0 || (curBlocked > 0 && nextBlocked < curBlocked)) {
+        const nextCenterW = tileBlockWeight(Math.round(nx), Math.round(ny));
+        const okShallowExit = startInShallow && nextCenterW < 3 && nextBlocked <= curBlocked;
+        if (nextBlocked === 0 || (curBlocked > 0 && nextBlocked < curBlocked) || okShallowExit) {
           this.x = nx;
           this.y = ny;
           movedX = cxStep;
           movedY = cyStep;
+          if (ci === 4) this._avoidSide = -side;
           break;
         }
       }
 
       const movedDist = Math.hypot(movedX, movedY);
-      if (movedDist > 0.001) {
-        this.vx = movedX / Math.max(0.001, dt);
-        this.vy = movedY / Math.max(0.001, dt);
+      if (movedDist > 0.002) {
+        this.vx = movedX / safeDt;
+        this.vy = movedY / safeDt;
         this.moving = true;
-        if (Math.abs(movedX) > 0.008 && this.facingCooldown <= 0) {
-          const wantRight = movedX > 0;
+        const faceCd = compScale >= 2.2 ? 0.38 : 0.28;
+        if (Math.abs(this.vx) > 0.65 && this.facingCooldown <= 0) {
+          const wantRight = this.vx > 0;
           if (wantRight !== this.faceRight) {
             this.faceRight = wantRight;
-            this.facingCooldown = 0.22;
+            this.facingCooldown = faceCd;
           }
         }
-        const sc = getDinoVisualScale(lead.speciesId);
         this._trackStepDist = (this._trackStepDist || 0) + movedDist;
-        if (this._trackStepDist >= getTrackStrideFor(lead.speciesId, sc)) {
+        if (this._trackStepDist >= getTrackStrideFor(lead.speciesId, compScale)) {
           this._trackStepDist = 0;
           pushDynamicTrack({
             speciesId: lead.speciesId,
@@ -9237,7 +9508,7 @@ import { createModalsSystem } from './js/modals.js';
             vx: this.vx,
             vy: this.vy,
             faceRight: this.faceRight,
-            scale: sc,
+            scale: compScale,
             _trackFootSide: this._trackFootSide || 1
           });
           this._trackFootSide = -(this._trackFootSide || 1);
