@@ -3827,16 +3827,19 @@ import { createModalsSystem } from './js/modals.js';
     if (dynamicTracks.length > 110) dynamicTracks.shift();
   }
 
-  // Atualiza orientação horizontal com deadzone maior (especialmente para gigantes como Braquiossauro) e cooldown anti-jitter
-  function updateDinoFacing(d, { dxPx = null, vx = null, force = false } = {}) {
+  // Atualiza orientação horizontal com limiar global |vx| > 0.15, bloqueio em sleep/rest e cooldown anti-jitter
+  function updateDinoFacing(d, { dxPx = null, realVx = null, vx = null, force = false } = {}) {
     if (!d) return;
+    if (!force && (d.aiState === 'sleep' || d.aiState === 'rest')) return;
     const sp = SPECIES_MAP[d.speciesId];
     const isGiant = Boolean((sp && sp.speciesKey === 'braquiossauro') || (d.scale || 1) >= 2.2);
-    const dxThresh = isGiant ? 14 : 6;
-    const vxThresh = isGiant ? 0.35 : 0.20;
-    const cooldownDur = isGiant ? 0.32 : 0.26;
+    const dxThresh = isGiant ? 14 : 8;
+    const vxThresh = 0.15;
+    const cooldownDur = isGiant ? 0.30 : 0.22;
     let desired = null;
-    if (dxPx !== null && Number.isFinite(dxPx) && Math.abs(dxPx) > dxThresh) {
+    if (realVx !== null && Number.isFinite(realVx)) {
+      if (Math.abs(realVx) > vxThresh) desired = realVx > 0;
+    } else if (dxPx !== null && Number.isFinite(dxPx) && Math.abs(dxPx) > dxThresh) {
       desired = dxPx > 0;
     } else if (vx !== null && Number.isFinite(vx) && Math.abs(vx) > vxThresh) {
       desired = vx > 0;
@@ -4862,9 +4865,11 @@ import { createModalsSystem } from './js/modals.js';
       const realDist = Math.hypot(realDx, realDy);
       const realSpeed = realDist / safeDt;
 
-      // Orientação horizontal estável (deadzone + cooldown anti-jitter, nunca pisca esquerda ↔ direita!)
-      const isMovingState = d.aiState === 'walk' || d.aiState === 'chase' || d.aiState === 'flee' || d.aiState === 'protect' || d.aiState === 'hunt_prey' || d.aiState === 'watch' || d.aiState === 'follow_parent' || d.aiState === 'migrate_water';
-      updateDinoFacing(d, { dxPx: realDx * TILE_SIZE, vx: isMovingState ? d.vx : null });
+      // Orientação horizontal estável pelo deslocamento REAL (|realVx| > 0.15, nunca pisca nem gira em idle/sleep!)
+      const realVx = realDx / safeDt;
+      if (Math.abs(realVx) > 0.15) {
+        updateDinoFacing(d, { realVx });
+      }
 
       // Animação contínua de passadas sincronizada à distância percorrida (trava em idle ao parar mantendo a última direção!)
       d._realSpeed = realSpeed;
@@ -6862,7 +6867,7 @@ import { createModalsSystem } from './js/modals.js';
 
       // Reação amigável ao Explorador se aproximar (só vira para olhar se estiver parado!)
       if (distP < 2.65) {
-        if (d.aiState !== 'walk') updateDinoFacing(d, { dxPx: (pCenterX - d.x) * TILE_SIZE });
+        if (d.aiState === 'idle' || d.aiState === 'graze') updateDinoFacing(d, { dxPx: (pCenterX - d.x) * TILE_SIZE });
         if (d.reactTimer <= 0.15) d.reactTimer = 1.8;
         if ((d.aiState === 'sleep' || d.aiState === 'rest') && distP < 1.85) {
           d.aiState = 'idle';
@@ -7013,7 +7018,8 @@ import { createModalsSystem } from './js/modals.js';
         d.restCooldown = Math.max(d.restCooldown || 0, 5.0);
         if (d.aiState === 'idle') { d.vx = 0; d.vy = 0; }
       }
-      updateDinoFacing(d, { dxPx: realDx * TILE_SIZE, vx: d.aiState === 'walk' ? d.vx : null });
+      const campRealVx = realDx / Math.max(0.001, dt);
+      if (Math.abs(campRealVx) > 0.15) updateDinoFacing(d, { realVx: campRealVx });
       if (cmdSpeed > 0.08 && realSpeed < 0.08 && d.aiState === 'walk') {
         d._stallTimer = (d._stallTimer || 0) + dt;
         if (d._stallTimer >= 0.45) {
@@ -7258,7 +7264,6 @@ import { createModalsSystem } from './js/modals.js';
                 vd.x = nx;
                 vd.y = ny;
                 vd.aiState = 'walk';
-                updateDinoFacing(vd, { vx: vd.vx });
                 vd.walkAnimPhase += dt * 3.1;
               } else {
                 vd.aiState = 'idle';
@@ -7298,7 +7303,6 @@ import { createModalsSystem } from './js/modals.js';
             if (Math.hypot(nx - vd.homeX, ny - vd.homeY) < 4.2 && !isTileSolidWorld(Math.floor(nx), Math.floor(ny))) {
               vd.x = nx;
               vd.y = ny;
-              updateDinoFacing(vd, { vx: vd.vx });
               vd.walkAnimPhase += dt * 3.1;
             } else {
               vd.aiState = 'idle';
@@ -7309,6 +7313,10 @@ import { createModalsSystem } from './js/modals.js';
           }
         }
         vd._realSpeed = Math.hypot(vd.x - vd._prevX, vd.y - vd._prevY) / Math.max(0.001, dt);
+        const vRealVx = (vd.x - vd._prevX) / Math.max(0.001, dt);
+        if (vd.aiState === 'walk' && Math.abs(vRealVx) > 0.15) {
+          updateDinoFacing(vd, { realVx: vRealVx });
+        }
         vd._isActuallyMoving = vd.aiState === 'walk' && vd._realSpeed > 0.04;
         if (vd.aiState === 'walk' && vd._realSpeed < 0.08) {
           vd._stallTimer = (vd._stallTimer || 0) + dt;
@@ -9987,73 +9995,73 @@ import { createModalsSystem } from './js/modals.js';
     return { x: px + list[0][0], y: py + list[0][1] };
   }
 
-  const MAX_COMPANION_LEASH = 22.0;
+  const MAX_COMPANION_LEASH = 15.0;
   const companion = {
-    mapId: '', x: -3, y: 2, fromX: -3, fromY: 2, toX: -3, toY: 2, moving: false, faceRight: true,
+    mapId: '', x: -3, y: 2, fromX: -3, fromY: 2, toX: -3, toY: 2,
+    state: 'idle', moving: false, faceRight: true,
     vx: 0, vy: 0, facingCooldown: 0,
-    leadUid: '', swapPulse: 0, trail: [],
-    path: [], pathTimer: 0, pathGoalX: null, pathGoalY: null, _avoidSide: 1, stallTimer: 0,
+    idleTimer: 0, stuckTimer: 0, avoidSide: 1, avoidTimer: 0, sleepCooldown: 0,
+    leadUid: '', swapPulse: 0,
     reaction: null,     // { kind: 'rare'|'predator'|'fossil', label: string, color: string, border: string, timer: number }
     scanTimer: 0,
     alertedKeys: new Set(),
     getDesiredGap() {
       const lead = getActiveLeadCompanion();
       const sc = lead ? getDinoVisualScale(lead.speciesId) : 0.9;
-      return sc >= 3.0 ? 4.8 : sc >= 1.65 ? 3.8 : sc >= 1.15 ? 3.1 : 2.6;
+      return sc >= 3.0 ? 3.2 : sc >= 1.85 ? 2.5 : sc >= 1.25 ? 2.15 : 1.85;
     },
     reset(mapId, px, py) {
       this.mapId = mapId;
       const gap = this.getDesiredGap();
-      const spot = findCompanionOffsetSpot(px, py, state.player.dir || 'down', gap);
+      const spot = findCompanionOffsetSpot(Math.round(px), Math.round(py), state.player.dir || 'down', gap);
       this.x = spot.x;
       this.y = spot.y;
       this.fromX = spot.x;
       this.fromY = spot.y;
       this.toX = spot.x;
       this.toY = spot.y;
+      this.state = 'idle';
       this.vx = 0;
       this.vy = 0;
-      this.facingCooldown = 0;
       this.moving = false;
-      this.trail = [{ x: px, y: py }];
-      this.path = [];
-      this.pathTimer = 0;
-      this.pathGoalX = null;
-      this.pathGoalY = null;
-      this.stallTimer = 0;
+      this.facingCooldown = 0;
+      this.idleTimer = 0;
+      this.stuckTimer = 0;
+      this.avoidTimer = 0;
+      this.sleepCooldown = 0;
       this.faceRight = px >= spot.x;
     },
-    begin(prevPx, prevPy) {
-      // Registra apenas o histórico de passos para o seguidor caminhar suavemente (sem teleporte!)
-      const last = this.trail[this.trail.length - 1];
-      if (!last || Math.hypot(prevPx - last.x, prevPy - last.y) >= 0.45) {
-        this.trail.push({ x: prevPx, y: prevPy });
-        if (this.trail.length > 24) this.trail.shift();
-      }
+    begin() {
+      // Compatibilidade: movimento 100% contínuo em companion.update(dt, px, py, timeInfo)
     },
     end() {
-      // Não sobrescreve (x, y) — o movimento é 100% contínuo em companion.update(dt, px, py)
+      // Compatibilidade: não sobrescreve (x, y)
     },
-    update(dt, px, py) {
+    update(dt, px, py, timeInfo) {
       const lead = getActiveLeadCompanion();
       if (!lead) {
+        this.state = 'idle';
         this.moving = false;
         this.vx = 0;
         this.vy = 0;
         return;
       }
+      const tInfo = timeInfo || getTimeOfDayInfo();
       const safeDt = Math.min(0.05, Math.max(0.001, dt));
       if (this.facingCooldown > 0) this.facingCooldown = Math.max(0, this.facingCooldown - safeDt);
-      if (this.pathTimer > 0) this.pathTimer = Math.max(0, this.pathTimer - safeDt);
+      if (this.avoidTimer > 0) this.avoidTimer = Math.max(0, this.avoidTimer - safeDt);
+      if (this.sleepCooldown > 0) this.sleepCooldown = Math.max(0, this.sleepCooldown - safeDt);
 
-      const gap = this.getDesiredGap();
+      const idealDist = this.getDesiredGap();
+      const followStartDist = idealDist + 0.65;
+      const followStopDist = idealDist;
       const spKey = SPECIES_MAP[lead.speciesId] ? SPECIES_MAP[lead.speciesId].speciesKey : '';
       const isFlyer = FLYING.has(spKey);
       const isAqua = AQUATIC.has(spKey);
       const isSemi = SEMI_AQUATIC.has(spKey);
       const isTerrestrial = !isFlyer && !isAqua && !isSemi;
       const compScale = getDinoVisualScale(lead.speciesId);
-      const compR = Math.min(0.38, Math.max(0.22, getDinoFootRadius(lead.speciesId) * 0.42));
+      const compR = Math.min(0.36, Math.max(0.20, getDinoFootRadius(lead.speciesId) * 0.40));
       const pCell = getWorldTileData(Math.round(px), Math.round(py));
       const playerInWater = Boolean(pCell && (pCell.water || pCell.shallow));
 
@@ -10080,162 +10088,15 @@ import { createModalsSystem } from './js/modals.js';
       const countCompBlocked = (nx, ny) => {
         if (isFlyer) return 0;
         let hits = 0;
+        const baseTx = Math.round(this.x);
+        const baseTy = Math.round(this.y);
+        const nextTx = Math.round(nx);
+        const nextTy = Math.round(ny);
+        if (isCampFenceEdgeBlocked(baseTx, baseTy, nextTx, nextTy)) hits += 3;
         for (const [ox, oy] of compSampleOffsets) {
           hits += tileBlockWeight(Math.round(nx + ox), Math.round(ny + oy));
         }
         return hits;
-      };
-
-      // Dinos selvagens próximos para contorno e separação suave
-      const nearWild = [];
-      if (!isFlyer) {
-        const allWild = getActiveWildDinos();
-        for (let i = 0; i < allWild.length; i++) {
-          const wd = allWild[i];
-          if (Math.hypot(wd.x - this.x, wd.y - this.y) < 8.5) {
-            nearWild.push(wd);
-          }
-        }
-      }
-
-      const wildPenaltyAt = (tx, ty) => {
-        let pen = 0;
-        for (let i = 0; i < nearWild.length; i++) {
-          const d = Math.hypot(nearWild[i].x - tx, nearWild[i].y - ty);
-          if (d < 1.15) pen += 5.0;
-        }
-        return pen;
-      };
-
-      const hasClearLine = (x0, y0, x1, y1) => {
-        if (isFlyer) return true;
-        const dist = Math.hypot(x1 - x0, y1 - y0);
-        if (dist < 0.05) return true;
-        const steps = Math.max(1, Math.ceil(dist / 0.45));
-        for (let s = 1; s < steps; s++) {
-          const t = s / steps;
-          const sx = x0 + (x1 - x0) * t;
-          const sy = y0 + (y1 - y0) * t;
-          if (countCompBlocked(sx, sy) > 0) return false;
-          for (let i = 0; i < nearWild.length; i++) {
-            if (Math.hypot(nearWild[i].x - sx, nearWild[i].y - sy) < 0.95) return false;
-          }
-        }
-        return true;
-      };
-
-      const findCompanionPath = (startTx, startTy, goalTx, goalTy, allowShallowExit) => {
-        if (isFlyer) return [{ x: goalTx, y: goalTy }];
-        const midX = Math.round((startTx + goalTx) * 0.5);
-        const midY = Math.round((startTy + goalTy) * 0.5);
-        const minX = midX - 20, maxX = midX + 20;
-        const minY = midY - 20, maxY = midY + 20;
-        const keyOf = (x, y) => `${x},${y}`;
-        const startKey = keyOf(startTx, startTy);
-        const goalKey = keyOf(goalTx, goalTy);
-        if (startKey === goalKey) return [];
-
-        const gScore = new Map([[startKey, 0]]);
-        const cameFrom = new Map();
-        const closed = new Set();
-        const open = [{ x: startTx, y: startTy, k: startKey, g: 0, h: Math.hypot(goalTx - startTx, goalTy - startTy) }];
-        open[0].f = open[0].h;
-        let bestNode = open[0];
-        let expansions = 0;
-        const MAX_EXPANSIONS = 420;
-        const dirs = [
-          [1, 0, 1.0], [-1, 0, 1.0], [0, 1, 1.0], [0, -1, 1.0],
-          [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]
-        ];
-
-        const reconstruct = (node) => {
-          const out = [];
-          let curK = node.k;
-          let cur = { x: node.x, y: node.y };
-          while (curK !== startKey) {
-            out.push(cur);
-            const prev = cameFrom.get(curK);
-            if (!prev) break;
-            cur = prev;
-            curK = keyOf(cur.x, cur.y);
-          }
-          out.reverse();
-          return out;
-        };
-
-        while (open.length > 0 && expansions < MAX_EXPANSIONS) {
-          let bestIdx = 0;
-          for (let i = 1; i < open.length; i++) {
-            if (open[i].f < open[bestIdx].f) bestIdx = i;
-          }
-          const cur = open.splice(bestIdx, 1)[0];
-          if (closed.has(cur.k)) continue;
-          closed.add(cur.k);
-          expansions++;
-
-          if (cur.h < bestNode.h) bestNode = cur;
-          if (cur.k === goalKey) return reconstruct(cur);
-
-          for (let d = 0; d < dirs.length; d++) {
-            const [dx, dy, moveCost] = dirs[d];
-            const nx = cur.x + dx;
-            const ny = cur.y + dy;
-            if (nx < minX || nx > maxX || ny < minY || ny > maxY) continue;
-            const nk = keyOf(nx, ny);
-            if (closed.has(nk)) continue;
-
-            if (isCampFenceEdgeBlocked(cur.x, cur.y, nx, ny)) continue;
-            const w = tileBlockWeight(nx, ny);
-            if (w >= 3) continue;
-            if (w === 1 && !allowShallowExit) continue;
-
-            // Sem cortar quinas de lagoas, pedras, cercas ou construções na diagonal
-            if (dx !== 0 && dy !== 0) {
-              if (isCampFenceEdgeBlocked(cur.x, cur.y, cur.x + dx, cur.y)) continue;
-              if (isCampFenceEdgeBlocked(cur.x, cur.y, cur.x, cur.y + dy)) continue;
-              const wx = tileBlockWeight(cur.x + dx, cur.y);
-              const wy = tileBlockWeight(cur.x, cur.y + dy);
-              if (wx >= 3 || wy >= 3) continue;
-              if (!allowShallowExit && (wx === 1 || wy === 1)) continue;
-            }
-
-            let stepCost = moveCost;
-            if (w === 1) stepCost += 8.0;
-            stepCost += wildPenaltyAt(nx, ny);
-            if (Math.hypot(nx - px, ny - py) < 1.15) {
-              stepCost += 25.0; // Contorna sempre ao redor do Explorador (não cruza por cima!)
-            }
-
-            const tentG = cur.g + stepCost;
-            const prevG = gScore.get(nk);
-            if (prevG === undefined || tentG < prevG) {
-              gScore.set(nk, tentG);
-              cameFrom.set(nk, { x: cur.x, y: cur.y });
-              const h = Math.hypot(goalTx - nx, goalTy - ny);
-              open.push({ x: nx, y: ny, k: nk, g: tentG, h, f: tentG + h });
-            }
-          }
-        }
-        return bestNode.k !== startKey ? reconstruct(bestNode) : [];
-      };
-
-      const findFollowAnchor = (pX, pY, gDist) => {
-        const angBack = Math.atan2(this.y - pY, this.x - pX);
-        const angleOffsets = [0, 0.55, -0.55, 1.15, -1.15, 1.85, -1.85, 2.55, -2.55, Math.PI];
-        const radii = [gDist, Math.max(1.8, gDist - 0.7)];
-        const minOk = Math.max(1.55, gDist * 0.62);
-        for (let ri = 0; ri < radii.length; ri++) {
-          const rad = radii[ri];
-          for (let ai = 0; ai < angleOffsets.length; ai++) {
-            const ang = angBack + angleOffsets[ai];
-            const ax = Math.round(pX + Math.cos(ang) * rad);
-            const ay = Math.round(pY + Math.sin(ang) * rad);
-            if (tileBlockWeight(ax, ay) !== 0) continue;
-            if (Math.hypot(ax - pX, ay - pY) < minOk) continue;
-            return { x: ax, y: ay };
-          }
-        }
-        return { x: Math.round(pX), y: Math.round(pY) };
       };
 
       const findNearestDrySpotTowardPlayer = () => {
@@ -10250,6 +10111,7 @@ import { createModalsSystem } from './js/modals.js';
               const tx = baseX + ox;
               const ty = baseY + oy;
               if (tileBlockWeight(tx, ty) !== 0) continue;
+              if (isCampFenceEdgeBlocked(baseX, baseY, tx, ty)) continue;
               const score = Math.hypot(tx - this.x, ty - this.y) + Math.hypot(tx - px, ty - py) * 0.45;
               if (score < bestScore) {
                 bestScore = score;
@@ -10262,147 +10124,151 @@ import { createModalsSystem } from './js/modals.js';
         return null;
       };
 
+      const safeTeleportNearPlayer = () => {
+        const spot = findCompanionOffsetSpot(Math.round(px), Math.round(py), state.player.dir || 'down', idealDist);
+        this.x = spot.x;
+        this.y = spot.y;
+        this.vx = 0;
+        this.vy = 0;
+        this.moving = false;
+        this.state = 'idle';
+        this.stuckTimer = 0;
+        this.idleTimer = 0;
+        this.avoidTimer = 0;
+        this.swapPulse = 0.25;
+        this.faceRight = px >= spot.x;
+      };
+
       const distToPlayer = Math.hypot(this.x - px, this.y - py);
-      const minComfort = Math.max(1.55, gap - 0.75);
-      const maxComfort = gap + 0.45;
+      // 1. Teleporte de segurança se passar do limite máximo de distância
+      if (distToPlayer > MAX_COMPANION_LEASH) {
+        safeTeleportNearPlayer();
+        return;
+      }
+
+      const curCenterW = tileBlockWeight(Math.round(this.x), Math.round(this.y));
+      const mustExitShallow = isTerrestrial && !playerInWater && curCenterW === 1;
       const curBlocked = countCompBlocked(this.x, this.y);
-      const centerWeight = tileBlockWeight(Math.round(this.x), Math.round(this.y));
-      const startInShallow = isTerrestrial && !playerInWater && centerWeight === 1;
+      const canSleepHere = tInfo.phase === 'night' && !isFlyer && !isAqua && curCenterW === 0 && curBlocked === 0;
 
-      // Mantém trilha limpa de pontos já alcançados
-      while (this.trail.length > 1 && Math.hypot(this.trail[0].x - this.x, this.trail[0].y - this.y) < 0.55) {
-        this.trail.shift();
-      }
-
-      let goalX = this.x;
-      let goalY = this.y;
-      let shouldMove = false;
-
-      if (distToPlayer > maxComfort || startInShallow) {
-        shouldMove = true;
-        if (!startInShallow && hasClearLine(this.x, this.y, px, py)) {
-          this.path = [];
-          let picked = null;
-          for (let i = 0; i < this.trail.length; i++) {
-            const wp = this.trail[i];
-            if (Math.hypot(wp.x - px, wp.y - py) >= gap * 0.8 && hasClearLine(this.x, this.y, wp.x, wp.y)) {
-              picked = wp;
-              break;
-            }
-          }
-          if (picked) {
-            goalX = picked.x;
-            goalY = picked.y;
-          } else {
-            const angBack = Math.atan2(this.y - py, this.x - px);
-            goalX = px + Math.cos(angBack) * gap;
-            goalY = py + Math.sin(angBack) * gap;
-          }
+      // 2. Máquina de estados com deadzone e histerese ('idle' | 'follow' | 'sleep')
+      if (this.state === 'sleep') {
+        if (moveState.moving || distToPlayer > followStartDist || mustExitShallow || !canSleepHere) {
+          this.state = (distToPlayer > followStartDist || mustExitShallow) ? 'follow' : 'idle';
+          this.sleepCooldown = 3.0;
+          this.idleTimer = 0;
         } else {
-          const playerMovedSincePath = this.pathGoalX === null || Math.hypot(px - this.pathGoalX, py - this.pathGoalY) > 1.2;
-          if (this.path.length === 0 || this.pathTimer <= 0 || playerMovedSincePath) {
-            if (startInShallow && distToPlayer <= maxComfort) {
-              const dry = findNearestDrySpotTowardPlayer();
-              this.path = dry ? [dry] : [];
-            } else {
-              const anchor = findFollowAnchor(px, py, gap);
-              this.path = findCompanionPath(
-                Math.round(this.x), Math.round(this.y),
-                anchor.x, anchor.y,
-                startInShallow
-              );
-            }
-            this.pathTimer = 0.18;
-            this.pathGoalX = px;
-            this.pathGoalY = py;
-          }
-          while (this.path.length > 1 && Math.hypot(this.path[0].x - this.x, this.path[0].y - this.y) < 0.55) {
-            this.path.shift();
-          }
-          if (this.path.length > 0) {
-            goalX = this.path[0].x;
-            goalY = this.path[0].y;
-            if (!startInShallow && distToPlayer <= maxComfort && this.path.length === 1 && Math.hypot(goalX - px, goalY - py) < gap - 0.3 && hasClearLine(this.x, this.y, goalX, goalY)) {
-              shouldMove = false;
-            }
-          } else {
-            shouldMove = false;
-          }
+          this.moving = false;
+          this.vx = 0;
+          this.vy = 0;
+          this.stuckTimer = 0;
+          return;
         }
-      } else if (distToPlayer < minComfort) {
-        this.path = [];
-        const awayAng = distToPlayer > 0.05
-          ? Math.atan2(this.y - py, this.x - px)
-          : Math.atan2(state.player.dir === 'up' ? 1 : state.player.dir === 'down' ? -1 : 0, state.player.dir === 'left' ? 1 : -1);
-        const testBackX = this.x + Math.cos(awayAng) * 0.45;
-        const testBackY = this.y + Math.sin(awayAng) * 0.45;
-        if (countCompBlocked(testBackX, testBackY) === 0) {
-          goalX = px + Math.cos(awayAng) * gap;
-          goalY = py + Math.sin(awayAng) * gap;
-          shouldMove = true;
-        }
-      } else {
-        this.path = [];
       }
 
-      if (!shouldMove) {
+      if (this.state === 'idle') {
+        if (distToPlayer > followStartDist || mustExitShallow) {
+          this.state = 'follow';
+          this.idleTimer = 0;
+          this.stuckTimer = 0;
+        } else {
+          this.moving = false;
+          this.vx = 0;
+          this.vy = 0;
+          this.stuckTimer = 0;
+          if (!moveState.moving && canSleepHere && this.sleepCooldown <= 0) {
+            this.idleTimer += safeDt;
+            if (this.idleTimer >= 3.5) {
+              this.state = 'sleep';
+              this.idleTimer = 0;
+            }
+          } else {
+            this.idleTimer = 0;
+          }
+          return;
+        }
+      }
+
+      // state === 'follow'
+      if (!mustExitShallow && distToPlayer <= followStopDist) {
+        this.state = 'idle';
         this.moving = false;
         this.vx = 0;
         this.vy = 0;
+        this.stuckTimer = 0;
+        this.idleTimer = 0;
         return;
+      }
+
+      // 3. Alvo estável atrás/ao lado do Explorador (evita trocas bruscas de lado)
+      let goalX = px;
+      let goalY = py;
+      if (mustExitShallow && distToPlayer <= followStartDist) {
+        const dry = findNearestDrySpotTowardPlayer();
+        if (dry) {
+          goalX = dry.x;
+          goalY = dry.y;
+        } else {
+          safeTeleportNearPlayer();
+          return;
+        }
+      } else {
+        const dir = state.player.dir || 'down';
+        let bx = 0;
+        let by = -1;
+        if (dir === 'up') { bx = 0; by = 1; }
+        else if (dir === 'down') { bx = 0; by = -1; }
+        else if (dir === 'left') { bx = 1; by = 0; }
+        else if (dir === 'right') { bx = -1; by = 0; }
+        // Deslocamento lateral estável mantendo o lado atual do seguidor
+        const perpX = -by;
+        const perpY = bx;
+        const sideDot = (this.x - px) * perpX + (this.y - py) * perpY;
+        const sideSign = Math.abs(sideDot) > 0.25 ? (sideDot >= 0 ? 1 : -1) : (this.avoidSide || 1);
+        const sideOff = 0.65 * sideSign;
+        const candX = px + bx * (idealDist * 0.85) + perpX * sideOff;
+        const candY = py + by * (idealDist * 0.85) + perpY * sideOff;
+        if (tileBlockWeight(Math.round(candX), Math.round(candY)) === 0) {
+          goalX = candX;
+          goalY = candY;
+        } else {
+          const fallback = findCompanionOffsetSpot(Math.round(px), Math.round(py), dir, idealDist);
+          goalX = fallback.x;
+          goalY = fallback.y;
+        }
       }
 
       const dx = goalX - this.x;
       const dy = goalY - this.y;
       const rem = Math.hypot(dx, dy);
-      if (rem < 0.08) {
+      if (!mustExitShallow && rem < 0.12 && distToPlayer <= followStartDist) {
+        this.state = 'idle';
+        this.moving = false;
+        this.vx = 0;
+        this.vy = 0;
+        this.stuckTimer = 0;
+        return;
+      }
+      if (rem < 0.05) {
         this.moving = false;
         this.vx = 0;
         this.vy = 0;
         return;
       }
 
+      // 4. Perseguição suave com velocidade proporcional à distância
       const baseSpd = explorerState.isSprinting() ? 6.6 : 4.6;
-      const catchupBoost = distToPlayer > gap + 2.2 ? Math.min(3.0, (distToPlayer - (gap + 2.2)) * 0.75) : 0;
+      const catchupBoost = distToPlayer > (idealDist + 2.0)
+        ? Math.min(3.4, (distToPlayer - (idealDist + 2.0)) * 0.65)
+        : 0;
       const maxSpd = baseSpd + catchupBoost;
-      const targetSpd = Math.min(maxSpd, rem / Math.max(0.05, safeDt));
+      const targetSpd = Math.min(maxSpd, Math.max(1.2, rem * 3.2));
       const ux = dx / rem;
       const uy = dy / rem;
-      let desVx = ux * targetSpd;
-      let desVy = uy * targetSpd;
+      const desVx = ux * targetSpd;
+      const desVy = uy * targetSpd;
 
-      // Separação leve de dinos selvagens próximos para evitar sobreposição
-      for (let i = 0; i < nearWild.length; i++) {
-        const wd = nearWild[i];
-        const rx = this.x - wd.x;
-        const ry = this.y - wd.y;
-        const rd = Math.hypot(rx, ry);
-        const minSep = compR + 0.85;
-        if (rd > 0.001 && rd < minSep) {
-          const push = ((minSep - rd) / minSep) * 2.4;
-          desVx += (rx / rd) * push;
-          desVy += (ry / rd) * push;
-        }
-      }
-
-      // Proteção tangencial do raio pessoal do Explorador (evita cruzar por cima da cabeça/boné)
-      const minPlayerSep = Math.max(1.45, Math.min(2.6, gap * 0.56));
-      if (distToPlayer < minPlayerSep + 0.35 && distToPlayer > 0.01) {
-        const rPx = (this.x - px) / distToPlayer;
-        const rPy = (this.y - py) / distToPlayer;
-        const radialDot = desVx * rPx + desVy * rPy;
-        if (radialDot < 0) {
-          desVx -= radialDot * rPx;
-          desVy -= radialDot * rPy;
-        }
-        if (distToPlayer < minPlayerSep) {
-          const pushOut = ((minPlayerSep - distToPlayer) / minPlayerSep) * 3.0;
-          desVx += rPx * pushOut;
-          desVy += rPy * pushOut;
-        }
-      }
-
-      const blend = 1 - Math.exp(-13 * safeDt);
+      const blend = 1 - Math.exp(-12 * safeDt);
       this.vx += (desVx - this.vx) * blend;
       this.vy += (desVy - this.vy) * blend;
       const curSpd = Math.hypot(this.vx, this.vy);
@@ -10412,19 +10278,27 @@ import { createModalsSystem } from './js/modals.js';
         this.vy *= k;
       }
 
+      // 5. Desvio de colisão suave (direto, eixos, ±45° e ±90°)
       const sx = this.vx * safeDt;
       const sy = this.vy * safeDt;
       const step = Math.hypot(sx, sy);
-      const side = this._avoidSide || 1;
+      const side = this.avoidSide || 1;
+      const d45 = step * 0.85;
+      const d90 = step * 0.78;
+      const c45 = 0.7071;
       const candidates = [
         [sx, sy],
         [sx, 0],
         [0, sy],
-        [-uy * step * 0.65 * side, ux * step * 0.65 * side],
-        [uy * step * 0.65 * side, -ux * step * 0.65 * side]
+        [(ux * c45 - uy * c45 * side) * d45, (uy * c45 + ux * c45 * side) * d45],
+        [(ux * c45 + uy * c45 * side) * d45, (uy * c45 - ux * c45 * side) * d45],
+        [-uy * d90 * side, ux * d90 * side],
+        [uy * d90 * side, -ux * d90 * side]
       ];
       let movedX = 0;
       let movedY = 0;
+      let chosenIdx = -1;
+      const startInShallow = mustExitShallow;
       for (let ci = 0; ci < candidates.length; ci++) {
         const [cxStep, cyStep] = candidates[ci];
         if (Math.hypot(cxStep, cyStep) < 0.0005) continue;
@@ -10438,62 +10312,39 @@ import { createModalsSystem } from './js/modals.js';
           this.y = ny;
           movedX = cxStep;
           movedY = cyStep;
-          if (ci === 4) this._avoidSide = -side;
+          chosenIdx = ci;
           break;
         }
       }
 
-      let movedDist = Math.hypot(movedX, movedY);
-      if (movedDist < 0.005) {
-        this.stallTimer = (this.stallTimer || 0) + safeDt;
-        if (this.stallTimer > 0.30) {
-          this.pathTimer = 0;
-          this.path = [];
-          this._avoidSide = -(this._avoidSide || 1);
-          const btx = Math.round(this.x);
-          const bty = Math.round(this.y);
-          let bestNb = null;
-          let bestScore = Infinity;
-          for (let oy = -1; oy <= 1; oy++) {
-            for (let ox = -1; ox <= 1; ox++) {
-              if (ox === 0 && oy === 0) continue;
-              const ntx = btx + ox;
-              const nty = bty + oy;
-              if (isCampFenceEdgeBlocked(btx, bty, ntx, nty)) continue;
-              if (tileBlockWeight(ntx, nty) !== 0) continue;
-              const scDist = Math.hypot(ntx - goalX, nty - goalY) + Math.hypot(ntx - px, nty - py) * 0.25;
-              if (scDist < bestScore) {
-                bestScore = scDist;
-                bestNb = { x: ntx, y: nty };
-              }
-            }
-          }
-          if (bestNb) {
-            const ddx = bestNb.x - this.x;
-            const ddy = bestNb.y - this.y;
-            const dd = Math.hypot(ddx, ddy);
-            if (dd > 0.001) {
-              const nud = Math.min(0.18, maxSpd * safeDt, dd);
-              movedX = (ddx / dd) * nud;
-              movedY = (ddy / dd) * nud;
-              this.x += movedX;
-              this.y += movedY;
-              movedDist = nud;
-            }
-          }
-          this.stallTimer = 0.10;
+      const movedDist = Math.hypot(movedX, movedY);
+      const nextRem = Math.hypot(goalX - this.x, goalY - this.y);
+      const progress = rem - nextRem;
+
+      if (movedDist < 0.012 || progress < 0.004) {
+        this.stuckTimer += safeDt;
+        if (this.stuckTimer >= 0.55 && this.avoidTimer <= 0) {
+          this.avoidSide = -(this.avoidSide || 1);
+          this.avoidTimer = 0.75;
+        }
+        if (this.stuckTimer >= 2.0) {
+          safeTeleportNearPlayer();
+          return;
         }
       } else {
-        this.stallTimer = 0;
+        this.stuckTimer = Math.max(0, this.stuckTimer - safeDt * 1.5);
       }
 
-      if (movedDist > 0.002) {
-        this.vx = movedX / safeDt;
-        this.vy = movedY / safeDt;
+      if (movedDist > 0.003) {
+        const realVx = movedX / safeDt;
+        const realVy = movedY / safeDt;
+        this.vx = realVx;
+        this.vy = realVy;
         this.moving = true;
-        const faceCd = compScale >= 2.2 ? 0.38 : 0.28;
-        if (Math.abs(this.vx) > 0.65 && this.facingCooldown <= 0) {
-          const wantRight = this.vx > 0;
+        // Orientação horizontal estável: apenas por deslocamento real (|realVx| > 0.15), ignorando jitter lateral
+        const faceCd = compScale >= 2.2 ? 0.34 : 0.22;
+        if (Math.abs(realVx) > 0.15 && this.facingCooldown <= 0 && (chosenIdx < 3 || Math.abs(realVx) > 0.65)) {
+          const wantRight = realVx > 0;
           if (wantRight !== this.faceRight) {
             this.faceRight = wantRight;
             this.facingCooldown = faceCd;
@@ -10533,8 +10384,8 @@ import { createModalsSystem } from './js/modals.js';
 
   function syncCompanion() {
     const distP = Math.hypot(companion.x - state.player.x, companion.y - state.player.y);
-    // Só reposiciona se trocar de mapa ou ultrapassar o leash longo estando fora da tela
-    if (companion.mapId !== 'world' || (distP > MAX_COMPANION_LEASH && isTileOffscreen(Math.round(companion.x), Math.round(companion.y), 2))) {
+    // Só reposiciona se trocar de mapa ou ultrapassar o limite máximo de segurança
+    if (companion.mapId !== 'world' || distP > MAX_COMPANION_LEASH) {
       companion.reset('world', state.player.x, state.player.y);
     }
     const lead = getActiveLeadCompanion();
@@ -11872,7 +11723,7 @@ import { createModalsSystem } from './js/modals.js';
     const showCompanion = state.started && activeLead && mode !== 'BATTLE';
     if (showCompanion) {
       syncCompanion();
-      companion.update(dt, px, py);
+      companion.update(dt, px, py, timeInfo);
       const lead = activeLead;
       const cx = companion.x;
       const cy = companion.y;
@@ -12005,6 +11856,10 @@ import { createModalsSystem } from './js/modals.js';
       }
 
       if (retractFactor > 0.08) {
+        const compSp = SPECIES_MAP[lead.speciesId];
+        const compSleeping = companion.state === 'sleep' && !companion.moving;
+        const compSleepFac = compSleeping ? (!compSp ? 1.0 : compSp.stage === 'filhote' ? 0.84 : compSp.stage === 'jovem' ? 0.92 : 1.0) : 1.0;
+        const compEffScale = compScale * compSleepFac;
         const compSprinting = explorerState.isSprinting() && companion.moving;
         if (companion.moving) {
           const compRate = compScale >= 2.00 ? 3.5 : compScale >= 1.55 ? 4.2 : 4.8;
@@ -12019,8 +11874,8 @@ import { createModalsSystem } from './js/modals.js';
           shadow: (compInShallow || isAquaComp) ? null : [
             footX,
             footY,
-            Math.max(6, Math.round((isFlyer ? 9 : compIsSauropod ? 11.0 : 10.2) * compScale)),
-            Math.max(2.2, Math.min(9.5, Math.round((isFlyer ? 3.0 : compIsSauropod ? 3.2 : 3.4) * compScale))),
+            Math.max(6, Math.round((isFlyer ? 9 : compIsSauropod ? (compSleeping ? 15.5 : 11.0) : (compSleeping ? 17.5 : 10.2)) * compEffScale)),
+            Math.max(2.2, Math.min(11.5, Math.round((isFlyer ? 3.0 : compIsSauropod ? (compSleeping ? 4.8 : 3.2) : (compSleeping ? 5.4 : 3.4)) * compEffScale))),
             0,
             true,
             0.16
@@ -12031,7 +11886,8 @@ import { createModalsSystem } from './js/modals.js';
               pixelEllipse(ctx, footX, footY, Math.round(14.5 * compScale), Math.round(5.0 * compScale), 'rgba(64, 168, 206, 0.56)');
               pixelEllipse(ctx, footX, footY - 1, Math.round(11 * compScale), Math.round(3.5 * compScale), 'rgba(164, 232, 248, 0.44)');
             }
-            drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving, compSprinting ? 1.48 : 1, null, companion.walkAnimPhase ?? 0);
+            drawWorldDino(lead.speciesId, lead.variant, footX, footY, companion.faceRight, compScale, 0.4, companion.moving, compSprinting ? 1.48 : 1, compSleeping ? 'sleep' : null, companion.walkAnimPhase ?? 0);
+            if (compSleeping) drawSleepingZzz(footX, footY, compEffScale, companion.faceRight, 0.4);
             if (compInShallow) drawWaterRipples(footX, footY + 1, Math.max(0.85, compScale * (compSprinting ? 1.1 : 0.9)), companion.moving);
             if (companion.reaction && companion.reaction.timer > 0) {
               const r = companion.reaction;
@@ -14555,8 +14411,10 @@ import { createModalsSystem } from './js/modals.js';
           companion: {
             x: Number(companion.x.toFixed(3)),
             y: Number(companion.y.toFixed(3)),
+            state: companion.state,
             moving: Boolean(companion.moving),
             faceRight: Boolean(companion.faceRight),
+            stuckTimer: Number((companion.stuckTimer || 0).toFixed(2)),
             gap: companion.getDesiredGap(),
             leash: MAX_COMPANION_LEASH
           },

@@ -2451,7 +2451,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         const mul = opts.nativeScale ? 1 : ((targetScale * DINO_VISUAL_REF_PX) / geomRef);
         return {
           img: adultWalkImg, frames: 4, fw, fh, ax, ay,
-          align: 'terrestrial', mul, targetScale, singleFrame: false, stripFile: 'trex_adulto_walk'
+          align: 'terrestrial', mul, targetScale, singleFrame: false, stripFile: 'trex_adulto_walk',
+          nativeFaceRight: true
         };
       }
     }
@@ -2772,9 +2773,17 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     let cv = makeOffscreen(src.fw, src.fh);
     const c = cv.getContext('2d', { willReadFrequently: true });
     c.imageSmoothingEnabled = false;
-    c.drawImage(src.img, srcFrame * src.fw, 0, src.fw, src.fh, 0, 0, src.fw, src.fh);
+    if (src.nativeFaceRight) {
+      c.save();
+      c.translate(src.fw, 0);
+      c.scale(-1, 1);
+      c.drawImage(src.img, srcFrame * src.fw, 0, src.fw, src.fh, 0, 0, src.fw, src.fh);
+      c.restore();
+    } else {
+      c.drawImage(src.img, srcFrame * src.fw, 0, src.fw, src.fh, 0, 0, src.fw, src.fh);
+    }
     if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
-    let ax = src.ax;
+    let ax = src.nativeFaceRight ? (src.fw - src.ax) : src.ax;
     let ay = src.ay;
     // Alinha rigorosamente a sola das patas do Braquiossauro entre os 4 quadros (zero salto vertical!)
     if (sp && sp.speciesKey === 'braquiossauro') {
