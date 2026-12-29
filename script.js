@@ -588,10 +588,10 @@ import { createModalsSystem } from './js/modals.js';
       const isRiverShallow = riverBand >= 0.052 && riverBand < 0.112;
       const isRiverWater   = isRiverDeep || isRiverShallow;
       const isRiverBank    = riverBand < 0.162;
-      const isLakeDeep     = biome !== 'canyon' && lakeNoise > 0.808;
-      const isLakeShallow  = biome !== 'canyon' && lakeNoise > 0.752 && !isLakeDeep;
+      const isLakeDeep     = biome !== 'canyon' && biome !== 'snow' && lakeNoise > 0.808;
+      const isLakeShallow  = biome !== 'canyon' && biome !== 'snow' && lakeNoise > 0.752 && !isLakeDeep;
       const isLakeWater    = isLakeDeep || isLakeShallow;
-      const isLakeBank     = biome !== 'canyon' && lakeNoise > 0.718;
+      const isLakeBank     = biome !== 'canyon' && biome !== 'snow' && lakeNoise > 0.718;
 
       if (isRiverWater || isLakeWater) {
         // Rios e lagos contínuos (sem pontes; na Tundra Nevada congelam continuamente)
@@ -1409,109 +1409,108 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
 
-          // 1b. Transição suave (dithering + degradê) entre Água Limpa (azul) e Água do Pântano (esverdeada)
+          // 1b. Transição orgânica lisa entre Água do Pântano (verde) e Água do Rio (azul) — zero degraus de 90° e zero xadrez
           if (!isIce) {
             const isSwampW = (nb) => Boolean(nb && nb.water && nb.biome === 'swamp');
-            const blendWaterBiomeSide = (side, toSwamp) => {
-              const colA = toSwamp ? 'rgba(42, 114, 96, 0.52)' : 'rgba(72, 166, 190, 0.48)';
-              const colB = toSwamp ? 'rgba(54, 134, 108, 0.28)' : 'rgba(92, 188, 208, 0.25)';
-              for (let i = 0; i < 32; i += 2) {
-                const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-                const wave = Math.round(Math.sin(gCoord * 0.14) * 3);
-                const spanA = Math.max(4, 9 + wave);
-                const spanB = spanA + 6;
-                for (let d = 0; d < spanB; d += 2) {
-                  const dither = d < spanA ? true : (((tx + ty + (i >> 1) + (d >> 1)) & 1) === 0);
-                  if (!dither) continue;
-                  c.fillStyle = d < spanA ? colA : colB;
-                  if (side === 'u') c.fillRect(px + i, py + d, 2, 2);
-                  if (side === 'd') c.fillRect(px + i, py + 30 - d, 2, 2);
-                  if (side === 'l') c.fillRect(px + d, py + i, 2, 2);
-                  if (side === 'r') c.fillRect(px + 30 - d, py + i, 2, 2);
+            const otherU = Boolean(nU && nU.water && isSwampW(nU) !== isSwamp);
+            const otherD = Boolean(nD && nD.water && isSwampW(nD) !== isSwamp);
+            const otherL = Boolean(nL && nL.water && isSwampW(nL) !== isSwamp);
+            const otherR = Boolean(nR && nR.water && isSwampW(nR) !== isSwamp);
+            const otherUL = Boolean(nUL && nUL.water && isSwampW(nUL) !== isSwamp);
+            const otherUR = Boolean(nUR && nUR.water && isSwampW(nUR) !== isSwamp);
+            const otherDL = Boolean(nDL && nDL.water && isSwampW(nDL) !== isSwamp);
+            const otherDR = Boolean(nDR && nDR.water && isSwampW(nDR) !== isSwamp);
+            if (otherU || otherD || otherL || otherR || otherUL || otherUR || otherDL || otherDR) {
+              const otherG = isSwamp ? (cell.shallow ? 30 : 4) : (cell.shallow ? 36 : 20);
+              const otherSpr = getGroundTile(otherG, 0, vHash);
+              const wbSeed = worldSeed + 6197;
+              for (let ly2 = 0; ly2 < 32; ly2 += 2) {
+                for (let lx2 = 0; lx2 < 32; lx2 += 2) {
+                  const cx2 = lx2 + 1;
+                  const cy2 = ly2 + 1;
+                  let dMin = 99;
+                  if (otherU) dMin = Math.min(dMin, cy2);
+                  if (otherD) dMin = Math.min(dMin, 32 - cy2);
+                  if (otherL) dMin = Math.min(dMin, cx2);
+                  if (otherR) dMin = Math.min(dMin, 32 - cx2);
+                  if (otherUL) dMin = Math.min(dMin, Math.hypot(cx2, cy2));
+                  if (otherUR) dMin = Math.min(dMin, Math.hypot(32 - cx2, cy2));
+                  if (otherDL) dMin = Math.min(dMin, Math.hypot(cx2, 32 - cy2));
+                  if (otherDR) dMin = Math.min(dMin, Math.hypot(32 - cx2, 32 - cy2));
+                  if (dMin > 23) continue;
+                  const R = 16;
+                  if (otherU && otherL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
+                  if (otherU && otherR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
+                  if (otherD && otherL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
+                  if (otherD && otherR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
+                  const wx = tx * 32 + cx2;
+                  const wy = ty * 32 + cy2;
+                  const nW = (fbm2D(wx * 0.08, wy * 0.08, wbSeed, 2) - 0.5) * 7.2;
+                  const effD = dMin + nW;
+                  const reach = 15.0;
+                  if (effD < reach * 0.42) {
+                    c.save(); c.globalAlpha = 0.84;
+                    c.drawImage(otherSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                    c.restore();
+                  } else if (effD < reach * 0.72) {
+                    c.save(); c.globalAlpha = 0.50;
+                    c.drawImage(otherSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                    c.restore();
+                  } else if (effD < reach) {
+                    c.save(); c.globalAlpha = 0.22;
+                    c.drawImage(otherSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                    c.restore();
+                  }
                 }
               }
-            };
-            const blendWaterBiomeCorner = (cxOff, cyOff, toSwamp) => {
-              const col = toSwamp ? 'rgba(46, 120, 100, 0.42)' : 'rgba(78, 172, 196, 0.38)';
-              const R = 14;
-              c.fillStyle = col;
-              for (let dy = 0; dy < R; dy += 2) {
-                for (let dx = 0; dx < R; dx += 2) {
-                  const dist = Math.hypot(dx, dy);
-                  if (dist > R || (dist > R * 0.62 && (((dx + dy) >> 1) & 1) === 1)) continue;
-                  const rx = cxOff === 0 ? px + dx : px + 30 - dx;
-                  const ry = cyOff === 0 ? py + dy : py + 30 - dy;
-                  c.fillRect(rx, ry, 2, 2);
-                }
-              }
-            };
-            if (nU.water && isSwampW(nU) !== isSwamp) blendWaterBiomeSide('u', isSwampW(nU));
-            if (nD.water && isSwampW(nD) !== isSwamp) blendWaterBiomeSide('d', isSwampW(nD));
-            if (nL.water && isSwampW(nL) !== isSwamp) blendWaterBiomeSide('l', isSwampW(nL));
-            if (nR.water && isSwampW(nR) !== isSwamp) blendWaterBiomeSide('r', isSwampW(nR));
-            if (nUL.water && isSwampW(nUL) !== isSwamp && (!nU.water || isSwampW(nU) === isSwamp) && (!nL.water || isSwampW(nL) === isSwamp)) blendWaterBiomeCorner(0, 0, isSwampW(nUL));
-            if (nUR.water && isSwampW(nUR) !== isSwamp && (!nU.water || isSwampW(nU) === isSwamp) && (!nR.water || isSwampW(nR) === isSwamp)) blendWaterBiomeCorner(1, 0, isSwampW(nUR));
-            if (nDL.water && isSwampW(nDL) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nL.water || isSwampW(nL) === isSwamp)) blendWaterBiomeCorner(0, 1, isSwampW(nDL));
-            if (nDR.water && isSwampW(nDR) !== isSwamp && (!nD.water || isSwampW(nD) === isSwamp) && (!nR.water || isSwampW(nR) === isSwamp)) blendWaterBiomeCorner(1, 1, isSwampW(nDR));
+            }
 
-            // 1b-gelo. Gelo flutuante/quebrado + dithering suave na água aberta quando encosta em tiles de Gelo (34)
-            const drawFloatingIceIntoWater = (side) => {
-              for (let i = 0; i < 32; i += 2) {
-                const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-                const wave = Math.round(Math.sin(gCoord * 0.17) * 2.4 + Math.cos(gCoord * 0.41) * 1.6);
-                const ditherSpan = Math.max(4, 7 + wave);
-                for (let d = 0; d < ditherSpan; d += 2) {
-                  const dense = d < 3;
-                  const keepDither = dense
-                    ? (((tx + ty + (i >> 1) + (d >> 1)) & 1) === 0)
-                    : (((tx * 3 + ty * 5 + (i >> 1) + (d >> 1)) % 3) === 0);
-                  if (!keepDither) continue;
-                  c.fillStyle = dense ? 'rgba(202, 240, 252, 0.56)' : 'rgba(182, 232, 246, 0.34)';
-                  if (side === 'u') c.fillRect(px + i, py + d, 2, 2);
-                  if (side === 'd') c.fillRect(px + i, py + 30 - d, 2, 2);
-                  if (side === 'l') c.fillRect(px + d, py + i, 2, 2);
-                  if (side === 'r') c.fillRect(px + 30 - d, py + i, 2, 2);
-                }
-                // Pequenas lascas/placas irregulares de gelo flutuando à deriva na água aberta
-                if (((Math.abs(gCoord * 7 + tx * 13 + ty * 17)) % 9) === 0) {
-                  const floeDist = Math.min(18, ditherSpan + 2 + (Math.abs(gCoord) % 6));
-                  const fw = 4 + (Math.abs(gCoord >> 1) % 4);
-                  const fh = 3 + (Math.abs(gCoord >> 2) % 2);
-                  const fx = side === 'l' ? px + floeDist : side === 'r' ? px + 31 - floeDist - fw : px + Math.min(25, i);
-                  const fy = side === 'u' ? py + floeDist : side === 'd' ? py + 31 - floeDist - fh : py + Math.min(25, i);
-                  c.fillStyle = 'rgba(30, 82, 108, 0.44)';
-                  c.fillRect(fx, fy + fh - 1, fw, 2);
-                  c.fillStyle = '#B4E3F3';
-                  c.fillRect(fx, fy, fw, fh);
-                  c.fillStyle = '#EAF9FF';
-                  c.fillRect(fx + 1, fy, Math.max(1, fw - 2), 1);
-                }
-              }
-            };
-            const drawFloatingIceCorner = (cxOff, cyOff) => {
-              const R = 10;
-              for (let dy = 0; dy < R; dy += 2) {
-                for (let dx = 0; dx < R; dx += 2) {
-                  const dist = Math.hypot(dx, dy);
-                  if (dist > R) continue;
-                  if ((((dx + dy) >> 1) & 1) !== 0) continue;
-                  const rx = cxOff === 0 ? px + dx : px + 30 - dx;
-                  const ry = cyOff === 0 ? py + dy : py + 30 - dy;
-                  c.fillStyle = dist < R * 0.55 ? 'rgba(206, 242, 254, 0.56)' : 'rgba(182, 232, 246, 0.34)';
-                  c.fillRect(rx, ry, 2, 2);
+            // 1b-gelo. Transição orgânica suave entre Gelo (34) e Água Aberta — zero risco vertical e zero xadrez 2×2
+            const iceU = Boolean(nU && nU.ground === 34);
+            const iceD = Boolean(nD && nD.ground === 34);
+            const iceL = Boolean(nL && nL.ground === 34);
+            const iceR = Boolean(nR && nR.ground === 34);
+            const iceUL = Boolean(nUL && nUL.ground === 34);
+            const iceUR = Boolean(nUR && nUR.ground === 34);
+            const iceDL = Boolean(nDL && nDL.ground === 34);
+            const iceDR = Boolean(nDR && nDR.ground === 34);
+            if (iceU || iceD || iceL || iceR || iceUL || iceUR || iceDL || iceDR) {
+              const iceWaterSeed = worldSeed + 6421;
+              for (let ly2 = 0; ly2 < 32; ly2 += 2) {
+                for (let lx2 = 0; lx2 < 32; lx2 += 2) {
+                  const cx2 = lx2 + 1;
+                  const cy2 = ly2 + 1;
+                  let dMin = 99;
+                  if (iceU) dMin = Math.min(dMin, cy2);
+                  if (iceD) dMin = Math.min(dMin, 32 - cy2);
+                  if (iceL) dMin = Math.min(dMin, cx2);
+                  if (iceR) dMin = Math.min(dMin, 32 - cx2);
+                  if (iceUL) dMin = Math.min(dMin, Math.hypot(cx2, cy2));
+                  if (iceUR) dMin = Math.min(dMin, Math.hypot(32 - cx2, cy2));
+                  if (iceDL) dMin = Math.min(dMin, Math.hypot(cx2, 32 - cy2));
+                  if (iceDR) dMin = Math.min(dMin, Math.hypot(32 - cx2, 32 - cy2));
+                  if (dMin > 18) continue;
+                  const R = 16;
+                  if (iceU && iceL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
+                  if (iceU && iceR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
+                  if (iceD && iceL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
+                  if (iceD && iceR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
+                  const wx = tx * 32 + cx2;
+                  const wy = ty * 32 + cy2;
+                  const nW = (fbm2D(wx * 0.08, wy * 0.08, iceWaterSeed, 2) - 0.5) * 9.6;
+                  const effD = dMin + nW;
+                  if (effD < 5.2) {
+                    c.fillStyle = 'rgba(202, 240, 252, 0.34)';
+                    c.fillRect(px + lx2, py + ly2, 2, 2);
+                  } else if (effD < 9.4) {
+                    c.fillStyle = 'rgba(176, 228, 244, 0.17)';
+                    c.fillRect(px + lx2, py + ly2, 2, 2);
+                  }
                 }
               }
-            };
-            if (nU.ground === 34) drawFloatingIceIntoWater('u');
-            if (nD.ground === 34) drawFloatingIceIntoWater('d');
-            if (nL.ground === 34) drawFloatingIceIntoWater('l');
-            if (nR.ground === 34) drawFloatingIceIntoWater('r');
-            if (nUL.ground === 34 && nU.ground !== 34 && nL.ground !== 34) drawFloatingIceCorner(0, 0);
-            if (nUR.ground === 34 && nU.ground !== 34 && nR.ground !== 34) drawFloatingIceCorner(1, 0);
-            if (nDL.ground === 34 && nD.ground !== 34 && nL.ground !== 34) drawFloatingIceCorner(0, 1);
-            if (nDR.ground === 34 && nD.ground !== 34 && nR.ground !== 34) drawFloatingIceCorner(1, 1);
+            }
 
-            // Transição orgânica por máscara de distância + ruído contínuo + dithering Bayer 4×4 entre água profunda e água rasa (zero linhas retas!)
+            // Transição orgânica lisa entre água profunda e água rasa (3 faixas translúcidas, zero xadrez Bayer)
             if (!cell.shallow) {
               const shU = Boolean(nU && nU.water && nU.shallow);
               const shD = Boolean(nD && nD.water && nD.shallow);
@@ -1523,7 +1522,7 @@ import { createModalsSystem } from './js/modals.js';
               const shDR = Boolean(nDR && nDR.water && nDR.shallow);
               if (shU || shD || shL || shR || shUL || shUR || shDL || shDR) {
                 const shallowG = isSwamp ? 36 : 30;
-                const shSpr = getGroundTile(shallowG, frame, vHash);
+                const shSpr = getGroundTile(shallowG, 0, vHash);
                 const shMaskSeedA = worldSeed + 7411;
                 const shMaskSeedB = worldSeed + 7547;
                 for (let ly2 = 0; ly2 < 32; ly2 += 2) {
@@ -1540,7 +1539,6 @@ import { createModalsSystem } from './js/modals.js';
                     if (shDL) { const dc = Math.hypot(cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
                     if (shDR) { const dc = Math.hypot(32 - cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
                     if (dMin > 23) continue;
-                    // Curva convexa suave restrita ao próprio quadrante (evita formar poça fechada no lado oposto!)
                     const R = 16;
                     if (shU && shL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
                     if (shU && shR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
@@ -1552,61 +1550,54 @@ import { createModalsSystem } from './js/modals.js';
                              + (fbm2D(wx * 0.21, wy * 0.21, shMaskSeedB, 1) - 0.5) * 2.4;
                     const effD = dMin + nW;
                     const reach = 13.5;
-                    if (effD < reach * 0.54) {
+                    if (effD < reach * 0.48) {
                       c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                    } else if (effD < reach * 0.80) {
-                      const t = (effD - reach * 0.54) / (reach * 0.26);
-                      const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
-                      if (t < 1 - bayer) {
-                        c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                      }
+                    } else if (effD < reach * 0.76) {
+                      c.save();
+                      c.globalAlpha = 0.52;
+                      c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                      c.restore();
                     } else if (effD < reach) {
-                      const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
-                      if (bayer < 0.58) {
-                        c.save();
-                        c.globalAlpha = 0.44;
-                        c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                        c.restore();
-                      }
+                      c.save();
+                      c.globalAlpha = 0.24;
+                      c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                      c.restore();
                     }
                   }
                 }
               }
             }
           } else {
-            // 1b-gelo-aberto. Borda irregular de gelo quebrado/flutuante onde Gelo (34) encontra Água Aberta (sem linha reta!)
+            // 1b-gelo-aberto. Borda orgânica suave onde Gelo (34) encontra Água Aberta (zero xadrez, zero risco vertical!)
             const waterTintOf = (nb) => {
-              if (nb && nb.biome === 'swamp') return nb.shallow ? '#3E826E' : '#245B56';
-              return (nb && nb.shallow) ? '#55AAB9' : '#3C8BA2';
+              if (nb && nb.biome === 'swamp') return nb.shallow ? '#468270' : '#295E56';
+              return (nb && nb.shallow) ? '#4A9CB0' : '#2E6E8B';
             };
             const drawBrokenIceEdge = (side, nb) => {
               const wCol = waterTintOf(nb);
-              const subIce = 'rgba(34, 88, 116, 0.56)';
-              const rimHi = '#E8F9FF';
-              const slush = 'rgba(176, 228, 244, 0.48)';
+              const subIce = 'rgba(34, 88, 116, 0.42)';
+              const rimHi = 'rgba(232, 249, 255, 0.82)';
+              const edgeSeed = worldSeed + 6551;
               for (let i = 0; i < 32; i += 2) {
-                const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-                const d = Math.max(3, 6 + Math.round(Math.sin(gCoord * 0.15) * 2.6 + Math.cos(gCoord * 0.34) * 1.6));
+                const wx = (side === 'u' || side === 'd') ? (tx * 32 + i) : (side === 'l' ? tx * 32 : tx * 32 + 30);
+                const wy = (side === 'l' || side === 'r') ? (ty * 32 + i) : (side === 'u' ? ty * 32 : ty * 32 + 30);
+                const d = Math.max(3, Math.round(5.5 + (fbm2D(wx * 0.08, wy * 0.08, edgeSeed, 2) - 0.5) * 6.5));
                 if (side === 'u') {
                   c.fillStyle = wCol;   c.fillRect(px + i, py, 2, d);
                   c.fillStyle = subIce; c.fillRect(px + i, py + d - 1, 2, 2);
                   c.fillStyle = rimHi;  c.fillRect(px + i, py + d + 1, 2, 2);
-                  if ((((tx + (i >> 1)) & 1) === 0)) { c.fillStyle = slush; c.fillRect(px + i, py + d - 3, 2, 2); }
                 } else if (side === 'd') {
                   c.fillStyle = wCol;   c.fillRect(px + i, py + 32 - d, 2, d);
                   c.fillStyle = subIce; c.fillRect(px + i, py + 31 - d, 2, 2);
                   c.fillStyle = rimHi;  c.fillRect(px + i, py + 29 - d, 2, 2);
-                  if ((((tx + (i >> 1)) & 1) === 0)) { c.fillStyle = slush; c.fillRect(px + i, py + 33 - d, 2, 2); }
                 } else if (side === 'l') {
                   c.fillStyle = wCol;   c.fillRect(px, py + i, d, 2);
                   c.fillStyle = subIce; c.fillRect(px + d - 1, py + i, 2, 2);
                   c.fillStyle = rimHi;  c.fillRect(px + d + 1, py + i, 2, 2);
-                  if ((((ty + (i >> 1)) & 1) === 0)) { c.fillStyle = slush; c.fillRect(px + d - 3, py + i, 2, 2); }
                 } else if (side === 'r') {
                   c.fillStyle = wCol;   c.fillRect(px + 32 - d, py + i, d, 2);
                   c.fillStyle = subIce; c.fillRect(px + 31 - d, py + i, 2, 2);
                   c.fillStyle = rimHi;  c.fillRect(px + 29 - d, py + i, 2, 2);
-                  if ((((ty + (i >> 1)) & 1) === 0)) { c.fillStyle = slush; c.fillRect(px + 33 - d, py + i, 2, 2); }
                 }
               }
             };
@@ -1897,7 +1888,7 @@ import { createModalsSystem } from './js/modals.js';
           if (!openU && !openR && !isLava(nUR)) roundLavaInner(1, 0, nUR, 1, -1);
           if (!openD && !openL && !isLava(nDL)) roundLavaInner(0, 1, nDL, -1, 1);
           if (!openD && !openR && !isLava(nDR)) roundLavaInner(1, 1, nDR, 1, 1);
-        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 26 && cell.ground !== 14) {
+        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 26 && cell.ground !== 14 && cell.ground !== 29) {
           // Margem úmida orgânica junto à água/gelo usando distância arredondada + ruído fbm2D + dithering Bayer 4×4 (zero efeito pente!)
           const wU = Boolean(nU && (nU.water || nU.ground === 34));
           const wD = Boolean(nD && (nD.water || nD.ground === 34));
@@ -2752,7 +2743,7 @@ import { createModalsSystem } from './js/modals.js';
     let poiKind = 'ancient_ruins';
     const subRoll = hashInt2(tx, ty, seed + 307);
     if (b === 'snow' || b === 'volcano') {
-      poiKind = subRoll < 0.56 ? 'hot_spring' : (subRoll < 0.80 ? 'giant_skeleton' : 'ancient_ruins');
+      poiKind = subRoll < 0.56 ? 'giant_skeleton' : 'ancient_ruins';
     } else if (b === 'canyon') {
       poiKind = (centerDist >= 32 && subRoll < 0.22) ? 'amber_crater' : (subRoll < 0.68 ? 'giant_skeleton' : 'ancient_ruins');
     } else {
@@ -4250,7 +4241,8 @@ import { createModalsSystem } from './js/modals.js';
     toX: 15, toY: 11,
     progress: 0,
     stepCount: 0,
-    heldDirs: []
+    heldDirs: [],
+    dirReleaseGrace: 0
   };
 
   const dialogueState = {
@@ -11040,7 +11032,7 @@ import { createModalsSystem } from './js/modals.js';
       // Parou completamente (velocity === 0): reseta animTimer e fixa pose neutra (frame 0, pés juntos)
       explorerState.animTimer = 0;
     }
-    const drawDir = activeAction === 'discover' ? 'down' : state.player.dir;
+    const drawDir = state.player.dir;
     const frameInterval = isSprinting ? 0.145 : 0.185; // 145ms correndo / 185ms andando
     let walkFrame = 0;
     if (activeAction === 'dig' || activeAction === 'axe') {
@@ -11054,8 +11046,11 @@ import { createModalsSystem } from './js/modals.js';
       // Idle frontal: piscada natural suave a cada ~3.6s usando o quadro 1
       const blinkCycle = animTick % 3.6;
       walkFrame = (blinkCycle > 3.38 && blinkCycle < 3.54) ? 1 : 0;
+    } else if (drawDir === 'up') {
+      // Idle de costas: pose parada firme (quadro 1) sem alternar passo
+      walkFrame = 1;
     } else {
-      // Idle costas/laterais: alternância calma entre os quadros 0 e 1
+      // Idle laterais: alternância calma entre os quadros 0 e 1
       walkFrame = Math.sin(animTick * 2.2) > 0.35 ? 1 : 0;
     }
     const playerCell = getWorldTileData(Math.round(px), Math.round(py));
@@ -12700,6 +12695,7 @@ import { createModalsSystem } from './js/modals.js';
       handleMenuDirection(dir);
       return;
     }
+    moveState.dirReleaseGrace = 0;
     moveState.heldDirs = [dir, ...moveState.heldDirs.filter((d) => d !== dir)];
     if (mode === 'EXPLORE' && !moveState.moving && !isAnyDialogOpen()) {
       tryStartMove(moveState.heldDirs[0]);
@@ -12707,7 +12703,11 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   function releaseHeldDir(dir) {
+    const wasPrimary = moveState.heldDirs[0] === dir;
     moveState.heldDirs = moveState.heldDirs.filter((d) => d !== dir);
+    if (wasPrimary && moveState.heldDirs.length > 0) {
+      moveState.dirReleaseGrace = 0.075;
+    }
   }
 
   const KEY_TO_DIR = {
@@ -13156,6 +13156,9 @@ import { createModalsSystem } from './js/modals.js';
 
     if (mode === 'EXPLORE') {
       explorerState.updateEnergy(dt);
+      if (moveState.dirReleaseGrace > 0) {
+        moveState.dirReleaseGrace = Math.max(0, moveState.dirReleaseGrace - dt);
+      }
       if (moveState.moving) {
         const destCell = getWorldTileData(moveState.toX, moveState.toY);
         const curCell = getWorldTileData(moveState.fromX, moveState.fromY);
@@ -13165,7 +13168,7 @@ import { createModalsSystem } from './js/modals.js';
         moveState.progress += dt * speed;
         if (moveState.progress >= 1) finishStep();
       }
-      if (!moveState.moving && moveState.heldDirs.length > 0 && !isAnyDialogOpen()) {
+      if (!moveState.moving && moveState.heldDirs.length > 0 && moveState.dirReleaseGrace <= 0 && !isAnyDialogOpen()) {
         tryStartMove(moveState.heldDirs[0]);
       }
     }
