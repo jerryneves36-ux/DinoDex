@@ -4607,9 +4607,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
   }
 
-  // Neve suave em tom branco-azulado/cinza-gelo calmo (sem estourar branco; textura contínua em coordenadas de mundo no bakeChunkCanvas)
+  // Neve suave em tom branco-azulado/cinza-gelo calmo (-12% brilho para destacar Explorador, dinos e sombras)
   function paintNaturalSnow(c) {
-    c.fillStyle = '#D4E2EC';
+    c.fillStyle = '#B8CBD9';
     c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
   }
 

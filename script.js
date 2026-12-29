@@ -961,16 +961,31 @@ import { createModalsSystem } from './js/modals.js';
           }
         }
       }
-      // Fósseis de cânion raros e bem espaçados em macro-células 14×14 (com colisão sólida na base)
-      const fCell = 14;
+      // Fósseis de cânion raros e garantidamente afastados >= 9 tiles (macro-células 18×18 com margem interna 4)
+      const fCell = 18;
       const fcx = Math.floor(tx / fCell);
       const fcy = Math.floor(ty / fCell);
       if (hashInt2(fcx, fcy, seed + 5413) < 0.44) {
-        const fx = fcx * fCell + 3 + Math.floor(hashInt2(fcx, fcy, seed + 5431) * (fCell - 6));
-        const fy = fcy * fCell + 3 + Math.floor(hashInt2(fcx, fcy, seed + 5443) * (fCell - 6));
+        const fx = fcx * fCell + 4 + Math.floor(hashInt2(fcx, fcy, seed + 5431) * (fCell - 8));
+        const fy = fcy * fCell + 4 + Math.floor(hashInt2(fcx, fcy, seed + 5443) * (fCell - 8));
         if (tx === fx && ty === fy) {
-          const fKind = hashInt2(fcx, fcy, seed + 5471) < 0.42 ? 'canion_fossil_cranio' : 'canion_fossil_costelas';
-          return { ground, biome, solid: true, prop: { kind: fKind, tx, ty, v: 0, theme }, water: false, shallow: false };
+          let tooCloseFossil = false;
+          for (let ncy = fcy - 1; ncy <= fcy + 1 && !tooCloseFossil; ncy++) {
+            for (let ncx = fcx - 1; ncx <= fcx + 1; ncx++) {
+              if (ncx === fcx && ncy === fcy) continue;
+              if (hashInt2(ncx, ncy, seed + 5413) >= 0.44) continue;
+              const nfx = ncx * fCell + 4 + Math.floor(hashInt2(ncx, ncy, seed + 5431) * (fCell - 8));
+              const nfy = ncy * fCell + 4 + Math.floor(hashInt2(ncx, ncy, seed + 5443) * (fCell - 8));
+              if (Math.hypot(nfx - fx, nfy - fy) < 8.5) {
+                tooCloseFossil = true;
+                break;
+              }
+            }
+          }
+          if (!tooCloseFossil) {
+            const fKind = hashInt2(fcx, fcy, seed + 5471) < 0.42 ? 'canion_fossil_cranio' : 'canion_fossil_costelas';
+            return { ground, biome, solid: true, prop: { kind: fKind, tx, ty, v: 0, theme }, water: false, shallow: false };
+          }
         }
       }
       if (canPlaceBigTree && rMain < 0.088) {
@@ -1357,6 +1372,7 @@ import { createModalsSystem } from './js/modals.js';
 
   const ANIMATED_GROUND_IDS = new Set();
   let sharedChunkImgData = null;
+  let sharedChunkWarpedG = null;
   const dryWarpDX = new Float32Array(81);
   const dryWarpDY = new Float32Array(81);
   const groundSpritePixelMap = new WeakMap();
@@ -1428,7 +1444,16 @@ import { createModalsSystem } from './js/modals.js';
     if (!sharedChunkImgData) {
       sharedChunkImgData = new ImageData(pxW, pxW);
     }
+    if (!sharedChunkWarpedG || sharedChunkWarpedG.length !== pxW * pxW) {
+      sharedChunkWarpedG = new Uint8Array(pxW * pxW);
+    }
     const dst = sharedChunkImgData.data;
+    const fillWarpedTile = (px0, py0, val) => {
+      for (let r = 0; r < 32; r++) {
+        const off = ((py0 + r) << 9) + px0;
+        sharedChunkWarpedG.fill(val, off, off + 32);
+      }
+    };
     const postVectorJobs = [];
     const ox = chunk.cx * CHUNK_SIZE;
     const oy = chunk.cy * CHUNK_SIZE;
@@ -1544,7 +1569,7 @@ import { createModalsSystem } from './js/modals.js';
         const getNbPixels = (nb, dxOff, dyOff) => {
           const refG = (nb && !nb.water && nb.ground !== 14)
             ? nb.ground
-            : (cell.biome === 'volcano' ? 13 : cell.biome === 'snow' ? 33 : cell.biome === 'canyon' ? 11 : 0);
+            : (cell.biome === 'volcano' ? 13 : cell.biome === 'snow' ? 33 : cell.biome === 'canyon' ? 11 : cell.biome === 'badlands' ? 37 : cell.biome === 'mystic' ? 38 : cell.biome === 'swamp' ? 19 : cell.biome === 'forest' ? 24 : 0);
           const nv = tileVariantAt(tx + dxOff, ty + dyOff);
           const ck = (refG << 4) | nv;
           let arr = nbPixCache.get(ck);
@@ -1560,136 +1585,115 @@ import { createModalsSystem } from './js/modals.js';
           blendTilePixel(getNbPixels(nb, dxOff, dyOff), locX, locY, px + locX, py + locY, alpha);
         };
 
-        // 0. Luz solar + variação contínua macro serão aplicadas após o blend bilinear seco para zero costura na borda
-        const applyDrySunAndMacro = (cellG) => {
+        // 0. Luz solar neutra/fria + variação contínua macro seguindo o terreno pós-domain-warp (zero degrau 90° e zero vazamento verde!)
+        const applyDrySunAndMacro = (cellG, useWarpedMask = false) => {
           if (cellG === 14 || cellG === 34) return;
           const seedSun = worldSeed + 311;
-          const sunMult = cellG === 33 ? 0.55 : 1.0;
+          const mSeed = worldSeed + 2143;
+          const wetSeed = worldSeed + 2207;
+          const mossSwampSeed = worldSeed + 2239;
+          const snowSeed = worldSeed + 2311;
+          const iceToneSeed = worldSeed + 2347;
+          const sandSeed = worldSeed + 2399;
+          const dirtSeed = worldSeed + 2473;
+          const ashSeed = worldSeed + 2633;
+          const scorchSeed = worldSeed + 2719;
+          const strataSeed = worldSeed + 2819;
+          const toneSeed = worldSeed + 2857;
+          const dustSeed = worldSeed + 2887;
+          const mossSeed = worldSeed + 2917;
+          const vioSeed = worldSeed + 2953;
+
           for (let sy4 = 0; sy4 < 32; sy4 += 4) {
             for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-              const sunPatch = fbm2D((tx + (sx4 + 2) / 32) * 0.13, (ty + (sy4 + 2) / 32) * 0.13, seedSun, 2);
+              let effG = cellG;
+              let edgeAtten = 1.0;
+              if (useWarpedMask) {
+                const gc = sharedChunkWarpedG[((py + sy4 + 2) << 9) + px + sx4 + 2];
+                if (gc === 255 || gc === 14 || gc === 34) continue;
+                effG = gc;
+                let match = 0;
+                if (sharedChunkWarpedG[((py + sy4) << 9) + px + sx4] === effG) match++;
+                if (sharedChunkWarpedG[((py + sy4) << 9) + px + sx4 + 3] === effG) match++;
+                if (sharedChunkWarpedG[((py + sy4 + 3) << 9) + px + sx4] === effG) match++;
+                if (sharedChunkWarpedG[((py + sy4 + 3) << 9) + px + sx4 + 3] === effG) match++;
+                if (match < 4) edgeAtten = match === 3 ? 0.62 : match === 2 ? 0.38 : 0.20;
+              }
+              const wx4 = tx + (sx4 + 2) / 32;
+              const wy4 = ty + (sy4 + 2) / 32;
+              const sunPatch = fbm2D(wx4 * 0.13, wy4 * 0.13, seedSun, 2);
+              const sunMult = (effG === 33 ? 0.25 : 1.0) * edgeAtten;
               if (sunPatch > 0.60) {
-                blendRectColor(px + sx4, py + sy4, 4, 4, 255, 228, 136, Math.min(0.065, (sunPatch - 0.60) * 0.22) * sunMult);
+                if (effG === 33) blendRectColor(px + sx4, py + sy4, 4, 4, 204, 218, 232, Math.min(0.055, (sunPatch - 0.60) * 0.18) * sunMult);
+                else blendRectColor(px + sx4, py + sy4, 4, 4, 255, 228, 136, Math.min(0.065, (sunPatch - 0.60) * 0.22) * sunMult);
               } else if (sunPatch < 0.39) {
-                blendRectColor(px + sx4, py + sy4, 4, 4, 18, 36, 20, Math.min(0.070, (0.39 - sunPatch) * 0.24) * sunMult);
+                if (effG === 33) blendRectColor(px + sx4, py + sy4, 4, 4, 126, 154, 182, Math.min(0.075, (0.39 - sunPatch) * 0.24) * sunMult);
+                else if (effG === 29 || effG === 11 || effG === 37 || effG === 2) blendRectColor(px + sx4, py + sy4, 4, 4, 124, 96, 62, Math.min(0.070, (0.39 - sunPatch) * 0.22) * sunMult);
+                else if (effG === 13 || effG === 26 || effG === 38) blendRectColor(px + sx4, py + sy4, 4, 4, 22, 24, 34, Math.min(0.070, (0.39 - sunPatch) * 0.22) * sunMult);
+                else blendRectColor(px + sx4, py + sy4, 4, 4, 18, 36, 20, Math.min(0.070, (0.39 - sunPatch) * 0.24) * sunMult);
               }
-            }
-          }
-          if (cellG === 0 || cellG === 24 || cellG === 28) {
-            const isDarkGrass = cellG === 24;
-            const hiR = isDarkGrass ? 108 : 176;
-            const hiG = isDarkGrass ? 156 : 214;
-            const hiB = isDarkGrass ? 82 : 94;
-            const loR = isDarkGrass ? 34 : 44;
-            const loG = isDarkGrass ? 62 : 70;
-            const loB = isDarkGrass ? 28 : 26;
-            const mSeed = worldSeed + 2143;
-            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-                const mN = fbm2D((tx + (sx4 + 2) / 32) * 0.24, (ty + (sy4 + 2) / 32) * 0.24, mSeed, 2);
-                if (mN > 0.56) blendRectColor(px + sx4, py + sy4, 4, 4, hiR, hiG, hiB, Math.min(0.08, (mN - 0.56) * 0.28));
-                else if (mN < 0.44) blendRectColor(px + sx4, py + sy4, 4, 4, loR, loG, loB, Math.min(0.075, (0.44 - mN) * 0.26));
-              }
-            }
-          } else if (cellG === 19) {
-            const wetSeed = worldSeed + 2207;
-            const mossSeed = worldSeed + 2239;
-            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-                const wx4 = tx + (sx4 + 2) / 32;
-                const wy4 = ty + (sy4 + 2) / 32;
+
+              if (effG === 0 || effG === 24 || effG === 28) {
+                const isDarkGrass = effG === 24;
+                const hiR = isDarkGrass ? 108 : 176;
+                const hiG = isDarkGrass ? 156 : 214;
+                const hiB = isDarkGrass ? 82 : 94;
+                const loR = isDarkGrass ? 34 : 44;
+                const loG = isDarkGrass ? 62 : 70;
+                const loB = isDarkGrass ? 28 : 26;
+                const mN = fbm2D(wx4 * 0.24, wy4 * 0.24, mSeed, 2);
+                if (mN > 0.56) blendRectColor(px + sx4, py + sy4, 4, 4, hiR, hiG, hiB, Math.min(0.08, (mN - 0.56) * 0.28) * edgeAtten);
+                else if (mN < 0.44) blendRectColor(px + sx4, py + sy4, 4, 4, loR, loG, loB, Math.min(0.075, (0.44 - mN) * 0.26) * edgeAtten);
+              } else if (effG === 19) {
                 const wetN = fbm2D(wx4 * 0.19, wy4 * 0.19, wetSeed, 2);
-                const mossN = fbm2D(wx4 * 0.15, wy4 * 0.15, mossSeed, 2);
-                if (wetN < 0.45) blendRectColor(px + sx4, py + sy4, 4, 4, 24, 21, 15, Math.min(0.22, (0.45 - wetN) * 0.72));
-                else if (wetN > 0.59) blendRectColor(px + sx4, py + sy4, 4, 4, 102, 92, 68, Math.min(0.09, (wetN - 0.59) * 0.30));
-                if (mossN > 0.58) blendRectColor(px + sx4, py + sy4, 4, 4, 38, 56, 32, Math.min(0.18, (mossN - 0.58) * 0.58));
-              }
-            }
-          } else if (cellG === 33) {
-            // Neve em tom branco-azulado/cinza-gelo suave (sem estourar branco)
-            const snowSeed = worldSeed + 2311;
-            const iceToneSeed = worldSeed + 2347;
-            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-                const wx4 = tx + (sx4 + 2) / 32;
-                const wy4 = ty + (sy4 + 2) / 32;
+                const mossN = fbm2D(wx4 * 0.15, wy4 * 0.15, mossSwampSeed, 2);
+                if (wetN < 0.45) blendRectColor(px + sx4, py + sy4, 4, 4, 24, 21, 15, Math.min(0.22, (0.45 - wetN) * 0.72) * edgeAtten);
+                else if (wetN > 0.59) blendRectColor(px + sx4, py + sy4, 4, 4, 102, 92, 68, Math.min(0.09, (wetN - 0.59) * 0.30) * edgeAtten);
+                if (mossN > 0.58) blendRectColor(px + sx4, py + sy4, 4, 4, 38, 56, 32, Math.min(0.18, (mossN - 0.58) * 0.58) * edgeAtten);
+              } else if (effG === 33) {
+                // Neve branco-azulada/cinza-gelo mais suave (-10% a -15% brilho)
                 const sN = fbm2D(wx4 * 0.16, wy4 * 0.16, snowSeed, 2);
                 const tN = fbm2D(wx4 * 0.28, wy4 * 0.28, iceToneSeed, 1);
-                if (sN < 0.47) blendRectColor(px + sx4, py + sy4, 4, 4, 152, 180, 204, Math.min(0.22, (0.47 - sN) * 0.62));
-                else if (sN > 0.56) blendRectColor(px + sx4, py + sy4, 4, 4, 228, 238, 246, Math.min(0.18, (sN - 0.56) * 0.48));
-                if (tN < 0.42) blendRectColor(px + sx4, py + sy4, 4, 4, 168, 190, 208, Math.min(0.14, (0.42 - tN) * 0.44));
-              }
-            }
-          } else if (cellG === 29 || cellG === 11) {
-            const isRed = cellG === 11;
-            const sandSeed = worldSeed + 2399;
-            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-                const sN = fbm2D((tx + (sx4 + 2) / 32) * 0.17, (ty + (sy4 + 2) / 32) * 0.17, sandSeed, 2);
+                if (sN < 0.47) blendRectColor(px + sx4, py + sy4, 4, 4, 128, 156, 184, Math.min(0.22, (0.47 - sN) * 0.62) * edgeAtten);
+                else if (sN > 0.56) blendRectColor(px + sx4, py + sy4, 4, 4, 202, 216, 228, Math.min(0.16, (sN - 0.56) * 0.44) * edgeAtten);
+                if (tN < 0.42) blendRectColor(px + sx4, py + sy4, 4, 4, 146, 170, 192, Math.min(0.14, (0.42 - tN) * 0.42) * edgeAtten);
+              } else if (effG === 29 || effG === 11) {
+                const isRed = effG === 11;
+                const sN = fbm2D(wx4 * 0.17, wy4 * 0.17, sandSeed, 2);
                 if (sN > 0.55) {
-                  if (isRed) blendRectColor(px + sx4, py + sy4, 4, 4, 218, 158, 102, Math.min(0.12, (sN - 0.55) * 0.36));
-                  else blendRectColor(px + sx4, py + sy4, 4, 4, 246, 224, 168, Math.min(0.12, (sN - 0.55) * 0.38));
+                  if (isRed) blendRectColor(px + sx4, py + sy4, 4, 4, 218, 158, 102, Math.min(0.12, (sN - 0.55) * 0.36) * edgeAtten);
+                  else blendRectColor(px + sx4, py + sy4, 4, 4, 246, 224, 168, Math.min(0.12, (sN - 0.55) * 0.38) * edgeAtten);
                 } else if (sN < 0.45) {
-                  if (isRed) blendRectColor(px + sx4, py + sy4, 4, 4, 134, 80, 44, Math.min(0.13, (0.45 - sN) * 0.38));
-                  else blendRectColor(px + sx4, py + sy4, 4, 4, 188, 152, 92, Math.min(0.12, (0.45 - sN) * 0.36));
+                  if (isRed) blendRectColor(px + sx4, py + sy4, 4, 4, 134, 80, 44, Math.min(0.13, (0.45 - sN) * 0.38) * edgeAtten);
+                  else blendRectColor(px + sx4, py + sy4, 4, 4, 188, 152, 92, Math.min(0.12, (0.45 - sN) * 0.36) * edgeAtten);
                 }
-              }
-            }
-          } else if (cellG === 2) {
-            const dirtSeed = worldSeed + 2473;
-            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-                const dN = fbm2D((tx + (sx4 + 2) / 32) * 0.19, (ty + (sy4 + 2) / 32) * 0.19, dirtSeed, 2);
-                if (dN > 0.57) blendRectColor(px + sx4, py + sy4, 4, 4, 186, 154, 112, Math.min(0.08, (dN - 0.57) * 0.28));
-                else if (dN < 0.43) blendRectColor(px + sx4, py + sy4, 4, 4, 88, 66, 44, Math.min(0.09, (0.43 - dN) * 0.30));
-              }
-            }
-          } else if (cellG === 13 || cellG === 26) {
-            const ashSeed = worldSeed + 2633;
-            const scorchSeed = worldSeed + 2719;
-            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-                const wx4 = tx + (sx4 + 2) / 32;
-                const wy4 = ty + (sy4 + 2) / 32;
+              } else if (effG === 2) {
+                const dN = fbm2D(wx4 * 0.19, wy4 * 0.19, dirtSeed, 2);
+                if (dN > 0.57) blendRectColor(px + sx4, py + sy4, 4, 4, 186, 154, 112, Math.min(0.08, (dN - 0.57) * 0.28) * edgeAtten);
+                else if (dN < 0.43) blendRectColor(px + sx4, py + sy4, 4, 4, 88, 66, 44, Math.min(0.09, (0.43 - dN) * 0.30) * edgeAtten);
+              } else if (effG === 13 || effG === 26) {
                 const ashField = fbm2D(wx4 * 0.12, wy4 * 0.12, ashSeed, 2);
                 const scorchField = fbm2D(wx4 * 0.22, wy4 * 0.22, scorchSeed, 2);
-                if (ashField > 0.53) blendRectColor(px + sx4, py + sy4, 4, 4, 104, 98, 110, Math.min(0.22, (ashField - 0.53) * 0.58));
-                else if (ashField < 0.45) blendRectColor(px + sx4, py + sy4, 4, 4, 20, 17, 24, Math.min(0.22, (0.45 - ashField) * 0.56));
-                if (scorchField > 0.56) blendRectColor(px + sx4, py + sy4, 4, 4, 82, 54, 42, Math.min(0.18, (scorchField - 0.56) * 0.50));
-              }
-            }
-          } else if (cellG === 37) {
-            // Cânion / Badlands: veios e faixas suaves estratificadas de arenito (terracota, ocre, marrom-claro e poeira)
-            const strataSeed = worldSeed + 2819;
-            const toneSeed = worldSeed + 2857;
-            const dustSeed = worldSeed + 2887;
-            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-                const wx4 = tx + (sx4 + 2) / 32;
-                const wy4 = ty + (sy4 + 2) / 32;
+                if (ashField > 0.53) blendRectColor(px + sx4, py + sy4, 4, 4, 104, 98, 110, Math.min(0.22, (ashField - 0.53) * 0.58) * edgeAtten);
+                else if (ashField < 0.45) blendRectColor(px + sx4, py + sy4, 4, 4, 20, 17, 24, Math.min(0.22, (0.45 - ashField) * 0.56) * edgeAtten);
+                if (scorchField > 0.56) blendRectColor(px + sx4, py + sy4, 4, 4, 82, 54, 42, Math.min(0.18, (scorchField - 0.56) * 0.50) * edgeAtten);
+              } else if (effG === 37) {
+                // Cânion / Badlands: veios e faixas suaves estratificadas de arenito (terracota, ocre, marrom-claro e poeira)
                 const warp = fbm2D(wx4 * 0.11, wy4 * 0.11, strataSeed, 2);
                 const band = Math.sin((wy4 * 0.85 + warp * 2.6) * Math.PI);
                 const tone = fbm2D(wx4 * 0.18, wy4 * 0.18, toneSeed, 2);
                 const dust = fbm2D(wx4 * 0.23, wy4 * 0.23, dustSeed, 2);
-                if (band > 0.24) blendRectColor(px + sx4, py + sy4, 4, 4, 223, 152, 84, Math.min(0.24, (band - 0.24) * 0.34)); // ocre
-                else if (band < -0.24) blendRectColor(px + sx4, py + sy4, 4, 4, 142, 76, 44, Math.min(0.24, (-0.24 - band) * 0.34)); // marrom-claro
-                if (tone > 0.54) blendRectColor(px + sx4, py + sy4, 4, 4, 206, 111, 66, Math.min(0.16, (tone - 0.54) * 0.44)); // terracota
-                if (dust > 0.60) blendRectColor(px + sx4, py + sy4, 4, 4, 230, 180, 122, Math.min(0.14, (dust - 0.60) * 0.42)); // poeira/areia
-              }
-            }
-          } else if (cellG === 38) {
-            // Bosque de Cristal: manchas orgânicas ricas de musgo verde-azulado, cinza-violáceo e azul-escuro
-            const mossSeed = worldSeed + 2917;
-            const vioSeed = worldSeed + 2953;
-            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
-              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
-                const wx4 = tx + (sx4 + 2) / 32;
-                const wy4 = ty + (sy4 + 2) / 32;
+                if (band > 0.24) blendRectColor(px + sx4, py + sy4, 4, 4, 223, 152, 84, Math.min(0.24, (band - 0.24) * 0.34) * edgeAtten);
+                else if (band < -0.24) blendRectColor(px + sx4, py + sy4, 4, 4, 142, 76, 44, Math.min(0.24, (-0.24 - band) * 0.34) * edgeAtten);
+                if (tone > 0.54) blendRectColor(px + sx4, py + sy4, 4, 4, 206, 111, 66, Math.min(0.16, (tone - 0.54) * 0.44) * edgeAtten);
+                if (dust > 0.60) blendRectColor(px + sx4, py + sy4, 4, 4, 230, 180, 122, Math.min(0.14, (dust - 0.60) * 0.42) * edgeAtten);
+              } else if (effG === 38) {
+                // Bosque de Cristal: manchas orgânicas ricas de musgo verde-azulado, cinza-violáceo e azul-escuro
                 const mF = fbm2D(wx4 * 0.16, wy4 * 0.16, mossSeed, 2);
                 const vF = fbm2D(wx4 * 0.19, wy4 * 0.19, vioSeed, 2);
-                if (mF > 0.52) blendRectColor(px + sx4, py + sy4, 4, 4, 35, 91, 100, Math.min(0.32, (mF - 0.52) * 0.85)); // verde-azulado
-                else if (mF < 0.46) blendRectColor(px + sx4, py + sy4, 4, 4, 25, 35, 59, Math.min(0.30, (0.46 - mF) * 0.80)); // azul-escuro
-                if (vF > 0.53) blendRectColor(px + sx4, py + sy4, 4, 4, 85, 66, 117, Math.min(0.32, (vF - 0.53) * 0.86)); // cinza-violáceo
+                if (mF > 0.52) blendRectColor(px + sx4, py + sy4, 4, 4, 35, 91, 100, Math.min(0.32, (mF - 0.52) * 0.85) * edgeAtten);
+                else if (mF < 0.46) blendRectColor(px + sx4, py + sy4, 4, 4, 25, 35, 59, Math.min(0.30, (0.46 - mF) * 0.80) * edgeAtten);
+                if (vF > 0.53) blendRectColor(px + sx4, py + sy4, 4, 4, 85, 66, 117, Math.min(0.32, (vF - 0.53) * 0.86) * edgeAtten);
               }
             }
           }
@@ -1708,6 +1712,7 @@ import { createModalsSystem } from './js/modals.js';
         const isWaterOrBridge = (nb) => Boolean(nb && (nb.water || nb.ground === 34));
 
         if (cell.water || cell.ground === 34) {
+          fillWarpedTile(px, py, 255);
           const isIce = cell.ground === 34;
           const isSwamp = !isIce && cell.biome === 'swamp';
 
@@ -1996,10 +2001,12 @@ import { createModalsSystem } from './js/modals.js';
               if (g === 33) return 11;
               if (g === 24) return 10;
               if (g === 28) return 9;
+              if (g === 38) return 8.5;
               if (g === 0)  return 8;
               if (g === 19) return 7;
               if (g === 2)  return 6;
               if (g === 29) return 5;
+              if (g === 37) return 4.5;
               if (g === 11) return 4;
               if (g === 26) return 3;
               if (g === 13) return 2;
@@ -2100,7 +2107,7 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
 
-          if (!isIce && !isSwamp && cell.shallow && !openU && !cell.prop) {
+          if (!isIce && !isSwamp && cell.shallow && !openU && !openD && !openL && !openR && !openUL && !openUR && !openDL && !openDR && !cell.prop) {
             if (hashInt2(tx, ty, 7907) < 0.082) {
               const wx = px + 9 + ((Math.abs(tx * 13 + ty * 7)) % 13);
               const wy = py + 12 + ((Math.abs(tx * 5 + ty * 11)) % 10);
@@ -2124,6 +2131,7 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
         } else if (cell.ground === 14) {
+          fillWarpedTile(px, py, 255);
           // Poças e rios de lava (SDF 8 direções 1×1px + smin + fbm2D global)
           const isLava = (nb) => Boolean(nb && nb.ground === 14);
           const openU = !isLava(nU);
@@ -2225,14 +2233,7 @@ import { createModalsSystem } from './js/modals.js';
           const dryFallbackForNb = (nb) => {
             if (!nb) return myG;
             if (isDryId(nb.ground)) return nb.ground;
-            if (nb.biome === 'snow') return 33;
-            if (nb.biome === 'swamp') return 19;
-            if (nb.biome === 'forest') return 24;
-            if (nb.biome === 'volcano') return 13;
-            if (nb.biome === 'canyon') return 11;
-            if (nb.biome === 'badlands') return 37;
-            if (nb.biome === 'mystic') return 38;
-            return 0;
+            return myG;
           };
           const hasDryDiff = isDryId(myG) && (
             dryFallbackForNb(nU) !== myG || dryFallbackForNb(nD) !== myG ||
@@ -2320,7 +2321,11 @@ import { createModalsSystem } from './js/modals.js';
                 const i01 = (ry1 + 1) * 3 + (rx0 + 1);
                 const i11 = (ry1 + 1) * 3 + (rx1 + 1);
                 const g00 = gGrid[i00], g10 = gGrid[i10], g01 = gGrid[i01], g11 = gGrid[i11];
-                if (g00 === myG && g10 === myG && g01 === myG && g11 === myG) continue;
+                const wIdx = dyRow + px + lx2;
+                if (g00 === myG && g10 === myG && g01 === myG && g11 === myG) {
+                  sharedChunkWarpedG[wIdx] = myG;
+                  continue;
+                }
                 const si = (((wyBase + ly2) & 31) << 5 | ((wxBase + lx2) & 31)) << 2;
                 const a00 = getPixIdx(i00, rx0, ry0);
                 const a10 = getPixIdx(i10, rx1, ry0);
@@ -2330,22 +2335,40 @@ import { createModalsSystem } from './js/modals.js';
                 const w10 = sx * (1 - sy);
                 const w01 = (1 - sx) * sy;
                 const w11 = sx * sy;
-                const di = (dyRow + px + lx2) << 2;
+                const s00 = w00 + (g10 === g00 ? w10 : 0) + (g01 === g00 ? w01 : 0) + (g11 === g00 ? w11 : 0);
+                let domG = g00, domW = s00;
+                if (g10 !== g00) {
+                  const s10 = w10 + (g01 === g10 ? w01 : 0) + (g11 === g10 ? w11 : 0);
+                  if (s10 > domW) { domG = g10; domW = s10; }
+                }
+                if (g01 !== g00 && g01 !== g10) {
+                  const s01 = w01 + (g11 === g01 ? w11 : 0);
+                  if (s01 > domW) { domG = g01; domW = s01; }
+                }
+                if (g11 !== g00 && g11 !== g10 && g11 !== g01 && w11 > domW) {
+                  domG = g11;
+                }
+                sharedChunkWarpedG[wIdx] = domG;
+                const di = wIdx << 2;
                 dst[di]     = (a00[si] * w00 + a10[si] * w10 + a01[si] * w01 + a11[si] * w11 + 0.5) | 0;
                 dst[di + 1] = (a00[si + 1] * w00 + a10[si + 1] * w10 + a01[si + 1] * w01 + a11[si + 1] * w11 + 0.5) | 0;
                 dst[di + 2] = (a00[si + 2] * w00 + a10[si + 2] * w10 + a01[si + 2] * w01 + a11[si + 2] * w11 + 0.5) | 0;
                 dst[di + 3] = 255;
               }
             }
+          } else {
+            fillWarpedTile(px, py, isDryId(myG) ? myG : 255);
           }
-          if (isDryId(myG)) applyDrySunAndMacro(myG);
+          if (isDryId(myG)) applyDrySunAndMacro(myG, hasDryDiff);
         }
 
         // 2. Decoração orgânica limpa do solo
         if (!cell.solid && !cell.water && cell.ground !== 2 && cell.ground !== 6 && cell.ground !== 31 && cell.ground !== 26 && cell.ground !== 33 && cell.ground !== 34 && cell.biome !== 'snow') {
           const r = hashInt2(tx, ty, 4441);
           const theme = BIOME_DEFS[cell.biome].theme;
-          if ((theme === 'valley' || theme === 'forest') && r < 0.032) {
+          const isGrassCell = cell.ground === 0 || cell.ground === 24 || cell.ground === 28;
+          const isGrassNb = (nb) => Boolean(nb && !nb.water && (nb.ground === 0 || nb.ground === 24 || nb.ground === 28));
+          if (isGrassCell && isGrassNb(nU) && isGrassNb(nD) && isGrassNb(nL) && isGrassNb(nR) && (theme === 'valley' || theme === 'forest') && r < 0.032) {
             const fx = px + 8 + ((Math.abs(tx * 7 + ty * 13)) % 14);
             const fy = py + 10 + ((Math.abs(tx * 11 + ty * 5)) % 12);
             blendRectColor(fx - 4, fy + 2, 10, 2, 36, 68, 29, 1);
@@ -2385,17 +2408,24 @@ import { createModalsSystem } from './js/modals.js';
       const worldPy0 = oy * TILE_SIZE;
       const groundAtLocal = (lx, ly) => {
         if (lx < 0 || lx >= pxW || ly < 0 || ly >= pxW) return -1;
-        const cc = chunk.cells[ly >> 5][lx >> 5];
-        if (!cc || cc.water) return -1;
-        return cc.ground;
+        const wg = sharedChunkWarpedG[(ly << 9) + lx];
+        return wg === 255 ? -1 : wg;
       };
       const putWorldPx = (lx, ly, expectedG, rC, gC, bC, alpha, w = 1, h = 1) => {
         if (lx < 0 || ly < 0 || lx >= pxW || ly >= pxW) return;
         const gg = groundAtLocal(lx, ly);
-        if (gg === -1 || gg === 14) return;
+        if (gg === -1 || gg === 14 || gg === 34) return;
         if (expectedG !== -2) {
           if (expectedG === -10) {
             if (gg !== 0 && gg !== 24 && gg !== 28) return;
+            for (let yy = ly; yy < ly + h; yy++) {
+              for (let xx = lx; xx < lx + w; xx++) {
+                const pg = groundAtLocal(xx, yy);
+                if (pg !== 0 && pg !== 24 && pg !== 28) return;
+              }
+            }
+            const di = ((ly << 9) + lx) << 2;
+            if (dst[di + 1] <= dst[di] || dst[di + 1] <= dst[di + 2]) return;
           } else if (expectedG === -11) {
             if (gg !== 29 && gg !== 11) return;
           } else if (expectedG === -12) {
@@ -2425,8 +2455,7 @@ import { createModalsSystem } from './js/modals.js';
             // Determina o terreno na célula usando coordenadas do chunk (com fallback sampleWorldTile fora da borda)
             let gAt = -1;
             if (lx >= 0 && lx < pxW && ly >= 0 && ly < pxW) {
-              const cc = chunk.cells[ly >> 5][lx >> 5];
-              gAt = (cc && !cc.water) ? cc.ground : -1;
+              gAt = groundAtLocal(lx, ly);
             } else {
               const sw = sampleWorldTile(Math.floor(wx / 32), Math.floor(wy / 32));
               gAt = (sw && !sw.water) ? sw.ground : -1;
@@ -2454,9 +2483,9 @@ import { createModalsSystem } from './js/modals.js';
           else if (h3 < 0.84) putWorldPx(lx, ly, 19, 42, 60, 34, 0.26, 2, 1);
           else putWorldPx(lx, ly, 19, 106, 96, 70, 0.14, 1, 1);
         } else if (g === 33) {
-          if (h3 < 0.45) putWorldPx(lx, ly, 33, 164, 192, 214, 0.28, h4 > 0.55 ? 2 : 1, 1);
-          else if (h3 < 0.78) putWorldPx(lx, ly, 33, 232, 242, 250, 0.34, 1, 1);
-          else putWorldPx(lx, ly, 33, 138, 168, 196, 0.24, 2, 1);
+          if (h3 < 0.45) putWorldPx(lx, ly, 33, 136, 164, 190, 0.26, h4 > 0.55 ? 2 : 1, 1);
+          else if (h3 < 0.78) putWorldPx(lx, ly, 33, 202, 218, 232, 0.26, 1, 1);
+          else putWorldPx(lx, ly, 33, 128, 156, 184, 0.24, 2, 1);
         } else if (g === 37) {
           // Badlands: cascalho, pedrinhas soltas e poeira quente
           if (h3 < 0.34) {
@@ -2532,9 +2561,9 @@ import { createModalsSystem } from './js/modals.js';
             putWorldPx(lx, ly, 2, h4 < 0.5 ? 86 : 190, h4 < 0.5 ? 66 : 158, h4 < 0.5 ? 42 : 114, 0.20, 1, 1);
           }
         } else if (g === 33) {
-          // Neve: micro-brilhos / cristais e sombrinhas azul-acinzentadas sutis (sem branco puro estourado)
-          if (h3 < 0.42) putWorldPx(lx, ly, 33, 232, 242, 250, 0.42, h4 > 0.7 ? 2 : 1, 1);
-          else putWorldPx(lx, ly, 33, 144, 174, 200, 0.28, 2, 1);
+          // Neve: micro-brilhos / cristais e sombrinhas azul-acinzentadas mais suaves
+          if (h3 < 0.42) putWorldPx(lx, ly, 33, 202, 218, 232, 0.30, h4 > 0.7 ? 2 : 1, 1);
+          else putWorldPx(lx, ly, 33, 128, 156, 184, 0.26, 2, 1);
         } else if (g === 34) {
           // Gelo: micro-brilho / geada fina
           if (h3 < 0.50) putWorldPx(lx, ly, 34, 236, 252, 255, 0.32, h4 > 0.6 ? 2 : 1, 1);
@@ -2563,29 +2592,21 @@ import { createModalsSystem } from './js/modals.js';
         }
       });
 
-      // Passo 29px: ondinhas suaves de vento (areia clara/vermelha), estrias (badlands) e ondulações azuladas (neve)
+      // Passo 29px: ondulações curtas e suaves (sem riscos/tracinhos retos soltos nem branco puro)
       iterateGrid(29, 8377, (lx, ly, wx, wy, g, h3, h4) => {
         if (g === 29 || g === 11) {
           const isRed = g === 11;
-          const len = 5 + ((h3 * 4) | 0);
-          for (let s = 0; s < len; s++) {
-            const yy = ly + (s >= 2 && s <= len - 3 ? 1 : 0);
-            putWorldPx(lx + s - 2, yy, -11, isRed ? 128 : 186, isRed ? 74 : 150, isRed ? 42 : 94, 0.20, 1, 1);
-            putWorldPx(lx + s - 2, yy - 1, -11, isRed ? 228 : 255, isRed ? 170 : 244, isRed ? 114 : 204, 0.18, 1, 1);
-          }
+          const len = 2 + ((h3 * 2) | 0);
+          putWorldPx(lx, ly, -11, isRed ? 136 : 192, isRed ? 82 : 158, isRed ? 48 : 102, 0.13, len, 1);
+          putWorldPx(lx, ly - 1, -11, isRed ? 222 : 246, isRed ? 166 : 230, isRed ? 112 : 182, 0.12, Math.max(1, len - 1), 1);
         } else if (g === 37) {
-          const len = 6 + ((h3 * 5) | 0);
-          for (let s = 0; s < len; s++) {
-            putWorldPx(lx + s - 2, ly, 37, 134, 72, 42, 0.20, 1, 1);
-            putWorldPx(lx + s - 2, ly - 1, 37, 224, 158, 96, 0.18, 1, 1);
-          }
+          const len = 2 + ((h3 * 2) | 0);
+          putWorldPx(lx, ly, 37, 142, 78, 46, 0.14, len, 1);
+          putWorldPx(lx, ly - 1, 37, 222, 160, 102, 0.12, Math.max(1, len - 1), 1);
         } else if (g === 33) {
-          const len = 5 + ((h3 * 5) | 0);
-          for (let s = 0; s < len; s++) {
-            const yy = ly + (s >= 2 && s <= len - 3 ? 1 : 0);
-            putWorldPx(lx + s - 2, yy, 33, 148, 184, 212, 0.22, 1, 1);
-            putWorldPx(lx + s - 2, yy - 1, 33, 255, 255, 255, 0.34, 1, 1);
-          }
+          const len = 2 + ((h3 * 2) | 0);
+          putWorldPx(lx, ly, 33, 136, 164, 190, 0.14, len, 1);
+          putWorldPx(lx, ly - 1, 33, 202, 218, 232, 0.16, Math.max(1, len - 1), 1);
         }
       });
 
@@ -3396,7 +3417,7 @@ import { createModalsSystem } from './js/modals.js';
     const lx = 3 + Math.floor(hashInt2(cx + 19, cy - 11, seed + 101) * (CHUNK_SIZE - 6));
     const ly = 3 + Math.floor(hashInt2(cx - 23, cy + 29, seed + 211) * (CHUNK_SIZE - 6));
     const cell = cells[ly] && cells[ly][lx];
-    if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp' || cell.villageId) return;
+    if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp' || cell.biome === 'badlands' || cell.villageId) return;
     if (getVillageNearClearance(ox + lx, oy + ly, seed)) return;
     if (cell.ground === 14) return;
     if (cell.prop && (cell.prop.kind === 'mountain' || cell.prop.kind === 'mountain_blocker' || cell.prop.kind === 'canion_rocha' || cell.prop.kind === 'canion_rocha_blocker' || cell.prop.kind === 'canion_arco' || cell.prop.kind === 'canion_arco_blocker')) return;
