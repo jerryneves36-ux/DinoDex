@@ -2202,6 +2202,16 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const plantPngImages = new Map();
   const plantPngStatus = { requested: 0, loaded: 0, failed: [] };
 
+  const BIOME_PROP_PNG_DIR = './assets/sprites/biomes/';
+  const BIOME_PROP_PNG_FILES = [
+    'canion_rocha', 'canion_arco', 'canion_fossil_cranio', 'canion_fossil_costelas',
+    'canion_mato_1', 'canion_mato_2', 'canion_arvore_1', 'canion_arvore_2',
+    'mistico_cogumelos', 'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
+    'mistico_mato_1', 'mistico_mato_2', 'mistico_arvore_1', 'mistico_arvore_2'
+  ];
+  const biomePropPngImages = new Map();
+  const biomePropPngStatus = { requested: 0, loaded: 0, failed: [] };
+
   function loadImageSafe(src, timeoutMs = 12000) {
     return new Promise((resolve) => {
       const img = new Image();
@@ -2287,6 +2297,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     terrainPngStatus.loaded = 0;
     terrainPngStatus.failed = [];
 
+    biomePropPngStatus.requested = BIOME_PROP_PNG_FILES.length;
+    biomePropPngStatus.loaded = 0;
+    biomePropPngStatus.failed = [];
+
     explorerPngStatus.requested = 1;
     explorerPngStatus.loaded = 0;
     explorerPngStatus.failed = [];
@@ -2295,7 +2309,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const [
       dinoResults, sleepResults, plantResults, npcResults, campResults, propResults, mountainResults,
       ruinasAmbarResults, ninhosOvosResults, vilaAstecaResults, vilasBiomasResults, npcsVilasResults,
-      objResults, terrainResults, explorerResult
+      objResults, terrainResults, biomePropResults, explorerResult
     ] = await Promise.all([
       Promise.all(dinoFiles.map((name) => loadImageSafe(`${DINO_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(DINO_SLEEP_FILES.map((name) => loadImageSafe(`${DINO_SLEEP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
@@ -2311,6 +2325,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       Promise.all(NPCS_VILAS_FILES.map((name) => loadImageSafe(`${NPCS_VILAS_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(OBJECT_PNG_FILES.map((name) => loadImageSafe(`${OBJECT_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       Promise.all(TERRAIN_PNG_FILES.map((name) => loadImageSafe(`${TERRAIN_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
+      Promise.all(BIOME_PROP_PNG_FILES.map((name) => loadImageSafe(`${BIOME_PROP_PNG_DIR}${name}.png`).then((r) => ({ name, ...r })))),
       loadImageSafe(EXPLORER_PNG_PATH)
     ]);
 
@@ -2338,6 +2353,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     applyBatch(npcsVilasResults, npcsVilasPngImages, npcsVilasPngStatus);
     applyBatch(objResults, objectPngImages, objectPngStatus);
     applyBatch(terrainResults, terrainPngImages, terrainPngStatus);
+    applyBatch(biomePropResults, biomePropPngImages, biomePropPngStatus);
 
     if (explorerResult && explorerResult.ok) {
       explorerPngImage = explorerResult.img;
@@ -2364,6 +2380,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       npcsVilas: { ...npcsVilasPngStatus, failed: [...npcsVilasPngStatus.failed] },
       objects: { ...objectPngStatus, failed: [...objectPngStatus.failed] },
       terrain: { ...terrainPngStatus, failed: [...terrainPngStatus.failed] },
+      biomes: { ...biomePropPngStatus, failed: [...biomePropPngStatus.failed] },
       explorer: { ...explorerPngStatus, failed: [...explorerPngStatus.failed] }
     };
   }
@@ -2589,7 +2606,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return out;
   }
 
-  /* ---- Recoloração Albina / Melânica (uma vez por chave no spriteCache) ---- */
+  /* ---- Recoloração Albina / Melânica / Metálica / Cromática (uma vez por chave no spriteCache) ---- */
   const VARIANT_RAMPS = {
     albino: {
       outline: [90, 80, 72],
@@ -2602,6 +2619,18 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       body: ['#171A22', '#292D38', '#424A5B', '#5E687E'],
       accent: ['#8A5A1A', '#E29C32', '#F6CB72'],
       light: [214, 206, 188]
+    },
+    metalico: {
+      outline: [28, 34, 46],
+      body: ['#4E5A6C', '#8696AC', '#BAC8DA', '#ECF3FC'],
+      accent: ['#3E6E9E', '#7AB4E8', '#D0EEFF'],
+      light: [248, 252, 255]
+    },
+    cromatico: {
+      outline: [28, 18, 44],
+      body: ['#4A2A7A', '#8848C6', '#D46CE0', '#84F4EC'],
+      accent: ['#30A8B8', '#7AF5E8', '#FFE48C'],
+      light: [252, 244, 255]
     }
   };
 
@@ -4532,6 +4561,18 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
   }
 
+  // Arenito estratificado do Cânion / Badlands 100% contínuo (estratos, rachaduras e pedregulhos em coordenadas de mundo no bakeChunkCanvas)
+  function paintNaturalBadlandsStone(c) {
+    c.fillStyle = '#B96D43';
+    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+  }
+
+  // Musgo místico azul-escuro/verde-azulado do Bosque de Cristal 100% contínuo (manchas e esporos em coordenadas de mundo no bakeChunkCanvas)
+  function paintNaturalMysticMoss(c) {
+    c.fillStyle = '#2C3A4E';
+    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+  }
+
   function paintPngGroundTile(c, id, f, v) {
     if (terrainPngImages.size === 0) return false;
     c.imageSmoothingEnabled = false;
@@ -4608,6 +4649,14 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       drawSeamlessVariant(c, base, v, true, true);
       return true;
     }
+    if (id === 37) {
+      paintNaturalBadlandsStone(c);
+      return true;
+    }
+    if (id === 38) {
+      paintNaturalMysticMoss(c);
+      return true;
+    }
     return false;
   }
 
@@ -4646,6 +4695,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 33: paintSoil(c, SOIL_THEMES.snow, v); break;
       case 34: paintIce(c, v, f); break;
       case 36: paintShallowSwampWater(c, v, f); break;
+      case 37: paintNaturalBadlandsStone(c); break;
+      case 38: paintNaturalMysticMoss(c); break;
       default: paintSoil(c, SOIL_THEMES.grass, v);
     }
     tileCache.set(key, cv);
@@ -5603,6 +5654,82 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     fl._flipped = true;
     spriteCache.set(cacheKey, fl);
     return fl;
+  }
+
+  /* ---- Novos props dos biomas Cânion / Badlands e Bosque de Cristal + halo roxo bioluminescente cacheado ---- */
+  function getBiomePropSprite(name, tx = 0, ty = 0) {
+    const img = biomePropPngImages.get(name);
+    if (!img) return null;
+    const allowFlip = name !== 'canion_fossil_cranio';
+    const flipX = allowFlip && (Math.abs((Math.imul(tx | 0, 73856093) ^ Math.imul(ty | 0, 19349663) ^ name.length) | 0) & 1) === 1;
+    const cacheKey = `bp_${name}_${flipX ? 'f' : 'n'}`;
+    if (spriteCache.has(cacheKey)) {
+      spriteCacheStats.hits += 1;
+      return spriteCache.get(cacheKey);
+    }
+    spriteCacheStats.misses += 1;
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const cv = makeOffscreen(w, h);
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.imageSmoothingEnabled = false;
+    if (flipX) {
+      c.translate(w, 0);
+      c.scale(-1, 1);
+    }
+    c.drawImage(img, 0, 0, w, h);
+    // Calcula largura útil da base para sombra discreta (principalmente canion_rocha e canion_arco)
+    let baseHalfW = Math.round(w * 0.34);
+    if (name === 'canion_rocha' || name === 'canion_arco') {
+      const d = c.getImageData(0, 0, w, h).data;
+      const yStart = Math.max(0, h - Math.max(6, Math.round(h * 0.08)));
+      let spanSum = 0, spanN = 0;
+      for (let y = yStart; y < h; y++) {
+        let minX = w, maxX = -1;
+        for (let x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4 + 3] >= 64) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+          }
+        }
+        if (maxX >= minX) { spanSum += (maxX - minX + 1); spanN++; }
+      }
+      if (spanN > 0) baseHalfW = Math.max(12, Math.round((spanSum / spanN) * 0.5));
+    }
+    cv._pngBiomeProp = true;
+    cv._pngName = name;
+    cv._footY = h;
+    cv._baseHalfW = baseHalfW;
+    cv._flipped = flipX;
+    cv._groundMat = false;
+    spriteCache.set(cacheKey, cv);
+    return cv;
+  }
+
+  const purpleGlowCache = new Map();
+  function getPurpleGlowCanvas(radius = 40, tone = 'violet') {
+    const qR = Math.max(16, Math.min(96, Math.round(radius / 4) * 4));
+    const key = `${tone}_${qR}`;
+    if (purpleGlowCache.has(key)) return purpleGlowCache.get(key);
+    const size = qR * 2;
+    const cv = makeOffscreen(size, size);
+    const c = cv.getContext('2d');
+    const g = c.createRadialGradient(qR, qR, 2, qR, qR, qR);
+    if (tone === 'cyan') {
+      g.addColorStop(0, 'rgba(130, 210, 255, 0.85)');
+      g.addColorStop(0.35, 'rgba(146, 98, 255, 0.48)');
+      g.addColorStop(0.70, 'rgba(110, 48, 210, 0.16)');
+      g.addColorStop(1, 'rgba(90, 30, 180, 0)');
+    } else {
+      g.addColorStop(0, 'rgba(196, 118, 255, 0.86)');
+      g.addColorStop(0.38, 'rgba(148, 66, 240, 0.44)');
+      g.addColorStop(0.72, 'rgba(104, 38, 198, 0.14)');
+      g.addColorStop(1, 'rgba(84, 24, 168, 0)');
+    }
+    c.fillStyle = g;
+    c.fillRect(0, 0, size, size);
+    purpleGlowCache.set(key, cv);
+    return cv;
   }
 
 
@@ -8430,6 +8557,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     prewarmPlantBiomeVariants,
     getPlantPropVariant,
     getMountainPropVariant,
+    getBiomePropSprite,
+    getPurpleGlowCanvas,
     getVillagePropPngCanvas,
     getVillageNpcSprite,
     getCampPropPngCanvas,

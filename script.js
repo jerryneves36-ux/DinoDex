@@ -40,6 +40,7 @@ import { createModalsSystem } from './js/modals.js';
     drawSpriteFit, getDinoSprite, getDinoMapSprite, getDinoSleepSprite, prewarmCommonDinoSprites, getDinoIconUrl,
     preloadSpriteAssets, getDinoPngStatus, getPlantPngStatus, hasDinoPng, getScaledPngSprite,
     prewarmPlantBiomeVariants, getPlantPropVariant, getMountainPropVariant,
+    getBiomePropSprite, getPurpleGlowCanvas,
     getVillagePropPngCanvas, getVillageNpcSprite, getCampPropPngCanvas,
     getExplorerActionSprite, getExplorerPortrait, getCharacterSprite,
     pick, tileCache, getGroundTile,
@@ -137,12 +138,19 @@ import { createModalsSystem } from './js/modals.js';
     if (dist < 30) {
       return moisture > 0.72 ? 'forest' : 'meadow';
     }
-    // Biomas extremos raros e distantes (expedições de alto risco/recompensa)
-    if (dist >= 72 && heat > 0.67) return 'volcano';
+    // Biomas extremos raros e distantes (Cânion / Badlands nasce entre Cânion de Areia Vermelha e Vulcão)
+    if (dist >= 76 && heat > 0.685) return 'volcano';
+    if (dist >= 48 && heat > 0.635) return 'badlands';
     if (dist >= 72 && heat < 0.34) return 'snow';
 
+    // Bosque de Cristal / Floresta de Cogumelos: bioma raro em bolsões isolados próximos a forest/swamp
+    if (dist >= 44 && moisture > 0.56 && heat <= 0.60) {
+      const mysticPocket = fbm2D(tx * 0.026, ty * 0.026, seed + 5171, 2);
+      if (mysticPocket > 0.705) return 'mystic';
+    }
+
     // Biomas intermediários cercados por Campos Abertos amplos
-    if (dist >= 34 && heat > 0.60) return 'canyon';
+    if (dist >= 34 && heat > 0.595) return 'canyon';
     if (dist >= 28 && moisture > 0.65) return 'swamp';
     if (moisture > 0.59) return 'forest';
     return 'meadow';
@@ -322,7 +330,7 @@ import { createModalsSystem } from './js/modals.js';
     const riverBand = Math.abs(riverField - 0.5) * 2;
     const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
     const river = riverBand < 0.112;
-    const lake = biome !== 'canyon' && lakeNoise > 0.752;
+    const lake = biome !== 'canyon' && biome !== 'badlands' && lakeNoise > 0.752;
     const frozen = (river || lake) && biome === 'snow';
     const water = (river || lake) && biome !== 'snow';
     return { water, river, lake, frozen };
@@ -355,7 +363,7 @@ import { createModalsSystem } from './js/modals.js';
       if (wm.water || wm.frozen) return true;
       const riverField = fbm2D(tx * 0.024, ty * 0.024, seed + 701, 3);
       if (Math.abs(riverField - 0.5) * 2 < 0.185) return true; // Mantém margens de rios livres
-      if (biome !== 'canyon') {
+      if (biome !== 'canyon' && biome !== 'badlands') {
         const lakeNoise = fbm2D(tx * 0.044, ty * 0.044, seed + 503, 2);
         if (lakeNoise > 0.70) return true; // Mantém margens de lagos livres
       }
@@ -397,18 +405,23 @@ import { createModalsSystem } from './js/modals.js';
     const ax = mcx * MCELL + 10 + Math.floor(hashInt2(mcx, mcy, seed + 6217) * (MCELL - 20));
     const ay = mcy * MCELL + 11 + Math.floor(hashInt2(mcx, mcy, seed + 6247) * (MCELL - 14));
     const anchorBiome = getBiomeAt(ax, ay);
-    const chance = anchorBiome === 'canyon' || anchorBiome === 'volcano'
+    const chance = anchorBiome === 'canyon' || anchorBiome === 'volcano' || anchorBiome === 'badlands'
       ? 0.62
       : anchorBiome === 'snow'
         ? 0.54
         : anchorBiome === 'swamp'
           ? 0.28
-          : 0.44;
+          : anchorBiome === 'mystic'
+            ? 0.22
+            : 0.44;
     let decision = null;
     if (spawnRoll < chance) {
       const sizeRoll = hashInt2(mcx, mcy, seed + 6277);
+      const isBadlandsRock = anchorBiome === 'badlands';
       let mIdx;
-      if (anchorBiome === 'canyon' || anchorBiome === 'volcano' || anchorBiome === 'snow') {
+      if (isBadlandsRock) {
+        mIdx = 1; // Perfil [4, 4, 4, 3, 3, 2, 1] ajustado à silhueta do paredão canion_rocha.png (263×205)
+      } else if (anchorBiome === 'canyon' || anchorBiome === 'volcano' || anchorBiome === 'snow') {
         mIdx = sizeRoll < 0.12 ? 0
           : sizeRoll < 0.25 ? 1
           : sizeRoll < 0.40 ? 2
@@ -443,7 +456,7 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
       if (!blocked) {
-        decision = { mIdx, ax, ay, profile, halfSpan, mHeight };
+        decision = { mIdx, ax, ay, profile, halfSpan, mHeight, isBadlandsRock };
       }
     }
     if (mountainMacroCache.size >= 2048) {
@@ -459,7 +472,7 @@ import { createModalsSystem } from './js/modals.js';
     const MCELL = 32;
     const dec = getMountainMacroDecision(Math.floor(tx / MCELL), Math.floor(ty / MCELL), seed);
     if (!dec) return null;
-    const { mIdx, ax, ay, profile, halfSpan, mHeight } = dec;
+    const { mIdx, ax, ay, profile, halfSpan, mHeight, isBadlandsRock } = dec;
     if (ty < ay - mHeight || ty > ay + 1 || Math.abs(tx - ax) > halfSpan + 1) return null;
 
     const row = ay - ty;
@@ -478,6 +491,7 @@ import { createModalsSystem } from './js/modals.js';
     return {
       isAnchor: ty === ay && tx === ax,
       isHalo: isHaloBuffer,
+      isBadlandsRock: Boolean(isBadlandsRock),
       v: mIdx,
       ax,
       ay,
@@ -627,10 +641,10 @@ import { createModalsSystem } from './js/modals.js';
       const isRiverShallow = riverBand >= 0.052 && riverBand < 0.112;
       const isRiverWater   = isRiverDeep || isRiverShallow;
       const isRiverBank    = riverBand < 0.162;
-      const isLakeDeep     = biome !== 'canyon' && biome !== 'snow' && lakeNoise > 0.808;
-      const isLakeShallow  = biome !== 'canyon' && biome !== 'snow' && lakeNoise > 0.752 && !isLakeDeep;
+      const isLakeDeep     = biome !== 'canyon' && biome !== 'badlands' && biome !== 'snow' && lakeNoise > 0.808;
+      const isLakeShallow  = biome !== 'canyon' && biome !== 'badlands' && biome !== 'snow' && lakeNoise > 0.752 && !isLakeDeep;
       const isLakeWater    = isLakeDeep || isLakeShallow;
-      const isLakeBank     = biome !== 'canyon' && biome !== 'snow' && lakeNoise > 0.718;
+      const isLakeBank     = biome !== 'canyon' && biome !== 'badlands' && biome !== 'snow' && lakeNoise > 0.718;
 
       if (isRiverWater || isLakeWater) {
         // Rios e lagos contínuos (sem pontes; na Tundra Nevada congelam continuamente)
@@ -716,6 +730,8 @@ import { createModalsSystem } from './js/modals.js';
     if (biome === 'forest') ground = 24;
     else if (biome === 'swamp') ground = 19;
     else if (biome === 'canyon') ground = 11;
+    else if (biome === 'badlands') ground = 37;
+    else if (biome === 'mystic') ground = 38;
     else if (biome === 'snow') ground = 33;
     else if (biome === 'volcano') ground = 13;
 
@@ -737,7 +753,9 @@ import { createModalsSystem } from './js/modals.js';
         ground,
         biome,
         solid: true,
-        prop: { kind: mtn.isAnchor ? 'mountain' : 'mountain_blocker', tx, ty, v: mtn.v, theme },
+        prop: mtn.isBadlandsRock
+          ? { kind: mtn.isAnchor ? 'canion_rocha' : 'canion_rocha_blocker', tx, ty, v: 0, theme: 'badlands' }
+          : { kind: mtn.isAnchor ? 'mountain' : 'mountain_blocker', tx, ty, v: mtn.v, theme },
         water: false,
         shallow: false
       };
@@ -896,6 +914,71 @@ import { createModalsSystem } from './js/modals.js';
       if (canPlaceSparseRockOrLog && rMain > 0.940 && rMain <= 0.958 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       if (foliagePatch > 0.66 && rMain < 0.14) {
         return { ground, biome, solid: false, prop: { kind: fernPatch > 0.55 ? 'fern_ground' : 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
+      }
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+    }
+
+    if (biome === 'badlands') {
+      // Arco de pedra natural espaçado em macro-células 18×18 (pilares laterais bloqueando passagem central? Mantém passagem livre ampla ao redor!)
+      const aCell = 18;
+      const acx = Math.floor(tx / aCell);
+      const acy = Math.floor(ty / aCell);
+      if (hashInt2(acx, acy, seed + 5323) < 0.44) {
+        const ax = acx * aCell + 5 + Math.floor(hashInt2(acx, acy, seed + 5333) * (aCell - 10));
+        const ay = acy * aCell + 5 + Math.floor(hashInt2(acx, acy, seed + 5347) * (aCell - 10));
+        if (getBiomeAt(ax, ay) === 'badlands' && !sampleMountainFootprint(ax, ay, seed) && !sampleWaterMask(ax, ay, seed).water) {
+          if (tx === ax && ty === ay) {
+            return { ground, biome, solid: true, prop: { kind: 'canion_arco', tx, ty, v: 0, theme }, water: false, shallow: false };
+          }
+          if (ty === ay && Math.abs(tx - ax) === 1) {
+            return { ground, biome, solid: true, prop: { kind: 'canion_arco_blocker', tx, ty, v: 0, theme }, water: false, shallow: false };
+          }
+          if (ty === ay - 1 && Math.abs(tx - ax) <= 1) {
+            return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+          }
+        }
+      }
+      if (canPlaceBigTree && rMain < 0.088) {
+        const bTree = rSub < 0.5 ? 'canion_arvore_1' : 'canion_arvore_2';
+        return { ground, biome, solid: true, prop: { kind: bTree, tx, ty, v, theme }, water: false, shallow: false };
+      }
+      // Fósseis meio enterrados (sem bloquear passagem)
+      if (!canPlaceBigTree && rMain >= 0.088 && rMain < 0.100) {
+        return { ground, biome, solid: false, prop: { kind: 'canion_fossil_cranio', tx, ty, v: 0, theme }, water: false, shallow: false };
+      }
+      if (!canPlaceBigTree && rMain >= 0.100 && rMain < 0.120) {
+        return { ground, biome, solid: false, prop: { kind: 'canion_fossil_costelas', tx, ty, v: 0, theme }, water: false, shallow: false };
+      }
+      if (canPlaceSparseRockOrLog && rMain > 0.948 && !isPropBrokenAt(tx, ty)) {
+        return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'canyon' }, water: false, shallow: false };
+      }
+      if (foliagePatch > 0.50 && rMain < 0.34) {
+        const bLow = rSub < 0.55 ? 'canion_mato_1' : 'canion_mato_2';
+        return { ground, biome, solid: false, prop: { kind: bLow, tx, ty, v, theme }, water: false, shallow: false };
+      }
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+    }
+
+    if (biome === 'mystic') {
+      if (canPlaceBigTree && cluster > 0.44 && rMain < 0.46) {
+        const mTree = rSub < 0.54 ? 'mistico_arvore_1' : 'mistico_arvore_2';
+        return { ground, biome, solid: true, prop: { kind: mTree, tx, ty, v, theme }, water: false, shallow: false };
+      }
+      if (canPlaceSparseRockOrLog && rMain > 0.925 && rMain <= 0.950) {
+        return { ground, biome, solid: true, prop: { kind: 'mistico_tronco', tx, ty, v: 0, theme }, water: false, shallow: false };
+      }
+      if (canPlaceSparseRockOrLog && rMain > 0.950 && rMain <= 0.975) {
+        return { ground, biome, solid: true, prop: { kind: 'mistico_cristal', tx, ty, v: 0, theme }, water: false, shallow: false };
+      }
+      if (canPlaceSparseRockOrLog && rMain > 0.975) {
+        return { ground, biome, solid: true, prop: { kind: 'mistico_ametista', tx, ty, v: 0, theme }, water: false, shallow: false };
+      }
+      if (rMain >= 0.46 && rMain < 0.545) {
+        return { ground, biome, solid: false, prop: { kind: 'mistico_cogumelos', tx, ty, v: 0, theme }, water: false, shallow: false };
+      }
+      if (foliagePatch > 0.48 && rMain < 0.42) {
+        const mLow = rSub < 0.52 ? 'mistico_mato_1' : 'mistico_mato_2';
+        return { ground, biome, solid: false, prop: { kind: mLow, tx, ty, v: 0, theme }, water: false, shallow: false };
       }
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
@@ -1172,12 +1255,15 @@ import { createModalsSystem } from './js/modals.js';
   // - Qualquer arbusto pontiagudo rasteiro (succulent/agave/yucca), flor, tufo, junco ou toco: SEMPRE atravessável
   const SOLID_TRUNK_PROPS = new Set([
     'tree_palm', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine',
-    'tree_willow', 'tree_giant', 'tree_fern_giant', 'tree_fern', 'tree_dead'
+    'tree_willow', 'tree_giant', 'tree_fern_giant', 'tree_fern', 'tree_dead',
+    'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2'
   ]);
   const SLEEP_BLOCKING_BUSHES = new Set(['berry_bush', 'flower_bush', 'reeds']);
   const SOLID_OBJECT_PROPS = new Set([
     'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'stump', 'nest', 'struct', 'river_rock',
-    'mountain', 'mountain_blocker', 'village_prop', 'village_blocker',
+    'mountain', 'mountain_blocker', 'canion_rocha', 'canion_rocha_blocker', 'canion_arco', 'canion_arco_blocker',
+    'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
+    'village_prop', 'village_blocker',
     'giant_skeleton', 'meteor_crater',
     'camp_cabin', 'camp_clinic', 'camp_lab', 'camp_shop',
     'camp_tent', 'tenda_grande', 'camp_tent_small', 'camp_blocker',
@@ -1188,8 +1274,25 @@ import { createModalsSystem } from './js/modals.js';
   ]);
   const WALKABLE_LOW_FLORA = new Set([
     'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'mushrooms', 'footprints', 'dig_spot', 'fish_spot',
-    'amber_nugget', 'hot_spring', 'amber_crater'
+    'amber_nugget', 'hot_spring', 'amber_crater',
+    'canion_mato_1', 'canion_mato_2', 'canion_fossil_cranio', 'canion_fossil_costelas',
+    'mistico_mato_1', 'mistico_mato_2', 'mistico_cogumelos'
   ]);
+  const BIOME_PROP_KINDS = new Set([
+    'canion_rocha', 'canion_arco', 'canion_fossil_cranio', 'canion_fossil_costelas',
+    'canion_mato_1', 'canion_mato_2', 'canion_arvore_1', 'canion_arvore_2',
+    'mistico_cogumelos', 'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
+    'mistico_mato_1', 'mistico_mato_2', 'mistico_arvore_1', 'mistico_arvore_2'
+  ]);
+  const MYSTIC_GLOW_PROPS = {
+    mistico_cogumelos: { r: 36, dayA: 0.24, nightA: 0.42, cutR: 44, yOff: 18, tone: 'cyan' },
+    mistico_cristal:   { r: 44, dayA: 0.28, nightA: 0.48, cutR: 54, yOff: 16, tone: 'cyan' },
+    mistico_ametista:  { r: 42, dayA: 0.26, nightA: 0.46, cutR: 52, yOff: 16, tone: 'violet' },
+    mistico_tronco:    { r: 40, dayA: 0.22, nightA: 0.40, cutR: 48, yOff: 16, tone: 'violet' },
+    mistico_mato_2:    { r: 32, dayA: 0.20, nightA: 0.36, cutR: 38, yOff: 18, tone: 'violet' },
+    mistico_arvore_1:  { r: 68, dayA: 0.24, nightA: 0.44, cutR: 78, yOff: -16, tone: 'violet' },
+    mistico_arvore_2:  { r: 68, dayA: 0.24, nightA: 0.44, cutR: 78, yOff: -14, tone: 'violet' }
+  };
 
   function isShallowWaterCell(cell) {
     if (!cell) return false;
@@ -1478,6 +1581,37 @@ import { createModalsSystem } from './js/modals.js';
                 if (ashField > 0.55) blendRectColor(px + sx4, py + sy4, 4, 4, 86, 82, 92, Math.min(0.14, (ashField - 0.55) * 0.42));
                 else if (ashField < 0.43) blendRectColor(px + sx4, py + sy4, 4, 4, 22, 19, 25, Math.min(0.16, (0.43 - ashField) * 0.46));
                 if (scorchField > 0.59) blendRectColor(px + sx4, py + sy4, 4, 4, 78, 52, 42, Math.min(0.13, (scorchField - 0.59) * 0.42));
+              }
+            }
+          } else if (cellG === 37) {
+            // Cânion / Badlands: faixas suaves estratificadas de arenito (terracota, ocre e marrom-claro)
+            const strataSeed = worldSeed + 2819;
+            const toneSeed = worldSeed + 2857;
+            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+                const wx4 = tx + (sx4 + 2) / 32;
+                const wy4 = ty + (sy4 + 2) / 32;
+                const warp = fbm2D(wx4 * 0.11, wy4 * 0.11, strataSeed, 2);
+                const band = Math.sin((wy4 * 0.72 + warp * 2.4) * Math.PI);
+                const tone = fbm2D(wx4 * 0.18, wy4 * 0.18, toneSeed, 2);
+                if (band > 0.35) blendRectColor(px + sx4, py + sy4, 4, 4, 217, 148, 82, Math.min(0.18, (band - 0.35) * 0.28)); // ocre
+                else if (band < -0.35) blendRectColor(px + sx4, py + sy4, 4, 4, 142, 77, 45, Math.min(0.18, (-0.35 - band) * 0.28)); // marrom-claro
+                if (tone > 0.58) blendRectColor(px + sx4, py + sy4, 4, 4, 206, 108, 66, Math.min(0.10, (tone - 0.58) * 0.32)); // terracota viva
+              }
+            }
+          } else if (cellG === 38) {
+            // Bosque de Cristal: solo musgoso verde-azulado, cinza-violáceo e azul-escuro
+            const mossSeed = worldSeed + 2917;
+            const vioSeed = worldSeed + 2953;
+            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+                const wx4 = tx + (sx4 + 2) / 32;
+                const wy4 = ty + (sy4 + 2) / 32;
+                const mF = fbm2D(wx4 * 0.15, wy4 * 0.15, mossSeed, 2);
+                const vF = fbm2D(wx4 * 0.18, wy4 * 0.18, vioSeed, 2);
+                if (mF > 0.55) blendRectColor(px + sx4, py + sy4, 4, 4, 36, 86, 94, Math.min(0.24, (mF - 0.55) * 0.72)); // verde-azulado
+                else if (mF < 0.43) blendRectColor(px + sx4, py + sy4, 4, 4, 27, 36, 59, Math.min(0.22, (0.43 - mF) * 0.68)); // azul-escuro
+                if (vF > 0.57) blendRectColor(px + sx4, py + sy4, 4, 4, 77, 61, 104, Math.min(0.24, (vF - 0.57) * 0.74)); // cinza-violáceo
               }
             }
           }
@@ -2272,10 +2406,26 @@ import { createModalsSystem } from './js/modals.js';
           if (h3 < 0.45) putWorldPx(lx, ly, -12, 20, 17, 22, 0.30, h4 > 0.7 ? 2 : 1, 1);
           else if (h3 < 0.78) putWorldPx(lx, ly, -12, 92, 86, 98, 0.22, 1, 1);
           else putWorldPx(lx, ly, -12, 98, 62, 48, 0.20, 2, 1);
+        } else if (g === 37) {
+          // Badlands: grãos de arenito e pedregulhos discretos de terracota/ocre
+          if (h3 < 0.30) {
+            putWorldPx(lx, ly, 37, 118, 62, 36, 0.32, 2, 1);
+            putWorldPx(lx, ly - 1, 37, 226, 162, 102, 0.26, 1, 1);
+          } else if (h3 < 0.68) {
+            putWorldPx(lx, ly, 37, 136, 74, 42, 0.24, 1, 1);
+          } else {
+            putWorldPx(lx, ly, 37, 228, 164, 104, 0.22, 1, 1);
+          }
+        } else if (g === 38) {
+          // Bosque de Cristal: micro-esporos lilases e cianos sutis no musgo
+          if (h3 < 0.22) putWorldPx(lx, ly, 38, 166, 118, 232, 0.34, 1, 1);
+          else if (h3 < 0.34) putWorldPx(lx, ly, 38, 102, 206, 222, 0.28, 1, 1);
+          else if (h3 < 0.70) putWorldPx(lx, ly, 38, 30, 72, 78, 0.24, 2, 1);
+          else putWorldPx(lx, ly, 38, 72, 56, 96, 0.22, 1, 1);
         }
       });
 
-      // Passo 29px: ondinhas suaves de vento (areia clara/vermelha) e ondulações azuladas (neve)
+      // Passo 29px: ondinhas suaves de vento (areia clara/vermelha), estrias (badlands) e ondulações azuladas (neve)
       iterateGrid(29, 8377, (lx, ly, wx, wy, g, h3, h4) => {
         if (g === 29 || g === 11) {
           const isRed = g === 11;
@@ -2284,6 +2434,12 @@ import { createModalsSystem } from './js/modals.js';
             const yy = ly + (s >= 2 && s <= len - 3 ? 1 : 0);
             putWorldPx(lx + s - 2, yy, -11, isRed ? 128 : 186, isRed ? 74 : 150, isRed ? 42 : 94, 0.20, 1, 1);
             putWorldPx(lx + s - 2, yy - 1, -11, isRed ? 228 : 255, isRed ? 170 : 244, isRed ? 114 : 204, 0.18, 1, 1);
+          }
+        } else if (g === 37) {
+          const len = 6 + ((h3 * 5) | 0);
+          for (let s = 0; s < len; s++) {
+            putWorldPx(lx + s - 2, ly, 37, 134, 72, 42, 0.20, 1, 1);
+            putWorldPx(lx + s - 2, ly - 1, 37, 224, 158, 96, 0.18, 1, 1);
           }
         } else if (g === 33) {
           const len = 5 + ((h3 * 5) | 0);
@@ -2318,12 +2474,28 @@ import { createModalsSystem } from './js/modals.js';
           } else {
             putWorldPx(lx, ly, -12, 78, 52, 42, 0.18, w, h);
           }
+        } else if (g === 38) {
+          const w = 4 + ((h3 * 4) | 0);
+          const h = 2 + ((h4 * 2) | 0);
+          if (h3 < 0.5) putWorldPx(lx, ly, 38, 36, 94, 102, 0.22, w, h);
+          else putWorldPx(lx, ly, 38, 86, 66, 118, 0.22, w, h);
         }
       });
 
-      // Passo 47px: rachaduras irregulares e ramificadas no vulcânico (brilho sutil apenas no miolo) e trincas finas no gelo
+      // Passo 47px: rachaduras irregulares e ramificadas no vulcânico (brilho sutil apenas no miolo), rachaduras secas em badlands e trincas no gelo
       iterateGrid(47, 8923, (lx, ly, wx, wy, g, h3, h4, gx, gy) => {
-        if ((g === 13 || g === 26) && h3 < 0.42) {
+        if (g === 37 && h3 < 0.44) {
+          const crng = mulberry32((((gx * 73856093) ^ (gy * 19349663) ^ (worldSeed + 9311)) >>> 0));
+          let cxF = lx, cyF = ly;
+          const dX = crng() < 0.5 ? 1 : -1;
+          const dY = crng() < 0.5 ? 1 : -1;
+          const steps = 5 + ((crng() * 5) | 0);
+          for (let s = 0; s < steps; s++) {
+            putWorldPx(cxF, cyF, 37, 108, 56, 32, 0.48, 1, 1);
+            if (crng() < 0.7) cxF += dX;
+            if (crng() < 0.55) cyF += dY;
+          }
+        } else if ((g === 13 || g === 26) && h3 < 0.42) {
           const crng = mulberry32((((gx * 73856093) ^ (gy * 19349663) ^ (worldSeed + 9011)) >>> 0));
           const steps = 6 + ((crng() * 5) | 0);
           const dX = crng() < 0.5 ? 1 : -1;
@@ -2631,7 +2803,18 @@ import { createModalsSystem } from './js/modals.js';
       isTooCloseToMountainOrBuilding(tx, ty)
     );
 
-    const rollRareVariant = (isAlfaStage) => {
+    const rollRareVariant = (isAlfaStage, biomeId = '') => {
+      if (biomeId === 'mystic') {
+        const mRate = isAlfaStage ? 0.08 : 0.14;
+        if (rng() < mRate) {
+          chunkHasSpecial = true;
+          const r = rng();
+          if (r < 0.30) return 'albino';
+          if (r < 0.62) return 'metalico';
+          if (r < 0.90) return 'cromatico';
+          return 'melanico';
+        }
+      }
       if (chunkHasSpecial) return null;
       const rate = isAlfaStage ? LEGENDARY_COMBO_RATE : CHROMATIC_RATE; // 0,75% comum / <0,5% lendário
       if (rng() < rate) {
@@ -2768,7 +2951,7 @@ import { createModalsSystem } from './js/modals.js';
       if (dinos.some((d) => Math.hypot(d.x - (tx + 0.5), d.y - (ty + 0.5)) < 6.2)) continue;
 
       const isAlfaStage = sp.stage === 'alfa';
-      const variant = rollRareVariant(isAlfaStage);
+      const variant = rollRareVariant(isAlfaStage, cell.biome);
       const herdId = HERBIVORE_HERD.has(sp.speciesKey) ? `herd_${chunk.cx}_${chunk.cy}_${groupsSpawned}` : null;
       dinos.push(makeDinoObj(speciesId, variant, tx, ty, {
         herdId,
@@ -2871,7 +3054,8 @@ import { createModalsSystem } from './js/modals.js';
   // Árvores, troncos caídos e tocos derrubáveis com o Machado (árvore -> toco sólido na base; toco/tronco caído -> limpa o caminho + Madeira)
   const CHOPPABLE_PROPS = new Set([
     'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine', 'tree_palm',
-    'tree_fern', 'tree_fern_giant', 'tree_giant', 'tree_willow', 'tree_dead', 'fallen_log', 'stump'
+    'tree_fern', 'tree_fern_giant', 'tree_giant', 'tree_willow', 'tree_dead', 'fallen_log', 'stump',
+    'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2', 'mistico_tronco'
   ]);
   const TREE_REGROW_CYCLES = 2.5;
   const chopProgressMap = new Map(); // key "tx,ty" -> { hits, maxHits, shakeT }
@@ -3189,8 +3373,8 @@ import { createModalsSystem } from './js/modals.js';
   const GIANT_TERRITORIAL_KEYS = new Set(['trex', 'giganotossauro']);
   const SKITTISH_KEYS = new Set(['triceratops', 'estegossauro', 'parassaurolofo', 'braquiossauro', 'compsognato', 'iguanodonte', 'paquicefalossauro', 'anquilossauro']);
   const GRAZE_PROPS = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'tree_broad', 'tree_oak', 'tree_fern', 'tree_willow']);
-  const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern']);
-  const LOW_FLORA_SET = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'reeds', 'succulent', 'mushrooms']);
+  const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern', 'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2']);
+  const LOW_FLORA_SET = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'reeds', 'succulent', 'mushrooms', 'canion_mato_1', 'canion_mato_2', 'mistico_mato_1', 'mistico_mato_2', 'mistico_cogumelos']);
   const NO_ELLIPSE_SHADOW_VILLAGE_PNGS = new Set([
     'asteca_piramide', 'asteca_casa', 'asteca_templo_menor', 'asteca_oca', 'asteca_mercado', 'asteca_fonte', 'asteca_plantacao', 'asteca_suprimentos',
     'oasis_tenda', 'oasis_casa', 'oasis_bazar', 'oasis_poco', 'oasis_jarros',
@@ -9162,6 +9346,8 @@ import { createModalsSystem } from './js/modals.js';
     valley: 0,
     swamp: 19,
     canyon: 11,
+    badlands: 37,
+    mystic: 38,
     plateau: 11,
     forest: 24,
     snow: 33,
@@ -9173,6 +9359,8 @@ import { createModalsSystem } from './js/modals.js';
     valley:    [['flower', 0.12], ['tuft', 0.08], ['bone', 0.015]],
     swamp:     [['mushroom', 0.07], ['root', 0.06], ['tuft', 0.10]],
     canyon:    [['bone', 0.05], ['tuft', 0.05], ['crack', 0.05], ['pebble', 0.02]],
+    badlands:  [['bone', 0.06], ['tuft', 0.04], ['crack', 0.05], ['pebble', 0.04]],
+    mystic:    [['crystal', 0.08], ['mushroom', 0.08], ['tuft', 0.05]],
     forest:    [['mushroom', 0.07], ['root', 0.09], ['leaves', 0.07], ['flower', 0.03]],
     volcano:   [['ember', 0.02], ['bone', 0.015], ['pebble', 0.02]],
     sanctuary: [['flower', 0.14], ['crystal', 0.05], ['tuft', 0.05]]
@@ -9181,6 +9369,7 @@ import { createModalsSystem } from './js/modals.js';
   const DECOR_FLOWERS = {
     valley:    ['#F6E27A', '#FFFFFF', '#E88AA8', '#9CC8F2'],
     forest:    ['#8FB8F2', '#D8A8F0', '#F6E27A'],
+    mystic:    ['#C888FF', '#7AF0F8', '#E0B8FF'],
     sanctuary: ['#FFE47A', '#7AF0E8', '#FFFFFF']
   };
 
@@ -9188,13 +9377,15 @@ import { createModalsSystem } from './js/modals.js';
     valley:    ['#2C6733', '#7CC66D'],
     swamp:     ['#1F382E', '#60997A'],
     canyon:    ['#8A6A3C', '#DEC48E'],
+    badlands:  ['#7E4424', '#D49A5E'],
+    mystic:    ['#26485A', '#9E78E0'],
     forest:    ['#1B4022', '#5BA660'],
     volcano:   ['#2A282D', '#58545D'],
     sanctuary: ['#316641', '#9CE0A6']
   };
 
   const DECOR_STONE = {
-    valley: '#8A8F8C', swamp: '#5E7570', canyon: '#A8825A', forest: '#6E7A6A', volcano: '#4A474E', sanctuary: '#B0B7A8'
+    valley: '#8A8F8C', swamp: '#5E7570', canyon: '#A8825A', badlands: '#A65E38', mystic: '#5E4B80', forest: '#6E7A6A', volcano: '#4A474E', sanctuary: '#B0B7A8'
   };
 
   function paintDecor(c, kind, px, py, theme, r) {
@@ -9282,6 +9473,8 @@ import { createModalsSystem } from './js/modals.js';
     valley:    null,
     swamp:     'rgba(20, 88, 72, 0.04)',
     canyon:    'rgba(180, 96, 30, 0.03)',
+    badlands:  'rgba(186, 86, 36, 0.04)',
+    mystic:    'rgba(42, 18, 72, 0.16)',
     forest:    null,
     snow:      'rgba(140, 200, 245, 0.04)',
     volcano:   'rgba(190, 42, 12, 0.05)',
@@ -9295,7 +9488,7 @@ import { createModalsSystem } from './js/modals.js';
     particleTheme = theme;
     particles.length = 0;
     const rng = mulberry32(77);
-    const n = theme === 'volcano' ? 8 : theme === 'snow' ? 42 : theme === 'swamp' ? 22 : theme === 'sanctuary' ? 28 : 24;
+    const n = theme === 'volcano' ? 8 : theme === 'snow' ? 42 : theme === 'mystic' ? 18 : theme === 'badlands' ? 12 : theme === 'swamp' ? 22 : theme === 'sanctuary' ? 28 : 24;
     for (let i = 0; i < n; i++) {
       particles.push({ x: rng() * viewW, y: rng() * viewH, s: rng(), p: rng() * 6.28, k: (rng() * 3) | 0 });
     }
@@ -9305,7 +9498,21 @@ import { createModalsSystem } from './js/modals.js';
     ensureParticles(theme);
     const t = animTick;
     for (const q of particles) {
-      if (theme === 'snow') {
+      if (theme === 'mystic') {
+        q.y -= (5 + q.s * 9) * dt;
+        q.x += Math.sin(t * 0.9 + q.p) * 9 * dt;
+        if (q.y < -6) { q.y = viewH + 6; q.x = Math.random() * viewW; }
+        ctx.globalAlpha = 0.28 + 0.34 * Math.abs(Math.sin(t * 2.1 + q.p));
+        ctx.fillStyle = q.k === 0 ? '#C884FF' : q.k === 1 ? '#7CF2FF' : '#E2B4FF';
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), q.k === 2 ? 2 : 1, q.k === 2 ? 2 : 1);
+      } else if (theme === 'badlands') {
+        q.x += (12 + q.s * 14) * dt;
+        q.y += Math.sin(t * 1.1 + q.p) * 4 * dt;
+        if (q.x > viewW + 6) { q.x = -6; q.y = Math.random() * viewH; }
+        ctx.globalAlpha = 0.16 + 0.14 * q.s;
+        ctx.fillStyle = q.k === 0 ? '#E8B87E' : '#C87B48';
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 1);
+      } else if (theme === 'snow') {
         // Flocos de neve suaves soprados pelo vento glacial da Tundra Nevada
         q.y += (18 + q.s * 24) * dt;
         q.x += Math.sin(t * 1.4 + q.p) * 16 * dt - 8 * dt;
@@ -10092,6 +10299,14 @@ import { createModalsSystem } from './js/modals.js';
         beamGrad.addColorStop(0, 'rgba(245, 239, 230, 0)');
         beamGrad.addColorStop(0.55, 'rgba(245, 239, 230, 0.11)');
         beamGrad.addColorStop(1, 'rgba(232, 218, 198, 0.14)');
+      } else if (variant === 'metalico') {
+        beamGrad.addColorStop(0, 'rgba(180, 220, 255, 0)');
+        beamGrad.addColorStop(0.55, 'rgba(160, 210, 255, 0.12)');
+        beamGrad.addColorStop(1, 'rgba(208, 236, 255, 0.16)');
+      } else if (variant === 'cromatico') {
+        beamGrad.addColorStop(0, 'rgba(188, 110, 255, 0)');
+        beamGrad.addColorStop(0.55, 'rgba(148, 220, 255, 0.13)');
+        beamGrad.addColorStop(1, 'rgba(208, 118, 255, 0.17)');
       } else {
         beamGrad.addColorStop(0, 'rgba(248, 206, 98, 0)');
         beamGrad.addColorStop(0.55, 'rgba(248, 206, 98, 0.12)');
@@ -10112,7 +10327,10 @@ import { createModalsSystem } from './js/modals.js';
         footPxY - Math.round(drawSize * 0.08),
         Math.round(drawSize * 0.34 * rarePulse),
         Math.round(drawSize * 0.12 * rarePulse),
-        variant === 'albino' ? 'rgba(245, 239, 230, 0.14)' : 'rgba(255, 214, 96, 0.15)'
+        variant === 'albino' ? 'rgba(245, 239, 230, 0.14)'
+          : variant === 'metalico' ? 'rgba(176, 222, 255, 0.16)'
+            : variant === 'cromatico' ? 'rgba(196, 118, 255, 0.18)'
+              : 'rgba(255, 214, 96, 0.15)'
       );
     } else if (isAlfa) {
       const auraPulse = 0.82 + 0.18 * Math.sin(animTick * 3.4 + phase);
@@ -10192,16 +10410,16 @@ import { createModalsSystem } from './js/modals.js';
         if (blink < 0.32) continue;
         const sx = Math.round(cx + Math.cos(a) * radX);
         const sy = Math.round(cy + Math.sin(a) * radY);
-        ctx.fillStyle = variant === 'albino' ? '#E8DEC8' : '#F2C652';
+        ctx.fillStyle = variant === 'albino' ? '#E8DEC8' : variant === 'metalico' ? '#9EC8F2' : variant === 'cromatico' ? '#C47BFF' : '#F2C652';
         ctx.fillRect(sx - 2, sy, 5, 1);
         ctx.fillRect(sx, sy - 2, 1, 5);
-        ctx.fillStyle = variant === 'albino' ? '#F5EFE6' : '#FFF3C4';
+        ctx.fillStyle = variant === 'albino' ? '#F5EFE6' : variant === 'metalico' ? '#ECF6FF' : variant === 'cromatico' ? '#94FFF6' : '#FFF3C4';
         ctx.fillRect(sx, sy, 1, 1);
       }
       ctx.fillStyle = '#141a1c';
       ctx.font = 'bold 11px monospace';
       ctx.fillText('✦', Math.round(cx - 4), Math.round(dy + 5));
-      ctx.fillStyle = variant === 'albino' ? '#F5EFE6' : '#FFE066';
+      ctx.fillStyle = variant === 'albino' ? '#F5EFE6' : variant === 'metalico' ? '#D6ECFF' : variant === 'cromatico' ? '#D8A2FF' : '#FFE066';
       ctx.fillText('✦', Math.round(cx - 5), Math.round(dy + 4));
 
       // Enfileira rótulo de variante rara para renderização final anti-sobreposição e sem cortes nas bordas da tela
@@ -10211,8 +10429,8 @@ import { createModalsSystem } from './js/modals.js';
           text: `✦ ${sp.speciesName} ${varMeta.label}`,
           worldX: footPxX,
           worldY: footPxY + 6,
-          borderCol: variant === 'albino' ? '#D6C8B4' : '#F2B844',
-          textCol: variant === 'albino' ? '#F5EFE6' : '#FFE28A'
+          borderCol: variant === 'albino' ? '#D6C8B4' : variant === 'metalico' ? '#9EC8F2' : variant === 'cromatico' ? '#B97BFF' : '#F2B844',
+          textCol: variant === 'albino' ? '#F5EFE6' : variant === 'metalico' ? '#E8F4FF' : variant === 'cromatico' ? '#F2D8FF' : '#FFE28A'
         });
       }
     }
@@ -10415,8 +10633,10 @@ import { createModalsSystem } from './js/modals.js';
 
         const isTreeProp = SWAY_TREES.has(p.kind);
         const isLowFloraProp = LOW_FLORA_SET.has(p.kind);
-        const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump';
-        const isMountainProp = p.kind === 'mountain';
+        const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump' || p.kind === 'mistico_cristal' || p.kind === 'mistico_ametista' || p.kind === 'mistico_tronco';
+        const isMountainProp = p.kind === 'mountain' || p.kind === 'canion_rocha';
+        const isBiomeFossilOrArch = p.kind === 'canion_arco' || p.kind === 'canion_fossil_cranio' || p.kind === 'canion_fossil_costelas';
+        const isCustomBiomeProp = BIOME_PROP_KINDS.has(p.kind);
         const isVillageProp = p.kind === 'village_prop';
         const isAmberNugget = p.kind === 'amber_nugget';
         const isCampBuilding = p.kind === 'camp_cabin' || p.kind === 'camp_clinic' || p.kind === 'camp_lab' || p.kind === 'camp_shop';
@@ -10427,12 +10647,17 @@ import { createModalsSystem } from './js/modals.js';
         const isCampFireLit = p.kind === 'camp_fire_lit';
         const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'amber_nugget' || p.kind === 'giant_skeleton' || p.kind === 'nest';
         const boulderSlot = p.kind === 'boulder' ? ((Math.abs((p.tx * 7 + p.ty * 13 + (p.v || 0)) | 0)) % 3) : 0;
-        const plantSpr = (isTreeProp || isLowFloraProp || isRockOrLogProp)
-          ? (p.kind === 'boulder' && boulderSlot !== 0
-              ? getNaturePropSprite('boulder', boulderSlot + ((p.tx + p.ty) & 1) * 3, p.theme || 'valley')
-              : getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty))
+        const customBiomeSpr = isCustomBiomeProp ? getBiomePropSprite(p.kind, p.tx, p.ty) : null;
+        const plantSpr = customBiomeSpr && (isTreeProp || isLowFloraProp || isRockOrLogProp)
+          ? customBiomeSpr
+          : (isTreeProp || isLowFloraProp || isRockOrLogProp)
+            ? (p.kind === 'boulder' && boulderSlot !== 0
+                ? getNaturePropSprite('boulder', boulderSlot + ((p.tx + p.ty) & 1) * 3, p.theme || 'valley')
+                : getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty))
+            : null;
+        const mountainSpr = isMountainProp
+          ? (p.kind === 'canion_rocha' ? customBiomeSpr : getMountainPropVariant(p.v || 0, p.theme || 'valley', p.tx, p.ty))
           : null;
-        const mountainSpr = isMountainProp ? getMountainPropVariant(p.v || 0, p.theme || 'valley', p.tx, p.ty) : null;
         const villageSpr = isVillageProp ? getVillagePropPngCanvas(p.png, p.theme || 'valley', p.groundTile) : null;
         const fieldSpr = isFieldObj ? getNaturePropSprite(p.kind, p.v || 0, p.theme || 'valley') : null;
         const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || isCampFireLit)
@@ -10444,17 +10669,19 @@ import { createModalsSystem } from './js/modals.js';
           ? (sy + 14)
           : isAmberNugget
             ? (sy + 22)
-            : isVillageProp
-              ? ((villageSpr && villageSpr.width > 64) ? (sy + 30) : (sy + 28))
-              : isMountainProp
-                ? (sy + 29)
-                : isCampLamp
-                  ? (sy + 28)
-                  : (isCampBuilding || isCampTent)
-                    ? (sy + 30)
-                    : isCampFireLit
-                      ? (sy + 22)
-                      : (sy + 28);
+            : (p.kind === 'canion_fossil_cranio' || p.kind === 'canion_fossil_costelas')
+              ? (sy + 22)
+              : isVillageProp
+                ? ((villageSpr && villageSpr.width > 64) ? (sy + 30) : (sy + 28))
+                : (isMountainProp || p.kind === 'canion_arco')
+                  ? (sy + 29)
+                  : isCampLamp
+                    ? (sy + 28)
+                    : (isCampBuilding || isCampTent)
+                      ? (sy + 30)
+                      : isCampFireLit
+                        ? (sy + 22)
+                        : (sy + 28);
 
         const propShadow = isVillageProp && villageSpr
           ? (NO_ELLIPSE_SHADOW_VILLAGE_PNGS.has(p.png)
@@ -10745,6 +10972,11 @@ import { createModalsSystem } from './js/modals.js';
                 ctx.fillStyle = '#FFFFFF';
                 ctx.fillRect(gx, gy, 1, 1);
               }
+            } else if (isBiomeFossilOrArch && customBiomeSpr) {
+              const spr = customBiomeSpr;
+              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const oy = (p.kind === 'canion_arco' ? 30 : 28) - spr.height;
+              ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (isMountainProp && mountainSpr) {
               const spr = mountainSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
@@ -11652,6 +11884,29 @@ import { createModalsSystem } from './js/modals.js';
     ctx.imageSmoothingEnabled = false;
     for (const a of actors) a.draw();
 
+    // 6a. Iluminação bioluminescente roxa/violeta pré-cacheada nos props do Bosque de Cristal (zero gradiente por frame!)
+    {
+      const nightBoost = Math.min(1, timeInfo.nightAlpha * 1.45);
+      for (const ch of activeChunks) {
+        if (!ch.props || ch.props.length === 0) continue;
+        for (let pi = 0; pi < ch.props.length; pi++) {
+          const mp = ch.props[pi];
+          const cfg = MYSTIC_GLOW_PROPS[mp.kind];
+          if (!cfg) continue;
+          const gx = mp.tx * TILE_SIZE + 16 - camX;
+          const gy = mp.ty * TILE_SIZE + cfg.yOff - camY;
+          if (gx < -cfg.r - 16 || gx > viewW + cfg.r + 16 || gy < -cfg.r - 16 || gy > viewH + cfg.r + 16) continue;
+          const pulse = 0.88 + 0.12 * Math.sin(animTick * 2.2 + mp.tx * 0.7 + mp.ty * 0.5);
+          const alpha = (cfg.dayA + (cfg.nightA - cfg.dayA) * nightBoost) * pulse;
+          const glowCv = getPurpleGlowCanvas(cfg.r, cfg.tone);
+          ctx.save();
+          ctx.globalAlpha = Math.min(0.60, alpha);
+          ctx.drawImage(glowCv, Math.round(gx - glowCv.width * 0.5), Math.round(gy - glowCv.height * 0.5));
+          ctx.restore();
+        }
+      }
+    }
+
     // 6b. Partículas de passos, nuvens de poeira da corrida, respingos na água, terra da escavação e faíscas ✦
     for (let i = stepFx.length - 1; i >= 0; i--) {
       const pf = stepFx[i];
@@ -11853,6 +12108,14 @@ import { createModalsSystem } from './js/modals.js';
           }
         }
         for (const p of ch.props) {
+          const mg = MYSTIC_GLOW_PROPS[p.kind];
+          if (mg) {
+            const pxS = p.tx * TILE_SIZE + 16 - camX;
+            const pyS = p.ty * TILE_SIZE + mg.yOff - camY;
+            const mPulse = 0.90 + 0.10 * Math.sin(animTick * 2.2 + p.tx * 0.7 + p.ty * 0.5);
+            cutRadial(pxS, pyS, mg.cutR * mPulse, 0.58);
+            continue;
+          }
           if (!p.light) continue;
           const pxS = p.tx * TILE_SIZE + 16 - camX;
           const pyS = p.ty * TILE_SIZE + 14 - camY;
@@ -12345,6 +12608,30 @@ import { createModalsSystem } from './js/modals.js';
         c.fillStyle = '#EAF6FC';
         c.beginPath(); c.moveTo(x, horizon - h); c.lineTo(x + 6, horizon - h + 9); c.lineTo(x - 6, horizon - h + 9); c.closePath(); c.fill();
       }
+    } else if (theme === 'badlands') {
+      // Mesas estratificadas terracota e ocre do Cânion / Badlands
+      pixelCircle(c, 480 * sx, 64, 46, 'rgba(255, 198, 128, 0.22)');
+      pixelCircle(c, 480 * sx, 64, 22, '#FFE0A4');
+      drawSkyline(c, makeRidge([[80, 180, 118], [290, 210, 134], [520, 190, 126]], 10, 19), horizon, '#B55B34', '#864024', 40, '#D88D4E', '#A85832');
+      drawSkyline(c, makeRidge([[40, 130, 74], [240, 150, 82], [460, 140, 78], [600, 110, 62]], 8, 29), horizon + 4, '#8A4426', '#612D18');
+    } else if (theme === 'mystic') {
+      // Céu crepuscular violáceo, cogumelos e árvores bioluminescentes do Bosque de Cristal
+      pixelCircle(c, 320 * sx, 72, 68, 'rgba(176, 98, 255, 0.22)');
+      pixelCircle(c, 320 * sx, 72, 28, '#DFB4FF');
+      drawSkyline(c, makeRidge([[90, 160, 108], [320, 200, 126], [550, 160, 102]], 9, 41), horizon, '#362356', '#211536');
+      for (let x = 22; x < viewW; x += 58) {
+        c.fillStyle = '#201830';
+        c.fillRect(x, 28, 12, horizon - 26);
+        pixelCircle(c, x + 6, 32, 24, '#462270');
+        pixelCircle(c, x + 10, 36, 16, '#7C3CC4');
+        pixelCircle(c, x + 4, 30, 4, '#C98CFF');
+      }
+      for (let x = 14; x < viewW; x += 48) {
+        c.fillStyle = '#4A9EB8';
+        c.fillRect(x, horizon - 18, 8, 18);
+        c.fillStyle = '#9EF2FF';
+        c.fillRect(x + 2, horizon - 14, 3, 8);
+      }
     } else if (theme === 'sanctuary') {
       pixelCircle(c, 320 * sx, 64, 52, 'rgba(255, 246, 180, 0.28)');
       pixelCircle(c, 320 * sx, 64, 28, '#FFF9D2');
@@ -12387,6 +12674,8 @@ import { createModalsSystem } from './js/modals.js';
       valley: '#D2EDDB',
       swamp: '#9FD0C4',
       canyon: '#F5D092',
+      badlands: '#E89B62',
+      mystic: '#8A5CC8',
       forest: '#6EB57A',
       volcano: '#C8622C',
       sanctuary: '#E4F2C6'
@@ -12517,6 +12806,17 @@ import { createModalsSystem } from './js/modals.js';
         const fy = ((i * 37 + t * (22 + (i % 4) * 6)) % horizon);
         ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
       }
+    } else if (theme === 'mystic') {
+      // Esporos bioluminescentes violetas e cianos subindo suavemente no fundo da batalha
+      for (let i = 0; i < 14; i++) {
+        const fx = ((i * 67 + Math.sin(t * 1.1 + i * 1.7) * 14) % viewW + viewW) % viewW;
+        const fy = ((horizon - ((i * 29 + t * (10 + (i % 4) * 4)) % Math.max(40, horizon))));
+        const pulse = 0.4 + 0.6 * Math.abs(Math.sin(t * 2.2 + i));
+        ctx.globalAlpha = pulse * 0.78;
+        ctx.fillStyle = i % 3 === 0 ? '#84F4FF' : '#D494FF';
+        ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+      }
+      ctx.globalAlpha = 1;
     } else if (theme === 'sanctuary') {
       const gx = Math.round(320 * sx);
       pixelCircle(ctx, gx, 64, Math.round(40 + Math.sin(t * 1.8) * 4), `rgba(255, 246, 180, ${0.10 + 0.05 * Math.sin(t * 1.8)})`);
@@ -12791,6 +13091,12 @@ import { createModalsSystem } from './js/modals.js';
         if (eDino.variant === 'albino') {
           bGrad.addColorStop(0, 'rgba(245, 239, 230, 0)');
           bGrad.addColorStop(1, 'rgba(245, 239, 230, 0.13)');
+        } else if (eDino.variant === 'metalico') {
+          bGrad.addColorStop(0, 'rgba(180, 220, 255, 0)');
+          bGrad.addColorStop(1, 'rgba(180, 220, 255, 0.15)');
+        } else if (eDino.variant === 'cromatico') {
+          bGrad.addColorStop(0, 'rgba(196, 118, 255, 0)');
+          bGrad.addColorStop(1, 'rgba(196, 118, 255, 0.16)');
         } else {
           bGrad.addColorStop(0, 'rgba(248, 206, 98, 0)');
           bGrad.addColorStop(1, 'rgba(248, 206, 98, 0.14)');

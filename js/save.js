@@ -266,7 +266,7 @@ export function createSaveSystem({
             maxPp: MOVES[m.id].pp
           }))
         : buildMovesFor(raw.speciesId);
-      const safeVariant = (raw.variant === 'albino' || raw.variant === 'melanico') ? raw.variant : null;
+      const safeVariant = (raw.variant === 'albino' || raw.variant === 'melanico' || raw.variant === 'metalico' || raw.variant === 'cromatico') ? raw.variant : null;
       return {
         uid: (typeof raw.uid === 'string' && raw.uid) ? raw.uid.slice(0, 64) : `d_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         speciesId: raw.speciesId,
@@ -348,7 +348,7 @@ export function createSaveSystem({
               speciesName: typeof e.speciesName === 'string' ? e.speciesName.slice(0, 64) : SPECIES_MAP[e.speciesId].speciesName,
               collectedCycle: toSafeInt(e.collectedCycle, 0, 0, 9999999),
               readyCycle: toSafeInt(e.readyCycle, 1, 0, 9999999),
-              variant: (e.variant === 'albino' || e.variant === 'melanico') ? e.variant : null
+              variant: (e.variant === 'albino' || e.variant === 'melanico' || e.variant === 'metalico' || e.variant === 'cromatico') ? e.variant : null
             }))
         : [],
       worldEvents: {

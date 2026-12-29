@@ -54,6 +54,30 @@ export const VARIANT_META = {
       belly: '#3D4454',
       eye: '#CFA03C'
     }
+  },
+  metalico: {
+    label: 'Metálico',
+    badgeClass: 'variant-metalico',
+    palette: {
+      main: '#8696AC',
+      light: '#ECF3FC',
+      dark: '#4E5A6C',
+      accent: '#7AB4E8',
+      belly: '#BAC8DA',
+      eye: '#D0EEFF'
+    }
+  },
+  cromatico: {
+    label: 'Cromático',
+    badgeClass: 'variant-cromatico',
+    palette: {
+      main: '#8848C6',
+      light: '#84F4EC',
+      dark: '#4A2A7A',
+      accent: '#D46CE0',
+      belly: '#B898E8',
+      eye: '#FFE48C'
+    }
   }
 };
 
@@ -810,13 +834,15 @@ export const LAB_RECIPES = [
 ];
 
 export const BIOME_DEFS = {
-  camp:    { id: 'camp',    name: 'Acampamento Base',        theme: 'camp',    battleTheme: 'valley'  },
-  meadow:  { id: 'meadow',  name: 'Campos Abertos',          theme: 'valley',  battleTheme: 'valley'  },
-  forest:  { id: 'forest',  name: 'Floresta Densa',          theme: 'forest',  battleTheme: 'forest'  },
-  swamp:   { id: 'swamp',   name: 'Rios, Lagos e Pântanos',  theme: 'swamp',   battleTheme: 'swamp'   },
-  canyon:  { id: 'canyon',  name: 'Cânions de Âmbar',        theme: 'canyon',  battleTheme: 'canyon'  },
-  snow:    { id: 'snow',    name: 'Tundra Nevada',           theme: 'snow',    battleTheme: 'snow'    },
-  volcano: { id: 'volcano', name: 'Terras Vulcânicas',       theme: 'volcano', battleTheme: 'volcano' }
+  camp:     { id: 'camp',     name: 'Acampamento Base',        theme: 'camp',     battleTheme: 'valley'   },
+  meadow:   { id: 'meadow',   name: 'Campos Abertos',          theme: 'valley',   battleTheme: 'valley'   },
+  forest:   { id: 'forest',   name: 'Floresta Densa',          theme: 'forest',   battleTheme: 'forest'   },
+  swamp:    { id: 'swamp',    name: 'Rios, Lagos e Pântanos',  theme: 'swamp',    battleTheme: 'swamp'    },
+  canyon:   { id: 'canyon',   name: 'Cânions de Âmbar',        theme: 'canyon',   battleTheme: 'canyon'   },
+  badlands: { id: 'badlands', name: 'Cânion / Badlands',       theme: 'badlands', battleTheme: 'badlands' },
+  mystic:   { id: 'mystic',   name: 'Bosque de Cristal',       theme: 'mystic',   battleTheme: 'mystic'   },
+  snow:     { id: 'snow',     name: 'Tundra Nevada',           theme: 'snow',     battleTheme: 'snow'     },
+  volcano:  { id: 'volcano',  name: 'Terras Vulcânicas',       theme: 'volcano',  battleTheme: 'volcano'  }
 };
 
 // Estruturas fixas e interativas da Vila do Acampamento Base (0, 0) padronizadas 100% com objetos_base.jpeg
@@ -1096,13 +1122,15 @@ export const WEATHER_CLASSES = [
 ];
 
 export const BIOME_WEATHER_POOLS = {
-  camp:    ['clear', 'drizzle', 'heavy_rain', 'fog'],
-  meadow:  ['clear', 'drizzle', 'heavy_rain', 'fog'],
-  forest:  ['clear', 'drizzle', 'heavy_rain', 'fog'],
-  swamp:   ['clear', 'fog', 'drizzle', 'heavy_rain'],
-  canyon:  ['heat', 'clear', 'sandstorm'],
-  snow:    ['light_snow', 'blizzard'],
-  volcano: ['ashfall', 'sulfur_fog']
+  camp:     ['clear', 'drizzle', 'heavy_rain', 'fog'],
+  meadow:   ['clear', 'drizzle', 'heavy_rain', 'fog'],
+  forest:   ['clear', 'drizzle', 'heavy_rain', 'fog'],
+  swamp:    ['clear', 'fog', 'drizzle', 'heavy_rain'],
+  canyon:   ['heat', 'clear', 'sandstorm'],
+  badlands: ['heat', 'clear', 'sandstorm'],
+  mystic:   ['clear', 'fog', 'drizzle'],
+  snow:     ['light_snow', 'blizzard'],
+  volcano:  ['ashfall', 'sulfur_fog']
 };
 
 export const WEATHER_TARGETS = {
@@ -1129,6 +1157,8 @@ export const MINIMAP_COLORS = {
   forest: '#245E32',
   swamp: '#2E7A74',
   canyon: '#B88552',
+  badlands: '#C4683B',
+  mystic: '#6B4C9A',
   snow: '#D8EEFA',
   ice: '#8AD0E6',
   volcano: '#4D3840',
@@ -1139,35 +1169,43 @@ export const MINIMAP_COLORS = {
 
 export const WILD_POOLS = {
   near: {
-    meadow:  [1, 4, 10, 24, 32],             // Filhotes dos Campos Abertos
-    swamp:   [18, 34, 16, 7, 28],            // Filhotes de Rios, Lagos e Pântanos
-    forest:  [36, 38, 40],                   // Filhotes da Floresta Densa
-    canyon:  [12, 26, 14, 30],               // Filhotes dos Cânions de Âmbar
-    snow:    [10, 26, 40, 14, 30, 7, 28],    // Filhotes adaptados ao frio (Tundra Nevada)
-    volcano: [21, 43]                        // Filhotes das Terras Vulcânicas
+    meadow:   [1, 4, 10, 24, 32],             // Filhotes dos Campos Abertos
+    swamp:    [18, 34, 16, 7, 28],            // Filhotes de Rios, Lagos e Pântanos
+    forest:   [36, 38, 40],                   // Filhotes da Floresta Densa
+    canyon:   [12, 26, 14, 30],               // Filhotes dos Cânions de Âmbar
+    badlands: [1, 12, 40, 21],                // Filhotes de Cânion / Badlands (Tricerátops, Anquilossauro, Alossauro, T-Rex)
+    mystic:   [10, 32, 36, 38, 40, 1],        // Filhotes do Bosque de Cristal
+    snow:     [10, 26, 40, 14, 30, 7, 28],    // Filhotes adaptados ao frio (Tundra Nevada)
+    volcano:  [21, 43]                        // Filhotes das Terras Vulcânicas
   },
   mid: {
-    meadow:  [2, 5, 47],                     // Jovens dos Campos Abertos (Triceratops, Velociraptor e Estegossauro)
-    swamp:   [19, 8],                        // Jovens de Rios, Lagos e Pântanos (Espinossauro e Plesiossauro)
-    forest:  [41, 41, 37, 39],               // Jovens e fauna madura da Floresta Densa
-    canyon:  [13, 27, 15],                   // Espécies maduras dos Cânions (espécies de 2 estágios)
-    snow:    [41, 8, 22, 47, 11, 27],        // Jovens e fauna adaptada ao frio da Tundra Nevada
-    volcano: [22, 45]                        // Jovens das Terras Vulcânicas (T-Rex e Giganotossauro)
+    meadow:   [2, 5, 47],                     // Jovens dos Campos Abertos (Triceratops, Velociraptor e Estegossauro)
+    swamp:    [19, 8],                        // Jovens de Rios, Lagos e Pântanos (Espinossauro e Plesiossauro)
+    forest:   [41, 41, 37, 39],               // Jovens e fauna madura da Floresta Densa
+    canyon:   [13, 27, 15],                   // Espécies maduras dos Cânions (espécies de 2 estágios)
+    badlands: [2, 13, 41, 22],                // Jovens/adultos de Cânion / Badlands
+    mystic:   [47, 33, 37, 39, 41, 2],        // Fauna intermediária do Bosque de Cristal
+    snow:     [41, 8, 22, 47, 11, 27],        // Jovens e fauna adaptada ao frio da Tundra Nevada
+    volcano:  [22, 45]                        // Jovens das Terras Vulcânicas (T-Rex e Giganotossauro)
   },
   far: {
-    meadow:  [6, 11, 25, 33],                // Adultos normais dos Campos Abertos (sem Alfas)
-    swamp:   [35, 17, 9, 29],                // Adultos normais de Rios, Lagos e Pântanos
-    forest:  [37, 39],                       // Adultos normais da Floresta Densa
-    canyon:  [13, 27, 15],                   // Adultos normais dos Cânions
-    snow:    [11, 27, 15, 9, 29],            // Adultos normais da Tundra Nevada
-    volcano: [22, 45]                        // Jovens robustos das Terras Vulcânicas (Alfas ficam apenas no pool alfa)
+    meadow:   [6, 11, 25, 33],                // Adultos normais dos Campos Abertos (sem Alfas)
+    swamp:    [35, 17, 9, 29],                // Adultos normais de Rios, Lagos e Pântanos
+    forest:   [37, 39],                       // Adultos normais da Floresta Densa
+    canyon:   [13, 27, 15],                   // Adultos normais dos Cânions
+    badlands: [2, 13, 41, 22],                // Fauna madura de Cânion / Badlands
+    mystic:   [11, 33, 37, 39, 25],           // Adultos do Bosque de Cristal
+    snow:     [11, 27, 15, 9, 29],            // Adultos normais da Tundra Nevada
+    volcano:  [22, 45]                        // Jovens robustos das Terras Vulcânicas (Alfas ficam apenas no pool alfa)
   },
   alfa: {
-    meadow:  [3],                            // Triceratops Alfa
-    swamp:   [20],                           // Espinossauro Alfa
-    forest:  [42],                           // Alossauro Alfa
-    canyon:  [31],                           // Quetzalcoatlus Alfa
-    snow:    [42, 31, 23],                   // Alfas glaciais de alto risco (Alossauro, Quetzalcoatlus, T-Rex)
-    volcano: [23, 44, 46]                    // Alfas vulcânicos (T-Rex, Carnotauro, Giganotossauro)
+    meadow:   [3],                            // Triceratops Alfa
+    swamp:    [20],                           // Espinossauro Alfa
+    forest:   [42],                           // Alossauro Alfa
+    canyon:   [31],                           // Quetzalcoatlus Alfa
+    badlands: [23, 42, 3],                    // Alfas de Cânion / Badlands (T-Rex, Alossauro, Tricerátops)
+    mystic:   [42, 3, 20],                    // Alfas do Bosque de Cristal
+    snow:     [42, 31, 23],                   // Alfas glaciais de alto risco (Alossauro, Quetzalcoatlus, T-Rex)
+    volcano:  [23, 44, 46]                    // Alfas vulcânicos (T-Rex, Carnotauro, Giganotossauro)
   }
 };

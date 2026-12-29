@@ -1,5 +1,5 @@
 /* Service Worker offline do DinoDex (compatível com GitHub Pages) */
-const CACHE_NAME = 'dinodex-cache-v88';
+const CACHE_NAME = 'dinodex-cache-v89';
 
 const PRECACHE_ASSETS = [
   './',
@@ -16,6 +16,22 @@ const PRECACHE_ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './assets/sprites/biomes/canion_arco.png',
+  './assets/sprites/biomes/canion_arvore_1.png',
+  './assets/sprites/biomes/canion_arvore_2.png',
+  './assets/sprites/biomes/canion_fossil_costelas.png',
+  './assets/sprites/biomes/canion_fossil_cranio.png',
+  './assets/sprites/biomes/canion_mato_1.png',
+  './assets/sprites/biomes/canion_mato_2.png',
+  './assets/sprites/biomes/canion_rocha.png',
+  './assets/sprites/biomes/mistico_ametista.png',
+  './assets/sprites/biomes/mistico_arvore_1.png',
+  './assets/sprites/biomes/mistico_arvore_2.png',
+  './assets/sprites/biomes/mistico_cogumelos.png',
+  './assets/sprites/biomes/mistico_cristal.png',
+  './assets/sprites/biomes/mistico_mato_1.png',
+  './assets/sprites/biomes/mistico_mato_2.png',
+  './assets/sprites/biomes/mistico_tronco.png',
   './assets/sprites/camp/camp_cabin.png',
   './assets/sprites/camp/camp_clinic.png',
   './assets/sprites/camp/camp_fence.png',
