@@ -1315,6 +1315,76 @@ import { createModalsSystem } from './js/modals.js';
           }
         }
 
+        // 0b. Micro-detalhes contínuos em coordenadas de mundo para grama clara (0/28), grama escura (24) e lama (19)
+        if (cell.ground === 0 || cell.ground === 24 || cell.ground === 28 || cell.ground === 19) {
+          const isMudG = cell.ground === 19;
+          const isDarkGrass = cell.ground === 24;
+          const microNoiseSeed = worldSeed + 2143;
+          for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+            for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+              const mNoise = fbm2D((tx + (sx4 + 2) / 32) * 0.28, (ty + (sy4 + 2) / 32) * 0.28, microNoiseSeed, 2);
+              if (mNoise > 0.57) {
+                const a = Math.min(isMudG ? 0.095 : 0.085, (mNoise - 0.57) * 0.34);
+                c.fillStyle = isMudG
+                  ? `rgba(126, 114, 84, ${a.toFixed(3)})`
+                  : isDarkGrass
+                    ? `rgba(96, 152, 74, ${a.toFixed(3)})`
+                    : `rgba(176, 214, 92, ${a.toFixed(3)})`;
+                c.fillRect(px + sx4, py + sy4, 4, 4);
+              } else if (mNoise < 0.43) {
+                const a = Math.min(isMudG ? 0.11 : 0.085, (0.43 - mNoise) * 0.36);
+                c.fillStyle = isMudG
+                  ? `rgba(26, 24, 16, ${a.toFixed(3)})`
+                  : `rgba(22, 46, 18, ${a.toFixed(3)})`;
+                c.fillRect(px + sx4, py + sy4, 4, 4);
+              }
+            }
+          }
+          // Micro-tufos, manchas úmidas e grânulos únicos por coordenada de mundo (evita repetição de 32×32 e nunca toca as bordas)
+          const mrng = mulberry32((((tx * 73856093) ^ (ty * 19349663) ^ (worldSeed + 3571)) >>> 0));
+          if (isMudG) {
+            const wPatches = 1 + ((mrng() * 2) | 0);
+            for (let i = 0; i < wPatches; i++) {
+              const mx = 3 + ((mrng() * 21) | 0);
+              const my = 3 + ((mrng() * 22) | 0);
+              c.fillStyle = 'rgba(28, 26, 18, 0.20)';
+              c.fillRect(px + mx, py + my, 3, 2);
+              c.fillRect(px + mx + 1, py + my + 2, 2, 1);
+              c.fillStyle = 'rgba(148, 144, 116, 0.15)';
+              c.fillRect(px + mx + 1, py + my, 1, 1);
+            }
+            const gCnt = 4 + ((mrng() * 3) | 0);
+            for (let i = 0; i < gCnt; i++) {
+              const gx = 3 + ((mrng() * 24) | 0);
+              const gy = 3 + ((mrng() * 24) | 0);
+              const aG = (0.24 + mrng() * 0.10).toFixed(2);
+              c.fillStyle = (i & 1) === 0 ? `rgba(30, 26, 18, ${aG})` : `rgba(128, 114, 84, ${aG})`;
+              c.fillRect(px + gx, py + gy, (i === 0) ? 2 : 1, 1);
+            }
+          } else {
+            const tuftCnt = 2 + ((mrng() * 2) | 0);
+            for (let i = 0; i < tuftCnt; i++) {
+              const ux = 3 + ((mrng() * 22) | 0);
+              const uy = 4 + ((mrng() * 22) | 0);
+              const aT = (0.36 + mrng() * 0.10).toFixed(2);
+              c.fillStyle = isDarkGrass ? `rgba(34, 68, 28, ${aT})` : `rgba(74, 114, 42, ${aT})`;
+              c.fillRect(px + ux, py + uy, 2, 1);
+              c.fillStyle = isDarkGrass ? `rgba(92, 148, 68, ${aT})` : `rgba(164, 204, 92, ${aT})`;
+              c.fillRect(px + ux + (i & 1), py + uy - 1, 1, 1);
+            }
+            const gCnt = 4 + ((mrng() * 3) | 0);
+            for (let i = 0; i < gCnt; i++) {
+              const gx = 3 + ((mrng() * 24) | 0);
+              const gy = 3 + ((mrng() * 24) | 0);
+              const aG = (0.22 + mrng() * 0.10).toFixed(2);
+              c.fillStyle = isDarkGrass
+                ? ((i & 1) === 0 ? `rgba(22, 46, 20, ${aG})` : `rgba(102, 154, 72, ${aG})`)
+                : ((i & 1) === 0 ? `rgba(56, 86, 28, ${aG})` : `rgba(182, 218, 104, ${aG})`);
+              c.fillRect(px + gx, py + gy, 1, 1);
+            }
+          }
+        }
+
         // 1. Autotiling orgânico de 8 direções: barrancos terrosos em relevo 2.5D, espuma na água, estacas da ponte e trilhas com pedrinhas
         const nU = neighborGround(lx, ly - 1);
         const nD = neighborGround(lx, ly + 1);

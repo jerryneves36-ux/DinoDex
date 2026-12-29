@@ -4297,27 +4297,56 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       const bladeDark = isForest ? '#22461E' : '#4C742B';
       const bladeMid  = isForest ? '#386B2E' : '#65943B';
       const bladeHi   = isForest ? '#649E48' : '#9DC258';
-      const mossSh    = isForest ? 'rgba(14, 30, 14, 0.28)' : 'rgba(38, 62, 22, 0.24)';
+      const mossSh    = isForest ? 'rgba(14, 30, 14, 0.26)' : 'rgba(38, 62, 22, 0.20)';
+      const patchLt   = isForest ? 'rgba(92, 148, 70, 0.11)' : 'rgba(166, 206, 92, 0.11)';
+      const patchDk   = isForest ? 'rgba(14, 32, 14, 0.12)' : 'rgba(44, 72, 22, 0.11)';
+      const grainLt   = isForest ? 'rgba(104, 158, 76, 0.24)' : 'rgba(168, 206, 96, 0.24)';
+      const grainDk   = isForest ? 'rgba(20, 44, 18, 0.28)' : 'rgba(54, 84, 28, 0.22)';
 
-      // Pontinhos discretos de musgo/sombra (afastados >=6px das bordas para nunca marcar costura)
+      // Pequenas manchas suaves de variação de tom (>=4px das bordas para manter costura zero)
+      for (let p = 0; p < 2 + (varIdx & 1); p++) {
+        const px0 = rx(4, 23), py0 = rx(4, 24);
+        const pw0 = 3 + (p & 1);
+        c.fillStyle = (p & 1) === 0 ? patchLt : patchDk;
+        c.fillRect(px0, py0, pw0, 2);
+      }
+
+      // Grãos discretos de folhagem/solo (>=4px das bordas)
+      const grainCount = 5 + (varIdx % 3);
+      for (let g = 0; g < grainCount; g++) {
+        const gx = rx(4, 26), gy = rx(4, 26);
+        c.fillStyle = (g & 1) === 0 ? grainDk : grainLt;
+        c.fillRect(gx, gy, (g === 0) ? 2 : 1, 1);
+      }
+
+      // Pontinhos discretos de musgo/sombra (>=4px das bordas)
       for (let m = 0; m < 2 + (varIdx & 1); m++) {
-        const mx = rx(6, 24), my = rx(6, 24);
+        const mx = rx(5, 25), my = rx(5, 25);
         c.fillStyle = mossSh;
         c.fillRect(mx, my, 2, 1);
         if (m === 0) c.fillRect(mx + 1, my + 1, 1, 1);
       }
 
-      // 1 a 2 tufinhos curtos de capim pixel-art (afastados >=6px das bordas)
-      const tuftCount = varIdx === 0 ? 1 : 2;
+      // 2 a 3 micro-tufos curtos de capim com 2 formatos sutis (>=4px das bordas)
+      const tuftCount = 2 + ((varIdx + sub) & 1);
       for (let t = 0; t < tuftCount; t++) {
-        const tx = rx(6, 23), ty = rx(7, 24);
-        c.fillStyle = bladeDark;
-        c.fillRect(tx, ty, 3, 1);
-        c.fillStyle = bladeMid;
-        c.fillRect(tx, ty - 1, 1, 1);
-        c.fillRect(tx + 2, ty - 1, 1, 1);
-        c.fillStyle = bladeHi;
-        c.fillRect(tx + 1, ty - 2, 1, 2);
+        const tx = rx(5, 24), ty = rx(6, 25);
+        if ((t + varIdx) & 1) {
+          c.fillStyle = bladeDark;
+          c.fillRect(tx, ty, 3, 1);
+          c.fillStyle = bladeMid;
+          c.fillRect(tx, ty - 1, 1, 1);
+          c.fillRect(tx + 2, ty - 1, 1, 1);
+          c.fillStyle = bladeHi;
+          c.fillRect(tx + 1, ty - 2, 1, 2);
+        } else {
+          c.fillStyle = bladeDark;
+          c.fillRect(tx, ty, 2, 1);
+          c.fillStyle = bladeMid;
+          c.fillRect(tx, ty - 1, 1, 1);
+          c.fillStyle = bladeHi;
+          c.fillRect(tx + 1, ty - 1, 1, 1);
+        }
       }
 
       // Florzinhas miúdas esparsas apenas em parte das variantes (varIdx === 2 e sub par na pradaria/santuário)
@@ -4600,24 +4629,38 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
   }
 
-  // Terra escura/lama do Pântano 100% contínua (bordas 4px uniformes, zero tufos/poças cortados nas costuras 32×32)
+  // Terra escura/lama do Pântano 100% contínua (faixa externa 4px intacta = costura zero; miolo com manchas úmidas e grânulos sutis)
   function paintNaturalSwampMud(c, v = 0) {
     const rng = mulberry32((8377 + (v | 0) * 1553) >>> 0);
     c.fillStyle = '#534937';
     c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
-    for (let i = 0; i < 3; i++) {
+    // 3 a 4 manchas úmidas orgânicas irregulares de baixo contraste em [4..26]
+    const wetCount = 3 + (v & 1);
+    for (let i = 0; i < wetCount; i++) {
       const x = 4 + ((rng() * 16) | 0);
-      const y = 4 + ((rng() * 22) | 0);
-      const w = 5 + ((rng() * 5) | 0);
-      const h = 2 + (i & 1);
-      c.fillStyle = (i & 1) === 0 ? 'rgba(46, 40, 28, 0.16)' : 'rgba(102, 92, 66, 0.13)';
+      const y = 4 + ((rng() * 20) | 0);
+      const w = 4 + ((rng() * 3) | 0);
+      const h = 2;
+      c.fillStyle = (i & 1) === 0 ? 'rgba(34, 30, 20, 0.18)' : 'rgba(98, 90, 64, 0.14)';
       c.fillRect(x, y, w, h);
+      if (y + 2 <= 26) c.fillRect(x + 1, y + 2, Math.max(2, w - 2), 1);
+      // Micro-brilho difuso de umidade em parte das manchas
+      if (i < 2) {
+        c.fillStyle = 'rgba(142, 138, 108, 0.16)';
+        c.fillRect(x + 1, y, Math.min(2, w - 2), 1);
+      }
     }
-    c.fillStyle = 'rgba(38, 34, 24, 0.24)';
-    for (let i = 0; i < 2; i++) {
-      const x = 6 + ((rng() * 18) | 0);
-      const y = 6 + ((rng() * 19) | 0);
-      c.fillRect(x, y, 2, 1);
+    // 5 a 7 grânulos/pedrinhas muito discretas em [4..26]
+    const speckCount = 5 + (v % 3);
+    for (let i = 0; i < speckCount; i++) {
+      const x = 4 + ((rng() * 22) | 0);
+      const y = 4 + ((rng() * 22) | 0);
+      c.fillStyle = (i % 3 === 0)
+        ? 'rgba(32, 28, 20, 0.28)'
+        : (i % 3 === 1)
+          ? 'rgba(64, 72, 48, 0.22)'
+          : 'rgba(122, 110, 82, 0.22)';
+      c.fillRect(x, y, (i === 0 || i === 3) ? 2 : 1, 1);
     }
   }
 
@@ -4625,8 +4668,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     if (terrainPngImages.size === 0) return false;
     c.imageSmoothingEnabled = false;
     if (id === 0 || id === 28) {
-      // Base unificada com bordas convergindo 100% para a média RGB (zero costura entre tiles vizinhos)
-      const opts = { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 1.0, contrastSoften: 0.42 };
+      // Base unificada preservando textura natural no miolo com bordas 100% convergentes (zero costura)
+      const opts = { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 4, borderBlendWeight: 1.0, contrastSoften: 0.24 };
       if (id === 28) opts.mode = 'sanctuary_grass';
       const base = makeSeamlessTerrainTile('tile_grass_0', opts) || makeSeamlessTerrainTile('tile_grass', opts);
       if (!base) return false;
@@ -4635,7 +4678,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 24) {
-      const opts = { mode: 'forest_grass', seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 1.0, contrastSoften: 0.45 };
+      const opts = { mode: 'forest_grass', seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 4, borderBlendWeight: 1.0, contrastSoften: 0.26 };
       const base = makeSeamlessTerrainTile('tile_grass_0', opts) || makeSeamlessTerrainTile('tile_grass', opts);
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
