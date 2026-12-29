@@ -260,6 +260,13 @@ import { createModalsSystem } from './js/modals.js';
         biome: found.biome,
         def
       };
+      // Para o Oásis de Areia, fixa o piso em todo o raio conforme o tipo de areia natural onde a vila nasce (11 vermelha ou 29 clara)
+      if (def.id === 'oasis_areia') {
+        const riverFieldV = fbm2D(found.x * 0.024, found.y * 0.024, seed + 701, 3);
+        const riverBandV = Math.abs(riverFieldV - 0.5) * 2;
+        const onClearSandBank = found.biome !== 'canyon' || riverBandV < 0.148;
+        vObj.groundTile = onClearSandBank ? 29 : 11;
+      }
       cachedVillages.push(vObj);
 
       // Mapeia todas as estruturas e bloqueadores de corpo inteiro (spanX × spanY)
@@ -360,17 +367,16 @@ import { createModalsSystem } from './js/modals.js';
     return false;
   }
 
-  // Perfis sólidos 2D ajustados ao contorno real dos 7 sprites já escalados em +18% (da base ty=ay até o topo ty=ay-(h-1))
-  // 0: pico_01 (189×175) | 1: pico_02 (234×217) | 2: pico_03 (288×269) | 3: pico_04 (340×271)
-  // 4: cordilheira_media (245×129) | 5: cordilheira_larga (378×173) | 6: cordilheira_macico (529×264)
+  // Perfis sólidos 2D ajustados ao contorno real dos 7 sprites já escalados em 1.30 (+10% sobre 1.18)
+  // (da base ty=ay até o topo ty=ay-(h-1))
   const MOUNTAIN_PROFILES = [
-    [3, 3, 2, 2, 1],
-    [4, 4, 3, 3, 2, 1],
-    [4, 4, 4, 3, 3, 2, 2, 1],
-    [5, 5, 5, 4, 4, 3, 2, 1],
-    [4, 4, 3, 2],
-    [6, 6, 5, 4, 2],
-    [8, 8, 7, 7, 6, 5, 4, 2]
+    [3, 3, 3, 2, 2, 1],
+    [4, 4, 4, 3, 3, 2, 1],
+    [5, 5, 4, 4, 3, 3, 2, 2, 1],
+    [6, 6, 5, 5, 4, 4, 3, 2, 1],
+    [4, 4, 3, 3, 2],
+    [7, 7, 6, 5, 4, 2],
+    [9, 9, 8, 8, 7, 6, 5, 4, 2]
   ];
   const MOUNTAIN_HALF_SPANS = MOUNTAIN_PROFILES.map((p) => p[0]);
 
@@ -381,8 +387,8 @@ import { createModalsSystem } from './js/modals.js';
     const mcx = Math.floor(tx / MCELL);
     const mcy = Math.floor(ty / MCELL);
     const spawnRoll = hashInt2(mcx, mcy, seed + 6191);
-    const ax = mcx * MCELL + 9 + Math.floor(hashInt2(mcx, mcy, seed + 6217) * (MCELL - 18));
-    const ay = mcy * MCELL + 10 + Math.floor(hashInt2(mcx, mcy, seed + 6247) * (MCELL - 13));
+    const ax = mcx * MCELL + 10 + Math.floor(hashInt2(mcx, mcy, seed + 6217) * (MCELL - 20));
+    const ay = mcy * MCELL + 11 + Math.floor(hashInt2(mcx, mcy, seed + 6247) * (MCELL - 14));
 
     const anchorBiome = getBiomeAt(ax, ay);
     const chance = anchorBiome === 'canyon' || anchorBiome === 'volcano'
@@ -523,7 +529,9 @@ import { createModalsSystem } from './js/modals.js';
     if (nearVillage) {
       const vd = nearVillage.def;
       const dV = Math.hypot(tx - nearVillage.x, ty - nearVillage.y);
-      const vGround = dV <= 6.2 ? vd.groundTile : vd.borderGroundTile;
+      const vGround = (vd.id === 'oasis_areia' || vd.groundTile === null)
+        ? (nearVillage.groundTile ?? 11)
+        : (dV <= 6.2 ? vd.groundTile : vd.borderGroundTile);
       const vBiome = nearVillage.biome;
       const vTheme = (BIOME_DEFS[vBiome] && BIOME_DEFS[vBiome].theme) || 'valley';
       const vEntry = cachedVillageTileMap.get(`${tx},${ty}`);
@@ -557,7 +565,8 @@ import { createModalsSystem } from './js/modals.js';
             action: st.action || null,
             label: st.label || '',
             light: Boolean(st.light),
-            theme: vTheme
+            theme: vTheme,
+            groundTile: vGround
           },
           water: false, shallow: false, villageId: vd.id
         };
@@ -1414,41 +1423,42 @@ import { createModalsSystem } from './js/modals.js';
               const otherG = isSwamp ? (cell.shallow ? 30 : 4) : (cell.shallow ? 36 : 20);
               const otherSpr = getGroundTile(otherG, 0, vHash);
               const wbSeed = worldSeed + 6197;
-              for (let ly2 = 0; ly2 < 32; ly2 += 2) {
-                for (let lx2 = 0; lx2 < 32; lx2 += 2) {
-                  const cx2 = lx2 + 1;
-                  const cy2 = ly2 + 1;
+              const sminWB = (a, b, k = 10) => {
+                const h = Math.max(k - Math.abs(a - b), 0) / k;
+                return Math.min(a, b) - h * h * k * 0.25;
+              };
+              const W = 14.5;
+              for (let ly2 = 0; ly2 < 32; ly2++) {
+                for (let lx2 = 0; lx2 < 32; lx2++) {
+                  const cx2 = lx2 + 0.5;
+                  const cy2 = ly2 + 0.5;
                   let dMin = 99;
-                  if (otherU) dMin = Math.min(dMin, cy2);
-                  if (otherD) dMin = Math.min(dMin, 32 - cy2);
-                  if (otherL) dMin = Math.min(dMin, cx2);
-                  if (otherR) dMin = Math.min(dMin, 32 - cx2);
-                  if (otherUL) dMin = Math.min(dMin, Math.hypot(cx2, cy2));
-                  if (otherUR) dMin = Math.min(dMin, Math.hypot(32 - cx2, cy2));
-                  if (otherDL) dMin = Math.min(dMin, Math.hypot(cx2, 32 - cy2));
-                  if (otherDR) dMin = Math.min(dMin, Math.hypot(32 - cx2, 32 - cy2));
-                  if (dMin > 23) continue;
-                  const R = 16;
+                  if (otherU) dMin = sminWB(dMin, cy2, 10);
+                  if (otherD) dMin = sminWB(dMin, 32 - cy2, 10);
+                  if (otherL) dMin = sminWB(dMin, cx2, 10);
+                  if (otherR) dMin = sminWB(dMin, 32 - cx2, 10);
+                  if (otherUL) dMin = sminWB(dMin, Math.hypot(cx2, cy2), 10);
+                  if (otherUR) dMin = sminWB(dMin, Math.hypot(32 - cx2, cy2), 10);
+                  if (otherDL) dMin = sminWB(dMin, Math.hypot(cx2, 32 - cy2), 10);
+                  if (otherDR) dMin = sminWB(dMin, Math.hypot(32 - cx2, 32 - cy2), 10);
+                  const R = 18;
                   if (otherU && otherL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
                   if (otherU && otherR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
                   if (otherD && otherL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
                   if (otherD && otherR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
+                  if (dMin > W + 7) continue;
                   const wx = tx * 32 + cx2;
                   const wy = ty * 32 + cy2;
-                  const nW = (fbm2D(wx * 0.08, wy * 0.08, wbSeed, 2) - 0.5) * 7.2;
-                  const effD = dMin + nW;
-                  const reach = 15.0;
-                  if (effD < reach * 0.42) {
-                    c.save(); c.globalAlpha = 0.84;
-                    c.drawImage(otherSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                    c.restore();
-                  } else if (effD < reach * 0.72) {
-                    c.save(); c.globalAlpha = 0.50;
-                    c.drawImage(otherSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                    c.restore();
-                  } else if (effD < reach) {
-                    c.save(); c.globalAlpha = 0.22;
-                    c.drawImage(otherSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                  const nW = (fbm2D(wx * 0.062, wy * 0.062, wbSeed, 2) - 0.5) * 9.0
+                           + (fbm2D(wx * 0.15, wy * 0.15, wbSeed + 53, 1) - 0.5) * 2.5;
+                  // Distância assinada contínua: converge exatamente em 50%/50% na costura entre tiles (zero inversão!)
+                  const signedD = (isSwamp ? -dMin : dMin) + nW;
+                  const tSwamp = Math.max(0, Math.min(1, 0.5 - signedD / (2 * W)));
+                  const otherAlpha = isSwamp ? (1 - tSwamp) : tSwamp;
+                  if (otherAlpha > 0.04) {
+                    c.save();
+                    c.globalAlpha = Math.round(otherAlpha * 25) / 25;
+                    c.drawImage(otherSpr, lx2, ly2, 1, 1, px + lx2, py + ly2, 1, 1);
                     c.restore();
                   }
                 }
@@ -1500,7 +1510,11 @@ import { createModalsSystem } from './js/modals.js';
               }
             }
 
-            // Transição orgânica lisa entre água profunda e água rasa (3 faixas translúcidas, zero xadrez Bayer)
+            // Transição orgânica lisa entre água profunda e água rasa (1×1px, 6 faixas suaves, quinas arredondadas)
+            const sminDW = (a, b, k = 10) => {
+              const h = Math.max(k - Math.abs(a - b), 0) / k;
+              return Math.min(a, b) - h * h * k * 0.25;
+            };
             if (!cell.shallow) {
               const shU = Boolean(nU && nU.water && nU.shallow);
               const shD = Boolean(nD && nD.water && nD.shallow);
@@ -1515,46 +1529,79 @@ import { createModalsSystem } from './js/modals.js';
                 const shSpr = getGroundTile(shallowG, 0, vHash);
                 const shMaskSeedA = worldSeed + 7411;
                 const shMaskSeedB = worldSeed + 7547;
-                for (let ly2 = 0; ly2 < 32; ly2 += 2) {
-                  for (let lx2 = 0; lx2 < 32; lx2 += 2) {
-                    const cx2 = lx2 + 1;
-                    const cy2 = ly2 + 1;
+                const reach = 16.5;
+                for (let ly2 = 0; ly2 < 32; ly2++) {
+                  for (let lx2 = 0; lx2 < 32; lx2++) {
+                    const cx2 = lx2 + 0.5;
+                    const cy2 = ly2 + 0.5;
                     let dMin = 99;
-                    if (shU && cy2 < dMin) dMin = cy2;
-                    if (shD && (32 - cy2) < dMin) dMin = 32 - cy2;
-                    if (shL && cx2 < dMin) dMin = cx2;
-                    if (shR && (32 - cx2) < dMin) dMin = 32 - cx2;
-                    if (shUL) { const dc = Math.hypot(cx2, cy2); if (dc < dMin) dMin = dc; }
-                    if (shUR) { const dc = Math.hypot(32 - cx2, cy2); if (dc < dMin) dMin = dc; }
-                    if (shDL) { const dc = Math.hypot(cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
-                    if (shDR) { const dc = Math.hypot(32 - cx2, 32 - cy2); if (dc < dMin) dMin = dc; }
-                    if (dMin > 23) continue;
-                    const R = 16;
+                    if (shU) dMin = sminDW(dMin, cy2, 10);
+                    if (shD) dMin = sminDW(dMin, 32 - cy2, 10);
+                    if (shL) dMin = sminDW(dMin, cx2, 10);
+                    if (shR) dMin = sminDW(dMin, 32 - cx2, 10);
+                    if (shUL) dMin = sminDW(dMin, Math.hypot(cx2, cy2), 10);
+                    if (shUR) dMin = sminDW(dMin, Math.hypot(32 - cx2, cy2), 10);
+                    if (shDL) dMin = sminDW(dMin, Math.hypot(cx2, 32 - cy2), 10);
+                    if (shDR) dMin = sminDW(dMin, Math.hypot(32 - cx2, 32 - cy2), 10);
+                    const R = 19;
                     if (shU && shL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
                     if (shU && shR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
                     if (shD && shL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
                     if (shD && shR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
+                    if (dMin > reach + 6.5) continue;
                     const wx = tx * 32 + cx2;
                     const wy = ty * 32 + cy2;
-                    const nW = (fbm2D(wx * 0.085, wy * 0.085, shMaskSeedA, 2) - 0.5) * 6.0
-                             + (fbm2D(wx * 0.21, wy * 0.21, shMaskSeedB, 1) - 0.5) * 2.4;
+                    const nW = (fbm2D(wx * 0.08, wy * 0.08, shMaskSeedA, 2) - 0.5) * 6.8
+                             + (fbm2D(wx * 0.19, wy * 0.19, shMaskSeedB, 1) - 0.5) * 2.4;
                     const effD = dMin + nW;
-                    const reach = 13.5;
-                    if (effD < reach * 0.48) {
-                      c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                    } else if (effD < reach * 0.76) {
+                    if (effD >= reach) continue;
+                    const a = effD < reach * 0.24 ? 1.0
+                      : effD < reach * 0.40 ? 0.80
+                      : effD < reach * 0.56 ? 0.62
+                      : effD < reach * 0.72 ? 0.44
+                      : effD < reach * 0.86 ? 0.28
+                      : 0.14;
+                    if (a >= 0.99) {
+                      c.drawImage(shSpr, lx2, ly2, 1, 1, px + lx2, py + ly2, 1, 1);
+                    } else {
                       c.save();
-                      c.globalAlpha = 0.52;
-                      c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                      c.restore();
-                    } else if (effD < reach) {
-                      c.save();
-                      c.globalAlpha = 0.24;
-                      c.drawImage(shSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                      c.globalAlpha = a;
+                      c.drawImage(shSpr, lx2, ly2, 1, 1, px + lx2, py + ly2, 1, 1);
                       c.restore();
                     }
                   }
                 }
+              }
+            } else {
+              // Arredonda suavemente quinas côncavas da água funda onde 2 lados cardeais da água rasa tocam água funda
+              const deepU = Boolean(nU && nU.water && !nU.shallow);
+              const deepD = Boolean(nD && nD.water && !nD.shallow);
+              const deepL = Boolean(nL && nL.water && !nL.shallow);
+              const deepR = Boolean(nR && nR.water && !nR.shallow);
+              if ((deepU && deepL) || (deepU && deepR) || (deepD && deepL) || (deepD && deepR)) {
+                const deepG = isSwamp ? 20 : 4;
+                const deepSpr = getGroundTile(deepG, 0, vHash);
+                const paintConcaveDeep = (cX, cY) => {
+                  const rC = 11;
+                  for (let dy = 0; dy < rC; dy++) {
+                    for (let dx = 0; dx < rC; dx++) {
+                      const d = Math.hypot(dx + 0.5, dy + 0.5);
+                      if (d >= rC) continue;
+                      const lx2 = cX === 0 ? dx : (31 - dx);
+                      const ly2 = cY === 0 ? dy : (31 - dy);
+                      const a = Math.round(((1 - d / rC) * 0.30) * 20) / 20;
+                      if (a < 0.04) continue;
+                      c.save();
+                      c.globalAlpha = a;
+                      c.drawImage(deepSpr, lx2, ly2, 1, 1, px + lx2, py + ly2, 1, 1);
+                      c.restore();
+                    }
+                  }
+                };
+                if (deepU && deepL) paintConcaveDeep(0, 0);
+                if (deepU && deepR) paintConcaveDeep(1, 0);
+                if (deepD && deepL) paintConcaveDeep(0, 1);
+                if (deepD && deepR) paintConcaveDeep(1, 1);
               }
             }
           } else {
@@ -1727,16 +1774,16 @@ import { createModalsSystem } from './js/modals.js';
                 const cx2 = lx + 0.5;
                 const cy2 = ly + 0.5;
                 let dMin = 99;
-                if (openU) dMin = Math.min(dMin, cy2);
-                if (openD) dMin = Math.min(dMin, 32 - cy2);
-                if (openL) dMin = Math.min(dMin, cx2);
-                if (openR) dMin = Math.min(dMin, 32 - cx2);
+                if (openU) dMin = sminShore(dMin, cy2, 8);
+                if (openD) dMin = sminShore(dMin, 32 - cy2, 8);
+                if (openL) dMin = sminShore(dMin, cx2, 8);
+                if (openR) dMin = sminShore(dMin, 32 - cx2, 8);
                 if (openUL && !openU && !openL) dMin = Math.min(dMin, Math.hypot(cx2, cy2));
                 if (openUR && !openU && !openR) dMin = Math.min(dMin, Math.hypot(32 - cx2, cy2));
                 if (openDL && !openD && !openL) dMin = Math.min(dMin, Math.hypot(cx2, 32 - cy2));
                 if (openDR && !openD && !openR) dMin = Math.min(dMin, Math.hypot(32 - cx2, 32 - cy2));
                 // Suaviza quinas externas convexas APENAS no próprio quadrante (elimina a poça oval fechada no lado oposto!)
-                const R = 16;
+                const R = 18;
                 if (openU && openL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
                 if (openU && openR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
                 if (openD && openL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
@@ -1761,18 +1808,32 @@ import { createModalsSystem } from './js/modals.js';
                     c.fillRect(px + lx, py + ly, 1, 1);
                   }
                 } else {
-                  if (effD < 5.2) {
-                    paintBlendedShoreLand(cx2, cy2, lx, ly);
-                  } else if (effD < 7.4) {
-                    const pick = pickNearestLandNb(cx2, cy2).best1;
-                    c.fillStyle = wetTintFor(pick.nb);
-                    c.fillRect(px + lx, py + ly, 1, 1);
-                  } else if (effD < 8.8 + foamShift) {
-                    c.fillStyle = foamMainCol;
-                    c.fillRect(px + lx, py + ly, 1, 1);
-                  } else if (effD < 11.2 + foamShift) {
-                    c.fillStyle = waterDropCol;
-                    c.fillRect(px + lx, py + ly, 1, 1);
+                  const pickNb = pickNearestLandNb(cx2, cy2).best1;
+                  const isMudBank = isSwamp || (pickNb && pickNb.nb && pickNb.nb.ground === 19);
+                  if (isMudBank) {
+                    // Margem da lama/pântano sem faixa escura reta paralela à espuma branca
+                    if (effD < 6.4) {
+                      paintBlendedShoreLand(cx2, cy2, lx, ly);
+                    } else if (effD < 8.1) {
+                      c.fillStyle = 'rgba(210, 240, 224, 0.54)';
+                      c.fillRect(px + lx, py + ly, 1, 1);
+                    } else if (effD < 10.2) {
+                      c.fillStyle = 'rgba(6, 22, 16, 0.16)';
+                      c.fillRect(px + lx, py + ly, 1, 1);
+                    }
+                  } else {
+                    if (effD < 5.2) {
+                      paintBlendedShoreLand(cx2, cy2, lx, ly);
+                    } else if (effD < 7.4) {
+                      c.fillStyle = wetTintFor(pickNb.nb);
+                      c.fillRect(px + lx, py + ly, 1, 1);
+                    } else if (effD < 8.8 + foamShift) {
+                      c.fillStyle = foamMainCol;
+                      c.fillRect(px + lx, py + ly, 1, 1);
+                    } else if (effD < 11.2 + foamShift) {
+                      c.fillStyle = waterDropCol;
+                      c.fillRect(px + lx, py + ly, 1, 1);
+                    }
                   }
                 }
               }
@@ -1914,7 +1975,7 @@ import { createModalsSystem } from './js/modals.js';
           const wUR = Boolean(nUR && (nUR.water || nUR.ground === 34));
           const wDL = Boolean(nDL && (nDL.water || nDL.ground === 34));
           const wDR = Boolean(nDR && (nDR.water || nDR.ground === 34));
-          if (cell.ground !== 29 && (wU || wD || wL || wR || wUL || wUR || wDL || wDR)) {
+          if (cell.ground !== 29 && cell.ground !== 19 && cell.biome !== 'swamp' && (wU || wD || wL || wR || wUL || wUR || wDL || wDR)) {
             const nearIce = Boolean(
               (nU && nU.ground === 34) || (nD && nD.ground === 34) ||
               (nL && nL.ground === 34) || (nR && nR.ground === 34)
@@ -2859,6 +2920,30 @@ import { createModalsSystem } from './js/modals.js';
   const SKITTISH_KEYS = new Set(['triceratops', 'estegossauro', 'parassaurolofo', 'braquiossauro', 'compsognato', 'iguanodonte', 'paquicefalossauro', 'anquilossauro']);
   const GRAZE_PROPS = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'tree_broad', 'tree_oak', 'tree_fern', 'tree_willow']);
   const dynamicTracks = []; // Pegadas temporárias proporcionais deixadas por dinossauros em movimento
+  const explorerTracks = []; // Pegadas discretas do Explorador em areia, neve e terra/lama
+  const MAX_EXPLORER_TRACKS = 48;
+  let explorerTrackDist = 0;
+  let explorerTrackSide = 1;
+  let lastExplorerTrackX = null;
+  let lastExplorerTrackY = null;
+
+  function pushExplorerTrack(footPxX, footPxY, dir, ground) {
+    // Superfícies marcáveis: areia clara (29), areia vermelha (11), neve (33), terra/lama (2, 19, 23)
+    if (ground !== 29 && ground !== 11 && ground !== 33 && ground !== 2 && ground !== 19 && ground !== 23) return;
+    explorerTrackSide = -explorerTrackSide;
+    const isHoriz = dir === 'left' || dir === 'right';
+    const ox = isHoriz ? 0 : explorerTrackSide * 3.0;
+    const oy = isHoriz ? explorerTrackSide * 2.5 : 0;
+    explorerTracks.push({
+      x: Math.round(footPxX + ox),
+      y: Math.round(footPxY + oy),
+      dir: dir || 'down',
+      ground,
+      t: 0,
+      dur: 7.5
+    });
+    if (explorerTracks.length > MAX_EXPLORER_TRACKS) explorerTracks.shift();
+  }
   const herdWaterSchedules = new Map(); // Controle periódico de migração hídrica por manada (volátil, nunca salvo em dinodex_save_v3)
 
   function findNearestShallowWaterBank(originX, originY, maxRadius = 11) {
@@ -3020,10 +3105,39 @@ import { createModalsSystem } from './js/modals.js';
 
   function updateWildDinos(dt, playerX, playerY) {
     if (encounterCooldown > 0) encounterCooldown = Math.max(0, encounterCooldown - dt);
-    // Atualiza tempo de vida das pegadas temporárias
+    // Atualiza tempo de vida das pegadas temporárias dos dinos e do Explorador
     for (let i = dynamicTracks.length - 1; i >= 0; i--) {
       dynamicTracks[i].t += dt;
       if (dynamicTracks[i].t >= dynamicTracks[i].dur) dynamicTracks.splice(i, 1);
+    }
+    for (let i = explorerTracks.length - 1; i >= 0; i--) {
+      explorerTracks[i].t += dt;
+      if (explorerTracks[i].t >= explorerTracks[i].dur) explorerTracks.splice(i, 1);
+    }
+    if (mode === 'EXPLORE' && state.started) {
+      if (lastExplorerTrackX === null || lastExplorerTrackY === null) {
+        lastExplorerTrackX = playerX;
+        lastExplorerTrackY = playerY;
+      } else {
+        const dMoved = Math.hypot(playerX - lastExplorerTrackX, playerY - lastExplorerTrackY);
+        if (dMoved > 2.5) {
+          // Teleporte/reset: apenas ressincroniza sem deixar rastro
+          explorerTrackDist = 0;
+          lastExplorerTrackX = playerX;
+          lastExplorerTrackY = playerY;
+        } else if (dMoved > 0.001) {
+          explorerTrackDist += dMoved;
+          lastExplorerTrackX = playerX;
+          lastExplorerTrackY = playerY;
+          if (explorerTrackDist >= 0.48) {
+            explorerTrackDist = Math.min(0.47, explorerTrackDist - 0.48);
+            const eCell = getWorldTileData(Math.round(playerX), Math.round(playerY));
+            if (eCell && !eCell.water && !eCell.lava) {
+              pushExplorerTrack(playerX * TILE_SIZE + 16, playerY * TILE_SIZE + 29, state.player.dir, eCell.ground);
+            }
+          }
+        }
+      }
     }
     if (mode !== 'EXPLORE' || !state.started) return;
 
@@ -3985,6 +4099,7 @@ import { createModalsSystem } from './js/modals.js';
         d.restCooldown = Math.max(d.restCooldown || 0, 5.0);
         if (d.aiState === 'idle') { d.vx = 0; d.vy = 0; }
       }
+      const dIsSauropod = Boolean(SPECIES_MAP[d.speciesId] && SPECIES_MAP[d.speciesId].speciesKey === 'braquiossauro');
       if (d.aiState === 'sleep' || d.aiState === 'rest') {
         d.vx = 0;
         d.vy = 0;
@@ -3992,11 +4107,11 @@ import { createModalsSystem } from './js/modals.js';
         d._isActuallyMoving = false;
         d._lastMoveSpeed = 0;
         d.walkAnimPhase = 0;
-      } else if (realSpeed > 0.045) {
+      } else if (realSpeed > (dIsSauropod ? 0.12 : 0.045) && (!dIsSauropod || cmdSpeed > 0.08)) {
         d._isActuallyMoving = true;
-        d._moveHoldT = 0.08;
+        d._moveHoldT = dIsSauropod ? 0.24 : 0.08;
         d._lastMoveSpeed = realSpeed;
-        const sizeRate = d.scale >= 2.00 ? 2.5 : d.scale >= 1.55 ? 3.0 : d.scale >= 1.15 ? 3.4 : 4.0;
+        const sizeRate = dIsSauropod ? 1.65 : d.scale >= 2.00 ? 2.5 : d.scale >= 1.55 ? 3.0 : d.scale >= 1.15 ? 3.4 : 4.0;
         d.walkAnimPhase = (d.walkAnimPhase || 0) + Math.max(dt * sizeRate, realDist * (sizeRate * 0.85));
       } else {
         d._moveHoldT = Math.max(0, (d._moveHoldT || 0) - dt);
@@ -9620,6 +9735,7 @@ import { createModalsSystem } from './js/modals.js';
     const sp = SPECIES_MAP[speciesId];
     const flyer = FLYING.has(sp.speciesKey);
     const aquatic = AQUATIC.has(sp.speciesKey);
+    const isSauropod = sp.speciesKey === 'braquiossauro';
     const stepRate = (scale >= 2.00 ? 3.2 : scale >= 1.55 ? 3.9 : 4.6) * speedMult;
     const isSleepPose = pose === 'sleep' && !walking;
     const isDrinkPose = pose === 'drink';
@@ -9668,7 +9784,9 @@ import { createModalsSystem } from './js/modals.js';
           ? Math.round(Math.sin(animTick * 3.2 + phase) * 1.6)
           : isSleepPose
             ? 3
-            : (walking ? Math.round(Math.abs(stepSin) * -walkBobAmp) : (Math.sin(animTick * 2.6 + phase) > 0.25 ? -1 : 0));
+            : isSauropod
+              ? 0 // Mantém as 4 patas gigantes firmemente plantadas no chão (zero tremor vertical!)
+              : (walking ? Math.round(Math.abs(stepSin) * -walkBobAmp) : (Math.sin(animTick * 2.6 + phase) > 0.25 ? -1 : 0));
 
     const dy = Math.round(footPxY - anchorY + bob);
     const isAlfa = sp.stage === 'alfa';
@@ -10025,7 +10143,7 @@ import { createModalsSystem } from './js/modals.js';
               : getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty))
           : null;
         const mountainSpr = isMountainProp ? getMountainPropVariant(p.v || 0, p.theme || 'valley', p.tx, p.ty) : null;
-        const villageSpr = isVillageProp ? getVillagePropPngCanvas(p.png, p.theme || 'valley') : null;
+        const villageSpr = isVillageProp ? getVillagePropPngCanvas(p.png, p.theme || 'valley', p.groundTile) : null;
         const fieldSpr = isFieldObj ? getNaturePropSprite(p.kind, p.v || 0, p.theme || 'valley') : null;
         const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || isCampFireLit)
           ? getNaturePropSprite(p.kind, p.v || 0, 'valley')
@@ -10420,6 +10538,44 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
       ctx.restore();
+    }
+
+    // 2b-exp. Pegadas discretas do Explorador em areia, neve e terra/lama com fade out suave
+    for (const tr of explorerTracks) {
+      if (tr.x < camX - 16 || tr.x > camX + viewW + 16 || tr.y < camY - 16 || tr.y > camY + viewH + 16) continue;
+      const life = Math.max(0, 1 - tr.t / tr.dur);
+      const baseAlpha = tr.ground === 33 ? 0.38 : tr.ground === 19 ? 0.34 : tr.ground === 29 ? 0.28 : tr.ground === 11 ? 0.30 : 0.24;
+      const alpha = Math.min(1, life * 1.35) * baseAlpha;
+      if (alpha < 0.02) continue;
+      const col = tr.ground === 33
+        ? `rgba(76, 108, 138, ${alpha.toFixed(2)})`
+        : tr.ground === 29
+          ? `rgba(128, 96, 46, ${alpha.toFixed(2)})`
+          : tr.ground === 11
+            ? `rgba(116, 68, 36, ${alpha.toFixed(2)})`
+            : tr.ground === 19
+              ? `rgba(24, 38, 26, ${alpha.toFixed(2)})`
+              : `rgba(84, 58, 32, ${alpha.toFixed(2)})`;
+      ctx.fillStyle = col;
+      const isHoriz = tr.dir === 'left' || tr.dir === 'right';
+      if (isHoriz) {
+        // Marca de bota horizontal (calcanhar + sola)
+        const dirSign = tr.dir === 'right' ? 1 : -1;
+        ctx.fillRect(tr.x - 2, tr.y - 1, 4, 3);
+        if (tr.ground === 33) {
+          ctx.fillStyle = `rgba(248, 253, 255, ${(life * 0.22).toFixed(2)})`;
+          ctx.fillRect(tr.x - 2, tr.y - 2, 4, 1);
+        }
+        ctx.fillStyle = col;
+        ctx.fillRect(tr.x + (dirSign > 0 ? 1 : -3), tr.y - 1, 2, 2);
+      } else {
+        // Marca de bota vertical (sola + calcanhar)
+        ctx.fillRect(tr.x - 1, tr.y - 2, 3, 4);
+        if (tr.ground === 33) {
+          ctx.fillStyle = `rgba(248, 253, 255, ${(life * 0.22).toFixed(2)})`;
+          ctx.fillRect(tr.x - 2, tr.y - 1, 1, 3);
+        }
+      }
     }
 
     // Decai tremor de árvores (Machado) e tremor/flash de impacto em pedras, fósseis e veios de âmbar (Picareta)
@@ -14601,6 +14757,9 @@ import { createModalsSystem } from './js/modals.js';
         }
         return null;
       },
+      getExplorerTracksCount: () => explorerTracks.length,
+      getExplorerTracksSnapshot: () => explorerTracks.map((t) => ({ x: t.x, y: t.y, dir: t.dir, ground: t.ground, t: Number(t.t.toFixed(2)), dur: t.dur })),
+      clearExplorerTracks: () => { explorerTracks.length = 0; explorerTrackDist = 0; lastExplorerTrackX = null; lastExplorerTrackY = null; },
       getDynamicTracksSummary: () => {
         const byStage = { filhote: [], jovem: [], adulto: [], alfa: [] };
         for (const tr of dynamicTracks) {

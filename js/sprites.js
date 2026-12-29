@@ -2690,8 +2690,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
-  // Espécies cuja pose neutra/parada (ambas as patas firmes no chão) está no quadro 1 da tira de 4 quadros
-  const DINO_IDLE_FRAME_SWAP = new Set(['velociraptor', 'compsognato']);
+  // Espécies cuja pose neutra/parada (todas as patas firmes no chão) está no quadro 1 da tira de 4 quadros
+  const DINO_IDLE_FRAME_SWAP = new Set(['velociraptor', 'compsognato', 'braquiossauro']);
   function resolveDinoPngFrameIndex(speciesId, logicalFrame) {
     const sp = SPECIES_MAP[speciesId];
     const f = Math.abs(logicalFrame | 0) & 3;
@@ -2722,6 +2722,21 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
     let ax = src.ax;
     let ay = src.ay;
+    // Alinha rigorosamente a sola das patas do Braquiossauro entre os 4 quadros (zero salto vertical!)
+    if (sp && sp.speciesKey === 'braquiossauro') {
+      const fData = c.getImageData(0, 0, cv.width, cv.height).data;
+      let maxFootY = -1;
+      const startY = Math.floor(cv.height * 0.5);
+      for (let yy = cv.height - 1; yy >= startY && maxFootY === -1; yy--) {
+        for (let xx = 0; xx < cv.width; xx++) {
+          if (fData[(yy * cv.width + xx) * 4 + 3] >= 128) {
+            maxFootY = yy;
+            break;
+          }
+        }
+      }
+      if (maxFootY >= startY) ay = maxFootY + 1;
+    }
     if (Math.abs(src.mul - 1) > 0.04) {
       const dw = Math.round(src.fw * src.mul);
       const dh = Math.round(src.fh * src.mul);
@@ -5601,7 +5616,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         }
       }
     }
-    const MOUNTAIN_VISUAL_SCALE = 1.18; // +18% de escala visual com base/sombra recalculadas após o trim
+    const MOUNTAIN_VISUAL_SCALE = 1.30; // +10% sobre 1.18 (1.18 × 1.10 = 1.298) com base/sombra recalculadas após o trim
     let cv = rawCv;
     if (maxX >= minX && maxY >= minY && (minX > 0 || minY > 0 || maxX < rawW - 1 || maxY < rawH - 1)) {
       const tw = maxX - minX + 1;
@@ -5740,8 +5755,73 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     'cinza_forja'
   ]);
 
+  // Recolore apenas a areia clara externa da base de sprites oasis_* para areia vermelha/cânion (#BD864D),
+  // usando flood-fill a partir das bordas transparentes na metade inferior para nunca alterar paredes/telhados/listras creme
+  function recolorOasisSandBaseToRed(cv) {
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    const w = cv.width;
+    const h = cv.height;
+    const imgData = c.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    const startY = Math.floor(h * 0.45);
+    const isLightSandPixel = (i) => {
+      const a = d[i + 3];
+      if (a < 40) return false;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      // Exclui tufinhos verdes (ex.: poço e placa) e contornos escuros
+      if (g > r + 4 && g > b + 4) return false;
+      if (r < 155 || g < 118 || b < 70) return false;
+      const diff = r - b;
+      return r >= g - 4 && g > b && diff >= 24 && diff <= 110;
+    };
+    const visited = new Uint8Array(w * h);
+    const queue = [];
+    const enqueueIfSand = (x, y) => {
+      if (x < 0 || x >= w || y < startY || y >= h) return;
+      const idx = y * w + x;
+      if (visited[idx]) return;
+      if (!isLightSandPixel(idx * 4)) return;
+      visited[idx] = 1;
+      queue.push(idx);
+    };
+    for (let y = startY; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        if (d[idx * 4 + 3] < 40) {
+          enqueueIfSand(x - 1, y);
+          enqueueIfSand(x + 1, y);
+          enqueueIfSand(x, y - 1);
+          enqueueIfSand(x, y + 1);
+        } else if (y === h - 1 || x === 0 || x === w - 1) {
+          enqueueIfSand(x, y);
+        }
+      }
+    }
+    let head = 0;
+    // Evita espalhar para paredes/toldo claro: interrompe quando um pixel está muito acima da base e tem contorno escuro
+    while (head < queue.length) {
+      const idx = queue[head++];
+      const x = idx % w;
+      const y = (idx - x) / w;
+      const pi = idx * 4;
+      const r = d[pi], g = d[pi + 1], b = d[pi + 2];
+      // Mapeia areia clara (#D7AB60 ≈ 215,171,96) -> areia vermelha/cânion (#BD864D ≈ 189,134,77) mantendo textura/sombra
+      d[pi] = Math.max(0, Math.min(255, Math.round(r * 0.88)));
+      d[pi + 1] = Math.max(0, Math.min(255, Math.round(g * 0.78)));
+      d[pi + 2] = Math.max(0, Math.min(255, Math.round(b * 0.80)));
+      // Só propaga para vizinhos dentro da faixa da base (evita subir por paredes bege encostadas no chão)
+      if (y >= Math.floor(h * 0.56)) {
+        enqueueIfSand(x - 1, y);
+        enqueueIfSand(x + 1, y);
+        enqueueIfSand(x, y - 1);
+        enqueueIfSand(x, y + 1);
+      }
+    }
+    c.putImageData(imgData, 0, 0);
+  }
+
   // Retorna PNG de estrutura/objeto das 4 vilas (vila_asteca / vilas_biomas / camp) cacheado em spriteCache
-  function getVillagePropPngCanvas(pngName, theme = null) {
+  function getVillagePropPngCanvas(pngName, theme = null, groundTile = null) {
     if (!pngName) return null;
     if (CAMP_KIND_TO_PNG[pngName]) {
       const baseCamp = getCampPropPngCanvas(pngName, false);
@@ -5781,16 +5861,21 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const img = vilaAstecaPngImages.get(pngName) || vilasBiomasPngImages.get(pngName);
     if (!img) return null;
     const vScale = VILLAGE_BUILDING_SET.has(pngName) ? 1.24 : 1.0;
-    const cacheKey = `vlg_png_${pngName}_sc${Math.round(vScale * 100)}`;
+    const isRedSandOasis = pngName.startsWith('oasis_') && groundTile === 11;
+    const cacheKey = `vlg_png_${pngName}_sc${Math.round(vScale * 100)}${isRedSandOasis ? '_g11' : ''}`;
     if (spriteCache.has(cacheKey)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(cacheKey);
     }
     spriteCacheStats.misses += 1;
     let cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
-    const c = cv.getContext('2d', { willReadFrequently: vScale !== 1 });
+    const c = cv.getContext('2d', { willReadFrequently: vScale !== 1 || isRedSandOasis });
     c.imageSmoothingEnabled = false;
     c.drawImage(img, 0, 0);
+    if (isRedSandOasis) {
+      // Adapta a areia clara da base para areia vermelha antes de reescalar para preservar pixels nítidos
+      recolorOasisSandBaseToRed(cv);
+    }
     if (Math.abs(vScale - 1) > 0.001) {
       cv = crispResample(cv, Math.max(1, Math.round(cv.width * vScale)), Math.max(1, Math.round(cv.height * vScale)));
     }
