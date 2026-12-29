@@ -42,8 +42,11 @@ export function createMinimapSystem(deps) {
   function getMiniChunkCanvas(cx, cy) {
     const getWorldSeed = deps.getWorldSeed;
     const sampleWorldTile = deps.sampleWorldTile;
-    const key = `${getWorldSeed()}_${cx}_${cy}`;
+    const key = `v95_${getWorldSeed()}_${cx}_${cy}`;
     if (miniChunkCache.has(key)) return miniChunkCache.get(key);
+    if (miniChunkCache.size >= 1200) {
+      miniChunkCache.delete(miniChunkCache.keys().next().value);
+    }
     const cv = makeOffscreen(8, 8);
     const c = cv.getContext('2d');
     const ox = cx * CHUNK_SIZE;

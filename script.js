@@ -127,6 +127,40 @@ import { createModalsSystem } from './js/modals.js';
   const BIOME_MOISTURE_FREQ = 0.016 / BIOME_REGION_SCALE;
   const BIOME_HEAT_FREQ = 0.014 / BIOME_REGION_SCALE;
 
+  // Cache O(1) de bolsões arredondados do Bosque de Cristal / Floresta de Cogumelos (macro-células 104×104)
+  const MYSTIC_POCKET_CELL = 104;
+  let mysticPocketSeed = null;
+  const mysticPocketCache = new Map();
+
+  function getMysticPocketDecision(mcx, mcy, seed) {
+    if (mysticPocketSeed !== seed) {
+      mysticPocketSeed = seed;
+      mysticPocketCache.clear();
+    }
+    const key = `${mcx},${mcy}`;
+    if (mysticPocketCache.has(key)) return mysticPocketCache.get(key);
+    let dec = null;
+    const px = mcx * MYSTIC_POCKET_CELL + 28 + Math.floor(hashInt2(mcx, mcy, seed + 5113) * 48);
+    const py = mcy * MYSTIC_POCKET_CELL + 28 + Math.floor(hashInt2(mcx, mcy, seed + 5119) * 48);
+    if (Math.hypot(px, py) >= 52 && hashInt2(mcx, mcy, seed + 5147) < 0.56) {
+      const cMoist = fbm2D(px * BIOME_MOISTURE_FREQ, py * BIOME_MOISTURE_FREQ, seed + 101, 3);
+      const cHeat = fbm2D(px * BIOME_HEAT_FREQ, py * BIOME_HEAT_FREQ, seed + 307, 3);
+      if (cMoist > 0.44 && cHeat < 0.62) {
+        dec = {
+          px,
+          py,
+          baseR: 16 + hashInt2(mcx, mcy, seed + 5153) * 6,
+          phase: hashInt2(mcx, mcy, seed + 5167) * Math.PI * 2
+        };
+      }
+    }
+    if (mysticPocketCache.size >= 2048) {
+      mysticPocketCache.delete(mysticPocketCache.keys().next().value);
+    }
+    mysticPocketCache.set(key, dec);
+    return dec;
+  }
+
   function getBiomeAt(tx, ty) {
     if (isInCampBounds(tx, ty)) return 'camp';
     const seed = getWorldSeed();
@@ -134,24 +168,43 @@ import { createModalsSystem } from './js/modals.js';
     const moisture = fbm2D(tx * BIOME_MOISTURE_FREQ, ty * BIOME_MOISTURE_FREQ, seed + 101, 3);
     const heat = fbm2D(tx * BIOME_HEAT_FREQ, ty * BIOME_HEAT_FREQ, seed + 307, 3);
 
-    // Campos Abertos / Pradarias amplas ao redor do Acampamento (0, 0)
-    if (dist < 30) {
+    // Zona segura ao redor do Acampamento Base (0, 0)
+    if (dist < 22) {
       return moisture > 0.72 ? 'forest' : 'meadow';
     }
-    // Biomas extremos raros e distantes (Cânion / Badlands nasce entre Cânion de Areia Vermelha e Vulcão)
-    if (dist >= 76 && heat > 0.685) return 'volcano';
-    if (dist >= 48 && heat > 0.635) return 'badlands';
-    if (dist >= 72 && heat < 0.34) return 'snow';
+    // Perturbação orgânica sobre a distância radial (quebra arcos concêntricos entre biomas)
+    const distWarp = dist < 115 ? (fbm2D(tx * 0.011, ty * 0.011, seed + 4099, 2) - 0.5) * 26 : 0;
+    const effDist = dist + distWarp;
+    if (effDist < 30) {
+      return moisture > 0.72 ? 'forest' : 'meadow';
+    }
 
-    // Bosque de Cristal / Floresta de Cogumelos: bioma raro em bolsões isolados próximos a forest/swamp
-    if (dist >= 44 && moisture > 0.56 && heat <= 0.60) {
-      const mysticPocket = fbm2D(tx * 0.026, ty * 0.026, seed + 5171, 2);
-      if (mysticPocket > 0.705) return 'mystic';
+    // Vulcânico e Cânion / Badlands com ruídos independentes de baixa frequência (platôs orgânicos sem anel abraçando o vulcão)
+    if (effDist >= 44 && heat > 0.52) {
+      const volNoise = fbm2D(tx * 0.013, ty * 0.013, seed + 4517, 2);
+      if (effDist >= 72 && heat > 0.59 && (heat * 0.56 + volNoise * 0.44) > 0.665) return 'volcano';
+      const badNoise = fbm2D(tx * 0.012, ty * 0.012, seed + 4813, 2);
+      if (effDist >= 46 && moisture < 0.58 && badNoise > 0.595) return 'badlands';
+    }
+    if (effDist >= 70 && heat < 0.345) return 'snow';
+
+    // Bosque de Cristal / Floresta de Cogumelos: bolsões isolados arredondados e bem definidos
+    const mp = getMysticPocketDecision(Math.floor(tx / MYSTIC_POCKET_CELL), Math.floor(ty / MYSTIC_POCKET_CELL), seed);
+    if (mp) {
+      const dxP = tx - mp.px;
+      const dyP = ty - mp.py;
+      const dP = Math.hypot(dxP, dyP);
+      if (dP <= mp.baseR + 6) {
+        const angP = Math.atan2(dyP, dxP);
+        const lobe = Math.sin(angP * 2 + mp.phase) * 2.2 + Math.cos(angP * 3 - mp.phase) * 1.4;
+        const rWarp = (fbm2D(tx * 0.048, ty * 0.048, seed + 5171, 2) - 0.5) * 9.0;
+        if (dP <= Math.min(26, mp.baseR + lobe + rWarp)) return 'mystic';
+      }
     }
 
     // Biomas intermediários cercados por Campos Abertos amplos
-    if (dist >= 34 && heat > 0.595) return 'canyon';
-    if (dist >= 28 && moisture > 0.65) return 'swamp';
+    if (effDist >= 34 && heat > 0.595) return 'canyon';
+    if (effDist >= 28 && moisture > 0.65) return 'swamp';
     if (moisture > 0.59) return 'forest';
     return 'meadow';
   }
