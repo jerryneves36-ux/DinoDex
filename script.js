@@ -2831,22 +2831,52 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   // Valida se TODA a área do sprite deitado (+ margem) está em terreno seco livre (sem água/costa, árvores, arbustos grandes, montanhas ou construções)
-  function canDinoSleepAt(speciesId, x, y, scale = null) {
+  function canDinoSleepAt(speciesId, x, y, scale = null, opts = null) {
     const sp = SPECIES_MAP[speciesId];
     if (!sp) return false;
     const sk = sp.speciesKey;
     if (AQUATIC.has(sk) || FLYING.has(sk)) return false;
-    if (isTooCloseToMountainOrBuilding(Math.floor(x), Math.floor(y))) return false;
 
     const sc = typeof scale === 'number' ? scale : getDinoVisualScale(speciesId);
     const sleepSpr = getDinoSleepSprite(speciesId, null);
-    const halfW = Math.max(0.85, (sleepSpr ? sleepSpr.width : 58 * sc) / (2 * TILE_SIZE) + 0.30);
-    const upTiles = Math.max(0.75, (sleepSpr ? sleepSpr.height * 0.65 : 32 * sc) / TILE_SIZE + 0.25);
-    const downTiles = 0.55;
+    const inPen = Boolean((opts && opts.inPen) || isInCampPen(Math.floor(x), Math.floor(y)));
 
     const isWaterOrShore = (t) => Boolean(
       !t || isDeepWaterCell(t) || isShallowWaterCell(t) || t.water || t.waterType
     );
+
+    if (inPen) {
+      // No cercado do acampamento: ignora estruturas/placas externas à cerca e usa margem interna confortável
+      const zPen = CAMP_NATURAL_ZONES[0];
+      const penHalfW = Math.max(0.45, Math.min(1.05, ((sleepSpr ? sleepSpr.width : 48 * sc) / (2 * TILE_SIZE)) * 0.72));
+      const penUp = Math.max(0.42, Math.min(0.85, (sleepSpr ? sleepSpr.height * 0.45 : 24 * sc) / TILE_SIZE));
+      const penDown = 0.28;
+      const padX = Math.min(0.85, Math.max(0.45, penHalfW * 0.65));
+      const padTop = Math.min(0.75, Math.max(0.42, penUp * 0.65));
+      if (x < zPen.minX + padX || x > zPen.maxX - padX || y < zPen.minY + padTop || y > zPen.maxY - 0.35) {
+        return false;
+      }
+      const minTx = Math.floor(x - penHalfW);
+      const maxTx = Math.floor(x + penHalfW);
+      const minTy = Math.floor(y - penUp);
+      const maxTy = Math.floor(y + penDown);
+      for (let ty = minTy; ty <= maxTy; ty++) {
+        for (let tx = minTx; tx <= maxTx; tx++) {
+          if (!isInCampPen(tx, ty)) continue;
+          if (state.activeCampfire && state.activeCampfire.x === tx && state.activeCampfire.y === ty) return false;
+          const t = getWorldTileData(tx, ty);
+          if (!t || isWaterOrShore(t)) return false;
+          if (t.lava || t.ground === 14 || t.solid) return false;
+        }
+      }
+      return true;
+    }
+
+    if (isTooCloseToMountainOrBuilding(Math.floor(x), Math.floor(y))) return false;
+
+    const halfW = Math.max(0.85, (sleepSpr ? sleepSpr.width : 58 * sc) / (2 * TILE_SIZE) + 0.30);
+    const upTiles = Math.max(0.75, (sleepSpr ? sleepSpr.height * 0.65 : 32 * sc) / TILE_SIZE + 0.25);
+    const downTiles = 0.55;
 
     const minTx = Math.floor(x - halfW);
     const maxTx = Math.floor(x + halfW);
@@ -2895,9 +2925,12 @@ import { createModalsSystem } from './js/modals.js';
     const maxRad = opts.maxRadius || 6;
     const requireOutsideCamp = Boolean(opts.requireOutsideCamp);
     const bounds = opts.bounds || null;
+    const inPen = Boolean(opts.inPen);
+    const boundPad = inPen ? 0.45 : 0.6;
+    const startRad = inPen ? 0 : 1;
     let best = null;
     let bestDistSq = Infinity;
-    for (let rad = 1; rad <= maxRad; rad++) {
+    for (let rad = startRad; rad <= maxRad; rad++) {
       for (let dy = -rad; dy <= rad; dy++) {
         for (let dx = -rad; dx <= rad; dx++) {
           if (Math.abs(dx) !== rad && Math.abs(dy) !== rad) continue;
@@ -2906,8 +2939,8 @@ import { createModalsSystem } from './js/modals.js';
           const cx = tx + 0.5;
           const cy = ty + 0.5;
           if (requireOutsideCamp && (Math.hypot(cx, cy) < 15.0 || isInCampBounds(tx, ty))) continue;
-          if (bounds && (cx < bounds.minX + 0.6 || cx > bounds.maxX - 0.6 || cy < bounds.minY + 0.6 || cy > bounds.maxY - 0.6)) continue;
-          if (!canDinoSleepAt(speciesId, cx, cy, scale)) continue;
+          if (bounds && (cx < bounds.minX + boundPad || cx > bounds.maxX - boundPad || cy < bounds.minY + boundPad || cy > bounds.maxY - boundPad)) continue;
+          if (!canDinoSleepAt(speciesId, cx, cy, scale, inPen ? { inPen: true } : null)) continue;
           const dSq = (cx - x) * (cx - x) + (cy - y) * (cy - y);
           if (dSq < bestDistSq) {
             bestDistSq = dSq;
@@ -4307,32 +4340,42 @@ import { createModalsSystem } from './js/modals.js';
         d.vy = 0;
       }
 
-      // B2c. Filhotes seguem adultos da mesma espécie a 1–2 tiles de distância
-      if (sp.stage === 'filhote' && !isAqua && !isFlyer && d.aiState !== 'flee' && d.aiState !== 'sleep' && d.aiState !== 'drink' && d.aiState !== 'migrate_water') {
-        let nearestParent = null;
-        let bestParentDist = 10.5;
-        for (const cand of allActive) {
-          if (cand.id === d.id) continue;
-          const csp = SPECIES_MAP[cand.speciesId];
-          if (csp.speciesKey !== sp.speciesKey || csp.stage === 'filhote') continue;
-          const pd = Math.hypot(cand.x - d.x, cand.y - d.y);
-          if (pd < bestParentDist) {
-            bestParentDist = pd;
-            nearestParent = cand;
+      // B2c. Filhotes seguem adultos da mesma espécie a 1–2 tiles de distância (respeitando sono, abrigo de chuva e vigia noturna)
+      if (sp.stage === 'filhote' && !isAqua && !isFlyer && d.aiState !== 'flee' && d.aiState !== 'sleep' && d.aiState !== 'rest' && d.aiState !== 'drink' && d.aiState !== 'migrate_water') {
+        if (isNight && !d.isPredator) {
+          if (d.aiState === 'follow_parent') {
+            d.aiState = 'idle';
+            d.aiTimer = 0.6;
+            d.vx = 0;
+            d.vy = 0;
           }
-        }
-        if (nearestParent && bestParentDist > 2.05) {
-          d.aiState = 'follow_parent';
-          const ang = Math.atan2(nearestParent.y - d.y, nearestParent.x - d.x);
-          const followSpd = bestParentDist > 4.0 ? 1.85 : 1.38;
-          d.vx = Math.cos(ang) * followSpd;
-          d.vy = Math.sin(ang) * followSpd;
-          updateDinoFacing(d, { vx: d.vx });
-        } else if (d.aiState === 'follow_parent') {
-          d.aiState = 'idle';
-          d.aiTimer = 1.2 + Math.random() * 1.4;
-          d.vx = 0;
-          d.vy = 0;
+        } else {
+          let nearestParent = null;
+          let bestParentDist = 10.5;
+          for (const cand of allActive) {
+            if (cand.id === d.id) continue;
+            if (isNight && cand.aiState === 'watch') continue;
+            const csp = SPECIES_MAP[cand.speciesId];
+            if (csp.speciesKey !== sp.speciesKey || csp.stage === 'filhote') continue;
+            const pd = Math.hypot(cand.x - d.x, cand.y - d.y);
+            if (pd < bestParentDist) {
+              bestParentDist = pd;
+              nearestParent = cand;
+            }
+          }
+          if (nearestParent && bestParentDist > 2.05) {
+            d.aiState = 'follow_parent';
+            const ang = Math.atan2(nearestParent.y - d.y, nearestParent.x - d.x);
+            const followSpd = bestParentDist > 4.0 ? 1.85 : 1.38;
+            d.vx = Math.cos(ang) * followSpd;
+            d.vy = Math.sin(ang) * followSpd;
+            updateDinoFacing(d, { vx: d.vx });
+          } else if (d.aiState === 'follow_parent') {
+            d.aiState = 'idle';
+            d.aiTimer = 1.2 + Math.random() * 1.4;
+            d.vx = 0;
+            d.vy = 0;
+          }
         }
       }
 
@@ -6690,7 +6733,7 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
-      const campCanSleep = canDinoSleepAt(d.speciesId, d.x, d.y, d.scale);
+      const campCanSleep = canDinoSleepAt(d.speciesId, d.x, d.y, d.scale, { inPen: true });
       if (isNight && distP >= 1.85 && (d.restCooldown || 0) <= 0) {
         if (campCanSleep) {
           d.sleepTarget = null;
@@ -6698,17 +6741,25 @@ import { createModalsSystem } from './js/modals.js';
           d.vx = 0;
           d.vy = 0;
         } else {
-          const safeSpot = findNearestSafeSleepSpot(d.speciesId, d.x, d.y, d.scale, { maxRadius: 5, bounds: z });
-          if (safeSpot && Math.hypot(safeSpot.x - d.x, safeSpot.y - d.y) > 0.4) {
+          let safeSpot = (d.sleepTarget && canDinoSleepAt(d.speciesId, d.sleepTarget.x, d.sleepTarget.y, d.scale, { inPen: true }))
+            ? d.sleepTarget
+            : findNearestSafeSleepSpot(d.speciesId, d.x, d.y, d.scale, { maxRadius: 6, bounds: z, inPen: true });
+          if (!safeSpot) {
+            const centerSpot = { x: (z.minX + z.maxX) * 0.5, y: (z.minY + z.maxY) * 0.5 };
+            if (canDinoSleepAt(d.speciesId, centerSpot.x, centerSpot.y, d.scale, { inPen: true })) safeSpot = centerSpot;
+          }
+          if (safeSpot && Math.hypot(safeSpot.x - d.x, safeSpot.y - d.y) > 0.35) {
+            d.sleepTarget = safeSpot;
             d.aiState = 'walk';
             const ang = Math.atan2(safeSpot.y - d.y, safeSpot.x - d.x);
-            d.vx = Math.cos(ang) * 0.62;
-            d.vy = Math.sin(ang) * 0.62;
-            d.aiTimer = 1.2;
+            d.vx = Math.cos(ang) * 1.05;
+            d.vy = Math.sin(ang) * 1.05;
+            d.aiTimer = 0.8;
             if (Math.abs(d.vx) > 0.05) updateDinoFacing(d, { vx: d.vx });
           } else {
+            d.sleepTarget = null;
             d.aiState = 'idle';
-            d.restCooldown = 4.5;
+            d.restCooldown = 1.2;
             d.vx = 0;
             d.vy = 0;
           }
@@ -10418,7 +10469,7 @@ import { createModalsSystem } from './js/modals.js';
     const stepSin = walkPhase !== null ? Math.sin(walkPhase * (Math.PI * 0.5)) : Math.sin(animTick * stepRate + phase);
     const walkBobAmp = sprite._png ? (sprite._singleFrame ? 2.2 : 1.1) : 2.2;
     const bob = usingSleepPng
-      ? 1
+      ? (sp.stage === 'filhote' ? 0 : 1)
       : flyer
         ? Math.round(Math.sin(animTick * 4.5 + phase) * 3.5) - Math.round(22 * scale)
         : aquatic
@@ -11448,13 +11499,15 @@ import { createModalsSystem } from './js/modals.js';
         const cdIsSauropod = Boolean(cdSp && cdSp.speciesKey === 'braquiossauro');
         const cdMoving = Boolean(cd._isActuallyMoving);
         const cdSleeping = (cd.aiState === 'sleep' || cd.aiState === 'rest') && !cdMoving && Math.hypot(cd.vx || 0, cd.vy || 0) < 0.001 && (cd._realSpeed || 0) < 0.005;
+        const cdSleepFac = cdSleeping ? (!cdSp ? 1.0 : cdSp.stage === 'filhote' ? 0.84 : cdSp.stage === 'jovem' ? 0.92 : 1.0) : 1.0;
+        const cdEffScale = cd.scale * cdSleepFac;
         actors.push({
           y: cfy,
           shadow: [
             cfx,
             cfy - 1,
-            Math.max(7, Math.round((cdIsSauropod ? (cdSleeping ? 15.5 : 11.4) : (cdSleeping ? 17.5 : 14.5)) * cd.scale)),
-            Math.max(2.6, Math.min(12.5, Math.round((cdIsSauropod ? (cdSleeping ? 4.8 : 3.3) : (cdSleeping ? 5.4 : 4.6)) * cd.scale))),
+            Math.max(7, Math.round((cdIsSauropod ? (cdSleeping ? 15.5 : 11.4) : (cdSleeping ? 17.5 : 14.5)) * cdEffScale)),
+            Math.max(2.6, Math.min(12.5, Math.round((cdIsSauropod ? (cdSleeping ? 4.8 : 3.3) : (cdSleeping ? 5.4 : 4.6)) * cdEffScale))),
             0,
             true,
             cdIsSauropod ? 0.20 : 0.22
@@ -11462,7 +11515,7 @@ import { createModalsSystem } from './js/modals.js';
           draw: () => {
             drawWorldDino(cd.speciesId, cd.variant, cfx, cfy, cd.faceRight, cd.scale, cd.phase, cdMoving, 0.72, cdSleeping ? 'sleep' : null, cd.walkAnimPhase ?? 0);
             if (cdSleeping) {
-              drawSleepingZzz(cfx, cfy, cd.scale, cd.faceRight, cd.phase);
+              drawSleepingZzz(cfx, cfy, cdEffScale, cd.faceRight, cd.phase);
             } else if (cd.reactTimer > 0) {
               const hy = cfy - Math.round(44 * cd.scale * 0.85) + Math.round(Math.sin(animTick * 5 + cd.phase) * 2);
               ctx.save();
@@ -11500,22 +11553,25 @@ import { createModalsSystem } from './js/modals.js';
       const vfx = vd.x * TILE_SIZE;
       const vfy = vd.y * TILE_SIZE + 12;
       if (vfx < camX - 280 || vfx > camX + viewW + 280 || vfy < camY - 260 || vfy > camY + viewH + 280) continue;
+      const vdSp = SPECIES_MAP[vd.speciesId];
       const vdMoving = Boolean(vd._isActuallyMoving);
       const vdSleeping = (vd.aiState === 'sleep' || vd.aiState === 'rest') && !vdMoving && Math.hypot(vd.vx || 0, vd.vy || 0) < 0.001 && (vd._realSpeed || 0) < 0.005;
+      const vdSleepFac = vdSleeping ? (!vdSp ? 1.0 : vdSp.stage === 'filhote' ? 0.84 : vdSp.stage === 'jovem' ? 0.92 : 1.0) : 1.0;
+      const vdEffScale = vd.scale * vdSleepFac;
       actors.push({
         y: vfy,
         shadow: [
           vfx,
           vfy - 1,
-          Math.max(7, Math.round((vdSleeping ? 17.5 : 14.5) * vd.scale)),
-          Math.max(2.6, Math.min(12.5, Math.round((vdSleeping ? 5.4 : 4.6) * vd.scale))),
+          Math.max(7, Math.round((vdSleeping ? 17.5 : 14.5) * vdEffScale)),
+          Math.max(2.6, Math.min(12.5, Math.round((vdSleeping ? 5.4 : 4.6) * vdEffScale))),
           0,
           true,
           0.22
         ],
         draw: () => {
           drawWorldDino(vd.speciesId, vd.variant, vfx, vfy, vd.faceRight, vd.scale, vd.phase, vdMoving, 0.72, vdSleeping ? 'sleep' : null, vd.walkAnimPhase ?? 0);
-          if (vdSleeping) drawSleepingZzz(vfx, vfy, vd.scale, vd.faceRight, vd.phase);
+          if (vdSleeping) drawSleepingZzz(vfx, vfy, vdEffScale, vd.faceRight, vd.phase);
         }
       });
     }
@@ -11558,8 +11614,10 @@ import { createModalsSystem } from './js/modals.js';
         const wildIsSauropod = spWild.speciesKey === 'braquiossauro';
         const isMoving = Boolean(d._isActuallyMoving);
         const isSleeping = (d.aiState === 'sleep' || d.aiState === 'rest') && !isMoving && !wildInWater && Math.hypot(d.vx || 0, d.vy || 0) < 0.001 && (d._realSpeed || 0) < 0.005;
-        const shRx = Math.max(7, Math.round((isFlyer ? 12 : wildIsSauropod ? (isSleeping ? 15.5 : 11.4) : isSleeping ? 17.5 : 14.5) * d.scale));
-        const shRy = Math.max(2.6, Math.min(12.5, Math.round((isFlyer ? 4.0 : wildIsSauropod ? (isSleeping ? 4.8 : 3.3) : isSleeping ? 5.4 : 4.6) * d.scale)));
+        const sleepStageFac = isSleeping ? (spWild.stage === 'filhote' ? 0.84 : spWild.stage === 'jovem' ? 0.92 : 1.0) : 1.0;
+        const effScale = d.scale * sleepStageFac;
+        const shRx = Math.max(7, Math.round((isFlyer ? 12 : wildIsSauropod ? (isSleeping ? 15.5 : 11.4) : isSleeping ? 17.5 : 14.5) * effScale));
+        const shRy = Math.max(2.6, Math.min(12.5, Math.round((isFlyer ? 4.0 : wildIsSauropod ? (isSleeping ? 4.8 : 3.3) : isSleeping ? 5.4 : 4.6) * effScale)));
         const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
         actors.push({
           y: fy,
@@ -11575,7 +11633,7 @@ import { createModalsSystem } from './js/modals.js';
               drawWaterRipples(fx, fy + 1, Math.max(0.8, d.scale * 0.88), isMoving);
             }
             if (isSleeping) {
-              drawSleepingZzz(fx, fy, d.scale, d.faceRight, d.phase);
+              drawSleepingZzz(fx, fy, effScale, d.faceRight, d.phase);
             }
             if (d.isNightWatch && d.aiState === 'watch') {
               // Ícone discreto de vigia noturno ativo acima do adulto sentinela

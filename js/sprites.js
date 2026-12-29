@@ -2955,7 +2955,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   function getStandingPaletteProfile(speciesId) {
     const sp = SPECIES_MAP[speciesId];
     if (!sp) return null;
-    const cacheKey = sp.speciesKey;
+    const cacheKey = speciesId;
     if (standingPaletteCache.has(cacheKey)) return standingPaletteCache.get(cacheKey);
     const src = getDinoPngSource(speciesId);
     if (!src || !src.img) return null;
@@ -3106,30 +3106,46 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
     // Normaliza largura/altura/massa diretamente a partir do sprite em pé da mesma espécie e estágio (sem encolher nem inflar ao deitar!)
     const standMetrics = getStandingVisualMetrics(speciesId);
-    let mul;
+    const stageSleepScale = sp.stage === 'filhote' ? 0.85 : sp.stage === 'jovem' ? 0.92 : 1.0;
+    let mulW = 1;
+    let mulH = 1;
     if (standMetrics) {
       const sleepMetrics = measureCanvasVisualMass(cv);
-      // Preserva exatamente a área corporal opaca (~96% por postura recolhida) respeitando a largura/altura do sprite em pé
+      // Preserva a área corporal opaca respeitando a largura/altura do sprite em pé e o porte de filhotes/jovens
       const isSauropod = keyName === 'braquiossauro';
-      const massMul = Math.sqrt((standMetrics.opaqueArea * 0.96) / Math.max(1, sleepMetrics.opaqueArea));
-      const minW = standMetrics.visW * (isSauropod ? 0.84 : 0.78);
-      const maxW = standMetrics.visW * (isSauropod ? 1.16 : 1.12);
-      const maxH = standMetrics.visH * (isSauropod ? 0.90 : 0.92);
-      mul = massMul;
-      if (sleepMetrics.visW * mul < minW) mul = minW / Math.max(1, sleepMetrics.visW);
-      if (sleepMetrics.visW * mul > maxW) mul = maxW / Math.max(1, sleepMetrics.visW);
-      if (sleepMetrics.visH * mul > maxH) mul = Math.min(mul, maxH / Math.max(1, sleepMetrics.visH));
+      const isCurledRaptor = keyName === 'velociraptor';
+      if (isCurledRaptor) {
+        // Sprite enrolado (70×58, preenchimento ~70%) vs. em pé (esguio, 78×40): leve achatamento na postura deitada
+        // para preservar largura equilibrada (66%–70% de visW) e altura abaixo de em pé (78%–80% de visH) sem inflar a área opaca!
+        const targetW = standMetrics.visW * (sp.stage === 'filhote' ? 0.66 : sp.stage === 'jovem' ? 0.68 : 0.70);
+        const targetH = standMetrics.visH * (sp.stage === 'filhote' ? 0.78 : sp.stage === 'jovem' ? 0.79 : 0.80);
+        mulW = targetW / Math.max(1, sleepMetrics.visW);
+        mulH = targetH / Math.max(1, sleepMetrics.visH);
+      } else {
+        const massMul = Math.sqrt((standMetrics.opaqueArea * 0.96) / Math.max(1, sleepMetrics.opaqueArea)) * stageSleepScale;
+        const minW = standMetrics.visW * (isSauropod ? 0.84 : 0.78) * stageSleepScale;
+        const maxW = standMetrics.visW * (isSauropod ? 1.16 : 1.12) * stageSleepScale;
+        const maxH = standMetrics.visH * (isSauropod ? 0.90 : 0.92) * stageSleepScale;
+        let mul = massMul;
+        if (sleepMetrics.visW * mul < minW) mul = minW / Math.max(1, sleepMetrics.visW);
+        if (sleepMetrics.visW * mul > maxW) mul = maxW / Math.max(1, sleepMetrics.visW);
+        if (sleepMetrics.visH * mul > maxH) mul = Math.min(mul, maxH / Math.max(1, sleepMetrics.visH));
+        mulW = mul;
+        mulH = mul;
+      }
     } else {
       const targetScale = getDinoStageTargetScale(speciesId);
       const sleepGeom = Math.sqrt(sw * sh);
-      mul = (targetScale * DINO_SLEEP_REF_PX) / sleepGeom;
+      const mul = ((targetScale * DINO_SLEEP_REF_PX) / sleepGeom) * stageSleepScale;
+      mulW = mul;
+      mulH = mul;
     }
 
     let ax = Math.round(sw * 0.50);
     let ay = Math.max(1, sh - 2);
-    if (Math.abs(mul - 1) > 0.015) {
-      const dw = Math.max(1, Math.round(sw * mul));
-      const dh = Math.max(1, Math.round(sh * mul));
+    if (Math.abs(mulW - 1) > 0.015 || Math.abs(mulH - 1) > 0.015) {
+      const dw = Math.max(1, Math.round(sw * mulW));
+      const dh = Math.max(1, Math.round(sh * mulH));
       cv = crispResample(cv, dw, dh);
       ax = Math.round(ax * (dw / sw));
       ay = Math.max(1, dh - 2);
