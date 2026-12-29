@@ -11643,6 +11643,7 @@ import { createModalsSystem } from './js/modals.js';
         const cdEffScale = cd.scale * cdSleepFac;
         actors.push({
           y: cfy,
+          isDinoShadow: true,
           shadow: [
             cfx,
             cfy - 1,
@@ -11700,6 +11701,7 @@ import { createModalsSystem } from './js/modals.js';
       const vdEffScale = vd.scale * vdSleepFac;
       actors.push({
         y: vfy,
+        isDinoShadow: true,
         shadow: [
           vfx,
           vfy - 1,
@@ -11761,6 +11763,7 @@ import { createModalsSystem } from './js/modals.js';
         const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
         actors.push({
           y: fy,
+          isDinoShadow: true,
           shadow: (isAqua || wildInWater) ? null : [fx, isFlyer ? fy : (fy - 1), shRx, shRy, isFlyer ? (d.faceRight ? 1 : -1) : 0, !isFlyer, wildIsSauropod ? 0.20 : 0.22],
           draw: () => {
             const drinkDip = d.aiState === 'drink'
@@ -12012,6 +12015,7 @@ import { createModalsSystem } from './js/modals.js';
         const compIsSauropod = leadSpKey === 'braquiossauro';
         actors.push({
           y: footY,
+          isDinoShadow: true,
           shadow: (compInShallow || isAquaComp) ? null : [
             footX,
             footY,
@@ -12179,18 +12183,25 @@ import { createModalsSystem } from './js/modals.js';
       }
     });
 
-    // Y-sorting para profundidade 2.5D + sombras discretas que escalam com a luz do dia (0.16–0.20 de dia, quase invisíveis à noite)
-    const daylightShadowFactor = Math.max(0.16, Math.min(1.0, 1 - (timeInfo.nightAlpha || 0) * 1.18));
+    // Y-sorting para profundidade 2.5D + sombras discretas que escalam com a luz do dia (dinossauros suavizam no entardecer/amanhecer e somem à noite fechada)
+    const nightA = timeInfo.nightAlpha || 0;
+    const daylightShadowFactor = Math.max(0.16, Math.min(1.0, 1 - nightA * 1.18));
+    const dinoDaylightShadowFactor = nightA >= 0.42
+      ? 0
+      : Math.pow(Math.max(0, 1 - nightA / 0.42), 1.35);
     const quantAlpha = (a) => Math.round(a * 50) / 50;
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) {
       if (!a.shadow) continue;
+      const isDinoSh = Boolean(a.isDinoShadow);
+      if (isDinoSh && dinoDaylightShadowFactor < 0.02) continue;
       const [sx, sy, rx, ry, flyerDir, centeredContact, customAlpha] = a.shadow;
       const sRx = Math.round(rx * (centeredContact ? (1.0 + timeInfo.shadowScaleX * 0.05) : (1.08 * timeInfo.shadowScaleX)));
       const sOffX = Math.round(3 + timeInfo.shadowStretchX * 0.55);
       if (flyerDir) {
-        const flyA = quantAlpha(0.18 * daylightShadowFactor);
-        if (flyA < 0.03) continue;
+        const effFactor = isDinoSh ? dinoDaylightShadowFactor : daylightShadowFactor;
+        const flyA = quantAlpha(0.18 * effFactor);
+        if (flyA < 0.02) continue;
         // Sombra alada suave no chão sob Pteranodon / Quetzalcoatlus planando
         const cxS = Math.round(sx + sOffX);
         const cyS = Math.round(sy + 4);
@@ -12212,25 +12223,60 @@ import { createModalsSystem } from './js/modals.js';
         ctx.restore();
       } else if (centeredContact) {
         const baseA = typeof customAlpha === 'number' ? Math.min(0.20, customAlpha) : 0.18;
-        const contactA = quantAlpha(baseA * daylightShadowFactor);
-        if (contactA < 0.03) continue;
-        const softA = quantAlpha(Math.min(0.08, contactA * 0.42));
-        const shContact = getOvalShadowSprite(rx, ry, contactA);
-        if (softA >= 0.03) {
-          const shSoft = getOvalShadowSprite(sRx + 1, ry + 0.5, softA);
-          ctx.drawImage(shSoft, Math.round(sx - shSoft.width / 2), Math.round(sy - shSoft.height / 2));
+        if (isDinoSh) {
+          // Usa alpha diurno no cache (contorna o piso de 0.32 em getOvalShadowSprite) e atenua via globalAlpha
+          const contactA = quantAlpha(baseA);
+          const softA = quantAlpha(Math.min(0.08, contactA * 0.42));
+          const shContact = getOvalShadowSprite(rx, ry, contactA);
+          const fade = dinoDaylightShadowFactor < 0.995;
+          if (fade) {
+            ctx.save();
+            ctx.globalAlpha = dinoDaylightShadowFactor;
+          }
+          if (softA >= 0.03) {
+            const shSoft = getOvalShadowSprite(sRx + 1, ry + 0.5, softA);
+            ctx.drawImage(shSoft, Math.round(sx - shSoft.width / 2), Math.round(sy - shSoft.height / 2));
+          }
+          ctx.drawImage(shContact, Math.round(sx - shContact.width / 2), Math.round(sy - shContact.height / 2));
+          if (fade) ctx.restore();
+        } else {
+          const contactA = quantAlpha(baseA * daylightShadowFactor);
+          if (contactA < 0.03) continue;
+          const softA = quantAlpha(Math.min(0.08, contactA * 0.42));
+          const shContact = getOvalShadowSprite(rx, ry, contactA);
+          if (softA >= 0.03) {
+            const shSoft = getOvalShadowSprite(sRx + 1, ry + 0.5, softA);
+            ctx.drawImage(shSoft, Math.round(sx - shSoft.width / 2), Math.round(sy - shSoft.height / 2));
+          }
+          ctx.drawImage(shContact, Math.round(sx - shContact.width / 2), Math.round(sy - shContact.height / 2));
         }
-        ctx.drawImage(shContact, Math.round(sx - shContact.width / 2), Math.round(sy - shContact.height / 2));
       } else {
-        const mainA = quantAlpha(0.18 * daylightShadowFactor);
-        if (mainA < 0.03) continue;
-        const outerA = quantAlpha(Math.min(0.08, mainA * 0.44));
-        if (outerA >= 0.03) {
-          const shOuter = getOvalShadowSprite(sRx + 1, ry + 0.5, outerA);
-          ctx.drawImage(shOuter, Math.round(sx + sOffX - shOuter.width / 2), Math.round(sy - shOuter.height / 2));
+        if (isDinoSh) {
+          const mainA = quantAlpha(0.18);
+          const outerA = quantAlpha(Math.min(0.08, mainA * 0.44));
+          const fade = dinoDaylightShadowFactor < 0.995;
+          if (fade) {
+            ctx.save();
+            ctx.globalAlpha = dinoDaylightShadowFactor;
+          }
+          if (outerA >= 0.03) {
+            const shOuter = getOvalShadowSprite(sRx + 1, ry + 0.5, outerA);
+            ctx.drawImage(shOuter, Math.round(sx + sOffX - shOuter.width / 2), Math.round(sy - shOuter.height / 2));
+          }
+          const shSpr = getOvalShadowSprite(sRx, ry, mainA);
+          ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy - shSpr.height / 2));
+          if (fade) ctx.restore();
+        } else {
+          const mainA = quantAlpha(0.18 * daylightShadowFactor);
+          if (mainA < 0.03) continue;
+          const outerA = quantAlpha(Math.min(0.08, mainA * 0.44));
+          if (outerA >= 0.03) {
+            const shOuter = getOvalShadowSprite(sRx + 1, ry + 0.5, outerA);
+            ctx.drawImage(shOuter, Math.round(sx + sOffX - shOuter.width / 2), Math.round(sy - shOuter.height / 2));
+          }
+          const shSpr = getOvalShadowSprite(sRx, ry, mainA);
+          ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy - shSpr.height / 2));
         }
-        const shSpr = getOvalShadowSprite(sRx, ry, mainA);
-        ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy - shSpr.height / 2));
       }
     }
     ctx.imageSmoothingEnabled = false;
