@@ -2232,7 +2232,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
   function listDinoPngFiles() {
     const files = Object.entries(DINO_STRIP_DEFS).map(([k, def]) => def[5] || k);
-    files.push('trex_filhote', 'trex_jovem', 'trex_adulto');
+    files.push('trex_filhote', 'trex_jovem', 'trex_adulto', 'trex_adulto_walk');
     files.push('triceratops_filhote', 'triceratops_jovem', 'triceratops_adulto');
     files.push('estegossauro_filhote', 'estegossauro_jovem', 'estegossauro_adulto');
     return files;
@@ -2427,8 +2427,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return { ...plantPngStatus, failed: [...plantPngStatus.failed] };
   }
 
+  const TREX_ADULT_WALK_DEF = [139, 68, 70, 65, 'terrestrial', 'trex_adulto_walk'];
+
   // Descreve a fonte PNG de um estágio.
-  // - T-Rex adulto/alfa usa sempre trex_adulto.png (batalha, UI, mapa e seguidor) para manter a anatomia de adulto.
+  // - T-Rex adulto/alfa usa trex_adulto_walk.png (4 quadros) no mapa/seguidor e trex_adulto.png (138×64) na batalha/UI.
   // - Em batalha/UI (opts.preferStageSprite), prioriza sempre DINO_STAGE_DEFS para todas as espécies com estágios dedicados.
   function getDinoPngSource(speciesId, opts = {}) {
     const sp = SPECIES_MAP[speciesId];
@@ -2437,7 +2439,23 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const targetScale = getDinoStageTargetScale(speciesId);
     const stageDefs = DINO_STAGE_DEFS[key];
     const stageName = sp.stage === 'alfa' ? 'adulto' : sp.stage;
-    const preferStage = Boolean(opts.preferStageSprite) || (key === 'trex' && (sp.stage === 'adulto' || sp.stage === 'alfa'));
+    const isTrexAdultOrAlfa = key === 'trex' && (sp.stage === 'adulto' || sp.stage === 'alfa');
+    if (isTrexAdultOrAlfa && !opts.preferStageSprite) {
+      const adultWalkImg = dinoPngImages.get('trex_adulto_walk');
+      if (adultWalkImg) {
+        const fw = (adultWalkImg.naturalWidth > 0) ? Math.round(adultWalkImg.naturalWidth / 4) : TREX_ADULT_WALK_DEF[0];
+        const fh = (adultWalkImg.naturalHeight > 0) ? adultWalkImg.naturalHeight : TREX_ADULT_WALK_DEF[1];
+        const ax = Math.round(TREX_ADULT_WALK_DEF[2] * (fw / TREX_ADULT_WALK_DEF[0]));
+        const ay = Math.round(TREX_ADULT_WALK_DEF[3] * (fh / TREX_ADULT_WALK_DEF[1]));
+        const geomRef = Math.sqrt(fw * fh);
+        const mul = opts.nativeScale ? 1 : ((targetScale * DINO_VISUAL_REF_PX) / geomRef);
+        return {
+          img: adultWalkImg, frames: 4, fw, fh, ax, ay,
+          align: 'terrestrial', mul, targetScale, singleFrame: false, stripFile: 'trex_adulto_walk'
+        };
+      }
+    }
+    const preferStage = Boolean(opts.preferStageSprite) || isTrexAdultOrAlfa;
     if (preferStage && stageDefs) {
       const def = stageDefs[stageName];
       const img = def ? dinoPngImages.get(`${key}_${stageName}`) : null;
@@ -4573,6 +4591,18 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
   }
 
+  // Neve suave em tom branco-azulado/cinza-gelo calmo (sem estourar branco; textura contínua em coordenadas de mundo no bakeChunkCanvas)
+  function paintNaturalSnow(c) {
+    c.fillStyle = '#D4E2EC';
+    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+  }
+
+  // Lava base estática e limpa (preenchimento procedural contínuo sem grade 4×2 no bakeChunkCanvas)
+  function paintNaturalLavaBase(c) {
+    c.fillStyle = '#C83E14';
+    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+  }
+
   function paintPngGroundTile(c, id, f, v) {
     if (terrainPngImages.size === 0) return false;
     c.imageSmoothingEnabled = false;
@@ -4612,10 +4642,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 33) {
-      // Base de neve uniforme sem linhas verticais/horizontais entre tiles vizinhos
-      const base = makeSeamlessTerrainTile('tile_snow', { seamlessSpan: 5, flattenGrad: 0.98, borderBlend: 8, borderBlendWeight: 1.0, contrastSoften: 0.86 });
-      if (!base) return false;
-      drawSeamlessVariant(c, base, v, true, true);
+      paintNaturalSnow(c);
       return true;
     }
     if (id === 13 || id === 26) {
@@ -4643,10 +4670,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 14) {
-      // Lava 100% estática e contínua (sem troca de frames e maxBorderDiff === 0)
-      const base = makeSeamlessTerrainTile('tile_lava', { flattenGrad: 0.96, borderBlend: 5, borderBlendWeight: 1.0, contrastSoften: 0.28 });
-      if (!base) return false;
-      drawSeamlessVariant(c, base, v, true, true);
+      // Lava 100% estática e contínua (sem grade 4×2; preenchimento procedural contínuo em coordenadas de mundo no bakeChunkCanvas)
+      paintNaturalLavaBase(c);
       return true;
     }
     if (id === 37) {
@@ -4679,7 +4704,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 11: paintSoil(c, SOIL_THEMES.plateau, v); break;
       case 12: paintTall(c, v, f, TALL_TONES[12]); break;
       case 13: paintSoil(c, SOIL_THEMES.basalt, v); break;
-      case 14: paintLava(c, v, f); break;
+      case 14: paintNaturalLavaBase(c); break;
       case 15: paintTall(c, v, f, TALL_TONES[15]); break;
       case 16: paintPortal(c, f); break;
       case 19: paintSoil(c, SOIL_THEMES.swamp, v); break;
@@ -4692,7 +4717,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 28: paintSoil(c, SOIL_THEMES.sanctuary, v); break;
       case 29: paintSoil(c, SOIL_THEMES.sand, v); break;
       case 30: paintShallowWater(c, v, f); break;
-      case 33: paintSoil(c, SOIL_THEMES.snow, v); break;
+      case 33: paintNaturalSnow(c); break;
       case 34: paintIce(c, v, f); break;
       case 36: paintShallowSwampWater(c, v, f); break;
       case 37: paintNaturalBadlandsStone(c); break;
@@ -4918,10 +4943,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   // - pedras/rochas: reduzidas para ~65% do tamanho anterior (0.33)
   // - tocos: 55% | troncos caídos: 62% | arbustos de frutas: 70% | samambaias/matos: 65% | taboas: 78%
   const PLANT_KIND_BASE_SCALE = {
-    stump:           0.55,
+    stump:           0.80,
     fallen_log:      0.62,
-    boulder:         0.33,
-    river_rock:      0.33,
+    boulder:         0.48,
+    river_rock:      0.48,
     berry_bush:      0.70,
     flower_bush:     0.72,
     fern_ground:     0.65,
@@ -6008,21 +6033,21 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
     if (kind === 'mining_rock_large') {
       objName = 'rock_large';
-      scale = 0.44;
+      scale = 0.64;
       flipX = Boolean((v | 0) & 1);
       recolorRock = true;
     } else if (kind === 'mining_rock_medium') {
       objName = 'rock_medium';
-      scale = 0.44;
+      scale = 0.64;
       flipX = Boolean((v | 0) & 1);
       recolorRock = true;
     } else if (kind === 'giant_skeleton') {
       objName = ((v | 0) & 1) === 0 ? 'fossil_skeleton' : 'fossil_ammonite';
-      scale = 0.44;
+      scale = 0.64;
       flipX = Boolean((v | 0) & 4);
     } else if (kind === 'dig_spot') {
       objName = ((v | 0) & 1) === 0 ? 'fossil_ammonite' : 'fossil_skeleton';
-      scale = 0.30;
+      scale = 0.44;
       flipX = Boolean((v | 0) & 2);
     }
     if (!objName) return null;
