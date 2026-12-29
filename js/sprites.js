@@ -3441,26 +3441,33 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   }
 
   function getExplorerActionSprite(action, dir, frame = 0, sprint = false, stealth = false) {
-    const hasPng = Boolean(explorerPngImage && explorerPngImage.naturalWidth >= 192 && explorerPngImage.naturalHeight >= 156);
-    const fIdx = Math.abs(frame | 0) & 3;
-    const key = `explorer_${hasPng ? 'png' : 'proc'}_${action || 'walk'}_${dir}_${fIdx}_${sprint ? 1 : 0}_${stealth ? 1 : 0}`;
+    const isGrid6x4 = Boolean(explorerPngImage && explorerPngImage.naturalWidth >= 288 && explorerPngImage.naturalHeight >= 208);
+    const hasPng = isGrid6x4 || Boolean(explorerPngImage && explorerPngImage.naturalWidth >= 192 && explorerPngImage.naturalHeight >= 156);
+    const fIdx = isGrid6x4 ? (Math.abs(frame | 0) % 6) : (Math.abs(frame | 0) & 3);
+    const key = `explorer_${hasPng ? (isGrid6x4 ? 'png6' : 'png') : 'proc'}_${action || 'walk'}_${dir}_${fIdx}_${sprint ? 1 : 0}_${stealth ? 1 : 0}`;
     if (spriteCache.has(key)) return spriteCache.get(key);
 
     if (hasPng) {
       const cv = makeOffscreen(48, 52);
       const c = cv.getContext('2d');
       c.imageSmoothingEnabled = false;
-      const row = dir === 'up' ? 1 : (dir === 'left' || dir === 'right') ? 2 : 0;
-      const col = action === 'discover' ? 0 : fIdx;
       const dipY = 0;
 
-      c.save();
-      if (dir === 'right') {
-        c.translate(48, 0);
-        c.scale(-1, 1);
+      if (isGrid6x4) {
+        const row = dir === 'up' ? 1 : dir === 'right' ? 2 : dir === 'left' ? 3 : 0;
+        const col = action === 'discover' ? 0 : fIdx;
+        c.drawImage(explorerPngImage, col * 48, row * 52, 48, 52, 0, dipY, 48, 52);
+      } else {
+        const row = dir === 'up' ? 1 : (dir === 'left' || dir === 'right') ? 2 : 0;
+        const col = action === 'discover' ? 0 : fIdx;
+        c.save();
+        if (dir === 'right') {
+          c.translate(48, 0);
+          c.scale(-1, 1);
+        }
+        c.drawImage(explorerPngImage, col * 48, row * 52, 48, 52, 0, dipY, 48, 52);
+        c.restore();
       }
-      c.drawImage(explorerPngImage, col * 48, row * 52, 48, 52, 0, dipY, 48, 52);
-      c.restore();
 
       // Sobreposições pixel-art nítidas para ferramentas e ações de campo (Picareta, Machado, Descoberta e Lanterna)
       const pxTool = (x, y, w, h, colHex) => {
@@ -5600,9 +5607,43 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   ]);
 
   // Retorna PNG de estrutura/objeto das 4 vilas (vila_asteca / vilas_biomas / camp) cacheado em spriteCache
-  function getVillagePropPngCanvas(pngName) {
+  function getVillagePropPngCanvas(pngName, theme = null) {
     if (!pngName) return null;
-    if (CAMP_KIND_TO_PNG[pngName]) return getCampPropPngCanvas(pngName, false);
+    if (CAMP_KIND_TO_PNG[pngName]) {
+      const baseCamp = getCampPropPngCanvas(pngName, false);
+      if (pngName === 'camp_sign' && baseCamp && theme && theme !== 'valley' && theme !== 'forest' && theme !== 'camp' && theme !== 'meadow') {
+        const signKey = `vlg_png_camp_sign_${theme}`;
+        if (spriteCache.has(signKey)) {
+          spriteCacheStats.hits += 1;
+          return spriteCache.get(signKey);
+        }
+        spriteCacheStats.misses += 1;
+        const cv = makeOffscreen(baseCamp.width, baseCamp.height);
+        const c = cv.getContext('2d', { willReadFrequently: true });
+        c.imageSmoothingEnabled = false;
+        c.drawImage(baseCamp, 0, 0);
+        // Remove o tufinho verde da base da placa para apoiar direto sobre areia, neve ou rocha vulcânica
+        const imgData = c.getImageData(0, 0, cv.width, cv.height);
+        const d = imgData.data;
+        const w = cv.width;
+        const h = cv.height;
+        const startY = Math.floor(h * 0.72);
+        for (let y = startY; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = (y * w + x) * 4;
+            if (d[i + 3] < 64) continue;
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            if (g > r + 6 && g > b + 6) d[i + 3] = 0;
+          }
+        }
+        c.putImageData(imgData, 0, 0);
+        cv._pngVillage = true;
+        cv._pngName = pngName;
+        spriteCache.set(signKey, cv);
+        return cv;
+      }
+      return baseCamp;
+    }
     const img = vilaAstecaPngImages.get(pngName) || vilasBiomasPngImages.get(pngName);
     if (!img) return null;
     const vScale = VILLAGE_BUILDING_SET.has(pngName) ? 1.24 : 1.0;
@@ -5650,6 +5691,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
     c.drawImage(img, frameIdx * fw, 0, fw, fh, 0, 0, fw, fh);
     cv._pngNpc = true;
+    cv._pngVillageNpc = true;
     spriteCache.set(cacheKey, cv);
     return cv;
   }

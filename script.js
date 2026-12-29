@@ -121,10 +121,10 @@ import { createModalsSystem } from './js/modals.js';
     return (state && typeof state.worldSeed === 'number') ? state.worldSeed : 133742;
   }
 
-  // Escala geográfica das regiões de bioma (2,5× maior sem alterar densidades de props/recursos)
-  const BIOME_REGION_SCALE = 2.5;
-  const BIOME_MOISTURE_FREQ = 0.016 / BIOME_REGION_SCALE; // 0.0064
-  const BIOME_HEAT_FREQ = 0.014 / BIOME_REGION_SCALE;     // 0.0056
+  // Escala geográfica das regiões de bioma (1,4× — meio-termo entre exploração variada e biomas amplos)
+  const BIOME_REGION_SCALE = 1.4;
+  const BIOME_MOISTURE_FREQ = 0.016 / BIOME_REGION_SCALE;
+  const BIOME_HEAT_FREQ = 0.014 / BIOME_REGION_SCALE;
 
   function getBiomeAt(tx, ty) {
     if (isInCampBounds(tx, ty)) return 'camp';
@@ -6281,6 +6281,8 @@ import { createModalsSystem } from './js/modals.js';
             const nty = Math.round(ny);
             const blocked = (ntx === state.player.x && nty === state.player.y)
               || isTileSolidWorld(ntx, nty)
+              || isTileSolidWorld(Math.floor(nx + 0.5), Math.floor(ny + 0.5))
+              || isTileSolidWorld(ntx, nty + 1) && getWorldTileData(ntx, nty + 1)?.prop?.png === 'cinza_barris'
               || isVillageNpcOccupying(ntx, nty, vn.id);
             if (blocked) {
               vn.state = 'idle';
@@ -9035,8 +9037,10 @@ import { createModalsSystem } from './js/modals.js';
     return { x: px + list[0][0], y: py + list[0][1] };
   }
 
+  const MAX_COMPANION_LEASH = 14.0;
   const companion = {
     mapId: '', x: -3, y: 2, fromX: -3, fromY: 2, toX: -3, toY: 2, moving: false, faceRight: true,
+    vx: 0, vy: 0, facingCooldown: 0,
     leadUid: '', swapPulse: 0, trail: [],
     reaction: null,     // { kind: 'rare'|'predator'|'fossil', label: string, color: string, border: string, timer: number }
     scanTimer: 0,
@@ -9056,73 +9060,169 @@ import { createModalsSystem } from './js/modals.js';
       this.fromY = spot.y;
       this.toX = spot.x;
       this.toY = spot.y;
+      this.vx = 0;
+      this.vy = 0;
+      this.facingCooldown = 0;
       this.moving = false;
       this.trail = [{ x: px, y: py }];
       this.faceRight = px >= spot.x;
     },
     begin(prevPx, prevPy) {
-      this.trail.push({ x: prevPx, y: prevPy });
-      if (this.trail.length > 11) this.trail.shift();
-      const gap = this.getDesiredGap();
-      const distToNewPlayer = Math.hypot(this.x - moveState.toX, this.y - moveState.toY);
-      // Só avança quando ultrapassar a followDistance confortável (3–4 tiles), mantendo respiro da mochila do Explorador!
-      if (distToNewPlayer <= gap + 0.65) {
-        this.moving = false;
-        this.fromX = this.x;
-        this.fromY = this.y;
-        this.toX = this.x;
-        this.toY = this.y;
-        return;
+      // Registra apenas o histórico de passos para o seguidor caminhar suavemente (sem teleporte!)
+      const last = this.trail[this.trail.length - 1];
+      if (!last || Math.hypot(prevPx - last.x, prevPy - last.y) >= 0.45) {
+        this.trail.push({ x: prevPx, y: prevPy });
+        if (this.trail.length > 24) this.trail.shift();
       }
-      const targetIdx = Math.max(0, this.trail.length - gap);
-      let target = this.trail[targetIdx] || { x: prevPx, y: prevPy };
-      const targetDist = Math.hypot(target.x - moveState.toX, target.y - moveState.toY);
-      if (targetDist < gap - 0.15 || (target.x === moveState.toX && target.y === moveState.toY) || isTileSolidWorld(target.x, target.y)) {
-        target = findCompanionOffsetSpot(moveState.toX, moveState.toY, state.player.dir || 'down', gap);
-      }
-      this.fromX = this.x;
-      this.fromY = this.y;
-      this.toX = target.x;
-      this.toY = target.y;
-      this.moving = (this.toX !== this.fromX || this.toY !== this.fromY);
-      if (this.toX > this.fromX) this.faceRight = true;
-      else if (this.toX < this.fromX) this.faceRight = false;
     },
     end() {
-      if (this.moving) {
-        const prevX = this.fromX;
-        const prevY = this.fromY;
-        this.x = this.toX;
-        this.y = this.toY;
+      // Não sobrescreve (x, y) — o movimento é 100% contínuo em companion.update(dt, px, py)
+    },
+    update(dt, px, py) {
+      const lead = getActiveLeadCompanion();
+      if (!lead) {
         this.moving = false;
-        // O dinossauro companheiro (Filhote, Jovem, Adulto ou Alfa) também deixa pegadas proporcionais na neve/areia/lama/terra!
-        const lead = getActiveLeadCompanion();
-        if (lead) {
-          const moved = Math.hypot(this.x - prevX, this.y - prevY);
-          const sc = getDinoVisualScale(lead.speciesId);
-          this._trackStepDist = (this._trackStepDist || 0) + moved;
-          if (this._trackStepDist >= getTrackStrideFor(lead.speciesId, sc)) {
-            this._trackStepDist = 0;
-            pushDynamicTrack({
-              speciesId: lead.speciesId,
-              x: this.x + 0.5,
-              y: this.y + 0.5,
-              vx: this.x - prevX,
-              vy: this.y - prevY,
-              faceRight: this.faceRight,
-              scale: sc,
-              _trackFootSide: this._trackFootSide || 1
-            });
-            this._trackFootSide = -(this._trackFootSide || 1);
+        this.vx = 0;
+        this.vy = 0;
+        return;
+      }
+      if (this.facingCooldown > 0) this.facingCooldown = Math.max(0, this.facingCooldown - dt);
+      const gap = this.getDesiredGap();
+      const spKey = SPECIES_MAP[lead.speciesId] ? SPECIES_MAP[lead.speciesId].speciesKey : '';
+      const isFlyer = FLYING.has(spKey);
+      const isAqua = AQUATIC.has(spKey);
+      const isSemi = SEMI_AQUATIC.has(spKey);
+      const canCompWalkTo = (nx, ny) => {
+        if (isFlyer) return true;
+        const t = getWorldTileData(Math.round(nx), Math.round(ny));
+        if (!t) return false;
+        const tLava = t.ground === 14 || Boolean(t.lava);
+        if (tLava) return false;
+        const tPropSolid = Boolean(t.prop && t.prop.kind && (SOLID_TRUNK_PROPS.has(t.prop.kind) || SOLID_OBJECT_PROPS.has(t.prop.kind)));
+        if (tPropSolid) return false;
+        const tDeep = isDeepWaterCell(t);
+        if (isAqua || isSemi) return true;
+        return !tDeep;
+      };
+
+      const distToPlayer = Math.hypot(this.x - px, this.y - py);
+      let goalX = this.x;
+      let goalY = this.y;
+      let shouldMove = false;
+
+      // Mantém trilha limpa de pontos já alcançados
+      while (this.trail.length > 1 && Math.hypot(this.trail[0].x - this.x, this.trail[0].y - this.y) < 0.45) {
+        this.trail.shift();
+      }
+
+      if (distToPlayer > gap + 0.45) {
+        // Segue o ponto da trilha mais próximo à distância desejada atrás do jogador
+        let picked = null;
+        for (let i = 0; i < this.trail.length; i++) {
+          const wp = this.trail[i];
+          if (Math.hypot(wp.x - px, wp.y - py) >= gap * 0.8) {
+            picked = wp;
+            break;
           }
         }
+        if (picked) {
+          goalX = picked.x;
+          goalY = picked.y;
+        } else {
+          // Mira suavemente em um ponto atrás do jogador na linha atual
+          const angBack = Math.atan2(this.y - py, this.x - px);
+          goalX = px + Math.cos(angBack) * gap;
+          goalY = py + Math.sin(angBack) * gap;
+        }
+        shouldMove = true;
+      } else if (distToPlayer < Math.max(1.75, gap - 0.85)) {
+        // Se o jogador aproximou demais, recua caminhando suavemente (nunca teleporta!)
+        const awayAng = distToPlayer > 0.05
+          ? Math.atan2(this.y - py, this.x - px)
+          : Math.atan2(state.player.dir === 'up' ? 1 : state.player.dir === 'down' ? -1 : 0, state.player.dir === 'left' ? 1 : -1);
+        goalX = px + Math.cos(awayAng) * gap;
+        goalY = py + Math.sin(awayAng) * gap;
+        shouldMove = true;
       }
-      // Garantia extra: mantém distância mínima segura do Explorador mesmo após curvas fechadas
-      const gap = this.getDesiredGap();
-      if (Math.hypot(this.x - state.player.x, this.y - state.player.y) < Math.max(2.0, gap - 0.6)) {
-        const spot = findCompanionOffsetSpot(state.player.x, state.player.y, state.player.dir || 'down', gap);
-        this.x = spot.x;
-        this.y = spot.y;
+
+      if (!shouldMove) {
+        this.moving = false;
+        this.vx = 0;
+        this.vy = 0;
+        return;
+      }
+
+      const dx = goalX - this.x;
+      const dy = goalY - this.y;
+      const rem = Math.hypot(dx, dy);
+      if (rem < 0.08) {
+        this.moving = false;
+        this.vx = 0;
+        this.vy = 0;
+        return;
+      }
+
+      const baseSpd = explorerState.isSprinting() ? 6.6 : 4.6;
+      const catchupBoost = distToPlayer > gap + 2.5 ? Math.min(2.8, (distToPlayer - (gap + 2.5)) * 0.75) : 0;
+      const spd = baseSpd + catchupBoost;
+      const step = Math.min(rem, spd * dt);
+      const ux = dx / rem;
+      const uy = dy / rem;
+
+      const candidates = [
+        [ux * step, uy * step],
+        [ux * step, 0],
+        [0, uy * step],
+        [-uy * step * 0.85, ux * step * 0.85],
+        [uy * step * 0.85, -ux * step * 0.85]
+      ];
+      let movedX = 0;
+      let movedY = 0;
+      for (const [cxStep, cyStep] of candidates) {
+        if (Math.hypot(cxStep, cyStep) < 0.001) continue;
+        const nx = this.x + cxStep;
+        const ny = this.y + cyStep;
+        if (canCompWalkTo(nx, ny)) {
+          this.x = nx;
+          this.y = ny;
+          movedX = cxStep;
+          movedY = cyStep;
+          break;
+        }
+      }
+
+      const movedDist = Math.hypot(movedX, movedY);
+      if (movedDist > 0.001) {
+        this.vx = movedX / Math.max(0.001, dt);
+        this.vy = movedY / Math.max(0.001, dt);
+        this.moving = true;
+        if (Math.abs(movedX) > 0.008 && this.facingCooldown <= 0) {
+          const wantRight = movedX > 0;
+          if (wantRight !== this.faceRight) {
+            this.faceRight = wantRight;
+            this.facingCooldown = 0.22;
+          }
+        }
+        const sc = getDinoVisualScale(lead.speciesId);
+        this._trackStepDist = (this._trackStepDist || 0) + movedDist;
+        if (this._trackStepDist >= getTrackStrideFor(lead.speciesId, sc)) {
+          this._trackStepDist = 0;
+          pushDynamicTrack({
+            speciesId: lead.speciesId,
+            x: this.x + 0.5,
+            y: this.y + 0.5,
+            vx: this.vx,
+            vy: this.vy,
+            faceRight: this.faceRight,
+            scale: sc,
+            _trackFootSide: this._trackFootSide || 1
+          });
+          this._trackFootSide = -(this._trackFootSide || 1);
+        }
+      } else {
+        this.moving = false;
+        this.vx = 0;
+        this.vy = 0;
       }
     },
     notifyLeaderChanged() {
@@ -9136,11 +9236,9 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   function syncCompanion() {
-    const gap = companion.getDesiredGap();
     const distP = Math.hypot(companion.x - state.player.x, companion.y - state.player.y);
-    const tooFar = distP > gap + 4.5;
-    const overlapping = distP < Math.max(2.0, gap - 0.6);
-    if (companion.mapId !== 'world' || ((tooFar || overlapping) && !moveState.moving)) {
+    // Só reposiciona se trocar de mapa ou ultrapassar o leash longo (14 tiles / fora da tela)
+    if (companion.mapId !== 'world' || distP > MAX_COMPANION_LEASH) {
       companion.reset('world', state.player.x, state.player.y);
     }
     const lead = getActiveLeadCompanion();
@@ -9579,7 +9677,7 @@ import { createModalsSystem } from './js/modals.js';
               : getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty))
           : null;
         const mountainSpr = isMountainProp ? getMountainPropVariant(p.v || 0, p.theme || 'valley', p.tx, p.ty) : null;
-        const villageSpr = isVillageProp ? getVillagePropPngCanvas(p.png) : null;
+        const villageSpr = isVillageProp ? getVillagePropPngCanvas(p.png, p.theme || 'valley') : null;
         const ruinSpr = isRuinProp ? getRuinPropCanvas(p.v || 0, p.theme || 'valley', Boolean((p.v || 0) & 8)) : null;
         const fieldSpr = isFieldObj ? getNaturePropSprite(p.kind, p.v || 0, p.theme || 'valley') : null;
         const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || isCampFireLit)
@@ -9605,10 +9703,10 @@ import { createModalsSystem } from './js/modals.js';
                         ? (sy + 22)
                         : (sy + 28);
         const NO_ELLIPSE_SHADOW_VILLAGE_PNGS = new Set([
-          'asteca_piramide', 'asteca_casa', 'asteca_templo_menor', 'asteca_oca', 'asteca_mercado', 'asteca_fonte', 'asteca_plantacao',
-          'oasis_tenda', 'oasis_casa', 'oasis_bazar', 'oasis_poco',
+          'asteca_piramide', 'asteca_casa', 'asteca_templo_menor', 'asteca_oca', 'asteca_mercado', 'asteca_fonte', 'asteca_plantacao', 'asteca_suprimentos',
+          'oasis_tenda', 'oasis_casa', 'oasis_bazar', 'oasis_poco', 'oasis_jarros',
           'glacial_cabana', 'glacial_iglu', 'glacial_lenha', 'glacial_treno', 'glacial_fogueira',
-          'cinza_forja', 'cinza_bigorna'
+          'cinza_forja', 'cinza_bigorna', 'cinza_minerio', 'cinza_barris', 'cinza_ferramentas'
         ]);
         const propShadow = isVillageProp && villageSpr
           ? (NO_ELLIPSE_SHADOW_VILLAGE_PNGS.has(p.png)
@@ -10222,13 +10320,14 @@ import { createModalsSystem } from './js/modals.js';
       const vSpr = getVillageNpcSprite(vn.sprite, vn.dir) || getCharacterSprite('npc_merchant', vn.dir, 0);
       const isWalking = vn.state === 'walk';
       const walkBob = isWalking ? Math.round(Math.abs(Math.sin(vn.walkPhase)) * 2.5) : 0;
+      const isPngVillageNpc = Boolean(vSpr._pngVillageNpc || vSpr._pngNpc);
       const drawX = vnx + Math.round((TILE_SIZE - vSpr.width) / 2);
-      const drawY = vSpr._pngVillageNpc
-        ? (vny + 30 - vSpr.height - walkBob)
+      const drawY = isPngVillageNpc
+        ? (vny + 29 - vSpr.height - walkBob)
         : (vny - 13 - walkBob);
       actors.push({
         y: vny + 29,
-        shadow: [vnx + 16, vny + 28, 14, 5, 0, true, 0.22],
+        shadow: [vnx + 16, vny + 28, 12, 4.2, 0, true, 0.18],
         draw: () => ctx.drawImage(vSpr, drawX, drawY)
       });
     }
@@ -10407,13 +10506,10 @@ import { createModalsSystem } from './js/modals.js';
     const showCompanion = state.started && activeLead && mode !== 'BATTLE';
     if (showCompanion) {
       syncCompanion();
+      companion.update(dt, px, py);
       const lead = activeLead;
-      let cx = companion.x;
-      let cy = companion.y;
-      if (companion.moving) {
-        cx = companion.fromX + (companion.toX - companion.fromX) * moveState.progress;
-        cy = companion.fromY + (companion.toY - companion.fromY) * moveState.progress;
-      }
+      const cx = companion.x;
+      const cy = companion.y;
       // Recolhimento suave ao entrar na transição de batalha
       const retractFactor = mode === 'TRANSITION'
         ? Math.max(0.05, 1 - Math.min(1, transitionState.timer / 0.20))
@@ -10633,22 +10729,34 @@ import { createModalsSystem } from './js/modals.js';
       // Parou completamente (velocity === 0): reseta animTimer e fixa pose neutra (frame 0, pés juntos)
       explorerState.animTimer = 0;
     }
-    const frameInterval = isSprinting ? 0.145 : 0.185; // 145ms correndo / 185ms andando (~35% mais lento e fluido)
-    const walkFrame = (activeAction === 'dig' || activeAction === 'axe')
-      ? (Math.floor(animTick * 8) % 2 === 0 ? 1 : 2)
-      : activeAction === 'discover'
-        ? 0
-        : (isMovingNow ? (Math.floor((explorerState.animTimer || 0) / frameInterval) & 3) : 0);
     const drawDir = activeAction === 'discover' ? 'down' : state.player.dir;
+    const frameInterval = isSprinting ? 0.145 : 0.185; // 145ms correndo / 185ms andando
+    let walkFrame = 0;
+    if (activeAction === 'dig' || activeAction === 'axe') {
+      walkFrame = Math.floor(animTick * 8) % 2 === 0 ? 2 : 3;
+    } else if (activeAction === 'discover') {
+      walkFrame = 0;
+    } else if (isMovingNow) {
+      // Quadros 2, 3, 4 e 5 são o ciclo de caminhada da spritesheet 6×4 (288×208)
+      walkFrame = 2 + (Math.floor((explorerState.animTimer || 0) / frameInterval) & 3);
+    } else if (drawDir === 'down') {
+      // Idle frontal: piscada natural suave a cada ~3.6s usando o quadro 1
+      const blinkCycle = animTick % 3.6;
+      walkFrame = (blinkCycle > 3.38 && blinkCycle < 3.54) ? 1 : 0;
+    } else {
+      // Idle costas/laterais: alternância calma entre os quadros 0 e 1
+      walkFrame = Math.sin(animTick * 2.2) > 0.35 ? 1 : 0;
+    }
     const playerCell = getWorldTileData(Math.round(px), Math.round(py));
     const playerInShallow = isShallowWaterCell(playerCell);
     const inCoverStealth = isStealthNow && isPlayerInCover();
     const pFootX = Math.round(px * TILE_SIZE) + 16;
     const pFootY = Math.round(py * TILE_SIZE) + 29;
-    const idleBobY = (!isMovingNow && !activeAction) ? (Math.sin(animTick * 2.8) > 0.30 ? -1 : 0) : 0;
+    // Respiração procedural sutil (~1.0–1.3px no topo) ancorada exatamente nos pés
+    const idleBreathScaleY = (!isMovingNow && !activeAction) ? (1 + (Math.sin(animTick * 2.8) * 0.5 + 0.5) * 0.028) : 1;
     actors.push({
       y: py * TILE_SIZE + 29,
-      shadow: playerInShallow ? null : [pFootX, pFootY - 1, isStealthNow ? 12 : 14, 4.4, 0, true, 0.22],
+      shadow: playerInShallow ? null : [pFootX, pFootY - 1, isStealthNow ? 12 : 14, 4.4, 0, true, 0.18],
       draw: () => {
         const spr = getExplorerActionSprite(activeAction, drawDir, walkFrame, isSprinting && explorerState.actionTimer <= 0, isStealthNow && explorerState.actionTimer <= 0);
         const drawX = Math.round(px * TILE_SIZE) - 8;
@@ -10661,15 +10769,23 @@ import { createModalsSystem } from './js/modals.js';
         if (playerInShallow) {
           // Desenha o Explorador com botas parcialmente imersas e ondinhas/respingos nos pés
           const clipH = spr._pngExplorer ? 45 : 43;
-          ctx.drawImage(spr, 0, 0, 48, clipH, drawX, drawY + 3 + idleBobY, 48, clipH);
+          ctx.translate(pFootX, pFootY + 3);
+          if (idleBreathScaleY !== 1) ctx.scale(1, idleBreathScaleY);
+          ctx.drawImage(spr, 0, 0, 48, clipH, Math.round(drawX - pFootX), Math.round(drawY - pFootY), 48, clipH);
+          ctx.restore();
+          ctx.save();
           drawWaterRipples(pFootX, pFootY + 1, isSprinting ? 1.24 : 1.0, isMovingNow);
         } else if (isStealthNow && explorerState.actionTimer <= 0) {
           // Agachamento furtivo limpo ancorado nos pés (sprite inteiro, sem cortar cintura/tronco)
-          ctx.translate(pFootX, pFootY + idleBobY);
-          ctx.scale(1.04, 0.86);
+          ctx.translate(pFootX, pFootY);
+          ctx.scale(1.04, 0.86 * idleBreathScaleY);
+          ctx.drawImage(spr, Math.round(drawX - pFootX), Math.round(drawY - pFootY));
+        } else if (idleBreathScaleY !== 1) {
+          ctx.translate(pFootX, pFootY);
+          ctx.scale(1, idleBreathScaleY);
           ctx.drawImage(spr, Math.round(drawX - pFootX), Math.round(drawY - pFootY));
         } else {
-          ctx.drawImage(spr, drawX, drawY + idleBobY);
+          ctx.drawImage(spr, drawX, drawY);
         }
         ctx.restore();
         if (isStealthNow) {
@@ -12918,6 +13034,14 @@ import { createModalsSystem } from './js/modals.js';
         return {
           phase: getTimeOfDayInfo().phase,
           player: { x: state.player.x, y: state.player.y, stealth: explorerState.isStealth(), cover: isPlayerInCover() },
+          companion: {
+            x: Number(companion.x.toFixed(3)),
+            y: Number(companion.y.toFixed(3)),
+            moving: Boolean(companion.moving),
+            faceRight: Boolean(companion.faceRight),
+            gap: companion.getDesiredGap(),
+            leash: MAX_COMPANION_LEASH
+          },
           companionReaction: companion.reaction ? { kind: companion.reaction.kind, label: companion.reaction.label } : null,
           lastAlertIconCount: lastFrameAlertIconCount,
           activeCount: all.length,
