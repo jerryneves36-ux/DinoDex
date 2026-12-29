@@ -499,6 +499,59 @@ import { createModalsSystem } from './js/modals.js';
     };
   }
 
+  let archMacroSeed = null;
+  const archMacroCache = new Map();
+
+  function sampleBadlandsArchFootprint(tx, ty, seed) {
+    if (archMacroSeed !== seed) {
+      archMacroSeed = seed;
+      archMacroCache.clear();
+    }
+    const ACELL = 22;
+    const acx = Math.floor(tx / ACELL);
+    const acy = Math.floor(ty / ACELL);
+    const key = `${acx},${acy}`;
+    let dec;
+    if (archMacroCache.has(key)) {
+      dec = archMacroCache.get(key);
+    } else {
+      dec = null;
+      if (hashInt2(acx, acy, seed + 5323) < 0.44) {
+        const ax = acx * ACELL + 6 + Math.floor(hashInt2(acx, acy, seed + 5333) * (ACELL - 12));
+        const ay = acy * ACELL + 6 + Math.floor(hashInt2(acx, acy, seed + 5347) * (ACELL - 12));
+        let archClear = getBiomeAt(ax, ay) === 'badlands';
+        for (let hy = ay - 4; hy <= ay + 1 && archClear; hy++) {
+          for (let hx = ax - 4; hx <= ax + 4; hx++) {
+            if (isMountainZoneBlocked(hx, hy, seed) || sampleMountainFootprint(hx, hy, seed) || sampleWaterMask(hx, hy, seed).water) {
+              archClear = false;
+              break;
+            }
+          }
+        }
+        if (archClear) dec = { ax, ay };
+      }
+      if (archMacroCache.size >= 2048) {
+        archMacroCache.delete(archMacroCache.keys().next().value);
+      }
+      archMacroCache.set(key, dec);
+    }
+    if (!dec) return null;
+    const { ax, ay } = dec;
+    const dx = Math.abs(tx - ax);
+    if (dx > 4 || ty < ay - 4 || ty > ay + 1) return null;
+    // Silhueta sólida completa do arco 210×121 px cobrindo ambas as bases/pilares laterais e corpo
+    const isSolid = (ty === ay && dx <= 3)
+      || (ty === ay - 1 && dx <= 3)
+      || (ty === ay - 2 && dx <= 2)
+      || (ty === ay - 3 && dx <= 1);
+    return {
+      isAnchor: tx === ax && ty === ay,
+      isHalo: !isSolid,
+      ax,
+      ay
+    };
+  }
+
   // Gera deterministicamente o terreno, colisão e objeto natural de qualquer coordenada (tx, ty)
   function sampleWorldTile(tx, ty) {
     const seed = getWorldSeed();
@@ -773,6 +826,22 @@ import { createModalsSystem } from './js/modals.js';
       };
     }
 
+    // 4b. Arco natural do Cânion / Badlands (global por macro-célula para manter 100% dos pilares sólidos mesmo perto da divisa)
+    const arch = sampleBadlandsArchFootprint(tx, ty, seed);
+    if (arch) {
+      if (arch.isHalo) {
+        return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+      }
+      return {
+        ground,
+        biome,
+        solid: true,
+        prop: { kind: arch.isAnchor ? 'canion_arco' : 'canion_arco_blocker', tx, ty, v: 0, theme: 'badlands' },
+        water: false,
+        shallow: false
+      };
+    }
+
     // 5. Veios de âmbar raros e isolados (L2 de ruinas_ambar.jpeg) e pepitas coletáveis
     if (biome === 'canyon' && dist >= 28) {
       const aCell = 26;
@@ -931,36 +1000,6 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     if (biome === 'badlands') {
-      // Arco de pedra natural ampliado (210×121) espaçado em macro-células 22×22 com footprint sólido e halo limpo
-      const aCell = 22;
-      const acx = Math.floor(tx / aCell);
-      const acy = Math.floor(ty / aCell);
-      if (hashInt2(acx, acy, seed + 5323) < 0.44) {
-        const ax = acx * aCell + 6 + Math.floor(hashInt2(acx, acy, seed + 5333) * (aCell - 12));
-        const ay = acy * aCell + 6 + Math.floor(hashInt2(acx, acy, seed + 5347) * (aCell - 12));
-        if (Math.abs(tx - ax) <= 3 && ty >= ay - 3 && ty <= ay + 1) {
-          let archClear = getBiomeAt(ax, ay) === 'badlands';
-          for (let hy = ay - 3; hy <= ay + 1 && archClear; hy++) {
-            for (let hx = ax - 3; hx <= ax + 3; hx++) {
-              if (sampleMountainFootprint(hx, hy, seed) || sampleWaterMask(hx, hy, seed).water) {
-                archClear = false;
-                break;
-              }
-            }
-          }
-          if (archClear) {
-            if (tx === ax && ty === ay) {
-              return { ground, biome, solid: true, prop: { kind: 'canion_arco', tx, ty, v: 0, theme }, water: false, shallow: false };
-            }
-            if ((ty === ay && Math.abs(tx - ax) <= 2 && tx !== ax)
-              || (ty === ay - 1 && Math.abs(tx - ax) <= 2)
-              || (ty === ay - 2 && Math.abs(tx - ax) <= 1)) {
-              return { ground, biome, solid: true, prop: { kind: 'canion_arco_blocker', tx, ty, v: 0, theme }, water: false, shallow: false };
-            }
-            return { ground, biome, solid: false, prop: null, water: false, shallow: false };
-          }
-        }
-      }
       // Fósseis de cânion raros e garantidamente afastados >= 9 tiles (macro-células 18×18 com margem interna 4)
       const fCell = 18;
       const fcx = Math.floor(tx / fCell);
@@ -1003,18 +1042,38 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     if (biome === 'mystic') {
-      if (canPlaceBigTree && cluster > 0.44 && rMain < 0.46) {
-        const mTree = rSub < 0.54 ? 'mistico_arvore_1' : 'mistico_arvore_2';
+      // Árvores místicas em macro-células 4×4 (mínimo 3 tiles centro-a-centro = 2–4 tiles livres, quebrando paredões e grade)
+      const tCell = 4;
+      const tcx = Math.floor(tx / tCell);
+      const tcy = Math.floor(ty / tCell);
+      const tOx = 1 + Math.floor(hashInt2(tcx, tcy, seed + 5623) * 2);
+      const tOy = 1 + Math.floor(hashInt2(tcx, tcy, seed + 5641) * 2);
+      if (tx === tcx * tCell + tOx && ty === tcy * tCell + tOy && cluster > 0.36 && hashInt2(tcx, tcy, seed + 5659) < 0.62) {
+        // Hash independente por árvore com anti-agrupamento frente às células Oeste/Norte para misturar 1 e 2
+        const pickCellVar = (cxV, cyV) => hashInt2(cxV * 13 + 7, cyV * 29 + 11, seed + 5683) < 0.5 ? 0 : 1;
+        let vPick = pickCellVar(tcx, tcy);
+        const wVar = pickCellVar(tcx - 1, tcy);
+        const nVar = pickCellVar(tcx, tcy - 1);
+        if (vPick === wVar && vPick === nVar && hashInt2(tcx, tcy, seed + 5701) < 0.72) {
+          vPick = 1 - vPick;
+        } else if ((vPick === wVar || vPick === nVar) && hashInt2(tcx, tcy, seed + 5717) < 0.45) {
+          vPick = 1 - vPick;
+        }
+        const mTree = vPick === 0 ? 'mistico_arvore_1' : 'mistico_arvore_2';
         return { ground, biome, solid: true, prop: { kind: mTree, tx, ty, v, theme }, water: false, shallow: false };
       }
-      if (canPlaceSparseRockOrLog && rMain > 0.925 && rMain <= 0.950) {
-        return { ground, biome, solid: true, prop: { kind: 'mistico_tronco', tx, ty, v: 0, theme }, water: false, shallow: false };
-      }
-      if (canPlaceSparseRockOrLog && rMain > 0.950 && rMain <= 0.975) {
-        return { ground, biome, solid: true, prop: { kind: 'mistico_cristal', tx, ty, v: 0, theme }, water: false, shallow: false };
-      }
-      if (canPlaceSparseRockOrLog && rMain > 0.975) {
-        return { ground, biome, solid: true, prop: { kind: 'mistico_ametista', tx, ty, v: 0, theme }, water: false, shallow: false };
+      // Tronco, cristal e ametista intercalados nas clareiras mais abertas (macro-células 5×5 independentes)
+      const pCell = 5;
+      const pcx = Math.floor(tx / pCell);
+      const pcy = Math.floor(ty / pCell);
+      if (hashInt2(pcx, pcy, seed + 5741) < 0.34) {
+        const pxM = pcx * pCell + 1 + Math.floor(hashInt2(pcx, pcy, seed + 5749) * 3);
+        const pyM = pcy * pCell + 1 + Math.floor(hashInt2(pcx, pcy, seed + 5779) * 3);
+        if (tx === pxM && ty === pyM) {
+          const mRoll = hashInt2(pcx, pcy, seed + 5791);
+          const mClearKind = mRoll < 0.34 ? 'mistico_tronco' : mRoll < 0.67 ? 'mistico_cristal' : 'mistico_ametista';
+          return { ground, biome, solid: true, prop: { kind: mClearKind, tx, ty, v: 0, theme }, water: false, shallow: false };
+        }
       }
       if (rMain >= 0.46 && rMain < 0.515) {
         return { ground, biome, solid: false, prop: { kind: 'mistico_cogumelos', tx, ty, v: 0, theme }, water: false, shallow: false };
@@ -2834,7 +2893,8 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   const MOUNTAIN_OR_BUILDING_PROPS = new Set([
-    'mountain', 'mountain_blocker', 'village_prop', 'village_blocker',
+    'mountain', 'mountain_blocker', 'canion_rocha', 'canion_rocha_blocker', 'canion_arco', 'canion_arco_blocker',
+    'village_prop', 'village_blocker',
     'camp_cabin', 'camp_lab', 'camp_clinic', 'camp_shop',
     'tenda_grande', 'camp_tent_small', 'camp_blocker'
   ]);
@@ -3581,6 +3641,12 @@ import { createModalsSystem } from './js/modals.js';
       return {
         jx: Math.round((hashInt2(tx, ty, 9137) - 0.5) * 18),
         jy: Math.round((hashInt2(tx, ty, 9161) - 0.5) * 12)
+      };
+    }
+    if (kind === 'mistico_arvore_1' || kind === 'mistico_arvore_2') {
+      return {
+        jx: Math.round((hashInt2(tx, ty, 9187) - 0.5) * 12),
+        jy: Math.round((hashInt2(tx, ty, 9199) - 0.5) * 8)
       };
     }
     return { jx: 0, jy: 0 };
@@ -10883,7 +10949,7 @@ import { createModalsSystem } from './js/modals.js';
           ? getNaturePropSprite(p.kind, p.v || 0, 'valley')
           : null;
         // Pivot da base: montanhas/vilas em sy+28..30 (Y-sorting natural ao passar por trás do topo); postes em sy+28; fogueira com caldeirão em sy+22
-        const floraOff = isLowFloraProp ? getLowFloraOrganicOffset(p.kind, p.tx, p.ty) : { jx: 0, jy: 0 };
+        const floraOff = (isLowFloraProp || p.kind === 'mistico_arvore_1' || p.kind === 'mistico_arvore_2') ? getLowFloraOrganicOffset(p.kind, p.tx, p.ty) : { jx: 0, jy: 0 };
         const lampFootX = sx + Math.round((TILE_SIZE - (campSpr ? campSpr.width : 19)) / 2) + 6;
         const propSortY = (plantSpr && plantSpr._groundMat)
           ? (sy + 14 + floraOff.jy)
@@ -10934,7 +11000,7 @@ import { createModalsSystem } from './js/modals.js';
               0.18
             ]
           : isTreeProp && plantSpr
-            ? [sx + 16, sy + 28, Math.max(12, Math.min(32, Math.round(plantSpr.width * 0.22))), 4.8, 0, true, 0.18]
+            ? [sx + 16 + floraOff.jx, sy + 28 + floraOff.jy, Math.max(12, Math.min(32, Math.round(plantSpr.width * 0.22))), 4.8, 0, true, 0.18]
             : isRockOrLogProp && plantSpr
               ? [
                   sx + 16,
@@ -11041,8 +11107,8 @@ import { createModalsSystem } from './js/modals.js';
               const windAmp = p.kind === 'tree_palm' ? 1.6 : 1.0;
               const windFreq = p.kind === 'tree_palm' ? 1.8 : 1.35;
               const sway = (p.kind === 'tree_dead' ? 0 : Math.round(Math.sin(animTick * windFreq + p.tx * 0.9 + p.ty * 0.5) * windAmp)) + chopShake;
-              const ox = Math.round((TILE_SIZE - dw) / 2);
-              const oy = TILE_SIZE - dh + 3;
+              const ox = Math.round((TILE_SIZE - dw) / 2) + floraOff.jx;
+              const oy = TILE_SIZE - dh + 3 + floraOff.jy;
               const splitH = Math.round(dh * (p.kind === 'tree_palm' ? 0.56 : 0.66));
               const canopyLeft = sx + ox - 8;
               const canopyRight = sx + ox + dw + 8;

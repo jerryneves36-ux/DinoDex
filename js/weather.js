@@ -82,12 +82,6 @@ export function createWeatherSystem(deps) {
         [152, 46, 76, 32, 0.29],
         [196, 56, 54, 24, 0.22],
         [54, 58, 48, 22, 0.20]
-      ]),
-      sulfur: makePuff('214, 200, 86', '166, 152, 54', [
-        [88, 50, 66, 28, 0.30],
-        [154, 46, 74, 30, 0.28],
-        [198, 56, 50, 22, 0.21],
-        [56, 56, 46, 22, 0.20]
       ])
     };
     return fogPuffSprites;
@@ -401,26 +395,12 @@ export function createWeatherSystem(deps) {
       ctx.restore();
     }
 
-    // 3. Névoa sulfurosa das Terras Vulcânicas com degradê suave e plumas orgânicas
+    // 3. Atmosfera vulcânica leve (sem borrão nem plumas opacas que atrapalhem a visibilidade)
     if (weatherState.sulfurIntensity > 0.03) {
       const sf = weatherState.sulfurIntensity;
-      const puffSprite = getFogPuffSprites().sulfur;
       ctx.save();
-      ctx.imageSmoothingEnabled = true;
-      const grad = ctx.createLinearGradient(0, 0, 0, viewH);
-      grad.addColorStop(0, `rgba(150, 138, 46, ${(sf * 0.19).toFixed(3)})`);
-      grad.addColorStop(0.5, `rgba(148, 136, 44, ${(sf * 0.06).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(136, 122, 38, ${(sf * 0.24).toFixed(3)})`);
-      ctx.fillStyle = grad;
+      ctx.fillStyle = `rgba(168, 122, 52, ${(sf * 0.045).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
-      for (let i = 0; i < 5; i++) {
-        const puffW = 260 + (i % 3) * 100;
-        const puffH = 86 + (i % 2) * 30;
-        const mx = ((animTick * (7.5 + i * 2.4) + i * 167) % (viewW + puffW)) - puffW;
-        const my = ((i + 0.4) / 5) * viewH - puffH * 0.5 + Math.sin(animTick * 0.72 + i * 1.3) * 15;
-        ctx.globalAlpha = Math.min(0.82, sf * (0.45 + (i % 2) * 0.16));
-        ctx.drawImage(puffSprite, mx, my, puffW, puffH);
-      }
       ctx.restore();
     }
 
@@ -552,7 +532,7 @@ export function createWeatherSystem(deps) {
       const ash = weatherState.ashIntensity;
       const nightGlow = Math.min(1, nightAlpha * 1.6);
       ctx.save();
-      ctx.fillStyle = `rgba(64, 30, 22, ${(ash * 0.14).toFixed(3)})`;
+      ctx.fillStyle = `rgba(64, 30, 22, ${(ash * 0.04).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
 
       const count = Math.max(6, Math.min(weatherState.ashPool.length, Math.round(weatherState.ashPool.length * 0.45 * ash * mobileScale)));
