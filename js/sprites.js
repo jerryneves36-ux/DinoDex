@@ -2129,7 +2129,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const AMBAR_PNG_FILES = [
     'ambar_veio_rocha', 'ambar_afloramento', 'ambar_mosquito', 'ambar_aglomerado', 'ambar_pepita', 'ambar_cristal'
   ];
-  const RUINAS_AMBAR_FILES = [...RUINA_PNG_FILES, ...AMBAR_PNG_FILES];
+  const RUINAS_AMBAR_FILES = [...AMBAR_PNG_FILES];
   const ruinasAmbarPngImages = new Map();
   const ruinasAmbarPngStatus = { requested: 0, loaded: 0, failed: [] };
 
@@ -5846,10 +5846,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   // Retorna PNG de objeto de campo (ruinas_ambar, ninhos_ovos, objetos_base) adaptado por bioma em spriteCache
   function getFieldObjectPngCanvas(kind, v = 0, theme = 'valley') {
     const biomeGroup = themeToBiomeGroup(theme);
-
-    if (kind === 'ancient_ruins' || kind === 'ruin_prop') {
-      return getRuinPropCanvas(v, theme, Boolean((v | 0) & 8));
-    }
 
     // L2 de ruinas_ambar.jpeg: uso exclusivo para TODOS os veios, depósitos e pedras de âmbar (reduzidos a ~65%)
     if (kind === 'amber_node' || kind === 'amber_rock' || kind === 'amber_crater') {

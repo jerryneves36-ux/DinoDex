@@ -39,7 +39,7 @@ import { createModalsSystem } from './js/modals.js';
     AQUATIC, FLYING, SEMI_AQUATIC,
     drawSpriteFit, getDinoSprite, getDinoMapSprite, getDinoSleepSprite, prewarmCommonDinoSprites, getDinoIconUrl,
     preloadSpriteAssets, getDinoPngStatus, getPlantPngStatus, hasDinoPng, getScaledPngSprite,
-    prewarmPlantBiomeVariants, getPlantPropVariant, getMountainPropVariant, getRuinPropCanvas,
+    prewarmPlantBiomeVariants, getPlantPropVariant, getMountainPropVariant,
     getVillagePropPngCanvas, getVillageNpcSprite, getEggPngCanvas, getCampPropPngCanvas,
     getExplorerActionSprite, getExplorerPortrait, getCharacterSprite,
     pick, tileCache, getGroundTile, getTerrainTransitionPng,
@@ -569,12 +569,19 @@ import { createModalsSystem } from './js/modals.js';
     const rMain = hashInt2(tx, ty, seed + 419);
     const rSub  = hashInt2(tx, ty, seed + 577);
 
-    // 2. Terras Vulcânicas: apenas poças e fendas pontuais pequenas de lava (sem lagos grandes e ZERO faixas/grades listradas!)
+    // 2. Terras Vulcânicas: apenas poças e fendas pontuais pequenas de lava (afastadas da divisa de outro bioma)
     if (biome === 'volcano' && dist >= 10) {
       const lavaPool = fbm2D(tx * 0.165, ty * 0.165, seed + 887, 2);
       const lavaCracks = fbm2D(tx * 0.24, ty * 0.24, seed + 911, 2);
       if (lavaPool > 0.815 || (lavaPool > 0.755 && lavaCracks > 0.83)) {
-        return { ground: 14, biome, solid: true, prop: null, water: false, shallow: false, lava: true };
+        const allVolcanoNb =
+          getBiomeAt(tx + 1, ty) === 'volcano' &&
+          getBiomeAt(tx - 1, ty) === 'volcano' &&
+          getBiomeAt(tx, ty + 1) === 'volcano' &&
+          getBiomeAt(tx, ty - 1) === 'volcano';
+        if (allVolcanoNb) {
+          return { ground: 14, biome, solid: true, prop: null, water: false, shallow: false, lava: true };
+        }
       }
     }
 
@@ -702,22 +709,6 @@ import { createModalsSystem } from './js/modals.js';
         water: false,
         shallow: false
       };
-    }
-
-    // 4b. Ruínas antigas espalhadas (L1 de ruinas_ambar.jpeg, com leve recoloração por bioma via spriteCache e colisão só na base)
-    if (dist >= 17) {
-      const rCell = 18;
-      const rcx = Math.floor(tx / rCell);
-      const rcy = Math.floor(ty / rCell);
-      if (hashInt2(rcx, rcy, seed + 6421) < 0.44) {
-        const rx = rcx * rCell + 3 + Math.floor(hashInt2(rcx, rcy, seed + 6449) * (rCell - 6));
-        const ry = rcy * rCell + 3 + Math.floor(hashInt2(rcx, rcy, seed + 6469) * (rCell - 6));
-        if (tx === rx && ty === ry) {
-          const rIdx = Math.floor(hashInt2(rx, ry, seed + 6491) * 6) % 6;
-          const flipBit = hashInt2(rx, ry, seed + 6521) < 0.5 ? 0 : 8;
-          return { ground, biome, solid: true, prop: { kind: 'ruin_prop', tx, ty, v: rIdx | flipBit, theme }, water: false, shallow: false };
-        }
-      }
     }
 
     // 5. Veios de âmbar raros e isolados (L2 de ruinas_ambar.jpeg) e pepitas coletáveis
@@ -1154,8 +1145,8 @@ import { createModalsSystem } from './js/modals.js';
   const SLEEP_BLOCKING_BUSHES = new Set(['berry_bush', 'flower_bush', 'reeds']);
   const SOLID_OBJECT_PROPS = new Set([
     'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'stump', 'nest', 'struct', 'river_rock',
-    'mountain', 'mountain_blocker', 'ruin_prop', 'village_prop', 'village_blocker',
-    'ancient_ruins', 'giant_skeleton', 'meteor_crater',
+    'mountain', 'mountain_blocker', 'village_prop', 'village_blocker',
+    'giant_skeleton', 'meteor_crater',
     'camp_cabin', 'camp_clinic', 'camp_lab', 'camp_shop',
     'camp_tent', 'tenda_grande', 'camp_tent_small', 'camp_blocker',
     'camp_table', 'camp_crates', 'camp_rack', 'camp_bench',
@@ -1676,17 +1667,33 @@ import { createModalsSystem } from './js/modals.js';
                 : 'rgba(248, 254, 255, 0.88)';
             const waterDropCol = isSwamp ? 'rgba(4, 18, 14, 0.28)' : 'rgba(6, 26, 44, 0.24)';
 
+            const shoreLandPrio = (g) => {
+              if (g === 33) return 11;
+              if (g === 24) return 10;
+              if (g === 28) return 9;
+              if (g === 0)  return 8;
+              if (g === 19) return 7;
+              if (g === 2)  return 6;
+              if (g === 29) return 5;
+              if (g === 11) return 4;
+              if (g === 26) return 3;
+              if (g === 13) return 2;
+              return 0;
+            };
             const pickNearestLandNb = (cx2, cy2) => {
-              let bestNb = null;
-              let bestDx = 0;
-              let bestDy = 0;
-              let bestDist = 999;
-              const tryNb = (cond, nb, dxOff, dyOff, d) => {
-                if (cond && d < bestDist) {
-                  bestDist = d;
-                  bestNb = nb;
-                  bestDx = dxOff;
-                  bestDy = dyOff;
+              let b1 = { nb: null, dxOff: 0, dyOff: 0, dist: 999 };
+              let b2 = { nb: null, dxOff: 0, dyOff: 0, dist: 999 };
+              const wx0 = tx * 32 + cx2;
+              const wy0 = ty * 32 + cy2;
+              const jitter = (fbm2D(wx0 * 0.09, wy0 * 0.09, shoreNoiseSeedA + 97, 2) - 0.5) * 4.2;
+              const tryNb = (cond, nb, dxOff, dyOff, rawDist) => {
+                if (!cond || !nb) return;
+                const d = rawDist + jitter - shoreLandPrio(nb.ground) * 0.22;
+                if (d < b1.dist) {
+                  if (b1.nb && b1.nb.ground !== nb.ground) b2 = b1;
+                  b1 = { nb, dxOff, dyOff, dist: d };
+                } else if (nb.ground !== b1.nb?.ground && d < b2.dist) {
+                  b2 = { nb, dxOff, dyOff, dist: d };
                 }
               };
               tryNb(openU, nU, 0, -1, cy2);
@@ -1697,7 +1704,22 @@ import { createModalsSystem } from './js/modals.js';
               tryNb(openUR && !openU && !openR, nUR, 1, -1, Math.hypot(32 - cx2, cy2));
               tryNb(openDL && !openD && !openL, nDL, -1, 1, Math.hypot(cx2, 32 - cy2));
               tryNb(openDR && !openD && !openR, nDR, 1, 1, Math.hypot(32 - cx2, 32 - cy2));
-              return { nb: bestNb, dxOff: bestDx, dyOff: bestDy };
+              return { best1: b1, best2: b2 };
+            };
+            const paintBlendedShoreLand = (cx2, cy2, lx, ly) => {
+              const { best1, best2 } = pickNearestLandNb(cx2, cy2);
+              paintNbGround(best1.nb, best1.dxOff, best1.dyOff, lx, ly, 1, 1);
+              if (best2.nb && best1.nb && best2.nb.ground !== best1.nb.ground) {
+                const gap = best2.dist - best1.dist;
+                if (gap < 5.0) {
+                  const blendA = Math.max(0.08, (1 - gap / 5.0) * 0.5);
+                  c.save();
+                  c.globalAlpha = blendA;
+                  paintNbGround(best2.nb, best2.dxOff, best2.dyOff, lx, ly, 1, 1);
+                  c.restore();
+                }
+              }
+              return best1;
             };
 
             for (let ly = 0; ly < 32; ly++) {
@@ -1730,8 +1752,7 @@ import { createModalsSystem } from './js/modals.js';
 
                 if (isIce) {
                   if (effD < 6.4) {
-                    const pick = pickNearestLandNb(cx2, cy2);
-                    paintNbGround(pick.nb, pick.dxOff, pick.dyOff, lx, ly, 1, 1);
+                    paintBlendedShoreLand(cx2, cy2, lx, ly);
                   } else if (effD < 9.2) {
                     c.fillStyle = 'rgba(202, 234, 248, 0.56)';
                     c.fillRect(px + lx, py + ly, 1, 1);
@@ -1741,10 +1762,9 @@ import { createModalsSystem } from './js/modals.js';
                   }
                 } else {
                   if (effD < 5.2) {
-                    const pick = pickNearestLandNb(cx2, cy2);
-                    paintNbGround(pick.nb, pick.dxOff, pick.dyOff, lx, ly, 1, 1);
+                    paintBlendedShoreLand(cx2, cy2, lx, ly);
                   } else if (effD < 7.4) {
-                    const pick = pickNearestLandNb(cx2, cy2);
+                    const pick = pickNearestLandNb(cx2, cy2).best1;
                     c.fillStyle = wetTintFor(pick.nb);
                     c.fillRect(px + lx, py + ly, 1, 1);
                   } else if (effD < 8.8 + foamShift) {
@@ -1884,7 +1904,7 @@ import { createModalsSystem } from './js/modals.js';
           if (!openU && !openR && !isLava(nUR)) roundLavaInner(1, 0, nUR, 1, -1);
           if (!openD && !openL && !isLava(nDL)) roundLavaInner(0, 1, nDL, -1, 1);
           if (!openD && !openR && !isLava(nDR)) roundLavaInner(1, 1, nDR, 1, 1);
-        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 26 && cell.ground !== 14) {
+        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 14) {
           // Margem úmida orgânica junto à água/gelo usando distância arredondada + ruído fbm2D + dithering Bayer 4×4 (zero efeito pente!)
           const wU = Boolean(nU && (nU.water || nU.ground === 34));
           const wD = Boolean(nD && (nD.water || nD.ground === 34));
@@ -2016,29 +2036,27 @@ import { createModalsSystem } from './js/modals.js';
                   const effD = dMin + nNoise;
                   const reach = 11.5;
 
-                  if (effD < reach - 3.8) {
+                  if (effD < reach * 0.44) {
                     c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                  } else if (effD < reach + 2.6) {
-                    const t = (effD - (reach - 3.8)) / 6.4;
-                    const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
-                    if (t < 1 - bayer) {
-                      c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                    }
-                  } else if (effD < reach + 5.1) {
-                    const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
-                    if (bayer < 0.55) {
-                      c.save();
-                      c.globalAlpha = 0.36;
-                      c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                      c.restore();
-                    }
+                  } else if (effD < reach * 0.72) {
+                    c.save();
+                    c.globalAlpha = 0.55;
+                    c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                    c.restore();
+                  } else if (effD < reach) {
+                    c.save();
+                    c.globalAlpha = 0.24;
+                    c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
+                    c.restore();
                   }
                 }
               }
 
-              // 2 a 3 pequenos patches/manchas orgânicas irregulares soltas próximas à borda (quebra qualquer contorno paralelo!)
+              // 2 a 3 pequenos patches/manchas orgânicas suaves próximas à borda (quebra qualquer contorno paralelo sem alto contraste!)
               const patchSeed = hashInt2(tx, ty, worldSeed + 8821 + grp.gId * 53);
               const patchCount = patchSeed < 0.45 ? 2 : 3;
+              c.save();
+              c.globalAlpha = 0.48;
               for (let pi = 0; pi < patchCount; pi++) {
                 const ph1 = hashInt2(tx * 3 + pi, ty * 5 + grp.gId, worldSeed + 9011);
                 const ph2 = hashInt2(tx * 7 + grp.gId, ty * 3 + pi, worldSeed + 9127);
@@ -2063,6 +2081,7 @@ import { createModalsSystem } from './js/modals.js';
                   c.drawImage(nbSpr, sx0 + 1, sy0 - 1, Math.max(1, pw - 2), 1, px + sx0 + 1, py + sy0 - 1, Math.max(1, pw - 2), 1);
                 }
               }
+              c.restore();
               void refNb;
             }
           }
@@ -2710,7 +2729,6 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   const POI_META = {
-    ancient_ruins:  { markerType: 'ruins',    name: 'Ruínas Antigas' },
     giant_skeleton: { markerType: 'skeleton', name: 'Esqueleto Gigante' },
     hot_spring:     { markerType: 'spring',   name: 'Fonte Termal' },
     amber_crater:   { markerType: 'crater',   name: 'Depósito de Âmbar' }
@@ -2722,7 +2740,7 @@ import { createModalsSystem } from './js/modals.js';
 
     const seed = getWorldSeed();
     const roll = hashInt2(cx * 31 + 7, cy * 47 + 13, (seed ^ 0x5A17) >>> 0);
-    if (roll > 0.16) return; // Raro e orgânico (~16% dos chunks distantes)
+    if (roll > 0.11) return; // Raro e orgânico (~11% dos chunks distantes)
 
     // Posição fora de grade dentro do chunk (margem de 3 tiles)
     const lx = 3 + Math.floor(hashInt2(cx + 19, cy - 11, seed + 101) * (CHUNK_SIZE - 6));
@@ -2736,14 +2754,10 @@ import { createModalsSystem } from './js/modals.js';
     const tx = ox + lx;
     const ty = oy + ly;
     const b = cell.biome;
-    let poiKind = 'ancient_ruins';
+    let poiKind = 'giant_skeleton';
     const subRoll = hashInt2(tx, ty, seed + 307);
-    if (b === 'snow' || b === 'volcano') {
-      poiKind = subRoll < 0.56 ? 'giant_skeleton' : 'ancient_ruins';
-    } else if (b === 'canyon') {
-      poiKind = (centerDist >= 32 && subRoll < 0.22) ? 'amber_crater' : (subRoll < 0.68 ? 'giant_skeleton' : 'ancient_ruins');
-    } else {
-      poiKind = subRoll < 0.54 ? 'ancient_ruins' : 'giant_skeleton';
+    if (b === 'canyon' && centerDist >= 32 && subRoll < 0.28) {
+      poiKind = 'amber_crater';
     }
 
     const poiKey = `${poiKind}:${tx},${ty}`;
@@ -7196,8 +7210,7 @@ import { createModalsSystem } from './js/modals.js';
 
     if (state.lootedPois.includes(key)) {
       Sound.ui();
-      if (kind === 'ancient_ruins') showToast('🏛 Ruínas Antigas já exploradas. As inscrições pré-históricas permanecem intactas.');
-      else if (kind === 'giant_skeleton') showToast('🦴 Esqueleto Gigante já escavado.');
+      if (kind === 'giant_skeleton') showToast('🦴 Esqueleto Gigante já escavado.');
       else if (kind === 'amber_crater') showToast('✦ Depósito de Âmbar já minerado.');
       return;
     }
@@ -7210,27 +7223,6 @@ import { createModalsSystem } from './js/modals.js';
 
     state.lootedPois.push(key);
     prop.v = ((prop.v | 0) & 1) | 2;
-
-    if (kind === 'ancient_ruins') {
-      const r = hashInt2(tx, ty, getWorldSeed() + 991);
-      const bonusCr = 45 + Math.floor(r * 45);
-      state.credits = (state.credits || 0) + bonusCr;
-      let extraMsg = '';
-      if (r < 0.45) {
-        state.fragments = (state.fragments || 0) + 2;
-        extraMsg = ' e +2 Âmbar ✦';
-      } else {
-        state.fossils = (state.fossils || 0) + 1;
-        extraMsg = ' e +1 Fóssil Raro 🦴';
-      }
-      explorerState.triggerAction('discover', 0.85);
-      explorerState.triggerMood('happy', 2.6);
-      Sound.fossil();
-      updateTopHud();
-      showToast(`🏛 Tesouro das Ruínas Antigas! +${bonusCr} CR${extraMsg}.`);
-      saveGame(true);
-      return;
-    }
 
     if (kind === 'giant_skeleton') {
       const toolsLv = (state.upgrades && state.upgrades.tools) || 0;
@@ -7986,17 +7978,6 @@ import { createModalsSystem } from './js/modals.js';
         surface = 'stone';
       } else if (cell.ground === 29 || cell.ground === 10 || cell.ground === 11 || cell.ground === 9 || cell.biome === 'canyon') {
         surface = 'sand';
-      } else {
-        // Verifica proximidade imediata de ruína de pedra para som de pedra/ruína
-        let nearRuin = false;
-        for (const [rx, ry] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const rc = getWorldTileData(state.player.x + rx, state.player.y + ry);
-          if (rc && rc.prop && (rc.prop.kind === 'ruin_prop' || rc.prop.kind === 'ancient_ruins')) {
-            nearRuin = true;
-            break;
-          }
-        }
-        if (nearRuin) surface = 'stone';
       }
       Sound.stepTerrain(surface, explorerState.isSprinting());
       if (cell.biome !== lastBiomeId) {
@@ -9996,7 +9977,7 @@ import { createModalsSystem } from './js/modals.js';
           );
           continue;
         }
-        if (p.kind === 'ancient_ruins' || p.kind === 'giant_skeleton') {
+        if (p.kind === 'giant_skeleton') {
           if (state.started && Math.hypot(px - p.tx, py - p.ty) < 8.5) discoverPoiAt(p.kind, p.tx, p.ty);
         }
         if (p.kind === 'village_blocker' || p.kind === 'mountain_blocker') continue;
@@ -10029,7 +10010,6 @@ import { createModalsSystem } from './js/modals.js';
         const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump';
         const isMountainProp = p.kind === 'mountain';
         const isVillageProp = p.kind === 'village_prop';
-        const isRuinProp = p.kind === 'ruin_prop';
         const isAmberNugget = p.kind === 'amber_nugget';
         const isCampBuilding = p.kind === 'camp_cabin' || p.kind === 'camp_clinic' || p.kind === 'camp_lab' || p.kind === 'camp_shop';
         const isCampTent = p.kind === 'tenda_grande' || p.kind === 'camp_tent' || p.kind === 'camp_tent_small';
@@ -10037,7 +10017,7 @@ import { createModalsSystem } from './js/modals.js';
         const isNewCrateBarrelProp = p.kind === 'prop_crate_single' || p.kind === 'prop_crate_stack' || p.kind === 'prop_barrel_single' || p.kind === 'prop_barrel_pair' || p.kind === 'prop_mixed_stack';
         const isCampDecor = isNewCrateBarrelProp || p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out';
         const isCampFireLit = p.kind === 'camp_fire_lit';
-        const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'amber_nugget' || p.kind === 'giant_skeleton' || p.kind === 'nest' || p.kind === 'ancient_ruins';
+        const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'amber_nugget' || p.kind === 'giant_skeleton' || p.kind === 'nest';
         const boulderSlot = p.kind === 'boulder' ? ((Math.abs((p.tx * 7 + p.ty * 13 + (p.v || 0)) | 0)) % 3) : 0;
         const plantSpr = (isTreeProp || isLowFloraProp || isRockOrLogProp)
           ? (p.kind === 'boulder' && boulderSlot !== 0
@@ -10046,12 +10026,11 @@ import { createModalsSystem } from './js/modals.js';
           : null;
         const mountainSpr = isMountainProp ? getMountainPropVariant(p.v || 0, p.theme || 'valley', p.tx, p.ty) : null;
         const villageSpr = isVillageProp ? getVillagePropPngCanvas(p.png, p.theme || 'valley') : null;
-        const ruinSpr = isRuinProp ? getRuinPropCanvas(p.v || 0, p.theme || 'valley', Boolean((p.v || 0) & 8)) : null;
         const fieldSpr = isFieldObj ? getNaturePropSprite(p.kind, p.v || 0, p.theme || 'valley') : null;
         const campSpr = (isCampBuilding || isCampTent || isCampLamp || isCampDecor || isCampFireLit)
           ? getNaturePropSprite(p.kind, p.v || 0, 'valley')
           : null;
-        // Pivot da base: montanhas/ruínas/vilas em sy+28..30 (Y-sorting natural ao passar por trás do topo); postes em sy+28; fogueira com caldeirão em sy+22
+        // Pivot da base: montanhas/vilas em sy+28..30 (Y-sorting natural ao passar por trás do topo); postes em sy+28; fogueira com caldeirão em sy+22
         const lampFootX = sx + Math.round((TILE_SIZE - (campSpr ? campSpr.width : 19)) / 2) + 6;
         const propSortY = (plantSpr && plantSpr._groundMat)
           ? (sy + 14)
@@ -10059,17 +10038,15 @@ import { createModalsSystem } from './js/modals.js';
             ? (sy + 22)
             : isVillageProp
               ? ((villageSpr && villageSpr.width > 64) ? (sy + 30) : (sy + 28))
-              : isRuinProp
-                ? (sy + 28)
-                : isMountainProp
-                  ? (sy + 29)
-                  : isCampLamp
-                    ? (sy + 28)
-                    : (isCampBuilding || isCampTent)
-                      ? (sy + 30)
-                      : isCampFireLit
-                        ? (sy + 22)
-                        : (sy + 28);
+              : isMountainProp
+                ? (sy + 29)
+                : isCampLamp
+                  ? (sy + 28)
+                  : (isCampBuilding || isCampTent)
+                    ? (sy + 30)
+                    : isCampFireLit
+                      ? (sy + 22)
+                      : (sy + 28);
         const NO_ELLIPSE_SHADOW_VILLAGE_PNGS = new Set([
           'asteca_piramide', 'asteca_casa', 'asteca_templo_menor', 'asteca_oca', 'asteca_mercado', 'asteca_fonte', 'asteca_plantacao', 'asteca_suprimentos',
           'oasis_tenda', 'oasis_casa', 'oasis_bazar', 'oasis_poco', 'oasis_jarros',
@@ -10088,19 +10065,9 @@ import { createModalsSystem } from './js/modals.js';
                   true,
                   0.18
                 ])
-          : isRuinProp && ruinSpr
-            ? [
-                sx + 16,
-                sy + 29,
-                Math.max(9, Math.round(ruinSpr.width * 0.36)),
-                Math.max(3.0, Math.min(5.2, Math.round(ruinSpr.height * 0.085))),
-                0,
-                true,
-                0.18
-              ]
-            : isAmberNugget
-              ? [sx + 16, sy + 24, 6, 2.0, 0, true, 0.18]
-              : isMountainProp && mountainSpr
+          : isAmberNugget
+            ? [sx + 16, sy + 24, 6, 2.0, 0, true, 0.18]
+            : isMountainProp && mountainSpr
           ? [
               sx + 16,
               sy + 28,
@@ -10350,11 +10317,6 @@ import { createModalsSystem } from './js/modals.js';
                 ctx.fillStyle = frame ? '#FFE488' : '#FFA636';
                 ctx.fillRect(sx + 15 + Math.round(Math.sin(animTick * 5 + p.tx) * 2.5), eY, 2, 2);
               }
-            } else if (isRuinProp && ruinSpr) {
-              const spr = ruinSpr;
-              const ox = Math.round((TILE_SIZE - spr.width) / 2);
-              const oy = 30 - spr.height;
-              ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (isAmberNugget) {
               const aSpr = fieldSpr || getNaturePropSprite('amber_node', 0, p.theme || 'valley');
               const ox = Math.round((TILE_SIZE - aSpr.width) / 2);
@@ -11611,8 +11573,7 @@ import { createModalsSystem } from './js/modals.js';
       } else if (poiProp && poiProp.kind === 'giant_skeleton') {
         label = 'E: Esqueleto';
         toolBadge = 'pickaxe';
-      } else if (poiProp && poiProp.kind === 'ancient_ruins') label = 'E: 🏛 Ruínas';
-      else if (poiProp && poiProp.kind === 'hot_spring') label = 'E: ♨ Fonte Termal';
+      } else if (poiProp && poiProp.kind === 'hot_spring') label = 'E: ♨ Fonte Termal';
       else if (hasDig) {
         label = 'E: Escavar';
         toolBadge = 'pickaxe';
@@ -14232,13 +14193,10 @@ import { createModalsSystem } from './js/modals.js';
               { dx: -2, dy:  1, kind: 'fallen_log', v: 1, theme: 'canyon' },
               { dx:  0, dy:  1, kind: 'fallen_log', v: 0, theme: 'volcano' },
               { dx:  2, dy:  1, kind: 'fallen_log', v: 1, theme: 'snow' },
-              { dx:  4, dy: -2, kind: 'ancient_ruins', v: 1, theme: 'snow' },
               { dx:  4, dy:  1, kind: 'giant_skeleton', v: 0, theme: 'canyon' }
             ]
           : [
-              // Linha superior: 2 Ruínas, 2 Fósseis, Ninho e Veio de Âmbar
-              { dx: -5, dy: -2, kind: 'ancient_ruins', v: 0, theme: 'valley' },
-              { dx: -3, dy: -2, kind: 'ancient_ruins', v: 1, theme: 'valley' },
+              // Linha superior: Fósseis, Ninho e Veio de Âmbar
               { dx: -1, dy: -2, kind: 'giant_skeleton', v: 0, theme: 'canyon' },
               { dx:  1, dy: -2, kind: 'giant_skeleton', v: 1, theme: 'valley' },
               { dx:  3, dy: -2, kind: 'nest', v: 0, theme: 'valley' },
