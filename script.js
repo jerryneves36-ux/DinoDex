@@ -1735,7 +1735,7 @@ import { createModalsSystem } from './js/modals.js';
                 const wy = ty * 32 + cy2;
                 const nW = (fbm2D(wx * 0.065, wy * 0.065, shoreNoiseSeedA, 2) - 0.5) * 6.0
                          + (fbm2D(wx * 0.16, wy * 0.16, shoreNoiseSeedB, 1) - 0.5) * 2.0;
-                const foamShift = isIce ? 0 : (frame ? 0.45 : 0);
+                const foamShift = 0;
                 const effD = dMin + nW;
 
                 if (isIce) {
@@ -1778,7 +1778,7 @@ import { createModalsSystem } from './js/modals.js';
             if (weedHash < 0.082) {
               const wx = px + 9 + ((Math.abs(tx * 13 + ty * 7)) % 13);
               const wy = py + 12 + ((Math.abs(tx * 5 + ty * 11)) % 10);
-              const sw = frame ? 1 : 0;
+              const sw = 0;
               c.fillStyle = 'rgba(34, 102, 86, 0.36)';
               c.fillRect(wx + sw, wy - 4, 2, 5);
               c.fillRect(wx + 3 - sw, wy - 2, 2, 4);
@@ -1789,16 +1789,16 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
 
-          // Detalhes aquáticos limpos (ZERO blocos/retângulos soltos dentro do rio ou pântano)
+          // Detalhes aquáticos limpos (100% estáticos; ZERO blocos/retângulos soltos dentro do rio ou pântano)
           if (!isIce && !isSwamp && !openU && !openD && !openL && !openR && !cell.prop) {
             const waterDecor = hashInt2(tx, ty, 7823);
             if (waterDecor < 0.032) {
-              // Ondulação sutil de superfície
+              // Ondulação sutil e estática de superfície
               const rx = px + 16;
               const ry = py + 16;
-              c.strokeStyle = frame ? 'rgba(224, 250, 255, 0.42)' : 'rgba(224, 250, 255, 0.24)';
+              c.strokeStyle = 'rgba(224, 250, 255, 0.28)';
               c.lineWidth = 1;
-              c.beginPath(); c.ellipse(rx, ry, frame ? 7.0 : 5.2, frame ? 2.6 : 2.0, 0, 0, Math.PI * 2); c.stroke();
+              c.beginPath(); c.ellipse(rx, ry, 6.0, 2.2, 0, 0, Math.PI * 2); c.stroke();
             }
           }
         } else if (cell.ground === 14) {
@@ -7823,6 +7823,9 @@ import { createModalsSystem } from './js/modals.js';
 
   function tryStartMove(dir) {
     if (mode !== 'EXPLORE' || moveState.moving) return;
+    if (moveState.heldDirs.length > 0 && moveState.heldDirs[0] !== dir) {
+      dir = moveState.heldDirs[0];
+    }
     state.player.dir = dir;
     const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
     const [dx, dy] = offsets[dir];
@@ -11045,8 +11048,8 @@ import { createModalsSystem } from './js/modals.js';
     } else if (activeAction === 'discover') {
       walkFrame = 0;
     } else if (isMovingNow) {
-      // Quadros 2, 3, 4 e 5 são o ciclo de caminhada da spritesheet 6×4 (288×208)
-      walkFrame = 2 + (Math.floor((explorerState.animTimer || 0) / frameInterval) & 3);
+      // Quadros 2, 3, 4 e 5 são o ciclo de caminhada da spritesheet 6×4 (288×208) sincronizado ao passo
+      walkFrame = 2 + (((moveState.stepCount * 2) + (moveState.progress >= 0.5 ? 1 : 0)) & 3);
     } else if (drawDir === 'down') {
       // Idle frontal: piscada natural suave a cada ~3.6s usando o quadro 1
       const blinkCycle = animTick % 3.6;
@@ -12697,9 +12700,9 @@ import { createModalsSystem } from './js/modals.js';
       handleMenuDirection(dir);
       return;
     }
-    if (!moveState.heldDirs.includes(dir)) moveState.heldDirs.unshift(dir);
+    moveState.heldDirs = [dir, ...moveState.heldDirs.filter((d) => d !== dir)];
     if (mode === 'EXPLORE' && !moveState.moving && !isAnyDialogOpen()) {
-      tryStartMove(dir);
+      tryStartMove(moveState.heldDirs[0]);
     }
   }
 
@@ -12765,7 +12768,7 @@ import { createModalsSystem } from './js/modals.js';
     const dir = KEY_TO_DIR[e.code];
     if (dir) {
       e.preventDefault();
-      if (!e.repeat || mode === 'EXPLORE') pushHeldDir(dir);
+      if (!e.repeat) pushHeldDir(dir);
       return;
     }
     if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ' || e.code === 'KeyE') {

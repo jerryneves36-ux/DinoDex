@@ -4018,7 +4018,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     c.fillRect(14, 15 + (frame ? 1 : 0), 4, 4);
   }
 
-  const ANIMATED_GROUND = new Set([1, 4, 6, 12, 14, 15, 16, 20, 21, 25, 27, 30, 31, 34, 36]);
+  const ANIMATED_GROUND = new Set([1, 6, 12, 14, 15, 16, 21, 25, 27, 31, 34]);
   const tileCache = new Map();
 
   /* ========================================================================
@@ -4502,24 +4502,46 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
-  function drawWaterSeamlessFrame(c, base, v, f) {
-    if (!f) {
-      drawSeamlessVariant(c, base, v, true, false);
-      return;
+  const NATURAL_WATER_PALETTES = {
+    deep:          { base: '#2E6E8B', shade: 'rgba(22, 60, 84, 0.09)',  soft: 'rgba(136, 206, 228, 0.13)', glint: 'rgba(202, 240, 248, 0.16)' },
+    shallow:       { base: '#4A9CB0', shade: 'rgba(36, 104, 124, 0.08)', soft: 'rgba(174, 232, 242, 0.14)', glint: 'rgba(220, 248, 255, 0.17)' },
+    swamp_deep:    { base: '#295E56', shade: 'rgba(18, 50, 44, 0.10)',  soft: 'rgba(98, 158, 134, 0.11)',  glint: 'rgba(146, 198, 168, 0.13)' },
+    swamp_shallow: { base: '#468270', shade: 'rgba(30, 82, 70, 0.09)',  soft: 'rgba(132, 196, 166, 0.13)', glint: 'rgba(178, 224, 196, 0.14)' }
+  };
+
+  // Água 100% estática, lisa e natural (zero diagonais de 45°, zero espelhamento flipX/losangos, bordas uniformes sem emenda 32×32)
+  function paintNaturalWaterTile(c, kind, v = 0) {
+    const pal = NATURAL_WATER_PALETTES[kind] || NATURAL_WATER_PALETTES.deep;
+    const rng = mulberry32((7103 + kind.length * 419 + (v | 0) * 1307) >>> 0);
+    c.fillStyle = pal.base;
+    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+
+    // 2 manchas horizontais suaves afastadas >=3px das bordas
+    c.fillStyle = pal.shade;
+    for (let i = 0; i < 2; i++) {
+      const mx = 3 + ((rng() * 16) | 0);
+      const my = 4 + ((rng() * 23) | 0);
+      const mw = 6 + ((rng() * 6) | 0);
+      c.fillRect(mx, my, mw, 2);
     }
-    // Frame 1: deslocamento toroidal suave (2px em X, 1px em Y) da MESMA textura — zero diferença de brilho/piscada!
-    const tmp = makeOffscreen(TILE_SIZE, TILE_SIZE);
-    const tc = tmp.getContext('2d');
-    tc.imageSmoothingEnabled = false;
-    drawSeamlessVariant(tc, base, v, true, false);
-    const sx = 2;
-    const sy = 1;
-    const rw = TILE_SIZE - sx;
-    const rh = TILE_SIZE - sy;
-    c.drawImage(tmp, 0, 0, rw, rh, sx, sy, rw, rh);
-    c.drawImage(tmp, rw, 0, sx, rh, 0, sy, sx, rh);
-    c.drawImage(tmp, 0, rh, rw, sy, sx, 0, rw, sy);
-    c.drawImage(tmp, rw, rh, sx, sy, 0, 0, sx, sy);
+
+    // 2 faixas horizontais leves
+    c.fillStyle = pal.soft;
+    for (let i = 0; i < 2; i++) {
+      const lx = 3 + ((rng() * 17) | 0);
+      const ly = 4 + ((rng() * 23) | 0);
+      const lw = 5 + ((rng() * 6) | 0);
+      c.fillRect(lx, ly, lw, 1);
+    }
+
+    // 1 micro-brilho horizontal discreto em metade das variantes
+    if ((v & 1) === 0) {
+      const gx = 5 + ((rng() * 18) | 0);
+      const gy = 5 + ((rng() * 21) | 0);
+      const gw = 3 + ((rng() * 3) | 0);
+      c.fillStyle = pal.glint;
+      c.fillRect(gx, gy, gw, 1);
+    }
   }
 
   function paintPngGroundTile(c, id, f, v) {
@@ -4589,30 +4611,19 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 4) {
-      const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, flattenGrad: 0.92 });
-      if (!base) return false;
-      drawWaterSeamlessFrame(c, base, v, f);
+      paintNaturalWaterTile(c, 'deep', v);
       return true;
     }
     if (id === 30) {
-      // Usa sempre a mesma textura nos frames 0 e 1 (nunca troca entre tile_water_shore e tile_water_mid!)
-      const wName = terrainPngImages.has('tile_water_mid') ? 'tile_water_mid' : 'tile_water_shore';
-      const base = makeSeamlessTerrainTile(wName, { seamlessSpan: 4, flattenGrad: 0.92 }) || makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, flattenGrad: 0.92, mode: 'shallow_water' });
-      if (!base) return false;
-      drawWaterSeamlessFrame(c, base, v, f);
+      paintNaturalWaterTile(c, 'shallow', v);
       return true;
     }
     if (id === 20) {
-      const base = makeSeamlessTerrainTile('tile_water', { seamlessSpan: 4, flattenGrad: 0.92, mode: 'swamp_deep' });
-      if (!base) return false;
-      drawWaterSeamlessFrame(c, base, v, f);
+      paintNaturalWaterTile(c, 'swamp_deep', v);
       return true;
     }
     if (id === 36) {
-      const wName = terrainPngImages.has('tile_water_mid') ? 'tile_water_mid' : 'tile_water';
-      const base = makeSeamlessTerrainTile(wName, { seamlessSpan: 4, flattenGrad: 0.92, mode: 'swamp_shallow' });
-      if (!base) return false;
-      drawWaterSeamlessFrame(c, base, v, f);
+      paintNaturalWaterTile(c, 'swamp_shallow', v);
       return true;
     }
     if (id === 14) {
