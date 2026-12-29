@@ -4337,9 +4337,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       const pebDark = isSand ? '#A68858' : isCanyon ? '#6E462A' : '#6C5A3C';
       const pebHi   = isSand ? '#FFF0C6' : '#D6BE94';
 
-      // Ondulações suaves de vento na areia / marcas de solo na terra
+      // Ondulações suaves de vento na areia / marcas de solo na terra (afastadas >=5px das bordas)
       if (varIdx === 1 || varIdx === 3) {
-        const wx = rx(5, 19), wy = rx(6, 25);
+        const wx = rx(5, 18), wy = rx(6, 24);
         const wLen = 5 + (sub & 1) * 2;
         c.fillStyle = ripSh;
         c.fillRect(wx, wy, wLen, 1);
@@ -4350,17 +4350,17 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
       // Rachadura leve ressecada em terra/cânion ou ondulação extra na areia (varIdx === 2)
       if (varIdx === 2) {
-        const cx0 = rx(6, 21), cy0 = rx(6, 22);
+        const cx0 = rx(6, 20), cy0 = rx(6, 22);
         c.fillStyle = ripSh;
         c.fillRect(cx0, cy0, 2, 1);
         c.fillRect(cx0 + 2, cy0 + 1, 2, 1);
         c.fillRect(cx0 + 3, cy0 + 2, 2, 1);
       }
 
-      // Pequenas pedrinhas naturais (1 a 2 por variante)
+      // Pequenas pedrinhas naturais (1 a 2 por variante, >=5px das bordas)
       const pebCount = varIdx === 3 ? 2 : 1;
       for (let p = 0; p < pebCount; p++) {
-        const px = rx(5, 25), py = rx(5, 25);
+        const px = rx(5, 24), py = rx(5, 24);
         c.fillStyle = pebDark;
         c.fillRect(px, py, 2, 2);
         c.fillStyle = pebHi;
@@ -4625,8 +4625,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     if (terrainPngImages.size === 0) return false;
     c.imageSmoothingEnabled = false;
     if (id === 0 || id === 28) {
-      // Base unificada e altamente nivelada em bordas (zero quadrados/grade entre tiles vizinhos)
-      const opts = { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 0.80, contrastSoften: 0.42 };
+      // Base unificada com bordas convergindo 100% para a média RGB (zero costura entre tiles vizinhos)
+      const opts = { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 1.0, contrastSoften: 0.42 };
       if (id === 28) opts.mode = 'sanctuary_grass';
       const base = makeSeamlessTerrainTile('tile_grass_0', opts) || makeSeamlessTerrainTile('tile_grass', opts);
       if (!base) return false;
@@ -4635,7 +4635,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 24) {
-      const opts = { mode: 'forest_grass', seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 0.80, contrastSoften: 0.45 };
+      const opts = { mode: 'forest_grass', seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 1.0, contrastSoften: 0.45 };
       const base = makeSeamlessTerrainTile('tile_grass_0', opts) || makeSeamlessTerrainTile('tile_grass', opts);
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
@@ -4643,15 +4643,15 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 2) {
-      // Extrai o miolo puro de terra batida (sem cantos verdes de grama) para estradas contínuas sem manchas verdes internas
-      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
+      // Extrai o miolo puro de terra batida (sem cantos verdes) com bordas 100% contínuas
+      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, seamlessSpan: 5, flattenGrad: 0.95, borderBlend: 5, borderBlendWeight: 1.0, contrastSoften: 0.32 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'dirt', v);
       return true;
     }
     if (id === 11) {
-      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, mode: 'canyon_soil', seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
+      const base = makeSeamlessTerrainTile('tile_dirt_path', { pureCenter: 6, mode: 'canyon_soil', seamlessSpan: 5, flattenGrad: 0.95, borderBlend: 5, borderBlendWeight: 1.0, contrastSoften: 0.32 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'canyon', v);
@@ -4662,14 +4662,14 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       return true;
     }
     if (id === 33) {
-      const base = makeSeamlessTerrainTile('tile_snow', { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 0.88, contrastSoften: 0.45 });
+      const base = makeSeamlessTerrainTile('tile_snow', { seamlessSpan: 5, flattenGrad: 0.96, borderBlend: 6, borderBlendWeight: 1.0, contrastSoften: 0.45 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'snow', v);
       return true;
     }
     if (id === 13 || id === 26) {
-      const base = makeSeamlessTerrainTile('tile_volcanic_rock', { seamlessSpan: 4, flattenGrad: 0.92, borderBlend: 3 });
+      const base = makeSeamlessTerrainTile('tile_volcanic_rock', { seamlessSpan: 5, flattenGrad: 0.95, borderBlend: 5, borderBlendWeight: 1.0, contrastSoften: 0.28 });
       if (!base) return false;
       drawSeamlessVariant(c, base, v, true, true);
       paintTerrainMicroVariant(c, 'volcanic', v);

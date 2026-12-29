@@ -1244,14 +1244,6 @@ import { createModalsSystem } from './js/modals.js';
 
     const worldSeed = getWorldSeed();
     const tileVariantAt = (wx, wy) => Math.floor(hashInt2(wx, wy, worldSeed + 1907) * 16) & 15;
-    // Matriz ordenada Bayer 4×4 (0..15) para dithering pixel-art sutil nas máscaras orgânicas de borda entre terrenos
-    const BAYER4 = [
-      [0,  8,  2, 10],
-      [12, 4, 14,  6],
-      [3, 11,  1,  9],
-      [15, 7, 13,  5]
-    ];
-
     const getLowerNeighborBg = (nb, fallbackCell) => {
       const ref = nb || fallbackCell;
       if (!ref) return '#739345';
@@ -1303,20 +1295,21 @@ import { createModalsSystem } from './js/modals.js';
           }
         };
 
-        // 0. Variação orgânica contínua de luz solar e sombra de nuvem amostrada em sub-blocos 8×8 (suave, sem bordas quadradas de 32×32)
+        // 0. Variação orgânica contínua de luz solar e sombra de nuvem amostrada em sub-blocos 4×4 (suave até na neve)
         if (!cell.water && cell.ground !== 14) {
           const seedSun = getWorldSeed() + 311;
-          for (let sy8 = 0; sy8 < 32; sy8 += 8) {
-            for (let sx8 = 0; sx8 < 32; sx8 += 8) {
-              const sunPatch = fbm2D((tx + sx8 / 32) * 0.13, (ty + sy8 / 32) * 0.13, seedSun, 2);
+          const sunMult = cell.ground === 33 ? 0.55 : 1.0;
+          for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+            for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+              const sunPatch = fbm2D((tx + (sx4 + 2) / 32) * 0.13, (ty + (sy4 + 2) / 32) * 0.13, seedSun, 2);
               if (sunPatch > 0.60) {
-                const a = Math.min(0.065, (sunPatch - 0.60) * 0.22);
+                const a = Math.min(0.065, (sunPatch - 0.60) * 0.22) * sunMult;
                 c.fillStyle = `rgba(255, 228, 136, ${a.toFixed(3)})`;
-                c.fillRect(px + sx8, py + sy8, 8, 8);
+                c.fillRect(px + sx4, py + sy4, 4, 4);
               } else if (sunPatch < 0.39) {
-                const a = Math.min(0.070, (0.39 - sunPatch) * 0.24);
+                const a = Math.min(0.070, (0.39 - sunPatch) * 0.24) * sunMult;
                 c.fillStyle = `rgba(18, 36, 20, ${a.toFixed(3)})`;
-                c.fillRect(px + sx8, py + sy8, 8, 8);
+                c.fillRect(px + sx4, py + sy4, 4, 4);
               }
             }
           }
@@ -1339,29 +1332,27 @@ import { createModalsSystem } from './js/modals.js';
           // Borda plana e orgânica para TODAS as águas e lagos congelados (zero quinas de 90° ou cortes retos!)
           const isIce = cell.ground === 34;
           const isSwamp = !isIce && cell.biome === 'swamp';
-          const shoreLineCol = isIce ? 'rgba(130, 188, 214, 0.45)' : isSwamp ? '#1B2E24' : '#315D6E';
           const foamSoftCol = isIce ? 'rgba(240, 252, 255, 0.62)' : isSwamp ? 'rgba(170, 224, 202, 0.44)' : 'rgba(228, 248, 255, 0.58)';
-          const wetTintFor = (nb) => {
-            if (isIce) return '#C0E2F2';
-            if (isSwamp) return '#273A2B';
-            if (nb && (nb.ground === 0 || nb.ground === 24)) return '#4A632C';
-            if (nb && nb.ground === 33) return '#B8DDF0';
-            return '#886842';
-          };
 
-          // 1a-gelo. Superfície contínua translúcida + rachaduras orgânicas esparsas e únicas (em coordenadas de mundo, sem repetição!)
+          // 1a-gelo. Superfície contínua translúcida em sub-blocos 4×4 (zero costura 32×32 no gelo!) + rachaduras orgânicas esparsas
           if (isIce) {
             const worldSeed = getWorldSeed();
-            const iceDepth = fbm2D(tx * 0.16, ty * 0.16, worldSeed + 1601, 2);
-            const iceFrost = fbm2D(tx * 0.24, ty * 0.24, worldSeed + 1627, 2);
-            if (iceDepth < 0.44) {
-              const a = Math.min(0.20, (0.44 - iceDepth) * 0.55);
-              c.fillStyle = `rgba(38, 96, 128, ${a.toFixed(3)})`;
-              c.fillRect(px, py, 32, 32);
-            } else if (iceFrost > 0.58) {
-              const a = Math.min(0.22, (iceFrost - 0.58) * 0.58);
-              c.fillStyle = `rgba(232, 248, 255, ${a.toFixed(3)})`;
-              c.fillRect(px, py, 32, 32);
+            for (let sy4 = 0; sy4 < 32; sy4 += 4) {
+              for (let sx4 = 0; sx4 < 32; sx4 += 4) {
+                const wx4 = tx + (sx4 + 2) / 32;
+                const wy4 = ty + (sy4 + 2) / 32;
+                const iceDepth = fbm2D(wx4 * 0.16, wy4 * 0.16, worldSeed + 1601, 2);
+                const iceFrost = fbm2D(wx4 * 0.24, wy4 * 0.24, worldSeed + 1627, 2);
+                if (iceDepth < 0.44) {
+                  const a = Math.min(0.18, (0.44 - iceDepth) * 0.50);
+                  c.fillStyle = `rgba(38, 96, 128, ${a.toFixed(3)})`;
+                  c.fillRect(px + sx4, py + sy4, 4, 4);
+                } else if (iceFrost > 0.58) {
+                  const a = Math.min(0.20, (iceFrost - 0.58) * 0.52);
+                  c.fillStyle = `rgba(232, 248, 255, ${a.toFixed(3)})`;
+                  c.fillRect(px + sx4, py + sy4, 4, 4);
+                }
+              }
             }
 
             // Variação orgânica suave entre tiles com manchas translúcidas e rachaduras naturais esparsas
@@ -1465,7 +1456,7 @@ import { createModalsSystem } from './js/modals.js';
               }
             }
 
-            // 1b-gelo. Transição orgânica suave entre Gelo (34) e Água Aberta — zero risco vertical e zero xadrez 2×2
+            // 1b-gelo. Transição orgânica contínua entre Gelo (34) e Água Aberta (distância assinada 1×1px, zero risco vertical/xadrez)
             const iceU = Boolean(nU && nU.ground === 34);
             const iceD = Boolean(nD && nD.ground === 34);
             const iceL = Boolean(nL && nL.ground === 34);
@@ -1475,36 +1466,47 @@ import { createModalsSystem } from './js/modals.js';
             const iceDL = Boolean(nDL && nDL.ground === 34);
             const iceDR = Boolean(nDR && nDR.ground === 34);
             if (iceU || iceD || iceL || iceR || iceUL || iceUR || iceDL || iceDR) {
+              const iceSpr = getGroundTile(34, 0, vHash);
               const iceWaterSeed = worldSeed + 6421;
-              for (let ly2 = 0; ly2 < 32; ly2 += 2) {
-                for (let lx2 = 0; lx2 < 32; lx2 += 2) {
-                  const cx2 = lx2 + 1;
-                  const cy2 = ly2 + 1;
+              const sminIW = (a, b, k = 10) => {
+                const h = Math.max(k - Math.abs(a - b), 0) / k;
+                return Math.min(a, b) - h * h * k * 0.25;
+              };
+              const W = 13.0;
+              for (let ly2 = 0; ly2 < 32; ly2++) {
+                for (let lx2 = 0; lx2 < 32; lx2++) {
+                  const cx2 = lx2 + 0.5;
+                  const cy2 = ly2 + 0.5;
                   let dMin = 99;
-                  if (iceU) dMin = Math.min(dMin, cy2);
-                  if (iceD) dMin = Math.min(dMin, 32 - cy2);
-                  if (iceL) dMin = Math.min(dMin, cx2);
-                  if (iceR) dMin = Math.min(dMin, 32 - cx2);
-                  if (iceUL) dMin = Math.min(dMin, Math.hypot(cx2, cy2));
-                  if (iceUR) dMin = Math.min(dMin, Math.hypot(32 - cx2, cy2));
-                  if (iceDL) dMin = Math.min(dMin, Math.hypot(cx2, 32 - cy2));
-                  if (iceDR) dMin = Math.min(dMin, Math.hypot(32 - cx2, 32 - cy2));
-                  if (dMin > 18) continue;
-                  const R = 16;
+                  if (iceU) dMin = sminIW(dMin, cy2, 10);
+                  if (iceD) dMin = sminIW(dMin, 32 - cy2, 10);
+                  if (iceL) dMin = sminIW(dMin, cx2, 10);
+                  if (iceR) dMin = sminIW(dMin, 32 - cx2, 10);
+                  if (iceUL) dMin = sminIW(dMin, Math.hypot(cx2, cy2), 10);
+                  if (iceUR) dMin = sminIW(dMin, Math.hypot(32 - cx2, cy2), 10);
+                  if (iceDL) dMin = sminIW(dMin, Math.hypot(cx2, 32 - cy2), 10);
+                  if (iceDR) dMin = sminIW(dMin, Math.hypot(32 - cx2, 32 - cy2), 10);
+                  const R = 18;
                   if (iceU && iceL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
                   if (iceU && iceR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
                   if (iceD && iceL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
                   if (iceD && iceR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
+                  if (dMin > W + 7) continue;
                   const wx = tx * 32 + cx2;
                   const wy = ty * 32 + cy2;
-                  const nW = (fbm2D(wx * 0.08, wy * 0.08, iceWaterSeed, 2) - 0.5) * 9.6;
-                  const effD = dMin + nW;
-                  if (effD < 5.2) {
-                    c.fillStyle = 'rgba(202, 240, 252, 0.34)';
-                    c.fillRect(px + lx2, py + ly2, 2, 2);
-                  } else if (effD < 9.4) {
-                    c.fillStyle = 'rgba(176, 228, 244, 0.17)';
-                    c.fillRect(px + lx2, py + ly2, 2, 2);
+                  const nW = (fbm2D(wx * 0.068, wy * 0.068, iceWaterSeed, 2) - 0.5) * 9.0
+                           + (fbm2D(wx * 0.16, wy * 0.16, iceWaterSeed + 37, 1) - 0.5) * 2.4;
+                  const signedD = dMin + nW;
+                  const tIce = Math.max(0, Math.min(1, 0.5 - signedD / (2 * W)));
+                  if (tIce > 0.04) {
+                    c.save();
+                    c.globalAlpha = Math.round(tIce * 25) / 25;
+                    c.drawImage(iceSpr, lx2, ly2, 1, 1, px + lx2, py + ly2, 1, 1);
+                    c.restore();
+                  }
+                  if (Math.abs(tIce - 0.5) < 0.08) {
+                    c.fillStyle = 'rgba(234, 250, 255, 0.22)';
+                    c.fillRect(px + lx2, py + ly2, 1, 1);
                   }
                 }
               }
@@ -1581,15 +1583,21 @@ import { createModalsSystem } from './js/modals.js';
               if ((deepU && deepL) || (deepU && deepR) || (deepD && deepL) || (deepD && deepR)) {
                 const deepG = isSwamp ? 20 : 4;
                 const deepSpr = getGroundTile(deepG, 0, vHash);
+                const concaveSeedA = worldSeed + 7411;
+                const concaveSeedB = worldSeed + 7547;
                 const paintConcaveDeep = (cX, cY) => {
-                  const rC = 11;
+                  const rC = 14;
                   for (let dy = 0; dy < rC; dy++) {
                     for (let dx = 0; dx < rC; dx++) {
-                      const d = Math.hypot(dx + 0.5, dy + 0.5);
-                      if (d >= rC) continue;
                       const lx2 = cX === 0 ? dx : (31 - dx);
                       const ly2 = cY === 0 ? dy : (31 - dy);
-                      const a = Math.round(((1 - d / rC) * 0.30) * 20) / 20;
+                      const wx = tx * 32 + lx2 + 0.5;
+                      const wy = ty * 32 + ly2 + 0.5;
+                      const nC = (fbm2D(wx * 0.08, wy * 0.08, concaveSeedA, 2) - 0.5) * 4.5
+                               + (fbm2D(wx * 0.19, wy * 0.19, concaveSeedB, 1) - 0.5) * 1.6;
+                      const d = Math.hypot(dx + 0.5, dy + 0.5) + nC;
+                      if (d >= rC) continue;
+                      const a = Math.round((Math.max(0, 1 - d / rC) * 0.34) * 20) / 20;
                       if (a < 0.04) continue;
                       c.save();
                       c.globalAlpha = a;
@@ -1605,85 +1613,65 @@ import { createModalsSystem } from './js/modals.js';
               }
             }
           } else {
-            // 1b-gelo-aberto. Borda orgânica suave onde Gelo (34) encontra Água Aberta (zero xadrez, zero risco vertical!)
-            const waterTintOf = (nb) => {
-              if (nb && nb.biome === 'swamp') return nb.shallow ? '#468270' : '#295E56';
-              return (nb && nb.shallow) ? '#4A9CB0' : '#2E6E8B';
-            };
-            const drawBrokenIceEdge = (side, nb) => {
-              const wCol = waterTintOf(nb);
-              const subIce = 'rgba(34, 88, 116, 0.42)';
-              const rimHi = 'rgba(232, 249, 255, 0.82)';
-              const edgeSeed = worldSeed + 6551;
-              for (let i = 0; i < 32; i += 2) {
-                const wx = (side === 'u' || side === 'd') ? (tx * 32 + i) : (side === 'l' ? tx * 32 : tx * 32 + 30);
-                const wy = (side === 'l' || side === 'r') ? (ty * 32 + i) : (side === 'u' ? ty * 32 : ty * 32 + 30);
-                const d = Math.max(3, Math.round(5.5 + (fbm2D(wx * 0.08, wy * 0.08, edgeSeed, 2) - 0.5) * 6.5));
-                if (side === 'u') {
-                  c.fillStyle = wCol;   c.fillRect(px + i, py, 2, d);
-                  c.fillStyle = subIce; c.fillRect(px + i, py + d - 1, 2, 2);
-                  c.fillStyle = rimHi;  c.fillRect(px + i, py + d + 1, 2, 2);
-                } else if (side === 'd') {
-                  c.fillStyle = wCol;   c.fillRect(px + i, py + 32 - d, 2, d);
-                  c.fillStyle = subIce; c.fillRect(px + i, py + 31 - d, 2, 2);
-                  c.fillStyle = rimHi;  c.fillRect(px + i, py + 29 - d, 2, 2);
-                } else if (side === 'l') {
-                  c.fillStyle = wCol;   c.fillRect(px, py + i, d, 2);
-                  c.fillStyle = subIce; c.fillRect(px + d - 1, py + i, 2, 2);
-                  c.fillStyle = rimHi;  c.fillRect(px + d + 1, py + i, 2, 2);
-                } else if (side === 'r') {
-                  c.fillStyle = wCol;   c.fillRect(px + 32 - d, py + i, d, 2);
-                  c.fillStyle = subIce; c.fillRect(px + 31 - d, py + i, 2, 2);
-                  c.fillStyle = rimHi;  c.fillRect(px + 29 - d, py + i, 2, 2);
-                }
-              }
-            };
-            const roundBrokenIceOuter = (cxOff, cyOff, nbRef) => {
-              const R = 17;
-              const wCol = waterTintOf(nbRef);
-              for (let dy = 0; dy < R; dy++) {
-                for (let dx = 0; dx < R; dx++) {
-                  const wob = Math.sin(tx * 7 + ty * 5 + dx * 0.28 + dy * 0.24) * 1.4;
-                  const dist = Math.hypot(R - dx, R - dy) + wob;
-                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                  if (dist > R + 0.2) { c.fillStyle = wCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 1.3) { c.fillStyle = 'rgba(34, 88, 116, 0.52)'; c.fillRect(rx, ry, 1, 1); }
-                  else if (dist > R - 3.0) { c.fillStyle = '#E6F8FF'; c.fillRect(rx, ry, 1, 1); }
-                }
-              }
-            };
-            const roundBrokenIceInner = (cxOff, cyOff, nbDiag) => {
-              const r = 13;
-              const wCol = waterTintOf(nbDiag);
-              for (let dy = 0; dy < r; dy++) {
-                for (let dx = 0; dx < r; dx++) {
-                  const wob = Math.sin(tx * 5 + ty * 7 + dx * 0.3 + dy * 0.25) * 0.9;
-                  const d = Math.hypot(dx, dy) + wob;
-                  const rx = cxOff === 0 ? px + dx : px + 31 - dx;
-                  const ry = cyOff === 0 ? py + dy : py + 31 - dy;
-                  if (d < r - 3.5) { c.fillStyle = wCol; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r - 2.0) { c.fillStyle = 'rgba(34, 88, 116, 0.50)'; c.fillRect(rx, ry, 1, 1); }
-                  else if (d < r - 0.4) { c.fillStyle = '#E6F8FF'; c.fillRect(rx, ry, 1, 1); }
-                }
-              }
-            };
+            // 1b-gelo-aberto. Transição orgânica contínua onde Gelo (34) encontra Água Aberta (espelho exato de 1b-gelo!)
             const waterU = Boolean(nU && nU.water);
             const waterD = Boolean(nD && nD.water);
             const waterL = Boolean(nL && nL.water);
             const waterR = Boolean(nR && nR.water);
-            if (waterU) drawBrokenIceEdge('u', nU);
-            if (waterD) drawBrokenIceEdge('d', nD);
-            if (waterL) drawBrokenIceEdge('l', nL);
-            if (waterR) drawBrokenIceEdge('r', nR);
-            if (waterU && waterL) roundBrokenIceOuter(0, 0, nU);
-            if (waterU && waterR) roundBrokenIceOuter(1, 0, nU);
-            if (waterD && waterL) roundBrokenIceOuter(0, 1, nD);
-            if (waterD && waterR) roundBrokenIceOuter(1, 1, nD);
-            if (!waterU && !waterL && nUL && nUL.water) roundBrokenIceInner(0, 0, nUL);
-            if (!waterU && !waterR && nUR && nUR.water) roundBrokenIceInner(1, 0, nUR);
-            if (!waterD && !waterL && nDL && nDL.water) roundBrokenIceInner(0, 1, nDL);
-            if (!waterD && !waterR && nDR && nDR.water) roundBrokenIceInner(1, 1, nDR);
+            const waterUL = Boolean(nUL && nUL.water);
+            const waterUR = Boolean(nUR && nUR.water);
+            const waterDL = Boolean(nDL && nDL.water);
+            const waterDR = Boolean(nDR && nDR.water);
+            if (waterU || waterD || waterL || waterR || waterUL || waterUR || waterDL || waterDR) {
+              const refWaterNb = (waterU && nU) || (waterD && nD) || (waterL && nL) || (waterR && nR)
+                || (waterUL && nUL) || (waterUR && nUR) || (waterDL && nDL) || (waterDR && nDR);
+              const refWaterG = refWaterNb ? refWaterNb.ground : 30;
+              const waterSpr = getGroundTile(refWaterG, 0, vHash);
+              const iceWaterSeed = worldSeed + 6421;
+              const sminIW = (a, b, k = 10) => {
+                const h = Math.max(k - Math.abs(a - b), 0) / k;
+                return Math.min(a, b) - h * h * k * 0.25;
+              };
+              const W = 13.0;
+              for (let ly2 = 0; ly2 < 32; ly2++) {
+                for (let lx2 = 0; lx2 < 32; lx2++) {
+                  const cx2 = lx2 + 0.5;
+                  const cy2 = ly2 + 0.5;
+                  let dMin = 99;
+                  if (waterU) dMin = sminIW(dMin, cy2, 10);
+                  if (waterD) dMin = sminIW(dMin, 32 - cy2, 10);
+                  if (waterL) dMin = sminIW(dMin, cx2, 10);
+                  if (waterR) dMin = sminIW(dMin, 32 - cx2, 10);
+                  if (waterUL) dMin = sminIW(dMin, Math.hypot(cx2, cy2), 10);
+                  if (waterUR) dMin = sminIW(dMin, Math.hypot(32 - cx2, cy2), 10);
+                  if (waterDL) dMin = sminIW(dMin, Math.hypot(cx2, 32 - cy2), 10);
+                  if (waterDR) dMin = sminIW(dMin, Math.hypot(32 - cx2, 32 - cy2), 10);
+                  const R = 18;
+                  if (waterU && waterL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
+                  if (waterU && waterR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
+                  if (waterD && waterL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
+                  if (waterD && waterR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
+                  if (dMin > W + 7) continue;
+                  const wx = tx * 32 + cx2;
+                  const wy = ty * 32 + cy2;
+                  const nW = (fbm2D(wx * 0.068, wy * 0.068, iceWaterSeed, 2) - 0.5) * 9.0
+                           + (fbm2D(wx * 0.16, wy * 0.16, iceWaterSeed + 37, 1) - 0.5) * 2.4;
+                  const signedD = -dMin + nW;
+                  const tIce = Math.max(0, Math.min(1, 0.5 - signedD / (2 * W)));
+                  const waterAlpha = 1 - tIce;
+                  if (waterAlpha > 0.04) {
+                    c.save();
+                    c.globalAlpha = Math.round(waterAlpha * 25) / 25;
+                    c.drawImage(waterSpr, lx2, ly2, 1, 1, px + lx2, py + ly2, 1, 1);
+                    c.restore();
+                  }
+                  if (Math.abs(tIce - 0.5) < 0.08) {
+                    c.fillStyle = 'rgba(234, 250, 255, 0.22)';
+                    c.fillRect(px + lx2, py + ly2, 1, 1);
+                  }
+                }
+              }
+            }
           }
 
           // Helper smooth-min polinomial contínuo para auto-tiling 8 direções sem degraus nem quinas de 32×32
@@ -1705,14 +1693,12 @@ import { createModalsSystem } from './js/modals.js';
           if (openU || openD || openL || openR || openUL || openUR || openDL || openDR) {
             const shoreNoiseSeedA = worldSeed + 4129;
             const shoreNoiseSeedB = worldSeed + 4271;
-            const foamWavePhase = frame * 1.9;
-            const wetDefaultCol = isIce ? '#C0E2F2' : isSwamp ? '#273A2B' : '#886842';
             const foamMainCol = isIce
               ? foamSoftCol
               : isSwamp
-                ? 'rgba(216, 248, 232, 0.78)'
-                : 'rgba(248, 254, 255, 0.88)';
-            const waterDropCol = isSwamp ? 'rgba(4, 18, 14, 0.28)' : 'rgba(6, 26, 44, 0.24)';
+                ? 'rgba(210, 242, 226, 0.56)'
+                : 'rgba(244, 252, 255, 0.72)';
+            const waterDropCol = isSwamp ? 'rgba(6, 22, 16, 0.14)' : 'rgba(8, 30, 48, 0.14)';
 
             const shoreLandPrio = (g) => {
               if (g === 33) return 11;
@@ -1774,66 +1760,48 @@ import { createModalsSystem } from './js/modals.js';
                 const cx2 = lx + 0.5;
                 const cy2 = ly + 0.5;
                 let dMin = 99;
-                if (openU) dMin = sminShore(dMin, cy2, 8);
-                if (openD) dMin = sminShore(dMin, 32 - cy2, 8);
-                if (openL) dMin = sminShore(dMin, cx2, 8);
-                if (openR) dMin = sminShore(dMin, 32 - cx2, 8);
-                if (openUL && !openU && !openL) dMin = Math.min(dMin, Math.hypot(cx2, cy2));
-                if (openUR && !openU && !openR) dMin = Math.min(dMin, Math.hypot(32 - cx2, cy2));
-                if (openDL && !openD && !openL) dMin = Math.min(dMin, Math.hypot(cx2, 32 - cy2));
-                if (openDR && !openD && !openR) dMin = Math.min(dMin, Math.hypot(32 - cx2, 32 - cy2));
+                if (openU) dMin = sminShore(dMin, cy2, 9);
+                if (openD) dMin = sminShore(dMin, 32 - cy2, 9);
+                if (openL) dMin = sminShore(dMin, cx2, 9);
+                if (openR) dMin = sminShore(dMin, 32 - cx2, 9);
+                if (openUL && !openU && !openL) dMin = sminShore(dMin, Math.hypot(cx2, cy2), 9);
+                if (openUR && !openU && !openR) dMin = sminShore(dMin, Math.hypot(32 - cx2, cy2), 9);
+                if (openDL && !openD && !openL) dMin = sminShore(dMin, Math.hypot(cx2, 32 - cy2), 9);
+                if (openDR && !openD && !openR) dMin = sminShore(dMin, Math.hypot(32 - cx2, 32 - cy2), 9);
                 // Suaviza quinas externas convexas APENAS no próprio quadrante (elimina a poça oval fechada no lado oposto!)
-                const R = 18;
+                const R = 19;
                 if (openU && openL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
                 if (openU && openR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
                 if (openD && openL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
                 if (openD && openR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
-                if (dMin > 18) continue;
+                if (dMin > 19) continue;
 
                 const wx = tx * 32 + cx2;
                 const wy = ty * 32 + cy2;
                 const nW = (fbm2D(wx * 0.065, wy * 0.065, shoreNoiseSeedA, 2) - 0.5) * 6.0
                          + (fbm2D(wx * 0.16, wy * 0.16, shoreNoiseSeedB, 1) - 0.5) * 2.0;
-                const foamShift = 0;
                 const effD = dMin + nW;
 
                 if (isIce) {
                   if (effD < 6.4) {
                     paintBlendedShoreLand(cx2, cy2, lx, ly);
-                  } else if (effD < 9.2) {
-                    c.fillStyle = 'rgba(202, 234, 248, 0.56)';
+                  } else if (effD < 9.0) {
+                    c.fillStyle = 'rgba(202, 236, 250, 0.48)';
                     c.fillRect(px + lx, py + ly, 1, 1);
-                  } else if (effD < 11.8) {
-                    c.fillStyle = 'rgba(182, 226, 244, 0.28)';
+                  } else if (effD < 11.4) {
+                    c.fillStyle = 'rgba(182, 226, 244, 0.22)';
                     c.fillRect(px + lx, py + ly, 1, 1);
                   }
                 } else {
-                  const pickNb = pickNearestLandNb(cx2, cy2).best1;
-                  const isMudBank = isSwamp || (pickNb && pickNb.nb && pickNb.nb.ground === 19);
-                  if (isMudBank) {
-                    // Margem da lama/pântano sem faixa escura reta paralela à espuma branca
-                    if (effD < 6.4) {
-                      paintBlendedShoreLand(cx2, cy2, lx, ly);
-                    } else if (effD < 8.1) {
-                      c.fillStyle = 'rgba(210, 240, 224, 0.54)';
-                      c.fillRect(px + lx, py + ly, 1, 1);
-                    } else if (effD < 10.2) {
-                      c.fillStyle = 'rgba(6, 22, 16, 0.16)';
-                      c.fillRect(px + lx, py + ly, 1, 1);
-                    }
-                  } else {
-                    if (effD < 5.2) {
-                      paintBlendedShoreLand(cx2, cy2, lx, ly);
-                    } else if (effD < 7.4) {
-                      c.fillStyle = wetTintFor(pickNb.nb);
-                      c.fillRect(px + lx, py + ly, 1, 1);
-                    } else if (effD < 8.8 + foamShift) {
-                      c.fillStyle = foamMainCol;
-                      c.fillRect(px + lx, py + ly, 1, 1);
-                    } else if (effD < 11.2 + foamShift) {
-                      c.fillStyle = waterDropCol;
-                      c.fillRect(px + lx, py + ly, 1, 1);
-                    }
+                  // Margem limpa em TODOS os biomas (zero faixa escura reta paralela à espuma branca!)
+                  if (effD < 6.2) {
+                    paintBlendedShoreLand(cx2, cy2, lx, ly);
+                  } else if (effD < 7.9) {
+                    c.fillStyle = foamMainCol;
+                    c.fillRect(px + lx, py + ly, 1, 1);
+                  } else if (effD < 9.8) {
+                    c.fillStyle = waterDropCol;
+                    c.fillRect(px + lx, py + ly, 1, 1);
                   }
                 }
               }
@@ -1870,159 +1838,103 @@ import { createModalsSystem } from './js/modals.js';
             }
           }
         } else if (cell.ground === 14) {
-          // Poças e rios de lava 100% arredondados usando a textura real do basalto/solo vizinho (ZERO faixa escura reta na ponta inferior e zero quinas 90°!)
+          // Poças e rios de lava (SDF 8 direções 1×1px + smin + fbm2D global + blend triplo basalto/areia/terra)
           const isLava = (nb) => Boolean(nb && nb.ground === 14);
-          const crustDark = 'rgba(48, 34, 30, 0.80)';
-          const crustHot = 'rgba(116, 38, 22, 0.88)';
-          const magmaEdge = '#F07820';
-          const magmaGlow = '#FFC94A';
-          const magmaHalo = 'rgba(255, 162, 56, 0.32)';
           const openU = !isLava(nU);
           const openD = !isLava(nD);
           const openL = !isLava(nL);
           const openR = !isLava(nR);
-
-          const drawLavaBank = (side, nb, dxOff, dyOff) => {
-            for (let i = 0; i < 32; i += 2) {
-              const gCoord = (side === 'u' || side === 'd') ? (tx * 32 + i) : (ty * 32 + i);
-              const d = Math.max(5, 7 + Math.round(Math.sin(gCoord * 0.17) * 2.0 + Math.cos(gCoord * 0.29) * 1.0));
-              const bankOut = Math.max(2, d - 3);
-              if (side === 'u') {
-                paintNbGround(nb, dxOff, dyOff, i, 0, 2, bankOut);
-                c.fillStyle = crustDark; c.fillRect(px + i, py + d - 3, 2, 2);
-                c.fillStyle = crustHot;  c.fillRect(px + i, py + d - 1, 2, 2);
-                c.fillStyle = magmaEdge; c.fillRect(px + i, py + d + 1, 2, 1);
-                c.fillStyle = magmaHalo; c.fillRect(px + i, py + d + 2, 2, 2);
-              } else if (side === 'd') {
-                paintNbGround(nb, dxOff, dyOff, i, 32 - bankOut, 2, bankOut);
-                c.fillStyle = crustDark; c.fillRect(px + i, py + 32 - d + 1, 2, 2);
-                c.fillStyle = crustHot;  c.fillRect(px + i, py + 32 - d - 1, 2, 2);
-                c.fillStyle = magmaGlow; c.fillRect(px + i, py + 30 - d, 2, 1);
-                c.fillStyle = magmaHalo; c.fillRect(px + i, py + 28 - d, 2, 2);
-              } else if (side === 'l') {
-                paintNbGround(nb, dxOff, dyOff, 0, i, bankOut, 2);
-                c.fillStyle = crustDark; c.fillRect(px + d - 3, py + i, 2, 2);
-                c.fillStyle = crustHot;  c.fillRect(px + d - 1, py + i, 2, 2);
-                c.fillStyle = magmaEdge; c.fillRect(px + d + 1, py + i, 1, 2);
-                c.fillStyle = magmaHalo; c.fillRect(px + d + 2, py + i, 2, 2);
-              } else if (side === 'r') {
-                paintNbGround(nb, dxOff, dyOff, 32 - bankOut, i, bankOut, 2);
-                c.fillStyle = crustDark; c.fillRect(px + 32 - d + 1, py + i, 2, 2);
-                c.fillStyle = crustHot;  c.fillRect(px + 32 - d - 1, py + i, 2, 2);
-                c.fillStyle = magmaEdge; c.fillRect(px + 30 - d, py + i, 1, 2);
-                c.fillStyle = magmaHalo; c.fillRect(px + 28 - d, py + i, 2, 2);
-              }
-            }
-          };
-          if (openU) drawLavaBank('u', nU, 0, -1);
-          if (openD) drawLavaBank('d', nD, 0, 1);
-          if (openL) drawLavaBank('l', nL, -1, 0);
-          if (openR) drawLavaBank('r', nR, 1, 0);
-
-          // Cantos externos amplos (R=18) revelando exatamente os pixels do tile_volcanic_rock vizinho (zero barra escura!)
-          const roundLavaCorner = (cxOff, cyOff, nbRef, dxOff, dyOff) => {
-            const R = 18;
-            for (let dy = 0; dy < R; dy++) {
-              for (let dx = 0; dx < R; dx++) {
-                const wob = Math.sin(tx * 5 + ty * 3 + dx * 0.24 + dy * 0.24) * 0.85;
-                const dist = Math.hypot(R - dx, R - dy) + wob;
-                const lxSub = cxOff === 0 ? dx : 31 - dx;
-                const lySub = cyOff === 0 ? dy : 31 - dy;
-                const rx = px + lxSub;
-                const ry = py + lySub;
-                if (dist > R - 0.6) paintNbGround(nbRef, dxOff, dyOff, lxSub, lySub, 1, 1);
-                else if (dist > R - 2.3) { c.fillStyle = crustDark; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 4.0) { c.fillStyle = crustHot; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 5.2) { c.fillStyle = magmaEdge; c.fillRect(rx, ry, 1, 1); }
-                else if (dist > R - 6.6) { c.fillStyle = magmaHalo; c.fillRect(rx, ry, 1, 1); }
-              }
-            }
-          };
-          if (openU && openL) roundLavaCorner(0, 0, nU || nL, 0, -1);
-          if (openU && openR) roundLavaCorner(1, 0, nU || nR, 0, -1);
-          if (openD && openL) roundLavaCorner(0, 1, nD || nL, 0, 1);
-          if (openD && openR) roundLavaCorner(1, 1, nD || nR, 0, 1);
-
-          // Cantos internos côncavos (r=13) revelando o solo real da diagonal
-          const roundLavaInner = (cxOff, cyOff, nbDiag, dxOff, dyOff) => {
-            const r = 13;
-            for (let dy = 0; dy < r; dy++) {
-              for (let dx = 0; dx < r; dx++) {
-                const d = Math.hypot(dx, dy);
-                const lxSub = cxOff === 0 ? dx : 31 - dx;
-                const lySub = cyOff === 0 ? dy : 31 - dy;
-                const rx = px + lxSub;
-                const ry = py + lySub;
-                if (d < r - 5.2) paintNbGround(nbDiag, dxOff, dyOff, lxSub, lySub, 1, 1);
-                else if (d < r - 3.4) { c.fillStyle = crustDark; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 1.6) { c.fillStyle = crustHot; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r - 0.3) { c.fillStyle = magmaEdge; c.fillRect(rx, ry, 1, 1); }
-                else if (d < r + 1.1) { c.fillStyle = magmaHalo; c.fillRect(rx, ry, 1, 1); }
-              }
-            }
-          };
-          if (!openU && !openL && !isLava(nUL)) roundLavaInner(0, 0, nUL, -1, -1);
-          if (!openU && !openR && !isLava(nUR)) roundLavaInner(1, 0, nUR, 1, -1);
-          if (!openD && !openL && !isLava(nDL)) roundLavaInner(0, 1, nDL, -1, 1);
-          if (!openD && !openR && !isLava(nDR)) roundLavaInner(1, 1, nDR, 1, 1);
-        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 14) {
-          // Margem úmida orgânica junto à água/gelo usando distância arredondada + ruído fbm2D + dithering Bayer 4×4 (zero efeito pente!)
-          const wU = Boolean(nU && (nU.water || nU.ground === 34));
-          const wD = Boolean(nD && (nD.water || nD.ground === 34));
-          const wL = Boolean(nL && (nL.water || nL.ground === 34));
-          const wR = Boolean(nR && (nR.water || nR.ground === 34));
-          const wUL = Boolean(nUL && (nUL.water || nUL.ground === 34));
-          const wUR = Boolean(nUR && (nUR.water || nUR.ground === 34));
-          const wDL = Boolean(nDL && (nDL.water || nDL.ground === 34));
-          const wDR = Boolean(nDR && (nDR.water || nDR.ground === 34));
-          if (cell.ground !== 29 && cell.ground !== 19 && cell.biome !== 'swamp' && (wU || wD || wL || wR || wUL || wUR || wDL || wDR)) {
-            const nearIce = Boolean(
-              (nU && nU.ground === 34) || (nD && nD.ground === 34) ||
-              (nL && nL.ground === 34) || (nR && nR.ground === 34)
-            );
-            const wetCol = (nearIce && cell.ground === 33)
-              ? 'rgba(166, 216, 238, 0.36)'
-              : cell.biome === 'swamp'
-                ? 'rgba(36, 56, 40, 0.34)'
-                : cell.ground === 33
-                  ? 'rgba(164, 214, 236, 0.32)'
-                  : 'rgba(116, 86, 50, 0.28)';
-            const sminW = (a, b, k = 8) => {
+          const openUL = !isLava(nUL);
+          const openUR = !isLava(nUR);
+          const openDL = !isLava(nDL);
+          const openDR = !isLava(nDR);
+          if (openU || openD || openL || openR || openUL || openUR || openDL || openDR) {
+            const crustDark = 'rgba(54, 36, 30, 0.74)';
+            const crustHot = 'rgba(128, 42, 22, 0.82)';
+            const magmaEdge = '#F07820';
+            const magmaHalo = 'rgba(255, 168, 56, 0.28)';
+            const lavaSeedA = worldSeed + 4637;
+            const lavaSeedB = worldSeed + 4789;
+            const sminL = (a, b, k = 9) => {
               const h = Math.max(k - Math.abs(a - b), 0) / k;
               return Math.min(a, b) - h * h * k * 0.25;
             };
-            c.fillStyle = wetCol;
-            for (let ly2 = 0; ly2 < 32; ly2 += 2) {
-              for (let lx2 = 0; lx2 < 32; lx2 += 2) {
-                const cx2 = lx2 + 1;
-                const cy2 = ly2 + 1;
-                let dW = 99;
-                if (wU) dW = sminW(dW, cy2, 8);
-                if (wD) dW = sminW(dW, 32 - cy2, 8);
-                if (wL) dW = sminW(dW, cx2, 8);
-                if (wR) dW = sminW(dW, 32 - cx2, 8);
-                if (wUL && !wU && !wL) dW = sminW(dW, Math.hypot(cx2, cy2), 8);
-                if (wUR && !wU && !wR) dW = sminW(dW, Math.hypot(32 - cx2, cy2), 8);
-                if (wDL && !wD && !wL) dW = sminW(dW, Math.hypot(cx2, 32 - cy2), 8);
-                if (wDR && !wD && !wR) dW = sminW(dW, Math.hypot(32 - cx2, 32 - cy2), 8);
-                if (dW > 13) continue;
+            const pickNearestLavaLand = (cx2, cy2) => {
+              let b1 = { nb: null, dxOff: 0, dyOff: 0, dist: 999 };
+              let b2 = { nb: null, dxOff: 0, dyOff: 0, dist: 999 };
+              const wx0 = tx * 32 + cx2;
+              const wy0 = ty * 32 + cy2;
+              const jit = (fbm2D(wx0 * 0.085, wy0 * 0.085, lavaSeedA + 71, 2) - 0.5) * 4.0;
+              const tryNb = (cond, nb, dxOff, dyOff, rawDist) => {
+                if (!cond || !nb) return;
+                const d = rawDist + jit;
+                if (d < b1.dist) {
+                  if (b1.nb && b1.nb.ground !== nb.ground) b2 = b1;
+                  b1 = { nb, dxOff, dyOff, dist: d };
+                } else if (nb.ground !== b1.nb?.ground && d < b2.dist) {
+                  b2 = { nb, dxOff, dyOff, dist: d };
+                }
+              };
+              tryNb(openU, nU, 0, -1, cy2);
+              tryNb(openD, nD, 0, 1, 32 - cy2);
+              tryNb(openL, nL, -1, 0, cx2);
+              tryNb(openR, nR, 1, 0, 32 - cx2);
+              tryNb(openUL && !openU && !openL, nUL, -1, -1, Math.hypot(cx2, cy2));
+              tryNb(openUR && !openU && !openR, nUR, 1, -1, Math.hypot(32 - cx2, cy2));
+              tryNb(openDL && !openD && !openL, nDL, -1, 1, Math.hypot(cx2, 32 - cy2));
+              tryNb(openDR && !openD && !openR, nDR, 1, 1, Math.hypot(32 - cx2, 32 - cy2));
+              return { best1: b1, best2: b2 };
+            };
+            const paintBlendedLavaLand = (cx2, cy2, lx2, ly2) => {
+              const { best1, best2 } = pickNearestLavaLand(cx2, cy2);
+              paintNbGround(best1.nb, best1.dxOff, best1.dyOff, lx2, ly2, 1, 1);
+              if (best2.nb && best1.nb && best2.nb.ground !== best1.nb.ground) {
+                const gap = best2.dist - best1.dist;
+                if (gap < 5.0) {
+                  paintNbGround(best2.nb, best2.dxOff, best2.dyOff, lx2, ly2, 1, 1, Math.max(0.08, (1 - gap / 5.0) * 0.5));
+                }
+              }
+            };
+            for (let ly2 = 0; ly2 < 32; ly2++) {
+              for (let lx2 = 0; lx2 < 32; lx2++) {
+                const cx2 = lx2 + 0.5;
+                const cy2 = ly2 + 0.5;
+                let dMin = 99;
+                if (openU) dMin = sminL(dMin, cy2, 9);
+                if (openD) dMin = sminL(dMin, 32 - cy2, 9);
+                if (openL) dMin = sminL(dMin, cx2, 9);
+                if (openR) dMin = sminL(dMin, 32 - cx2, 9);
+                if (openUL && !openU && !openL) dMin = sminL(dMin, Math.hypot(cx2, cy2), 9);
+                if (openUR && !openU && !openR) dMin = sminL(dMin, Math.hypot(32 - cx2, cy2), 9);
+                if (openDL && !openD && !openL) dMin = sminL(dMin, Math.hypot(cx2, 32 - cy2), 9);
+                if (openDR && !openD && !openR) dMin = sminL(dMin, Math.hypot(32 - cx2, 32 - cy2), 9);
+                const R = 19;
+                if (openU && openL && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
+                if (openU && openR && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
+                if (openD && openL && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
+                if (openD && openR && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
+                if (dMin > 19) continue;
                 const wx = tx * 32 + cx2;
                 const wy = ty * 32 + cy2;
-                const nW = (fbm2D(wx * 0.11, wy * 0.11, worldSeed + 5119, 2) - 0.5) * 6.5;
-                const eff = dW + nW;
-                if (eff < 3.4) {
-                  c.fillRect(px + lx2, py + ly2, 2, 2);
-                } else if (eff < 8.4) {
-                  const t = (eff - 3.4) / 5.0;
-                  const bayer = (BAYER4[(ly2 >> 1) & 3][(lx2 >> 1) & 3] + 0.5) / 16;
-                  if (t < 1 - bayer) c.fillRect(px + lx2, py + ly2, 2, 2);
+                const nW = (fbm2D(wx * 0.068, wy * 0.068, lavaSeedA, 2) - 0.5) * 6.4
+                         + (fbm2D(wx * 0.17, wy * 0.17, lavaSeedB, 1) - 0.5) * 2.0;
+                const effD = dMin + nW;
+                if (effD < 5.6) {
+                  paintBlendedLavaLand(cx2, cy2, lx2, ly2);
+                } else if (effD < 7.2) {
+                  c.fillStyle = crustDark; c.fillRect(px + lx2, py + ly2, 1, 1);
+                } else if (effD < 8.6) {
+                  c.fillStyle = crustHot; c.fillRect(px + lx2, py + ly2, 1, 1);
+                } else if (effD < 9.8) {
+                  c.fillStyle = magmaEdge; c.fillRect(px + lx2, py + ly2, 1, 1);
+                } else if (effD < 11.4) {
+                  c.fillStyle = magmaHalo; c.fillRect(px + lx2, py + ly2, 1, 1);
                 }
               }
             }
           }
-
-          // Transições orgânicas de borda por máscara de distância arredondada + ruído fbm2D + dithering Bayer 4×4 + manchas orgânicas
-          // (elimina linhas retas de grade e efeito "pente" entre grama clara/escura, pântano, terra, areia, cânion, basalto e neve!)
+        } else if (!cell.water && cell.ground !== 34 && cell.ground !== 14) {
+          // Transições orgânicas de borda em 1×1px (SDF 8 direções + smin + ruído fbm2D + degradê suave multi-nível, sem Bayer nem blocos soltos)
           const groundBlendPrio = (g) => {
             if (g === 33) return 11; // Neve avança organicamente sobre bordas adjacentes
             if (g === 24) return 10; // Floresta (grama escura)
@@ -2067,82 +1979,54 @@ import { createModalsSystem } from './js/modals.js';
               const s = grp.sides;
               const refNb = grp.ref.nb;
               const nbSpr = getGroundTile(grp.gId, frame, tileVariantAt(tx + grp.ref.dx, ty + grp.ref.dy));
-              // Máscara orgânica contínua em células 2×2 (SDF 8 direções + ruído global + Bayer 4×4)
-              for (let ly2 = 0; ly2 < 32; ly2 += 2) {
-                for (let lx2 = 0; lx2 < 32; lx2 += 2) {
-                  const cx2 = lx2 + 1;
-                  const cy2 = ly2 + 1;
+              const sminG = (a, b, k = 9) => {
+                const h = Math.max(k - Math.abs(a - b), 0) / k;
+                return Math.min(a, b) - h * h * k * 0.25;
+              };
+              const reach = 13.0;
+              // Máscara orgânica contínua 1×1px com degradê suave multi-nível (quina interna/externa em L arredondada, zero escadinha!)
+              for (let ly2 = 0; ly2 < 32; ly2++) {
+                for (let lx2 = 0; lx2 < 32; lx2++) {
+                  const cx2 = lx2 + 0.5;
+                  const cy2 = ly2 + 0.5;
                   let dMin = 99;
-                  if (s.u) dMin = Math.min(dMin, cy2);
-                  if (s.d) dMin = Math.min(dMin, 32 - cy2);
-                  if (s.l) dMin = Math.min(dMin, cx2);
-                  if (s.r) dMin = Math.min(dMin, 32 - cx2);
-                  if (s.ul && !s.u && !s.l) dMin = Math.min(dMin, Math.hypot(cx2, cy2));
-                  if (s.ur && !s.u && !s.r) dMin = Math.min(dMin, Math.hypot(32 - cx2, cy2));
-                  if (s.dl && !s.d && !s.l) dMin = Math.min(dMin, Math.hypot(cx2, 32 - cy2));
-                  if (s.dr && !s.d && !s.r) dMin = Math.min(dMin, Math.hypot(32 - cx2, 32 - cy2));
-                  if (dMin > 24) continue;
-
-                  // Arredondamento convexo restrito ao próprio quadrante (evita bolhas/poças isoladas no lado oposto)
-                  const R = 16;
+                  if (s.u) dMin = sminG(dMin, cy2, 9);
+                  if (s.d) dMin = sminG(dMin, 32 - cy2, 9);
+                  if (s.l) dMin = sminG(dMin, cx2, 9);
+                  if (s.r) dMin = sminG(dMin, 32 - cx2, 9);
+                  if (s.ul && !s.u && !s.l) dMin = sminG(dMin, Math.hypot(cx2, cy2), 9);
+                  if (s.ur && !s.u && !s.r) dMin = sminG(dMin, Math.hypot(32 - cx2, cy2), 9);
+                  if (s.dl && !s.d && !s.l) dMin = sminG(dMin, Math.hypot(cx2, 32 - cy2), 9);
+                  if (s.dr && !s.d && !s.r) dMin = sminG(dMin, Math.hypot(32 - cx2, 32 - cy2), 9);
+                  // Arredondamento convexo restrito ao próprio quadrante (evita bolhas isoladas no lado oposto)
+                  const R = 18;
                   if (s.u && s.l && cx2 < R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, R - cy2)));
                   if (s.u && s.r && cx2 > 32 - R && cy2 < R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), R - cy2)));
                   if (s.d && s.l && cx2 < R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(R - cx2, cy2 - (32 - R))));
                   if (s.d && s.r && cx2 > 32 - R && cy2 > 32 - R) dMin = Math.min(dMin, Math.max(0, R - Math.hypot(cx2 - (32 - R), cy2 - (32 - R))));
+                  if (dMin > reach + 8) continue;
 
                   const wx = tx * 32 + cx2;
                   const wy = ty * 32 + cy2;
-                  const nNoise = (fbm2D(wx * 0.085, wy * 0.085, seedMaskA + grp.gId * 17, 2) - 0.5) * 10.2
-                               + (fbm2D(wx * 0.21, wy * 0.21, seedMaskB + grp.gId * 31, 1) - 0.5) * 4.0;
+                  const nNoise = (fbm2D(wx * 0.08, wy * 0.08, seedMaskA + grp.gId * 17, 2) - 0.5) * 9.8
+                               + (fbm2D(wx * 0.19, wy * 0.19, seedMaskB + grp.gId * 31, 1) - 0.5) * 3.4;
                   const effD = dMin + nNoise;
-                  const reach = 11.5;
-
-                  if (effD < reach * 0.44) {
-                    c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                  } else if (effD < reach * 0.72) {
-                    c.save();
-                    c.globalAlpha = 0.55;
-                    c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                    c.restore();
-                  } else if (effD < reach) {
-                    c.save();
-                    c.globalAlpha = 0.24;
-                    c.drawImage(nbSpr, lx2, ly2, 2, 2, px + lx2, py + ly2, 2, 2);
-                    c.restore();
+                  if (effD >= reach) continue;
+                  const solidCut = reach * 0.22;
+                  if (effD <= solidCut) {
+                    c.drawImage(nbSpr, lx2, ly2, 1, 1, px + lx2, py + ly2, 1, 1);
+                  } else {
+                    const rawA = Math.max(0, Math.min(1, 1 - (effD - solidCut) / (reach - solidCut)));
+                    const qA = Math.round(rawA * 12) / 12;
+                    if (qA >= 0.08) {
+                      c.save();
+                      c.globalAlpha = qA;
+                      c.drawImage(nbSpr, lx2, ly2, 1, 1, px + lx2, py + ly2, 1, 1);
+                      c.restore();
+                    }
                   }
                 }
               }
-
-              // 2 a 3 pequenos patches/manchas orgânicas suaves próximas à borda (quebra qualquer contorno paralelo sem alto contraste!)
-              const patchSeed = hashInt2(tx, ty, worldSeed + 8821 + grp.gId * 53);
-              const patchCount = patchSeed < 0.45 ? 2 : 3;
-              c.save();
-              c.globalAlpha = 0.48;
-              for (let pi = 0; pi < patchCount; pi++) {
-                const ph1 = hashInt2(tx * 3 + pi, ty * 5 + grp.gId, worldSeed + 9011);
-                const ph2 = hashInt2(tx * 7 + grp.gId, ty * 3 + pi, worldSeed + 9127);
-                const distFromEdge = 7 + Math.floor(ph1 * 9);
-                const along = 4 + Math.floor(ph2 * 22);
-                let cxP = along, cyP = distFromEdge;
-                if (s.u && (!s.d || (pi & 1) === 0)) { cxP = along; cyP = distFromEdge; }
-                else if (s.d) { cxP = along; cyP = 31 - distFromEdge; }
-                else if (s.l) { cxP = distFromEdge; cyP = along; }
-                else if (s.r) { cxP = 31 - distFromEdge; cyP = along; }
-                else if (s.ul) { cxP = distFromEdge; cyP = distFromEdge; }
-                else if (s.ur) { cxP = 31 - distFromEdge; cyP = distFromEdge; }
-                else if (s.dl) { cxP = distFromEdge; cyP = 31 - distFromEdge; }
-                else { cxP = 31 - distFromEdge; cyP = 31 - distFromEdge; }
-                const pw = 3 + ((pi + tx + ty) & 1) * 2;
-                const ph = 2 + ((pi + ty) & 1);
-                const sx0 = Math.max(0, Math.min(32 - pw, cxP - (pw >> 1)));
-                const sy0 = Math.max(0, Math.min(32 - ph, cyP - (ph >> 1)));
-                c.drawImage(nbSpr, sx0, sy0, pw, ph, px + sx0, py + sy0, pw, ph);
-                // Borda quebrada de 1–2px no patch para aparência orgânica (nunca bloco retangular)
-                if (sx0 + 1 < 30 && sy0 - 1 >= 0) {
-                  c.drawImage(nbSpr, sx0 + 1, sy0 - 1, Math.max(1, pw - 2), 1, px + sx0 + 1, py + sy0 - 1, Math.max(1, pw - 2), 1);
-                }
-              }
-              c.restore();
               void refNb;
             }
           }
