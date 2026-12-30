@@ -1896,12 +1896,14 @@ import { createModalsSystem } from './js/modals.js';
                 }
                 if (gc === 255 || gc === 14 || gc === 34) continue;
                 effG = gc;
-                let match = 0;
-                if (sharedChunkWarpedG[((py + sy4) << 9) + px + sx4] === effG) match++;
-                if (sharedChunkWarpedG[((py + sy4) << 9) + px + sx4 + 3] === effG) match++;
-                if (sharedChunkWarpedG[((py + sy4 + 3) << 9) + px + sx4] === effG) match++;
-                if (sharedChunkWarpedG[((py + sy4 + 3) << 9) + px + sx4 + 3] === effG) match++;
-                if (match < 4) edgeAtten = match === 3 ? 0.62 : match === 2 ? 0.38 : 0.20;
+                if (!clipToWarpedMask) {
+                  let match = 0;
+                  if (sharedChunkWarpedG[((py + sy4) << 9) + px + sx4] === effG) match++;
+                  if (sharedChunkWarpedG[((py + sy4) << 9) + px + sx4 + 3] === effG) match++;
+                  if (sharedChunkWarpedG[((py + sy4 + 3) << 9) + px + sx4] === effG) match++;
+                  if (sharedChunkWarpedG[((py + sy4 + 3) << 9) + px + sx4 + 3] === effG) match++;
+                  if (match < 4) edgeAtten = match === 3 ? 0.62 : match === 2 ? 0.38 : 0.20;
+                }
               }
               const wx4 = tx + (sx4 + 2) / 32;
               const wy4 = ty + (sy4 + 2) / 32;
@@ -2316,7 +2318,7 @@ import { createModalsSystem } from './js/modals.js';
               const jitter = (fbm2D(wx0 * 0.09, wy0 * 0.09, shoreNoiseSeedA + 97, 2) - 0.5) * 4.2;
               const tryNb = (cond, nb, dxOff, dyOff, rawDist) => {
                 if (!cond || !nb) return;
-                const d = rawDist + jitter - shoreLandPrio(nb.ground) * 0.22;
+                const d = rawDist + jitter - shoreLandPrio(nb.ground) * 0.10;
                 if (d < b1.dist) {
                   if (b1.nb && b1.nb.ground !== nb.ground) b2 = b1;
                   b1 = { nb, dxOff, dyOff, dist: d };
@@ -2339,8 +2341,8 @@ import { createModalsSystem } from './js/modals.js';
               paintNbGroundPx(best1.nb, best1.dxOff, best1.dyOff, lx2, ly2, alpha);
               if (best2.nb && best1.nb && best2.nb.ground !== best1.nb.ground) {
                 const gap = best2.dist - best1.dist;
-                if (gap < 5.0) {
-                  paintNbGroundPx(best2.nb, best2.dxOff, best2.dyOff, lx2, ly2, Math.max(0.08, (1 - gap / 5.0) * 0.5) * alpha);
+                if (gap < 8.0) {
+                  paintNbGroundPx(best2.nb, best2.dxOff, best2.dyOff, lx2, ly2, Math.max(0.08, (1 - gap / 8.0) * 0.5) * alpha);
                 }
               }
               return best1.nb ? best1.nb.ground : 255;
@@ -2580,9 +2582,6 @@ import { createModalsSystem } from './js/modals.js';
           const dryFallbackForNb = (nb) => {
             if (!nb) return myG;
             if (isDryId(nb.ground)) return nb.ground;
-            if (nb.biome === 'mangue') return 39;
-            if (nb.biome === 'swamp') return 19;
-            if (nb.biome === 'snow') return 33;
             return myG;
           };
           const hasDryDiff = isDryId(myG) && (
