@@ -2205,7 +2205,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     'sprout', 'grass_tuft', 'grass_tuft_2', 'grass_tuft_3', 'grass_tuft_4',
     'wildflower_yellow', 'wildflower_white', 'wildflower_pink', 'wildflower_purple', 'clover_new',
     'mushroom_red', 'mushroom_brown', 'mushroom_white',
-    'pebbles_moss', 'pebbles_small', 'root_ground', 'twig_log',
+    'pebbles_moss', 'pebbles_small',
     'low_bush_berries', 'low_bush_leaf', 'low_bush_scrub', 'low_bush_round',
     'mossy_rock'
   ];
@@ -5059,9 +5059,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     mushroom_white:    { targetH: 20 },
     sprout:            { targetH: 20 },
     pebbles_moss:      { targetH: 20 },
-    pebbles_small:     { targetH: 20 },
-    root_ground:       { targetH: 20 },
-    twig_log:          { targetH: 20 }
+    pebbles_small:     { targetH: 20 }
   };
   const BIOME_PROP_TARGET = {
     canion_arvore_1:   { targetH: 118 },
@@ -5339,6 +5337,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 'boulder':
       case 'river_rock':
         return 'mossy_rock';
+      case 'small_rock':
+        return biomeGroup === 'lush' ? (((v + varSlot) & 1) === 0 ? 'pebbles_moss' : 'pebbles_small') : 'pebbles_small';
       case 'stump':
         return 'stump';
       case 'fallen_log':
@@ -5392,21 +5392,21 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
           return pool[(v + varSlot) % pool.length];
         }
         if (biomeGroup === 'arid') {
-          const pool = ['grass_tuft', 'grass_tuft_2', 'grass_tuft_3', 'pebbles_small', 'twig_log', 'root_ground'];
+          const pool = ['grass_tuft', 'grass_tuft_2', 'grass_tuft_3'];
           return pool[(v + varSlot) % pool.length];
         }
         if (biomeGroup === 'volcano') {
-          const pool = ['grass_tuft_2', 'pebbles_small', 'twig_log', 'root_ground'];
+          const pool = ['grass_tuft_2'];
           return pool[(v + varSlot) % pool.length];
         }
         if (biomeGroup === 'snow') {
-          const pool = ['grass_tuft', 'grass_tuft_3', 'pebbles_small', 'low_bush_scrub'];
+          const pool = ['grass_tuft', 'grass_tuft_3', 'low_bush_scrub'];
           return pool[(v + varSlot) % pool.length];
         }
         const pool = [
           'grass_tuft', 'grass_tuft_2', 'grass_tuft_3', 'grass_tuft_4',
           'wildflower_yellow', 'wildflower_white', 'wildflower_pink', 'wildflower_purple', 'clover_new',
-          'pebbles_moss', 'root_ground', 'twig_log', 'low_bush_leaf', 'low_bush_scrub', 'sprout'
+          'low_bush_leaf', 'low_bush_scrub', 'sprout'
         ];
         return pool[(v + varSlot) % pool.length];
       }
@@ -5468,7 +5468,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       bc.drawImage(img, 0, 0);
     }
 
-    const isRock = pngName === 'mossy_rock';
+    const isRock = pngName === 'mossy_rock' || pngName === 'pebbles_moss' || pngName === 'pebbles_small';
     const isWood = pngName === 'stump' || pngName === 'fallen_log';
     if (isRock || isWood) {
       recolorRockOrWoodBiomeCanvas(baseCv, biomeGroup, isRock);
@@ -5495,7 +5495,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     outCv._biomeGroup = biomeGroup;
     outCv._scaleFactor = sc;
     outCv._flipped = flipX;
-    outCv._groundMat = pngName === 'pebbles_moss' || pngName === 'pebbles_small' || pngName === 'root_ground' || pngName === 'twig_log' || pngName === 'clover_new';
+    outCv._groundMat = pngName === 'clover_new';
     spriteCache.set(cacheKey, outCv);
     return outCv;
   }

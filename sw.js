@@ -1,5 +1,5 @@
 /* Service Worker offline do DinoDex (compatível com GitHub Pages) */
-const CACHE_NAME = 'dinodex-cache-v103';
+const CACHE_NAME = 'dinodex-cache-v104';
 
 const PRECACHE_ASSETS = [
   './',
@@ -156,7 +156,6 @@ const PRECACHE_ASSETS = [
   './assets/sprites/plants/pebbles_moss.png',
   './assets/sprites/plants/pebbles_small.png',
   './assets/sprites/plants/reeds.png',
-  './assets/sprites/plants/root_ground.png',
   './assets/sprites/plants/sprout.png',
   './assets/sprites/plants/stump.png',
   './assets/sprites/plants/tree_ancient.png',
@@ -172,7 +171,6 @@ const PRECACHE_ASSETS = [
   './assets/sprites/plants/tree_pine.png',
   './assets/sprites/plants/tree_round.png',
   './assets/sprites/plants/trunk_vines.png',
-  './assets/sprites/plants/twig_log.png',
   './assets/sprites/plants/vines_hanging.png',
   './assets/sprites/plants/wildflower_pink.png',
   './assets/sprites/plants/wildflower_purple.png',

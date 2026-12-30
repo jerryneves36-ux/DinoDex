@@ -1070,6 +1070,7 @@ import { createModalsSystem } from './js/modals.js';
       if (canPlaceSparseRockOrLog && rMain > 0.982) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false };
       if (canPlaceSparseRockOrLog && rMain > 0.968 && rMain <= 0.982) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.968 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.922 && rMain <= 0.944) return { ground, biome, solid: true, prop: { kind: 'small_rock', tx, ty, v, theme }, water: false, shallow: false };
       if (foliagePatch > 0.56 && rMain < 0.36) {
         const gKind = (fernPatch > 0.60 && rSub > 0.62) ? 'fern_ground' : 'grass_tuft';
         return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
@@ -1085,6 +1086,7 @@ import { createModalsSystem } from './js/modals.js';
       }
       if (canPlaceSparseRockOrLog && rMain > 0.976) return { ground, biome, solid: true, prop: { kind: rSub < 0.5 ? 'fallen_log' : 'stump', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.976 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.922 && rMain <= 0.944) return { ground, biome, solid: true, prop: { kind: 'small_rock', tx, ty, v, theme: 'snow' }, water: false, shallow: false };
       if (foliagePatch > 0.58 && rMain < 0.28) {
         const sLow = rSub > 0.74 ? 'fern_ground' : rSub > 0.58 ? 'flower_bush' : 'grass_tuft';
         return { ground, biome, solid: false, prop: { kind: sLow, tx, ty, v, theme: 'snow' }, water: false, shallow: false };
@@ -1104,6 +1106,7 @@ import { createModalsSystem } from './js/modals.js';
       if (canPlaceSparseRockOrLog && rMain > 0.974) return { ground, biome, solid: true, prop: { kind: 'stump', tx, ty, v, theme }, water: false, shallow: false };
       if (canPlaceSparseRockOrLog && rMain > 0.950 && rMain <= 0.974) return { ground, biome, solid: true, prop: { kind: 'fallen_log', tx, ty, v, theme }, water: false, shallow: false };
       if (canPlaceSparseRockOrLog && rMain > 0.922 && rMain <= 0.950 && !isPropBrokenAt(tx, ty)) return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+      if (canPlaceSparseRockOrLog && rMain > 0.900 && rMain <= 0.922) return { ground, biome, solid: true, prop: { kind: 'small_rock', tx, ty, v, theme }, water: false, shallow: false };
       if (foliagePatch > 0.52 && rMain < 0.42) {
         const gKind = (fernPatch > 0.56 && rSub > 0.48) ? 'fern_ground' : (rSub < 0.16 ? 'mushrooms' : 'grass_tuft');
         return { ground, biome, solid: false, prop: { kind: gKind, tx, ty, v, theme }, water: false, shallow: false };
@@ -1275,6 +1278,9 @@ import { createModalsSystem } from './js/modals.js';
       if (canPlaceSparseRockOrLog && rMain > 0.944 && rMain <= 0.974 && !isPropBrokenAt(tx, ty)) {
         return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
       }
+      if (canPlaceSparseRockOrLog && rMain > 0.906 && rMain <= 0.928) {
+        return { ground, biome, solid: true, prop: { kind: 'small_rock', tx, ty, v, theme }, water: false, shallow: false };
+      }
       if (dist >= 32 && !isPropBrokenAt(tx, ty)) {
         const arCell = 30;
         const arcx = Math.floor(tx / arCell);
@@ -1304,6 +1310,9 @@ import { createModalsSystem } from './js/modals.js';
     }
     if (canPlaceSparseRockOrLog && rMain > 0.950 && !isPropBrokenAt(tx, ty)) {
       return { ground, biome, solid: true, prop: { kind: 'boulder', tx, ty, v, theme }, water: false, shallow: false };
+    }
+    if (canPlaceSparseRockOrLog && rMain > 0.904 && rMain <= 0.934) {
+      return { ground, biome, solid: true, prop: { kind: 'small_rock', tx, ty, v, theme }, water: false, shallow: false };
     }
     if (foliagePatch > 0.58 && rMain < 0.28) return { ground, biome, solid: false, prop: { kind: 'grass_tuft', tx, ty, v, theme }, water: false, shallow: false };
     return { ground, biome, solid: false, prop: null, water: false, shallow: false };
@@ -1538,7 +1547,7 @@ import { createModalsSystem } from './js/modals.js';
   ]);
   const SLEEP_BLOCKING_BUSHES = new Set(['berry_bush', 'flower_bush', 'reeds']);
   const SOLID_OBJECT_PROPS = new Set([
-    'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'stump', 'nest', 'struct', 'river_rock',
+    'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'stump', 'nest', 'struct', 'river_rock', 'small_rock',
     'mountain', 'mountain_blocker', 'canion_rocha', 'canion_rocha_blocker', 'canion_arco', 'canion_arco_blocker',
     'canion_fossil_cranio', 'canion_fossil_costelas',
     'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
@@ -11128,7 +11137,7 @@ import { createModalsSystem } from './js/modals.js';
 
         const isTreeProp = SWAY_TREES.has(p.kind);
         const isLowFloraProp = LOW_FLORA_SET.has(p.kind);
-        const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump' || p.kind === 'mistico_cristal' || p.kind === 'mistico_ametista' || p.kind === 'mistico_tronco' || p.kind === 'mangue_raizes' || p.kind === 'mangue_tronco';
+        const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'small_rock' || p.kind === 'fallen_log' || p.kind === 'stump' || p.kind === 'mistico_cristal' || p.kind === 'mistico_ametista' || p.kind === 'mistico_tronco' || p.kind === 'mangue_raizes' || p.kind === 'mangue_tronco';
         const isMountainProp = p.kind === 'mountain' || p.kind === 'canion_rocha';
         const isBiomeFossilOrArch = p.kind === 'canion_arco' || p.kind === 'canion_fossil_cranio' || p.kind === 'canion_fossil_costelas';
         const isCustomBiomeProp = BIOME_PROP_KINDS.has(p.kind);
