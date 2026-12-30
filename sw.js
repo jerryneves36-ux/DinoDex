@@ -1,5 +1,5 @@
 /* Service Worker offline do DinoDex (compatível com GitHub Pages) */
-const CACHE_NAME = 'dinodex-cache-v105';
+const CACHE_NAME = 'dinodex-cache-v106';
 
 const PRECACHE_ASSETS = [
   './',
@@ -24,7 +24,7 @@ const PRECACHE_ASSETS = [
   './assets/sprites/biomes/canion_fossil_cranio.png',
   './assets/sprites/biomes/canion_mato_1.png',
   './assets/sprites/biomes/canion_mato_2.png',
-  './assets/sprites/biomes/canion_rocha.png',
+  './assets/sprites/biomes/canion_montanha.png',
   './assets/sprites/biomes/mangue_arvore_1.png',
   './assets/sprites/biomes/mangue_arvore_2.png',
   './assets/sprites/biomes/mangue_mato_1.png',

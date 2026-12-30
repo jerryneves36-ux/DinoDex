@@ -482,16 +482,16 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     return false;
   }
 
-  // Perfis sólidos 2D ajustados ao contorno real dos 7 sprites já escalados em 1.30 (+10% sobre 1.18)
+  // Perfis sólidos 2D ajustados ao contorno real dos 7 sprites já escalados em 1.43 (+10% sobre 1.30) e de canion_montanha.png (397×304)
   // (da base ty=ay até o topo ty=ay-(h-1))
   const MOUNTAIN_PROFILES = [
-    [3, 3, 3, 2, 2, 1],
-    [4, 4, 4, 3, 3, 2, 1],
-    [5, 5, 4, 4, 3, 3, 2, 2, 1],
-    [6, 6, 5, 5, 4, 4, 3, 2, 1],
-    [4, 4, 3, 3, 2],
-    [7, 7, 6, 5, 4, 2],
-    [9, 9, 8, 8, 7, 6, 5, 4, 2]
+    [3, 3, 3, 3, 2, 2, 1],
+    [4, 4, 4, 4, 3, 2, 2, 1],
+    [6, 6, 5, 5, 4, 4, 3, 2, 2, 1],
+    [7, 7, 6, 6, 5, 4, 3, 3, 2, 1],
+    [4, 4, 4, 3, 2, 1],
+    [8, 8, 7, 6, 5, 3, 2],
+    [10, 10, 9, 9, 8, 7, 6, 4, 3, 1]
   ];
   const MOUNTAIN_HALF_SPANS = MOUNTAIN_PROFILES.map((p) => p[0]);
 
@@ -527,7 +527,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       const isBadlandsRock = anchorBiome === 'badlands';
       let mIdx;
       if (isBadlandsRock) {
-        mIdx = 2; // Perfil [5, 5, 4, 4, 3, 3, 2, 2, 1] ajustado à silhueta do paredão canion_rocha.png (~354×276)
+        mIdx = 2; // Perfil [5, 5, 4, 4, 3, 3, 2, 2, 1] ajustado à silhueta do paredão canion_montanha.png (~354×276)
       } else if (anchorBiome === 'canyon' || anchorBiome === 'volcano' || anchorBiome === 'snow') {
         mIdx = sizeRoll < 0.12 ? 0
           : sizeRoll < 0.25 ? 1
@@ -950,7 +950,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         biome,
         solid: true,
         prop: mtn.isBadlandsRock
-          ? { kind: mtn.isAnchor ? 'canion_rocha' : 'canion_rocha_blocker', tx, ty, v: 0, theme: 'badlands' }
+          ? { kind: mtn.isAnchor ? 'canion_montanha' : 'canion_montanha_blocker', tx, ty, v: 0, theme: 'badlands' }
           : { kind: mtn.isAnchor ? 'mountain' : 'mountain_blocker', tx, ty, v: mtn.v, theme },
         water: false,
         shallow: false
@@ -1549,7 +1549,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
   const SLEEP_BLOCKING_BUSHES = new Set(['berry_bush', 'flower_bush', 'reeds']);
   const SOLID_OBJECT_PROPS = new Set([
     'boulder', 'amber_rock', 'amber_node', 'fallen_log', 'stump', 'nest', 'struct', 'river_rock', 'small_rock',
-    'mountain', 'mountain_blocker', 'canion_rocha', 'canion_rocha_blocker', 'canion_arco', 'canion_arco_blocker',
+    'mountain', 'mountain_blocker', 'canion_montanha', 'canion_montanha_blocker', 'canion_arco', 'canion_arco_blocker',
     'canion_fossil_cranio', 'canion_fossil_costelas',
     'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
     'mangue_raizes', 'mangue_tronco',
@@ -1570,7 +1570,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     'mangue_mato_1', 'mangue_mato_2', 'mangue_nenufar'
   ]);
   const BIOME_PROP_KINDS = new Set([
-    'canion_rocha', 'canion_arco', 'canion_fossil_cranio', 'canion_fossil_costelas',
+    'canion_montanha', 'canion_arco', 'canion_fossil_cranio', 'canion_fossil_costelas',
     'canion_mato_1', 'canion_mato_2', 'canion_arvore_1', 'canion_arvore_2',
     'mistico_cogumelos', 'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
     'mistico_mato_1', 'mistico_mato_2', 'mistico_arvore_1', 'mistico_arvore_2',
@@ -3223,7 +3223,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
   }
 
   const MOUNTAIN_OR_BUILDING_PROPS = new Set([
-    'mountain', 'mountain_blocker', 'canion_rocha', 'canion_rocha_blocker', 'canion_arco', 'canion_arco_blocker',
+    'mountain', 'mountain_blocker', 'canion_montanha', 'canion_montanha_blocker', 'canion_arco', 'canion_arco_blocker',
     'village_prop', 'village_blocker',
     'camp_cabin', 'camp_lab', 'camp_clinic', 'camp_shop',
     'tenda_grande', 'camp_tent_small', 'camp_blocker'
@@ -3806,7 +3806,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     if (!cell || cell.water || cell.shallow || cell.lava || cell.biome === 'camp' || cell.biome === 'badlands' || cell.villageId) return;
     if (getVillageNearClearance(ox + lx, oy + ly, seed)) return;
     if (cell.ground === 14) return;
-    if (cell.prop && (cell.prop.kind === 'mountain' || cell.prop.kind === 'mountain_blocker' || cell.prop.kind === 'canion_rocha' || cell.prop.kind === 'canion_rocha_blocker' || cell.prop.kind === 'canion_arco' || cell.prop.kind === 'canion_arco_blocker')) return;
+    if (cell.prop && (cell.prop.kind === 'mountain' || cell.prop.kind === 'mountain_blocker' || cell.prop.kind === 'canion_montanha' || cell.prop.kind === 'canion_montanha_blocker' || cell.prop.kind === 'canion_arco' || cell.prop.kind === 'canion_arco_blocker')) return;
 
     const tx = ox + lx;
     const ty = oy + ly;
@@ -3960,7 +3960,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     'cinza_forja', 'cinza_bigorna', 'cinza_minerio', 'cinza_barris', 'cinza_ferramentas'
   ]);
   const CAMP_LARGE_CULL_KINDS = new Set([
-    'mountain', 'canion_rocha', 'canion_arco', 'village_prop', 'camp_cabin', 'camp_lab', 'camp_clinic', 'camp_shop', 'tenda_grande', 'camp_tent', 'camp_tent_small'
+    'mountain', 'canion_montanha', 'canion_arco', 'village_prop', 'camp_cabin', 'camp_lab', 'camp_clinic', 'camp_shop', 'tenda_grande', 'camp_tent', 'camp_tent_small'
   ]);
   function getLowFloraOrganicOffset(kind, tx, ty) {
     if (kind === 'mistico_mato_1' || kind === 'mistico_mato_2' || kind === 'mistico_cogumelos' || kind === 'canion_mato_1' || kind === 'canion_mato_2' || kind === 'mangue_mato_1' || kind === 'mangue_mato_2') {
@@ -11074,12 +11074,12 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         const sy = p.ty * TILE_SIZE;
         // Culling justo por categoria: margem ampla só para montanhas e grandes estruturas; enxuta para flora/props comuns
         const isLargePropCull = CAMP_LARGE_CULL_KINDS.has(p.kind);
-        const mxCull = isLargePropCull ? 560 : 128;
-        const myTopCull = isLargePropCull ? 320 : 144;
+        const mxCull = isLargePropCull ? 580 : 128;
+        const myTopCull = isLargePropCull ? 360 : 144;
         const myBotCull = isLargePropCull ? 340 : 144;
         if (sx < camX - mxCull || sx > camX + viewW + mxCull || sy < camY - myTopCull || sy > camY + viewH + myBotCull) continue;
 
-        if (p.kind === 'camp_blocker' || p.kind === 'mountain_blocker' || p.kind === 'canion_rocha_blocker' || p.kind === 'canion_arco_blocker') continue;
+        if (p.kind === 'camp_blocker' || p.kind === 'mountain_blocker' || p.kind === 'canion_montanha_blocker' || p.kind === 'canion_arco_blocker') continue;
         if (p.kind === 'footprints') {
           const spr = getNaturePropSprite('footprints', p.v, p.theme);
           ctx.drawImage(spr, sx, sy);
@@ -11122,7 +11122,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           );
           continue;
         }
-        if (p.kind === 'village_blocker' || p.kind === 'mountain_blocker' || p.kind === 'canion_rocha_blocker' || p.kind === 'canion_arco_blocker') continue;
+        if (p.kind === 'village_blocker' || p.kind === 'mountain_blocker' || p.kind === 'canion_montanha_blocker' || p.kind === 'canion_arco_blocker') continue;
         if (p.kind === 'dig_spot') {
           const spr = getNaturePropSprite('dig_spot', p.v, p.theme);
           const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
@@ -11150,7 +11150,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         const isTreeProp = SWAY_TREES.has(p.kind);
         const isLowFloraProp = LOW_FLORA_SET.has(p.kind);
         const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'small_rock' || p.kind === 'fallen_log' || p.kind === 'stump' || p.kind === 'mistico_cristal' || p.kind === 'mistico_ametista' || p.kind === 'mistico_tronco' || p.kind === 'mangue_raizes' || p.kind === 'mangue_tronco';
-        const isMountainProp = p.kind === 'mountain' || p.kind === 'canion_rocha';
+        const isMountainProp = p.kind === 'mountain' || p.kind === 'canion_montanha';
         const isBiomeFossilOrArch = p.kind === 'canion_arco' || p.kind === 'canion_fossil_cranio' || p.kind === 'canion_fossil_costelas';
         const isCustomBiomeProp = BIOME_PROP_KINDS.has(p.kind);
         const isVillageProp = p.kind === 'village_prop';
@@ -11172,7 +11172,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
                 : getPlantPropVariant(p.kind, p.v || 0, p.theme || 'valley', p.tx, p.ty))
             : null;
         const mountainSpr = isMountainProp
-          ? (p.kind === 'canion_rocha' ? customBiomeSpr : getMountainPropVariant(p.v || 0, p.theme || 'valley', p.tx, p.ty))
+          ? (p.kind === 'canion_montanha' ? customBiomeSpr : getMountainPropVariant(p.v || 0, p.theme || 'valley', p.tx, p.ty))
           : null;
         const villageSpr = isVillageProp ? getVillagePropPngCanvas(p.png, p.theme || 'valley', p.groundTile) : null;
         const fieldSpr = isFieldObj ? getNaturePropSprite(p.kind, p.v || 0, p.theme || 'valley') : null;

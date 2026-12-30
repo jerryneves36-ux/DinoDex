@@ -2214,7 +2214,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
   const BIOME_PROP_PNG_DIR = './assets/sprites/biomes/';
   const BIOME_PROP_PNG_FILES = [
-    'canion_rocha', 'canion_arco', 'canion_fossil_cranio', 'canion_fossil_costelas',
+    'canion_montanha', 'canion_arco', 'canion_fossil_cranio', 'canion_fossil_costelas',
     'canion_mato_1', 'canion_mato_2', 'canion_arvore_1', 'canion_arvore_2',
     'mistico_cogumelos', 'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
     'mistico_mato_1', 'mistico_mato_2', 'mistico_arvore_1', 'mistico_arvore_2',
@@ -5733,7 +5733,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         }
       }
     }
-    const MOUNTAIN_VISUAL_SCALE = 1.30; // +10% sobre 1.18 (1.18 × 1.10 = 1.298) com base/sombra recalculadas após o trim
+    const MOUNTAIN_VISUAL_SCALE = 1.43; // +10% sobre 1.30 (1.30 × 1.10 = 1.43) com base/sombra recalculadas após o trim
     let cv = rawCv;
     if (maxX >= minX && maxY >= minY && (minX > 0 || minY > 0 || maxX < rawW - 1 || maxY < rawH - 1)) {
       const tw = maxX - minX + 1;
@@ -5873,9 +5873,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       fc.scale(-1, 1);
       fc.drawImage(rawCv, 0, 0);
     }
-    // Calcula largura útil da base para sombra discreta (principalmente canion_rocha e canion_arco)
+    // Calcula largura útil da base para sombra discreta (principalmente canion_montanha e canion_arco)
     let baseHalfW = Math.round(dw * 0.34);
-    if (name === 'canion_rocha' || name === 'canion_arco') {
+    if (name === 'canion_montanha' || name === 'canion_arco') {
       const c = cv.getContext('2d', { willReadFrequently: true });
       const d = c.getImageData(0, 0, dw, dh).data;
       const yStart = Math.max(0, dh - Math.max(6, Math.round(dh * 0.08)));
