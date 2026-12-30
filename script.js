@@ -8482,51 +8482,18 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
 
     if (state.lootedPois.includes(key)) {
       Sound.ui();
-      if (kind === 'giant_skeleton') showToast('🦴 Esqueleto Gigante já escavado.');
-      else if (kind === 'amber_crater') showToast('✦ Depósito de Âmbar já minerado.');
+      if (kind === 'amber_crater') showToast('✦ Depósito de Âmbar já minerado.');
       return;
     }
 
-    // Fósseis (giant_skeleton) e crateras de âmbar (amber_crater) exigem múltiplos golpes antes de quebrar e sumir do mapa
-    if (kind === 'giant_skeleton' || kind === 'amber_crater') {
+    // Crateras de âmbar (amber_crater) exigem múltiplos golpes antes de quebrar e sumir do mapa
+    if (kind === 'amber_crater') {
       const res = hitBreakableResourceAt(tx, ty, kind);
       if (!res.broken) return;
     }
 
     state.lootedPois.push(key);
     prop.v = ((prop.v | 0) & 1) | 2;
-
-    if (kind === 'giant_skeleton') {
-      const toolsLv = (state.upgrades && state.upgrades.tools) || 0;
-      const fossilsGain = 2 + (toolsLv > 0 || hashInt2(tx, ty, getWorldSeed() + 733) > 0.55 ? 1 : 0);
-      const bonusCr = 30;
-      addCappedResource('fossils', fossilsGain);
-      state.credits = (state.credits || 0) + bonusCr;
-      // Remove imediatamente o fóssil do mapa (sprite, colisão e interação) e salva no estado do mundo
-      removeBreakablePropAt(tx, ty, { poiType: 'giant_skeleton' });
-      const fx = tx * TILE_SIZE + 16;
-      const fy = ty * TILE_SIZE + 18;
-      for (let i = 0; i < 7; i++) {
-        stepFx.push({
-          kind: 'dirt',
-          x: fx + (Math.random() - 0.5) * 14,
-          y: fy + (Math.random() - 0.5) * 8,
-          vx: (Math.random() - 0.5) * 56,
-          vy: -30 - Math.random() * 24,
-          t: 0,
-          dur: 0.32 + Math.random() * 0.12,
-          col: i % 2 === 0 ? '#EAE0C6' : '#8E7354'
-        });
-      }
-      if (stepFx.length > 64) stepFx.splice(0, stepFx.length - 64);
-      explorerState.triggerAction('dig', 0.55);
-      explorerState.triggerMood('happy', 2.4);
-      Sound.fossil();
-      updateTopHud();
-      showToast(`⛏ Fóssil escavado e removido! +${fossilsGain} Fósseis 🦴 e +${bonusCr} CR!`);
-      saveGame(true);
-      return;
-    }
 
     if (kind === 'amber_crater') {
       addCappedResource('fragments', 2);
@@ -10957,8 +10924,66 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
 
   let lightMaskCanvas = null;
   let lightMaskCtx = null;
+  let nightCutSprite = null;
+  let coldWarmAuraSprite = null;
+  const softGlowSpriteCache = new Map();
+  const overworldActorsPool = [];
+  let hudContextActionEl = null;
+  let lastHudContextLabel = null;
+  let lastHudContextVisible = null;
   let lastFrameAlertIconCount = 0;
   const pendingFloatingTags = [];
+
+  function getNightCutSprite() {
+    if (nightCutSprite) return nightCutSprite;
+    const size = 128;
+    const half = size * 0.5;
+    const cv = makeOffscreen(size, size);
+    const c = cv.getContext('2d');
+    const g = c.createRadialGradient(half, half, Math.max(2, half * 0.08), half, half, half);
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(0.52, 'rgba(0,0,0,0.64)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, size, size);
+    nightCutSprite = cv;
+    return cv;
+  }
+
+  function getSoftGlowSprite(rCol, gCol, bCol) {
+    const key = (rCol << 16) | (gCol << 8) | bCol;
+    const cached = softGlowSpriteCache.get(key);
+    if (cached) return cached;
+    const size = 128;
+    const half = size * 0.5;
+    const cv = makeOffscreen(size, size);
+    const c = cv.getContext('2d');
+    const grad = c.createRadialGradient(half, half, 2, half, half, half);
+    grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},1)`);
+    grad.addColorStop(0.35, `rgba(${rCol},${gCol},${bCol},0.48)`);
+    grad.addColorStop(0.72, `rgba(${rCol},${gCol},${bCol},0.12)`);
+    grad.addColorStop(1, `rgba(${rCol},${gCol},${bCol},0)`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, size, size);
+    softGlowSpriteCache.set(key, cv);
+    return cv;
+  }
+
+  function getColdWarmAuraSprite() {
+    if (coldWarmAuraSprite) return coldWarmAuraSprite;
+    const size = 96;
+    const half = size * 0.5;
+    const cv = makeOffscreen(size, size);
+    const c = cv.getContext('2d');
+    const wg = c.createRadialGradient(half, half, 2, half, half, half);
+    wg.addColorStop(0, 'rgba(255, 198, 92, 0.13)');
+    wg.addColorStop(0.55, 'rgba(255, 148, 48, 0.06)');
+    wg.addColorStop(1, 'rgba(255, 120, 32, 0)');
+    c.fillStyle = wg;
+    c.fillRect(0, 0, size, size);
+    coldWarmAuraSprite = cv;
+    return cv;
+  }
 
   function renderOverworld(dt = 0) {
     lastFrameAlertIconCount = 0;
@@ -11041,7 +11066,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
 
     // 1b. Detalhes planos no solo (pegadas na areia/lama, cardumes na água rasa e pontos de escavação brilhantes)
     if (mode === 'EXPLORE' && moveState.moving) prewarmAdjacentChunkSurface(px, py, state.player.dir);
-    const actors = [];
+    const actors = overworldActorsPool;
+    actors.length = 0;
 
     // Helper 60 FPS para renderizar tremor, flash de impacto e barra discreta de vida em pedras, fósseis e veios de âmbar
     const drawBreakableWithFx = (spr, dx, dy, mineRec, barX, barY, isAmberBar = false) => {
@@ -11069,6 +11095,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     };
 
     for (const ch of activeChunks) {
+      const chWx = ch.cx * chunkPx;
+      const chWy = ch.cy * chunkPx;
+      if (chWx + chunkPx < camX - 580 || chWx > camX + viewW + 580 || chWy + chunkPx < camY - 360 || chWy > camY + viewH + 360) continue;
       for (const p of ch.props) {
         const sx = p.tx * TILE_SIZE;
         const sy = p.ty * TILE_SIZE;
@@ -11416,14 +11445,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
               const coldAura = Math.max(weatherState.snowIntensity || 0, weatherState.blizzardIntensity || 0);
               if (coldAura > 0.12) {
                 const warmR = Math.round(24 + coldAura * 12 + Math.sin(animTick * 4.5 + p.tx) * 2);
-                const wg = ctx.createRadialGradient(sx + 16, sy + 18, 2, sx + 16, sy + 18, warmR);
-                wg.addColorStop(0, `rgba(255, 198, 92, ${(0.13 * coldAura).toFixed(3)})`);
-                wg.addColorStop(0.55, `rgba(255, 148, 48, ${(0.06 * coldAura).toFixed(3)})`);
-                wg.addColorStop(1, 'rgba(255, 120, 32, 0)');
-                ctx.fillStyle = wg;
-                ctx.beginPath();
-                ctx.arc(sx + 16, sy + 18, warmR, 0, Math.PI * 2);
-                ctx.fill();
+                const wSpr = getColdWarmAuraSprite();
+                ctx.globalAlpha = coldAura;
+                ctx.drawImage(wSpr, sx + 16 - warmR, sy + 18 - warmR, warmR * 2, warmR * 2);
+                ctx.globalAlpha = 1;
               }
               const pulse = 0.12 + 0.05 * Math.sin(animTick * 8);
               pixelEllipse(ctx, sx + 16, sy + 19, 12, 4, `rgba(255, 162, 54, ${pulse.toFixed(2)})`);
@@ -11452,14 +11477,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
                 if (coldAura > 0.12) {
                   // Aura quente discreta nas fogueiras e braseiros das vilas durante neve/nevasca
                   const warmR = Math.round(24 + coldAura * 12 + Math.sin(animTick * 4.5 + p.tx) * 2);
-                  const wg = ctx.createRadialGradient(sx + 16, sy + 18, 2, sx + 16, sy + 18, warmR);
-                  wg.addColorStop(0, `rgba(255, 198, 92, ${(0.13 * coldAura).toFixed(3)})`);
-                  wg.addColorStop(0.55, `rgba(255, 148, 48, ${(0.06 * coldAura).toFixed(3)})`);
-                  wg.addColorStop(1, 'rgba(255, 120, 32, 0)');
-                  ctx.fillStyle = wg;
-                  ctx.beginPath();
-                  ctx.arc(sx + 16, sy + 18, warmR, 0, Math.PI * 2);
-                  ctx.fill();
+                  const wSpr = getColdWarmAuraSprite();
+                  ctx.globalAlpha = coldAura;
+                  ctx.drawImage(wSpr, sx + 16 - warmR, sy + 18 - warmR, warmR * 2, warmR * 2);
+                  ctx.globalAlpha = 1;
                 }
                 const vPulse = 0.10 + 0.04 * Math.sin(animTick * 7 + p.tx + p.ty);
                 pixelEllipse(ctx, sx + 16, sy + 24, Math.min(14, Math.round(spr.width * 0.35)), 4, `rgba(255, 168, 56, ${vPulse.toFixed(2)})`);
@@ -12245,8 +12266,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
                 suppressDupMining = Boolean(
                   (fCell && (fCell.amberKey || fCell.digKey)) ||
                   (uCell && (uCell.amberKey || uCell.digKey)) ||
-                  fKind === 'amber_node' || fKind === 'amber_rock' || fKind === 'amber_crater' || fKind === 'boulder' || fKind === 'giant_skeleton' ||
-                  uKind === 'amber_node' || uKind === 'amber_rock' || uKind === 'amber_crater' || uKind === 'giant_skeleton'
+                  fKind === 'amber_node' || fKind === 'amber_rock' || fKind === 'amber_crater' || fKind === 'boulder' ||
+                  uKind === 'amber_node' || uKind === 'amber_rock' || uKind === 'amber_crater'
                 );
               }
               if (!suppressDupAlert && !suppressDupMining) {
@@ -12453,17 +12474,14 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           const mainA = quantAlpha(0.18);
           const outerA = quantAlpha(Math.min(0.08, mainA * 0.44));
           const fade = dinoDaylightShadowFactor < 0.995;
-          if (fade) {
-            ctx.save();
-            ctx.globalAlpha = dinoDaylightShadowFactor;
-          }
+          if (fade) ctx.globalAlpha = dinoDaylightShadowFactor;
           if (outerA >= 0.03) {
             const shOuter = getOvalShadowSprite(sRx + 1, ry + 0.5, outerA);
             ctx.drawImage(shOuter, Math.round(sx + sOffX - shOuter.width / 2), Math.round(sy - shOuter.height / 2));
           }
           const shSpr = getOvalShadowSprite(sRx, ry, mainA);
           ctx.drawImage(shSpr, Math.round(sx + sOffX - shSpr.width / 2), Math.round(sy - shSpr.height / 2));
-          if (fade) ctx.restore();
+          if (fade) ctx.globalAlpha = 1;
         } else {
           const mainA = quantAlpha(0.18 * daylightShadowFactor);
           if (mainA < 0.03) continue;
@@ -12485,23 +12503,28 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       const nightBoost = Math.min(1, timeInfo.nightAlpha * 1.45);
       for (const ch of activeChunks) {
         if (!ch.props || ch.props.length === 0) continue;
+        const chWx = ch.cx * chunkPx;
+        const chWy = ch.cy * chunkPx;
+        if (chWx + chunkPx < camX - 128 || chWx > camX + viewW + 128 || chWy + chunkPx < camY - 128 || chWy > camY + viewH + 128) continue;
         for (let pi = 0; pi < ch.props.length; pi++) {
           const mp = ch.props[pi];
           const cfg = MYSTIC_GLOW_PROPS[mp.kind];
           if (!cfg) continue;
+          const mtxPx = mp.tx * TILE_SIZE - camX;
+          const mtyPx = mp.ty * TILE_SIZE - camY;
+          if (mtxPx < -cfg.r - 48 || mtxPx > viewW + cfg.r + 48 || mtyPx < -cfg.r - 48 || mtyPx > viewH + cfg.r + 48) continue;
           const mOff = getLowFloraOrganicOffset(mp.kind, mp.tx, mp.ty);
-          const gx = mp.tx * TILE_SIZE + 16 + mOff.jx - camX;
-          const gy = mp.ty * TILE_SIZE + cfg.yOff + mOff.jy - camY;
+          const gx = mtxPx + 16 + mOff.jx;
+          const gy = mtyPx + cfg.yOff + mOff.jy;
           if (gx < -cfg.r - 16 || gx > viewW + cfg.r + 16 || gy < -cfg.r - 16 || gy > viewH + cfg.r + 16) continue;
           const pulse = 0.88 + 0.12 * Math.sin(animTick * 2.2 + mp.tx * 0.7 + mp.ty * 0.5);
           const alpha = (cfg.dayA + (cfg.nightA - cfg.dayA) * nightBoost) * pulse;
           const glowCv = getPurpleGlowCanvas(cfg.r, cfg.tone);
-          ctx.save();
           ctx.globalAlpha = Math.min(0.60, alpha);
           ctx.drawImage(glowCv, Math.round(gx - glowCv.width * 0.5), Math.round(gy - glowCv.height * 0.5));
-          ctx.restore();
         }
       }
+      ctx.globalAlpha = 1;
     }
 
     // 6b. Partículas de passos, nuvens de poeira da corrida, respingos na água, terra da escavação e faíscas ✦
@@ -12509,11 +12532,14 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       const pf = stepFx[i];
       pf.t += dt;
       if (pf.t >= pf.dur) {
-        stepFx.splice(i, 1);
+        const last = stepFx.length - 1;
+        if (i !== last) stepFx[i] = stepFx[last];
+        stepFx.pop();
         continue;
       }
       pf.x += pf.vx * dt;
       pf.y += pf.vy * dt;
+      if (pf.x < camX - 24 || pf.x > camX + viewW + 24 || pf.y < camY - 24 || pf.y > camY + viewH + 24) continue;
       const prog = pf.t / pf.dur;
       const alpha = Math.max(0, 1 - prog);
       if (pf.kind === 'puff') {
@@ -12619,16 +12645,11 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       lc.fillRect(0, 0, viewW, viewH);
 
       lc.globalCompositeOperation = 'destination-out';
+      const nightCutSpr = getNightCutSprite();
       const cutRadial = (gx, gy, r, strength = 0.94) => {
         if (gx < -r || gx > viewW + r || gy < -r || gy > viewH + r) return;
-        const g = lc.createRadialGradient(gx, gy, Math.max(2, r * 0.08), gx, gy, r);
-        g.addColorStop(0, `rgba(0,0,0,${strength.toFixed(3)})`);
-        g.addColorStop(0.52, `rgba(0,0,0,${(strength * 0.64).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        lc.fillStyle = g;
-        lc.beginPath();
-        lc.arc(gx, gy, r, 0, Math.PI * 2);
-        lc.fill();
+        lc.globalAlpha = strength;
+        lc.drawImage(nightCutSpr, gx - r, gy - r, r * 2, r * 2);
       };
 
       const firePulse = 0.90 + 0.10 * Math.sin(animTick * 7.5);
@@ -12672,6 +12693,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
 
         // Círculo contido ao redor da lanterna + cone de luz suave em 2 passes angulares (sem shadowBlur!)
         cutRadial(lOriginX, lOriginY, haloR, 0.78);
+        lc.globalAlpha = 1;
         for (const [spMult, str] of [[1.12, 0.38], [0.88, 0.76]]) {
           lc.save();
           lc.beginPath();
@@ -12690,6 +12712,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
 
       // Recortes de luz APENAS para fontes reais de luz (lava e fogueiras/braseiros/tochas com p.light)
       for (const ch of activeChunks) {
+        const chWx = ch.cx * chunkPx;
+        const chWy = ch.cy * chunkPx;
+        if (chWx + chunkPx < camX - 96 || chWx > camX + viewW + 96 || chWy + chunkPx < camY - 96 || chWy > camY + viewH + 96) continue;
         const ox = ch.cx * CHUNK_SIZE;
         const oy = ch.cy * CHUNK_SIZE;
         const lCells = ch.lavaCells;
@@ -12707,9 +12732,12 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         for (const p of ch.props) {
           const mg = MYSTIC_GLOW_PROPS[p.kind];
           if (mg) {
+            const ptx = p.tx * TILE_SIZE - camX;
+            const pty = p.ty * TILE_SIZE - camY;
+            if (ptx < -110 || ptx > viewW + 110 || pty < -110 || pty > viewH + 110) continue;
             const mOff = getLowFloraOrganicOffset(p.kind, p.tx, p.ty);
-            const pxS = p.tx * TILE_SIZE + 16 + mOff.jx - camX;
-            const pyS = p.ty * TILE_SIZE + mg.yOff + mOff.jy - camY;
+            const pxS = ptx + 16 + mOff.jx;
+            const pyS = pty + mg.yOff + mOff.jy;
             const mPulse = 0.90 + 0.10 * Math.sin(animTick * 2.2 + p.tx * 0.7 + p.ty * 0.5);
             cutRadial(pxS, pyS, mg.cutR * mPulse, 0.58);
             continue;
@@ -12721,6 +12749,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           cutRadial(pxS, pyS, 70 * vPulse, 0.72);
         }
       }
+      lc.globalAlpha = 1;
 
       // Aplica a máscara de escuridão já recortada sobre o mundo
       ctx.drawImage(lightMaskCanvas, 0, 0);
@@ -12734,13 +12763,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         if (gx < -r || gx > viewW + r || gy < -r || gy > viewH + r) return;
         const aEff = alpha * glowFactor * snowDamp;
         if (aEff < 0.004) return;
-        const grad = ctx.createRadialGradient(gx, gy, 2, gx, gy, r);
-        grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${aEff.toFixed(3)})`);
-        grad.addColorStop(0.35, `rgba(${rCol},${gCol},${bCol},${(aEff * 0.48).toFixed(3)})`);
-        grad.addColorStop(0.72, `rgba(${rCol},${gCol},${bCol},${(aEff * 0.12).toFixed(3)})`);
-        grad.addColorStop(1, `rgba(${rCol},${gCol},${bCol},0)`);
-        ctx.fillStyle = grad;
-        ctx.fillRect(Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
+        const spr = getSoftGlowSprite(rCol, gCol, bCol);
+        ctx.globalAlpha = aEff;
+        ctx.drawImage(spr, Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
+        ctx.globalAlpha = 1;
       };
 
       if (Math.hypot(px, py) < 28) {
@@ -12777,6 +12803,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         ctx.restore();
       }
       for (const ch of activeChunks) {
+        const chWx = ch.cx * chunkPx;
+        const chWy = ch.cy * chunkPx;
+        if (chWx + chunkPx < camX - 64 || chWx > camX + viewW + 64 || chWy + chunkPx < camY - 64 || chWy > camY + viewH + 64) continue;
         const ox = ch.cx * CHUNK_SIZE;
         const oy = ch.cy * CHUNK_SIZE;
         const lCells = ch.lavaCells;
@@ -12823,7 +12852,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     renderMinimap(false);
 
     // Dica contextual inteligente de interação sob os pés ou à frente (Picareta, Machado, Escaneamento Furtivo, Fogueira)
-    const ctxHintEl = document.getElementById('hud-context-action');
+    if (!hudContextActionEl) hudContextActionEl = document.getElementById('hud-context-action');
+    const ctxHintEl = hudContextActionEl;
     if (mode === 'EXPLORE') {
       const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
       const [dx, dy] = offsets[state.player.dir] || [0, 1];
@@ -12875,9 +12905,6 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       else if (hasAmber || hasAmberRock || (poiProp && poiProp.kind === 'amber_crater')) {
         label = 'E: ✦ Depósito de Âmbar';
         toolBadge = 'pickaxe';
-      } else if (poiProp && poiProp.kind === 'giant_skeleton') {
-        label = 'E: Esqueleto';
-        toolBadge = 'pickaxe';
       } else if (poiProp && poiProp.kind === 'hot_spring') label = 'E: ♨ Fonte Termal';
       else if (hasDig) {
         label = 'E: Escavar';
@@ -12897,11 +12924,14 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       else if (isOnCabinPorch(state.player.x, state.player.y)) label = 'E: 🏡 Cabana / Equipamentos';
 
       if (ctxHintEl) {
-        if (label) {
+        const shouldShow = Boolean(label);
+        if (shouldShow && label !== lastHudContextLabel) {
           ctxHintEl.textContent = label;
-          ctxHintEl.classList.remove('hidden');
-        } else {
-          ctxHintEl.classList.add('hidden');
+          lastHudContextLabel = label;
+        }
+        if (shouldShow !== lastHudContextVisible) {
+          ctxHintEl.classList.toggle('hidden', !shouldShow);
+          lastHudContextVisible = shouldShow;
         }
       }
 
@@ -14581,7 +14611,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
   }
 
   async function init() {
-    // Apaga saves antigos (v1..v9) e qualquer resquício legado para iniciar limpo em dinodex_save_v10
+    // Apaga saves antigos (v1..v10) e qualquer resquício legado para iniciar limpo em dinodex_save_v11
     cleanupLegacyStorage();
     clearWorldChunks();
     resizeViewportCanvas();
@@ -14798,14 +14828,11 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           ch.solid[ly][lx] = cell.solid;
           ch.props.push(propObj);
         };
-        const skelKey = `giant_skeleton:${px + 1},${py}`;
-        placeAt(px + 1, py, { kind: 'giant_skeleton', tx: px + 1, ty: py, v: 0, theme: 'valley', poiKey: skelKey, poiType: 'giant_skeleton' });
         const sprKey = `hot_spring:${px},${py + 1}`;
         placeAt(px, py + 1, { kind: 'hot_spring', tx: px, ty: py + 1, v: 0, theme: 'snow', poiKey: sprKey, poiType: 'hot_spring' });
         const stegoAdultId = Object.values(SPECIES_MAP).find((s) => s.speciesKey === 'estegossauro' && s.stage === 'adulto')?.id || 10;
         placeAt(px - 1, py, { kind: 'nest', tx: px - 1, ty: py, v: 0, theme: 'valley', guardSpeciesId: stegoAdultId });
         return {
-          skeleton: { x: px + 1, y: py },
           hotSpring: { x: px, y: py + 1 },
           nest: { x: px - 1, y: py, guardSpeciesId: stegoAdultId }
         };
@@ -15556,13 +15583,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
               { dx: -4, dy:  1, kind: 'fallen_log', v: 0, theme: 'valley' },
               { dx: -2, dy:  1, kind: 'fallen_log', v: 1, theme: 'canyon' },
               { dx:  0, dy:  1, kind: 'fallen_log', v: 0, theme: 'volcano' },
-              { dx:  2, dy:  1, kind: 'fallen_log', v: 1, theme: 'snow' },
-              { dx:  4, dy:  1, kind: 'giant_skeleton', v: 0, theme: 'canyon' }
+              { dx:  2, dy:  1, kind: 'fallen_log', v: 1, theme: 'snow' }
             ]
           : [
-              // Linha superior: Fósseis, Ninho e Veio de Âmbar
-              { dx: -1, dy: -2, kind: 'giant_skeleton', v: 0, theme: 'canyon' },
-              { dx:  1, dy: -2, kind: 'giant_skeleton', v: 1, theme: 'valley' },
+              // Linha superior: Ninho e Veio de Âmbar
               { dx:  3, dy: -2, kind: 'nest', v: 0, theme: 'valley' },
               { dx:  5, dy: -2, kind: 'amber_rock', v: 0, theme: 'canyon' },
               // Linha inferior: 2 Pedras, 2 Troncos Caídos, Árvore Cheia e 2 Árvores Secas
@@ -15647,7 +15671,6 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         const px = state.player.x;
         const py = state.player.y;
         const targets = [
-          { dx: 1, dy: 0, kind: 'giant_skeleton', dir: 'right', extra: { poiKey: `giant_skeleton:${px + 1},${py}`, poiType: 'giant_skeleton', v: 0, theme: 'valley' } },
           { dx: 0, dy: 1, kind: 'boulder', dir: 'down', extra: { v: 0, theme: 'valley' } },
           { dx: -1, dy: 0, kind: 'amber_rock', dir: 'left', extra: { v: 0, theme: 'canyon' } },
           { dx: 0, dy: -1, kind: 'amber_node', dir: 'up', extra: { key: `${px},${py - 1}`, v: 0, theme: 'canyon' } }
@@ -15669,7 +15692,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           const propObj = { kind: t.kind, tx, ty, ...t.extra };
           cell.prop = propObj;
           cell.amberKey = t.kind === 'amber_node' ? `${tx},${ty}` : null;
-          cell.poiKind = t.kind === 'giant_skeleton' ? 'giant_skeleton' : null;
+          cell.poiKind = null;
           cell.poiKey = t.extra.poiKey || null;
           cell.solid = isCellSolidByRule(cell);
           ch.solid[ly][lx] = cell.solid;

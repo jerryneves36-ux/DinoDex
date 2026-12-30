@@ -24,9 +24,10 @@ Jogo **sandbox 16-bit de exploração livre em mundo aberto infinito**, feito em
 - **`js/weather.js`** — clima dinâmico por bioma, partículas recicladas, nuvens de névoa em degradê e vinheta severa.
 - **`js/minimap.js`** — cache de mini-chunks, marcadores de POIs, minimapa 1:1 dinâmico e mapa expandido (`M`).
 - **`js/modals.js`** — telas de título/inicial e modais DinoDex, Laboratório, Equipe & Cercado, Loja e Save & Backup.
-- **Persistência (`dinodex_save_v10`, `version: 10`, `worldVersion: 10`):** limpeza automática de chaves antigas (`dinodex_save_v1`..`dinodex_save_v9` e `dinodex*` em `localStorage`/`sessionStorage`/`IndexedDB`); auto-save contínuo e em `visibilitychange` (`document.hidden === true`) e `pagehide`; confirmação obrigatória em **Nova Expedição** quando já houver save.
+- **Persistência (`dinodex_save_v11`, `version: 11`, `worldVersion: 11`):** limpeza automática de chaves antigas (`dinodex_save_v1`..`dinodex_save_v10` e `dinodex*` em `localStorage`/`sessionStorage`/`IndexedDB`); auto-save contínuo e em `visibilitychange` (`document.hidden === true`) e `pagehide`; confirmação obrigatória em **Nova Expedição** quando já houver save.
 
 ## Executar localmente e publicar
 1. **Local:** sirva a raiz via HTTP (necessário para módulos ES), por exemplo: `python -m http.server 8080` ou `npx serve .` e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). `manifest.webmanifest`, `sw.js` e imports ES usam caminhos relativos (`./`).
-   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v106`**, com **227 ativos** em `PRECACHE_ASSETS`).
+   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v107`**, com **222 ativos** em `PRECACHE_ASSETS`).
+   - **`v107`:** remoção de 5 PNGs de terreno não utilizados (`lava_bubble_0..2`, `tile_lava`, `tile_snow`) e código morto (`paintLava`, `paintTerrainMicroVariant`, `recolorTerrainPieceCanvas`, `giant_skeleton`), otimizações de renderização 60 FPS (cache offscreen de gradientes radiais noturnos/auras, culling por chunk, pool de `actors`, *swap-and-pop* em `stepFx` e memoização do HUD contextual) e reset dos saves ativos (`dinodex_save_v11`).

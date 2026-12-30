@@ -2,11 +2,11 @@
    DinoDex • Módulo de Persistência e Save (ES Module nativo)
    ========================================================================== */
 
-export const SAVE_KEY = 'dinodex_save_v10';
+export const SAVE_KEY = 'dinodex_save_v11';
 export const LEGACY_SAVE_KEYS = [
   'dinodex_save_v1', 'dinodex_save_v2', 'dinodex_save_v3', 'dinodex_save_v4',
   'dinodex_save_v5', 'dinodex_save_v6', 'dinodex_save_v7', 'dinodex_save_v8',
-  'dinodex_save_v9'
+  'dinodex_save_v9', 'dinodex_save_v10'
 ];
 
 export function createSaveSystem({
@@ -92,7 +92,7 @@ export function createSaveSystem({
     };
   }
 
-  const SAVE_SCHEMA_VERSION = 10;
+  const SAVE_SCHEMA_VERSION = 11;
 
   function toSafeInt(value, fallback = 0, min = 0, max = 9999999) {
     const num = Number(value);
@@ -395,7 +395,7 @@ export function createSaveSystem({
   }
 
   function cleanupLegacyStorage({ includeCurrent = false } = {}) {
-    // 1. Limpa localStorage (v1..v9 e qualquer chave dinodex* antiga ou corrompida)
+    // 1. Limpa localStorage (v1..v10 e qualquer chave dinodex* antiga ou corrompida)
     try {
       for (const key of LEGACY_SAVE_KEYS) {
         localStorage.removeItem(key);
