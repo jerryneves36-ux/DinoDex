@@ -266,7 +266,8 @@ export function createSaveSystem({
             maxPp: MOVES[m.id].pp
           }))
         : buildMovesFor(raw.speciesId);
-      const safeVariant = (raw.variant === 'albino' || raw.variant === 'melanico' || raw.variant === 'metalico' || raw.variant === 'cromatico') ? raw.variant : null;
+      const sanitizeVariant = (v) => (v === 'albino' || v === 'melanico') ? v : null;
+      const safeVariant = sanitizeVariant(raw.variant);
       return {
         uid: (typeof raw.uid === 'string' && raw.uid) ? raw.uid.slice(0, 64) : `d_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         speciesId: raw.speciesId,
@@ -348,7 +349,7 @@ export function createSaveSystem({
               speciesName: typeof e.speciesName === 'string' ? e.speciesName.slice(0, 64) : SPECIES_MAP[e.speciesId].speciesName,
               collectedCycle: toSafeInt(e.collectedCycle, 0, 0, 9999999),
               readyCycle: toSafeInt(e.readyCycle, 1, 0, 9999999),
-              variant: (e.variant === 'albino' || e.variant === 'melanico' || e.variant === 'metalico' || e.variant === 'cromatico') ? e.variant : null
+              variant: (e.variant === 'albino' || e.variant === 'melanico') ? e.variant : null
             }))
         : [],
       worldEvents: {
@@ -367,7 +368,17 @@ export function createSaveSystem({
       bag: cleanBag,
       dexSeen: Array.isArray(parsed.dexSeen) ? [...new Set(parsed.dexSeen.filter((id) => Boolean(SPECIES_MAP[id])))] : [],
       dexCaught: Array.isArray(parsed.dexCaught) ? [...new Set(parsed.dexCaught.filter((id) => Boolean(SPECIES_MAP[id])))] : [],
-      dexVariants: (parsed.dexVariants && typeof parsed.dexVariants === 'object' && !Array.isArray(parsed.dexVariants)) ? parsed.dexVariants : {},
+      dexVariants: (() => {
+        const out = {};
+        if (parsed.dexVariants && typeof parsed.dexVariants === 'object' && !Array.isArray(parsed.dexVariants)) {
+          for (const [sid, list] of Object.entries(parsed.dexVariants)) {
+            if (!SPECIES_MAP[sid] || !Array.isArray(list)) continue;
+            const clean = [...new Set(list.filter((v) => v === 'albino' || v === 'melanico'))];
+            if (clean.length > 0) out[sid] = clean;
+          }
+        }
+        return out;
+      })(),
       missions: sanitizeMissionsState(parsed.missions),
       tutorial: sanitizeTutorialState(parsed.tutorial, parsed),
       weather: {

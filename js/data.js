@@ -7,7 +7,7 @@ export const CANVAS_W = 640;
 export const CANVAS_H = 480;
 export const CHROMATIC_RATE = 0.0075;      // 0,75% (0,5%–1%) para Albinos e Melânicos genuinamente raros
 export const ALPHA_EXTREME_RATE = 0.016;   // 1,6% (1%–2%) para Alfas ✦ em biomas distantes/extremos (Neve e Vulcão)
-export const LEGENDARY_COMBO_RATE = 0.003; // < 0,5% para combinação única Alfa + Cromático
+export const LEGENDARY_COMBO_RATE = 0.003; // < 0,5% para combinação única Alfa + Variante Rara
 export const MAX_ACTIVE_WILD_DINOS = 20;   // Limite global ativo nos 3x3 chunks (~45–50% menos superlotação)
 export const FOSSIL_COST = 3;
 export const CHUNK_SIZE = 16;
@@ -53,30 +53,6 @@ export const VARIANT_META = {
       accent: '#E29C32',
       belly: '#3D4454',
       eye: '#CFA03C'
-    }
-  },
-  metalico: {
-    label: 'Metálico',
-    badgeClass: 'variant-metalico',
-    palette: {
-      main: '#8696AC',
-      light: '#ECF3FC',
-      dark: '#4E5A6C',
-      accent: '#7AB4E8',
-      belly: '#BAC8DA',
-      eye: '#D0EEFF'
-    }
-  },
-  cromatico: {
-    label: 'Cromático',
-    badgeClass: 'variant-cromatico',
-    palette: {
-      main: '#8848C6',
-      light: '#84F4EC',
-      dark: '#4A2A7A',
-      accent: '#D46CE0',
-      belly: '#B898E8',
-      eye: '#FFE48C'
     }
   }
 };

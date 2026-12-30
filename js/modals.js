@@ -139,10 +139,10 @@ export function createModalsSystem(deps) {
     const seenSet = new Set(state.dexSeen || []);
     const speciesCount = new Set((state.dexCaught || []).map((id) => SPECIES_MAP[id] && SPECIES_MAP[id].speciesKey).filter(Boolean)).size;
     const seenSpeciesCount = new Set((state.dexSeen || []).map((id) => SPECIES_MAP[id] && SPECIES_MAP[id].speciesKey).filter(Boolean)).size;
-    const variantTotal = Object.values(state.dexVariants || {}).reduce((acc, arr) => acc + arr.length, 0);
+    const variantTotal = Object.values(state.dexVariants || {}).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.filter((v) => Boolean(VARIANT_META[v])).length : 0), 0);
     const pctStages = Math.round((caughtSet.size / Math.max(1, SPECIES_LIST.length)) * 100);
 
-    summary.textContent = `${caughtSet.size}/${SPECIES_LIST.length} estágios · ${speciesCount}/${TOTAL_SPECIES_COUNT} espécies catalogadas · ${variantTotal} cromáticos ✦`;
+    summary.textContent = `${caughtSet.size}/${SPECIES_LIST.length} estágios · ${speciesCount}/${TOTAL_SPECIES_COUNT} espécies catalogadas · ${variantTotal} variantes ✦`;
     if (progText) progText.textContent = `Progresso da DinoDex: ${pctStages}% (${caughtSet.size}/${SPECIES_LIST.length} estágios)`;
     if (progCount) progCount.textContent = `${speciesCount}/${TOTAL_SPECIES_COUNT} espécies · ${seenSpeciesCount} avistadas`;
     if (progFill) progFill.style.width = `${pctStages}%`;
@@ -161,7 +161,7 @@ export function createModalsSystem(deps) {
       const eco = getSpeciesEco(s.speciesKey);
       const seen = seenSet.has(s.id) || caughtSet.has(s.id);
       if (currentDexFilter === 'variant') {
-        if ((state.dexVariants?.[s.id]?.length || 0) === 0) return false;
+        if (!(state.dexVariants?.[s.id] || []).some((v) => Boolean(VARIANT_META[v]))) return false;
       } else if (currentDexFilter === 'discovered') {
         if (!seen) return false;
       } else if (currentDexFilter === 'herbivoro' || currentDexFilter === 'carnivoro' || currentDexFilter === 'onivoro') {
@@ -185,7 +185,7 @@ export function createModalsSystem(deps) {
     list.innerHTML = '';
     if (filtered.length === 0) {
       const emptyMsg = currentDexFilter === 'variant'
-        ? 'Nenhuma variante cromática ✦ catalogada ainda. Explore o mundo aberto e ninhos dourados para encontrar Albinos e Melânicos!'
+        ? 'Nenhuma variante rara ✦ catalogada ainda. Explore o mundo aberto e ninhos dourados para encontrar Albinos e Melânicos!'
         : currentDexFilter === 'discovered'
           ? 'Nenhum estágio avistado corresponde aos filtros atuais. Explore os biomas e use Escanear (C + E)!'
           : 'Nenhuma espécie encontrada para a busca/filtro atual.';
@@ -233,7 +233,7 @@ export function createModalsSystem(deps) {
       grp.items.forEach((sp) => {
         const seen = seenSet.has(sp.id) || caughtSet.has(sp.id);
         const caught = caughtSet.has(sp.id);
-        const variants = state.dexVariants?.[sp.id] || [];
+        const variants = (state.dexVariants?.[sp.id] || []).filter((v) => Boolean(VARIANT_META[v]));
         const previewVariant = (currentDexFilter === 'variant' && variants[0]) ? variants[0] : (variants[0] && caught ? variants[0] : null);
         const nextSp = sp.evolveTo ? SPECIES_MAP[sp.evolveTo] : null;
         const totalGrowSec = getGrowthDurationSeconds(sp.id);

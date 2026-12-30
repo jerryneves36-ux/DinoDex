@@ -2625,31 +2625,19 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return out;
   }
 
-  /* ---- Recoloração Albina / Melânica / Metálica / Cromática (uma vez por chave no spriteCache) ---- */
+  /* ---- Recoloração Albina / Melânica (uma vez por chave no spriteCache) ---- */
   const VARIANT_RAMPS = {
     albino: {
-      outline: [90, 80, 72],
-      body: ['#7E7166', '#B9AB99', '#E2D8CA', '#F7F2EA'],
-      accent: ['#9C6E66', '#D8A498', '#F0CFC4'],
-      light: [246, 240, 230]
+      outline: [64, 56, 50],
+      body: ['#8A7C70', '#BFB2A1', '#E6DDD0', '#FAF6F0'],
+      accent: ['#9C5C58', '#D48C84', '#F0C4BC'],
+      light: [255, 253, 248]
     },
     melanico: {
-      outline: [14, 16, 22],
-      body: ['#171A22', '#292D38', '#424A5B', '#5E687E'],
-      accent: ['#8A5A1A', '#E29C32', '#F6CB72'],
-      light: [214, 206, 188]
-    },
-    metalico: {
-      outline: [28, 34, 46],
-      body: ['#4E5A6C', '#8696AC', '#BAC8DA', '#ECF3FC'],
-      accent: ['#3E6E9E', '#7AB4E8', '#D0EEFF'],
-      light: [248, 252, 255]
-    },
-    cromatico: {
-      outline: [28, 18, 44],
-      body: ['#4A2A7A', '#8848C6', '#D46CE0', '#84F4EC'],
-      accent: ['#30A8B8', '#7AF5E8', '#FFE48C'],
-      light: [252, 244, 255]
+      outline: [12, 14, 20],
+      body: ['#1C202A', '#2E3442', '#495266', '#6A758E'],
+      accent: ['#9A6218', '#E8A234', '#FFD67A'],
+      light: [232, 224, 208]
     }
   };
 

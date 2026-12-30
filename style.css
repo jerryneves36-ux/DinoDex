@@ -1400,16 +1400,6 @@ html.is-fullscreen .battle-panel {
   color: #FFD266;
 }
 
-.variant-metalico {
-  background: linear-gradient(135deg, #DCE8F6, #9EB4CE);
-  color: #1A283B;
-}
-
-.variant-cromatico {
-  background: linear-gradient(135deg, #5B2C9A, #2AA9B4);
-  color: #FFF4FF;
-}
-
 /* ==========================================================================
    Modais Nativos (<dialog>) — DinoDex, Equipe, Laboratório, Suprimentos, Save
    ========================================================================== */

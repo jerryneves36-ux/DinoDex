@@ -3113,11 +3113,7 @@ import { createModalsSystem } from './js/modals.js';
         const mRate = isAlfaStage ? 0.08 : 0.14;
         if (rng() < mRate) {
           chunkHasSpecial = true;
-          const r = rng();
-          if (r < 0.30) return 'albino';
-          if (r < 0.62) return 'metalico';
-          if (r < 0.90) return 'cromatico';
-          return 'melanico';
+          return rng() < 0.5 ? 'albino' : 'melanico';
         }
       }
       if (chunkHasSpecial) return null;
@@ -5145,7 +5141,7 @@ import { createModalsSystem } from './js/modals.js';
         explorerState.triggerMood('happy', 3.0);
       }
     }
-    if (variant) {
+    if (variant === 'albino' || variant === 'melanico') {
       if (!state.dexVariants) state.dexVariants = {};
       if (!state.dexVariants[speciesId]) state.dexVariants[speciesId] = [];
       if (!state.dexVariants[speciesId].includes(variant)) {
@@ -8256,7 +8252,7 @@ import { createModalsSystem } from './js/modals.js';
     if (sub) sub.textContent = isStealth
       ? 'Modo Furtivo ativo: você pode escanear sem enfurecer os adultos!'
       : nestProp.hasGoldenEgg
-        ? 'Raro! Este ninho guarda um Ovo Dourado com chance garantida de variante cromática!'
+        ? 'Raro! Este ninho guarda um Ovo Dourado com chance garantida de variante rara (Albino ou Melânico)!'
         : 'Cuidado: coletar um ovo alerta os adultos próximos.';
 
     body.innerHTML = '';
@@ -8341,7 +8337,7 @@ import { createModalsSystem } from './js/modals.js';
       Sound.fossil();
       updateTopHud();
       showToast(isGolden
-        ? `✨ Ovo Dourado de ${sp.speciesName} coletado! (+80 CR · variante cromática garantida na incubadora!)`
+        ? `✨ Ovo Dourado de ${sp.speciesName} coletado! (+80 CR · variante rara Albino ou Melânico garantida na incubadora!)`
         : alerted > 0
           ? `🥚 Ovo de ${sp.speciesName} coletado! ⚠ Adultos próximos estão furiosos — leve ao Acampamento (0,0)!`
           : `🥚 Ovo de ${sp.speciesName} coletado! Leve à Cabana (0,0) para chocar após 1 ciclo dia/noite.`);
@@ -10474,8 +10470,9 @@ import { createModalsSystem } from './js/modals.js';
     const dy = Math.round(footPxY - anchorY + bob);
     const isAlfa = sp.stage === 'alfa';
 
+    const activeVariant = (variant === 'albino' || variant === 'melanico') ? variant : null;
     // Feixe/halo traseiro discreto (10–14% de opacidade) desenhado ATRÁS do sprite (respeita Y-sorting sem nunca ofuscar a anatomia)
-    if (variant) {
+    if (activeVariant) {
       const rarePulse = 0.88 + 0.12 * Math.sin(animTick * 2.8 + phase);
       const beamW = Math.round(drawSize * 0.44 * rarePulse);
       const beamH = Math.round(drawH * 0.92);
@@ -10484,18 +10481,10 @@ import { createModalsSystem } from './js/modals.js';
       const beamTopY = by - beamH;
       ctx.save();
       const beamGrad = ctx.createLinearGradient(bx, beamTopY, bx, by);
-      if (variant === 'albino') {
+      if (activeVariant === 'albino') {
         beamGrad.addColorStop(0, 'rgba(245, 239, 230, 0)');
         beamGrad.addColorStop(0.55, 'rgba(245, 239, 230, 0.11)');
         beamGrad.addColorStop(1, 'rgba(232, 218, 198, 0.14)');
-      } else if (variant === 'metalico') {
-        beamGrad.addColorStop(0, 'rgba(180, 220, 255, 0)');
-        beamGrad.addColorStop(0.55, 'rgba(160, 210, 255, 0.12)');
-        beamGrad.addColorStop(1, 'rgba(208, 236, 255, 0.16)');
-      } else if (variant === 'cromatico') {
-        beamGrad.addColorStop(0, 'rgba(188, 110, 255, 0)');
-        beamGrad.addColorStop(0.55, 'rgba(148, 220, 255, 0.13)');
-        beamGrad.addColorStop(1, 'rgba(208, 118, 255, 0.17)');
       } else {
         beamGrad.addColorStop(0, 'rgba(248, 206, 98, 0)');
         beamGrad.addColorStop(0.55, 'rgba(248, 206, 98, 0.12)');
@@ -10516,10 +10505,7 @@ import { createModalsSystem } from './js/modals.js';
         footPxY - Math.round(drawSize * 0.08),
         Math.round(drawSize * 0.34 * rarePulse),
         Math.round(drawSize * 0.12 * rarePulse),
-        variant === 'albino' ? 'rgba(245, 239, 230, 0.14)'
-          : variant === 'metalico' ? 'rgba(176, 222, 255, 0.16)'
-            : variant === 'cromatico' ? 'rgba(196, 118, 255, 0.18)'
-              : 'rgba(255, 214, 96, 0.15)'
+        activeVariant === 'albino' ? 'rgba(245, 239, 230, 0.14)' : 'rgba(255, 214, 96, 0.15)'
       );
     } else if (isAlfa) {
       const auraPulse = 0.82 + 0.18 * Math.sin(animTick * 3.4 + phase);
@@ -10567,7 +10553,7 @@ import { createModalsSystem } from './js/modals.js';
     ctx.imageSmoothingEnabled = false;
 
     // Estrelinhas discretas ✦ orbitando na borda externa de Alfas (sem cobrir o sprite)
-    if (isAlfa && !variant) {
+    if (isAlfa && !activeVariant) {
       const tw = animTick * 2.6 + phase;
       const cx = footPxX;
       const cy = footPxY - drawSize * 0.48 + bob;
@@ -10587,7 +10573,7 @@ import { createModalsSystem } from './js/modals.js';
     }
 
     // Estrelinhas discretas (✦) ao redor de variantes Albinas e Melânicas (nunca ofuscam o sprite!)
-    if (variant) {
+    if (activeVariant) {
       const tw = animTick * 3.0 + phase;
       const radX = Math.max(drawW * 0.46, drawSize * 0.46);
       const radY = Math.max(drawH * 0.38, drawSize * 0.34);
@@ -10599,27 +10585,27 @@ import { createModalsSystem } from './js/modals.js';
         if (blink < 0.32) continue;
         const sx = Math.round(cx + Math.cos(a) * radX);
         const sy = Math.round(cy + Math.sin(a) * radY);
-        ctx.fillStyle = variant === 'albino' ? '#E8DEC8' : variant === 'metalico' ? '#9EC8F2' : variant === 'cromatico' ? '#C47BFF' : '#F2C652';
+        ctx.fillStyle = activeVariant === 'albino' ? '#E8DEC8' : '#F2C652';
         ctx.fillRect(sx - 2, sy, 5, 1);
         ctx.fillRect(sx, sy - 2, 1, 5);
-        ctx.fillStyle = variant === 'albino' ? '#F5EFE6' : variant === 'metalico' ? '#ECF6FF' : variant === 'cromatico' ? '#94FFF6' : '#FFF3C4';
+        ctx.fillStyle = activeVariant === 'albino' ? '#F5EFE6' : '#FFF3C4';
         ctx.fillRect(sx, sy, 1, 1);
       }
       ctx.fillStyle = '#141a1c';
       ctx.font = 'bold 11px monospace';
       ctx.fillText('✦', Math.round(cx - 4), Math.round(dy + 5));
-      ctx.fillStyle = variant === 'albino' ? '#F5EFE6' : variant === 'metalico' ? '#D6ECFF' : variant === 'cromatico' ? '#D8A2FF' : '#FFE066';
+      ctx.fillStyle = activeVariant === 'albino' ? '#F5EFE6' : '#FFE066';
       ctx.fillText('✦', Math.round(cx - 5), Math.round(dy + 4));
 
       // Enfileira rótulo de variante rara para renderização final anti-sobreposição e sem cortes nas bordas da tela
-      const varMeta = VARIANT_META[variant];
+      const varMeta = VARIANT_META[activeVariant];
       if (varMeta) {
         pendingFloatingTags.push({
           text: `✦ ${sp.speciesName} ${varMeta.label}`,
           worldX: footPxX,
           worldY: footPxY + 6,
-          borderCol: variant === 'albino' ? '#D6C8B4' : variant === 'metalico' ? '#9EC8F2' : variant === 'cromatico' ? '#B97BFF' : '#F2B844',
-          textCol: variant === 'albino' ? '#F5EFE6' : variant === 'metalico' ? '#E8F4FF' : variant === 'cromatico' ? '#F2D8FF' : '#FFE28A'
+          borderCol: activeVariant === 'albino' ? '#D6C8B4' : '#F2B844',
+          textCol: activeVariant === 'albino' ? '#F5EFE6' : '#FFE28A'
         });
       }
     }
@@ -13339,7 +13325,7 @@ import { createModalsSystem } from './js/modals.js';
     } else if (eFaintK < 1) {
       pixelEllipse(ctx, enemyBase.x, enemyBase.y + 2, eDrawSize * 0.3 * (1 - eFaintK), 7, 'rgba(0,0,0,0.22)');
       // Feixe suave traseiro (12% opacidade) atrás de adversários raros em batalha (nunca ofusca o sprite)
-      if (eDino.variant) {
+      if (eDino.variant === 'albino' || eDino.variant === 'melanico') {
         ctx.save();
         const bW = Math.round(eDrawSize * 0.44);
         const bTop = Math.max(0, enemyBase.y - Math.round(eDrawSize * 1.05));
@@ -13347,12 +13333,6 @@ import { createModalsSystem } from './js/modals.js';
         if (eDino.variant === 'albino') {
           bGrad.addColorStop(0, 'rgba(245, 239, 230, 0)');
           bGrad.addColorStop(1, 'rgba(245, 239, 230, 0.13)');
-        } else if (eDino.variant === 'metalico') {
-          bGrad.addColorStop(0, 'rgba(180, 220, 255, 0)');
-          bGrad.addColorStop(1, 'rgba(180, 220, 255, 0.15)');
-        } else if (eDino.variant === 'cromatico') {
-          bGrad.addColorStop(0, 'rgba(196, 118, 255, 0)');
-          bGrad.addColorStop(1, 'rgba(196, 118, 255, 0.16)');
         } else {
           bGrad.addColorStop(0, 'rgba(248, 206, 98, 0)');
           bGrad.addColorStop(1, 'rgba(248, 206, 98, 0.14)');
