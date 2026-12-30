@@ -1,5 +1,5 @@
 /* Service Worker offline do DinoDex (compatível com GitHub Pages) */
-const CACHE_NAME = 'dinodex-cache-v108';
+const CACHE_NAME = 'dinodex-cache-v109';
 
 const PRECACHE_ASSETS = [
   './',
@@ -251,6 +251,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -258,16 +264,42 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Estratégia Network-First com fallback offline: garante arquivos atualizados no GitHub Pages sem reter cache velho
+  const isCoreAsset = request.mode === 'navigate'
+    || url.pathname === '/'
+    || url.pathname.endsWith('/')
+    || /\.(?:html|js|css|webmanifest)$/i.test(url.pathname);
+
+  if (isCoreAsset) {
+    // Estratégia Network First para HTML/JS/CSS/manifest: sempre busca a versão mais recente; cai para cache só offline
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => {
+          if (cached) return cached;
+          return request.mode === 'navigate' ? caches.match('./index.html') : Response.error();
+        }))
+    );
+    return;
+  }
+
+  // Estratégia Cache First para sprites e ativos estáticos (vinculada ao CACHE_NAME atual)
   event.respondWith(
-    fetch(request, { cache: 'no-cache' })
-      .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-        }
-        return response;
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            cache.put(request, response.clone());
+          }
+          return response;
+        });
       })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
+    )
   );
 });

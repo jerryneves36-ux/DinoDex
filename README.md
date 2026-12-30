@@ -29,6 +29,7 @@ Jogo **sandbox 16-bit de exploração livre em mundo aberto infinito**, feito em
 ## Executar localmente e publicar
 1. **Local:** sirva a raiz via HTTP (necessário para módulos ES), por exemplo: `python -m http.server 8080` ou `npx serve .` e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). `manifest.webmanifest`, `sw.js` e imports ES usam caminhos relativos (`./`).
-   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v108`**, com **221 ativos** em `PRECACHE_ASSETS`).
+   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v109`**, com **221 ativos** em `PRECACHE_ASSETS`).
+   - **`v109`:** correção do ciclo de atualização do Service Worker — `updateViaCache: 'none'`, `SKIP_WAITING` + `controllerchange` com reload único sem loop, checagem ao retornar para a aba, **Network First** para HTML/JS/CSS/manifest e **Cache First** para sprites e ativos estáticos.
    - **`v108`:** remoção do cercado do acampamento (`camp_fence.png`) e ampliação da área livre dos dinossauros (`x ∈ [-11..11]`, `y ∈ [-3..11]`) com colisão sólida contra estruturas e NPCs; redução da escala dos cogumelos (`targetH: 14`) e aumento dos ninhos (`nestScale: 1.15`, ovo dourado `0.58`).
    - **`v107`:** remoção de 5 PNGs de terreno não utilizados (`lava_bubble_0..2`, `tile_lava`, `tile_snow`) e código morto (`paintLava`, `paintTerrainMicroVariant`, `recolorTerrainPieceCanvas`, `giant_skeleton`), otimizações de renderização 60 FPS (cache offscreen de gradientes radiais noturnos/auras, culling por chunk, pool de `actors`, *swap-and-pop* em `stepFx` e memoização do HUD contextual) e reset dos saves ativos (`dinodex_save_v11`).
