@@ -27,6 +27,7 @@ import { Sound } from './js/audio.js';
 import { createWeatherSystem } from './js/weather.js';
 import { createMinimapSystem } from './js/minimap.js';
 import { createModalsSystem } from './js/modals.js';
+import { paintWorldGroundMicroDetails } from './js/ground-details.js';
 
   /* ========================================================================
      3. GRÁFICOS 16-BIT PRÉ-RENDERIZADOS (módulo ./js/sprites.js)
@@ -3100,6 +3101,17 @@ import { createModalsSystem } from './js/modals.js';
             if (crng() < 0.14) dirY = -dirY;
           }
         }
+      });
+
+      paintWorldGroundMicroDetails({
+        dst,
+        pxW,
+        worldPx0,
+        worldPy0,
+        worldSeed,
+        sharedChunkWarpedG,
+        hashInt2,
+        sampleWorldTile
       });
     }
 
