@@ -2178,8 +2178,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const npcsVilasPngStatus = { requested: 0, loaded: 0, failed: [] };
 
   const OBJECT_PNG_FILES = [
-    'campfire_lit', 'campfire_out', 'rock_large', 'rock_medium',
-    'fossil_skeleton', 'fossil_ammonite'
+    'campfire_lit', 'campfire_out', 'rock_large', 'rock_medium'
   ];
   const objectPngImages = new Map();
   const objectPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -5019,11 +5018,83 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
      - Variações em offscreen canvas (spriteCache): flipX + escala 85%–115% + paleta por bioma
      - Fallback automático para o desenho procedural caso algum PNG falhe
      ======================================================================== */
-  const PLANT_SCALE_STEPS = [0.85, 0.92, 1.00, 1.08, 1.15];
-  // Multiplicadores base de escala por categoria de vegetação, pedras, tocos e troncos:
-  // - árvores (todos os biomas): +28% a +32% | palmeiras: 1.40x
-  // - pedras/rochas: reduzidas para ~65% do tamanho anterior (0.33)
-  // - tocos: 55% | troncos caídos: 62% | arbustos de frutas: 70% | samambaias/matos: 65% | taboas: 78%
+  const PLANT_SCALE_STEPS = [0.93, 0.96, 1.00, 1.04, 1.07];
+  // Dimensões-alvo padronizadas por sprite para manter a mesma proporção visual entre TODOS os biomas (inclusive Vulcânico)
+  const PLANT_PNG_TARGET = {
+    tree_leaf:         { targetH: 118 },
+    tree_round:        { targetH: 118 },
+    tree_birch:        { targetH: 118 },
+    tree_pine:         { targetH: 118 },
+    tree_palm:         { targetH: 118 },
+    tree_palm_curved:  { targetH: 118 },
+    tree_dead:         { targetH: 118 },
+    tree_dead_tall:    { targetH: 118 },
+    tree_dead_acacia:  { targetH: 104, maxW: 122 },
+    tree_cycad:        { targetH: 104 },
+    tree_giant:        { targetH: 128, maxW: 136 },
+    tree_ancient:      { targetH: 128, maxW: 134 },
+    stump:             { targetH: 30 },
+    fallen_log:        { targetW: 54 },
+    mossy_rock:        { targetW: 36 },
+    bush_berries:      { targetH: 26 },
+    bush_flowers:      { targetH: 26 },
+    fern:              { targetH: 26 },
+    agave:             { targetH: 26 },
+    low_bush_berries:  { targetH: 24 },
+    low_bush_leaf:     { targetH: 24 },
+    low_bush_round:    { targetH: 24 },
+    low_bush_scrub:    { targetH: 24 },
+    reeds:             { targetH: 34 },
+    grass_tuft:        { targetH: 20 },
+    grass_tuft_2:      { targetH: 20 },
+    grass_tuft_3:      { targetH: 20 },
+    grass_tuft_4:      { targetH: 20 },
+    wildflower_yellow: { targetH: 20 },
+    wildflower_white:  { targetH: 20 },
+    wildflower_pink:   { targetH: 20 },
+    wildflower_purple: { targetH: 20 },
+    clover_new:        { targetH: 20 },
+    mushroom_red:      { targetH: 20 },
+    mushroom_brown:    { targetH: 20 },
+    mushroom_white:    { targetH: 20 },
+    sprout:            { targetH: 20 },
+    pebbles_moss:      { targetH: 20 },
+    pebbles_small:     { targetH: 20 },
+    root_ground:       { targetH: 20 },
+    twig_log:          { targetH: 20 }
+  };
+  const BIOME_PROP_TARGET = {
+    canion_arvore_1:   { targetH: 118 },
+    canion_arvore_2:   { targetH: 118 },
+    mistico_arvore_1:  { targetH: 118 },
+    mistico_arvore_2:  { targetH: 118 },
+    mangue_arvore_1:   { targetH: 118 },
+    mangue_arvore_2:   { targetH: 118 },
+    mistico_tronco:    { targetH: 36 },
+    mangue_raizes:     { targetH: 38 },
+    mangue_tronco:     { targetW: 54 },
+    mistico_cristal:   { targetW: 34 },
+    mistico_ametista:  { targetW: 38 },
+    canion_mato_1:     { targetH: 20 },
+    canion_mato_2:     { targetH: 20 },
+    mistico_mato_1:    { targetH: 20 },
+    mistico_mato_2:    { targetH: 20 },
+    mistico_cogumelos: { targetH: 20 },
+    mangue_mato_1:     { targetH: 20 },
+    mangue_mato_2:     { targetH: 20 }
+  };
+  function computeTargetScale(spec, nw, nh) {
+    if (!spec || nw <= 0 || nh <= 0) return null;
+    let s;
+    if (spec.targetW && spec.targetH) s = Math.min(spec.targetW / nw, spec.targetH / nh);
+    else if (spec.targetW) s = spec.targetW / nw;
+    else if (spec.targetH) s = spec.targetH / nh;
+    else return null;
+    if (spec.maxW) s = Math.min(s, spec.maxW / nw);
+    if (spec.maxH) s = Math.min(s, spec.maxH / nh);
+    return s;
+  }
+  // Fallback caso um sprite novo não esteja em PLANT_PNG_TARGET
   const PLANT_KIND_BASE_SCALE = {
     stump:           0.80,
     fallen_log:      0.62,
@@ -5363,7 +5434,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
     const withVines = biomeGroup === 'lush' && (theme === 'forest' || theme === 'swamp') &&
       (kind === 'tree_willow' || (kind === 'tree_giant' && (subSlot & 1) === 1));
-    const kindBaseScale = PLANT_KIND_BASE_SCALE[kind] ?? 1.0;
+    const img = plantPngImages.get(pngName);
+    const normBase = computeTargetScale(PLANT_PNG_TARGET[pngName], img.naturalWidth, img.naturalHeight);
+    const kindBaseScale = normBase !== null ? normBase : (PLANT_KIND_BASE_SCALE[kind] ?? 1.0);
     const sc = Math.round(PLANT_SCALE_STEPS[scaleIdx] * kindBaseScale * 1000) / 1000;
     const cacheKey = `plt_${pngName}_${biomeGroup}_sc${Math.round(sc * 100)}_${flipX ? 'f' : 'n'}${withVines ? '_v' : ''}`;
     if (spriteCache.has(cacheKey)) {
@@ -5372,7 +5445,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
     spriteCacheStats.misses += 1;
 
-    const img = plantPngImages.get(pngName);
     let baseCv = makeOffscreen(img.naturalWidth, img.naturalHeight);
     const bc = baseCv.getContext('2d', { willReadFrequently: true });
     bc.imageSmoothingEnabled = false;
@@ -5763,38 +5835,55 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return fl;
   }
 
-  /* ---- Novos props dos biomas Cânion / Badlands e Bosque de Cristal + halo roxo bioluminescente cacheado ---- */
+  /* ---- Novos props dos biomas Cânion / Badlands, Bosque de Cristal e Manguezal + halo roxo bioluminescente cacheado ---- */
   function getBiomePropSprite(name, tx = 0, ty = 0) {
     const img = biomePropPngImages.get(name);
     if (!img) return null;
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
     const allowFlip = name !== 'canion_fossil_cranio';
-    const flipX = allowFlip && (Math.abs((Math.imul(tx | 0, 73856093) ^ Math.imul(ty | 0, 19349663) ^ name.length) | 0) & 1) === 1;
-    const cacheKey = `bp_${name}_${flipX ? 'f' : 'n'}`;
+    const hBits = Math.abs((Math.imul(tx | 0, 73856093) ^ Math.imul(ty | 0, 19349663) ^ name.length) | 0);
+    const flipX = allowFlip && (hBits & 1) === 1;
+    const targetSpec = BIOME_PROP_TARGET[name] || null;
+    const isBiomeTree = name.includes('_arvore_');
+    const stepMul = isBiomeTree ? PLANT_SCALE_STEPS[hBits % PLANT_SCALE_STEPS.length] : 1.0;
+    const baseSc = targetSpec ? computeTargetScale(targetSpec, w, h) : 1.0;
+    const sc = Math.round((baseSc !== null ? baseSc : 1.0) * stepMul * 1000) / 1000;
+    const cacheKey = `bp_${name}_sc${Math.round(sc * 100)}_${flipX ? 'f' : 'n'}`;
     if (spriteCache.has(cacheKey)) {
       spriteCacheStats.hits += 1;
       return spriteCache.get(cacheKey);
     }
     spriteCacheStats.misses += 1;
-    const w = img.naturalWidth;
-    const h = img.naturalHeight;
-    const cv = makeOffscreen(w, h);
-    const c = cv.getContext('2d', { willReadFrequently: true });
-    c.imageSmoothingEnabled = false;
-    if (flipX) {
-      c.translate(w, 0);
-      c.scale(-1, 1);
+    let rawCv = makeOffscreen(w, h);
+    const rc = rawCv.getContext('2d', { willReadFrequently: true });
+    rc.imageSmoothingEnabled = false;
+    rc.drawImage(img, 0, 0, w, h);
+    const dw = Math.max(1, Math.round(w * sc));
+    const dh = Math.max(1, Math.round(h * sc));
+    if (dw !== w || dh !== h) {
+      rawCv = crispResample(rawCv, dw, dh);
     }
-    c.drawImage(img, 0, 0, w, h);
+    let cv = rawCv;
+    if (flipX) {
+      cv = makeOffscreen(dw, dh);
+      const fc = cv.getContext('2d', { willReadFrequently: true });
+      fc.imageSmoothingEnabled = false;
+      fc.translate(dw, 0);
+      fc.scale(-1, 1);
+      fc.drawImage(rawCv, 0, 0);
+    }
     // Calcula largura útil da base para sombra discreta (principalmente canion_rocha e canion_arco)
-    let baseHalfW = Math.round(w * 0.34);
+    let baseHalfW = Math.round(dw * 0.34);
     if (name === 'canion_rocha' || name === 'canion_arco') {
-      const d = c.getImageData(0, 0, w, h).data;
-      const yStart = Math.max(0, h - Math.max(6, Math.round(h * 0.08)));
+      const c = cv.getContext('2d', { willReadFrequently: true });
+      const d = c.getImageData(0, 0, dw, dh).data;
+      const yStart = Math.max(0, dh - Math.max(6, Math.round(dh * 0.08)));
       let spanSum = 0, spanN = 0;
-      for (let y = yStart; y < h; y++) {
-        let minX = w, maxX = -1;
-        for (let x = 0; x < w; x++) {
-          if (d[(y * w + x) * 4 + 3] >= 64) {
+      for (let y = yStart; y < dh; y++) {
+        let minX = dw, maxX = -1;
+        for (let x = 0; x < dw; x++) {
+          if (d[(y * dw + x) * 4 + 3] >= 64) {
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
           }
@@ -5805,8 +5894,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     }
     cv._pngBiomeProp = true;
     cv._pngName = name;
-    cv._footY = h;
+    cv._footY = dh;
     cv._baseHalfW = baseHalfW;
+    cv._scaleFactor = sc;
     cv._flipped = flipX;
     cv._groundMat = false;
     spriteCache.set(cacheKey, cv);
@@ -6115,22 +6205,14 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
     if (kind === 'mining_rock_large') {
       objName = 'rock_large';
-      scale = 0.64;
+      scale = 0.69;
       flipX = Boolean((v | 0) & 1);
       recolorRock = true;
     } else if (kind === 'mining_rock_medium') {
       objName = 'rock_medium';
-      scale = 0.64;
+      scale = 0.77;
       flipX = Boolean((v | 0) & 1);
       recolorRock = true;
-    } else if (kind === 'giant_skeleton') {
-      objName = ((v | 0) & 1) === 0 ? 'fossil_skeleton' : 'fossil_ammonite';
-      scale = 0.64;
-      flipX = Boolean((v | 0) & 4);
-    } else if (kind === 'dig_spot') {
-      objName = ((v | 0) & 1) === 0 ? 'fossil_ammonite' : 'fossil_skeleton';
-      scale = 0.44;
-      flipX = Boolean((v | 0) & 2);
     }
     if (!objName) return null;
     const img = objectPngImages.get(objName);

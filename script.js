@@ -1003,8 +1003,8 @@ import { createModalsSystem } from './js/modals.js';
       }
     }
 
-    // 5b. Pontos de Escavação Brilhantes (desenterrar âmbar ou suprimentos direto no solo)
-    if (dist >= 10 && hashInt2(tx, ty, seed + 967) < 0.0085) {
+    // 5b. Pontos de Escavação Brilhantes (fósseis restritos exclusivamente ao bioma Cânion / Badlands)
+    if (biome === 'badlands' && dist >= 10 && hashInt2(tx, ty, seed + 967) < 0.018) {
       const key = `${tx},${ty}`;
       const dug = isPropBrokenAt(tx, ty) || (state.dugSpots && state.dugSpots.includes(key));
       if (!dug) {
@@ -1397,7 +1397,7 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   const BREAKABLE_RESOURCE_PROPS = new Set([
-    'boulder', 'amber_rock', 'amber_node', 'amber_nugget', 'dig_spot', 'giant_skeleton', 'amber_crater'
+    'boulder', 'amber_rock', 'amber_node', 'amber_nugget', 'dig_spot', 'amber_crater'
   ]);
 
   function isPropBrokenAt(tx, ty) {
@@ -1544,7 +1544,7 @@ import { createModalsSystem } from './js/modals.js';
     'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
     'mangue_raizes', 'mangue_tronco',
     'village_prop', 'village_blocker',
-    'giant_skeleton', 'meteor_crater', 'amber_crater',
+    'meteor_crater', 'amber_crater',
     'camp_cabin', 'camp_clinic', 'camp_lab', 'camp_shop',
     'camp_tent', 'tenda_grande', 'camp_tent_small', 'camp_blocker',
     'camp_table', 'camp_crates', 'camp_rack', 'camp_bench',
@@ -2735,7 +2735,6 @@ import { createModalsSystem } from './js/modals.js';
               if (r >= 0.032 && r < 0.14) kind = r < 0.095 ? 'leaf' : 'shroom';
             } else if (theme === 'canyon') {
               if (r < 0.026) kind = 'pebble';
-              else if (r >= 0.026 && r < 0.056) kind = 'bones';
             } else if (theme === 'volcano') {
               // Sem risquinhos laranja soltos; rachaduras ramificadas escuras são desenhadas no passe contínuo de mundo
               if (r >= 0.09 && r < 0.114) kind = 'pebble';
@@ -3626,7 +3625,7 @@ import { createModalsSystem } from './js/modals.js';
   function getResourceMaxHits(kind) {
     const toolsLv = (state.upgrades && state.upgrades.tools) || 0;
     if (kind === 'boulder') return Math.max(2, 3 - (toolsLv >= 2 ? 1 : 0)); // Pedra: 3 golpes padrão (mín. 2)
-    if (kind === 'giant_skeleton' || kind === 'dig_spot') return Math.max(2, 4 - Math.min(2, toolsLv)); // Fóssil: 4 golpes padrão
+    if (kind === 'dig_spot') return Math.max(2, 4 - Math.min(2, toolsLv)); // Fóssil: 4 golpes padrão
     if (kind === 'amber_rock' || kind === 'amber_node' || kind === 'amber_crater') return Math.max(2, 4 - Math.min(2, toolsLv)); // Veio de âmbar: 4 golpes padrão
     return 3;
   }
@@ -3646,7 +3645,7 @@ import { createModalsSystem } from './js/modals.js';
     explorerState.triggerAction('dig', 0.36);
 
     const isAmber = kind === 'amber_rock' || kind === 'amber_node' || kind === 'amber_crater';
-    const isFossil = kind === 'giant_skeleton' || kind === 'dig_spot';
+    const isFossil = kind === 'dig_spot';
     const pxW = tx * TILE_SIZE + 16;
     const pyW = ty * TILE_SIZE + 18;
     for (let i = 0; i < 4; i++) {
@@ -3768,7 +3767,6 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   const POI_META = {
-    giant_skeleton: { markerType: 'skeleton', name: 'Esqueleto Gigante' },
     hot_spring:     { markerType: 'spring',   name: 'Fonte Termal' },
     amber_crater:   { markerType: 'crater',   name: 'Depósito de Âmbar' }
   };
@@ -3793,19 +3791,17 @@ import { createModalsSystem } from './js/modals.js';
     const tx = ox + lx;
     const ty = oy + ly;
     const b = cell.biome;
-    let poiKind = 'giant_skeleton';
     const subRoll = hashInt2(tx, ty, seed + 307);
-    if (b === 'canyon' && centerDist >= 32 && subRoll < 0.28) {
-      poiKind = 'amber_crater';
-    }
+    if (!(b === 'canyon' && centerDist >= 32 && subRoll < 0.28)) return;
+    const poiKind = 'amber_crater';
 
     const poiKey = `${poiKind}:${tx},${ty}`;
     const alreadyLooted = Array.isArray(state.lootedPois) && state.lootedPois.includes(poiKey);
     const brokenHere = isPropBrokenAt(tx, ty);
     const theme = BIOME_DEFS[b] ? BIOME_DEFS[b].theme : 'valley';
 
-    // Fósseis (giant_skeleton) e crateras de âmbar (amber_crater) já minerados/quebrados não reaparecem ao revisitar o chunk
-    if ((poiKind === 'giant_skeleton' || poiKind === 'amber_crater') && (alreadyLooted || brokenHere)) {
+    // Crateras de âmbar (amber_crater) já mineradas/quebradas não reaparecem ao revisitar o chunk
+    if (poiKind === 'amber_crater' && (alreadyLooted || brokenHere)) {
       return;
     }
 
@@ -11106,9 +11102,6 @@ import { createModalsSystem } from './js/modals.js';
           );
           continue;
         }
-        if (p.kind === 'giant_skeleton') {
-          if (state.started && Math.hypot(px - p.tx, py - p.ty) < 8.5) discoverPoiAt(p.kind, p.tx, p.ty);
-        }
         if (p.kind === 'village_blocker' || p.kind === 'mountain_blocker' || p.kind === 'canion_rocha_blocker' || p.kind === 'canion_arco_blocker') continue;
         if (p.kind === 'dig_spot') {
           const spr = getNaturePropSprite('dig_spot', p.v, p.theme);
@@ -11148,7 +11141,7 @@ import { createModalsSystem } from './js/modals.js';
         const isNewCrateBarrelProp = p.kind === 'prop_crate_single' || p.kind === 'prop_crate_stack' || p.kind === 'prop_barrel_single' || p.kind === 'prop_barrel_pair' || p.kind === 'prop_mixed_stack';
         const isCampDecor = isNewCrateBarrelProp || p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out';
         const isCampFireLit = p.kind === 'camp_fire_lit';
-        const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'amber_nugget' || p.kind === 'giant_skeleton' || p.kind === 'nest';
+        const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'amber_nugget' || p.kind === 'nest';
         const boulderSlot = p.kind === 'boulder' ? ((Math.abs((p.tx * 7 + p.ty * 13 + (p.v || 0)) | 0)) % 3) : 0;
         const customBiomeSpr = isCustomBiomeProp ? getBiomePropSprite(p.kind, p.tx, p.ty) : null;
         const plantSpr = customBiomeSpr && (isTreeProp || isLowFloraProp || isRockOrLogProp)
@@ -11189,7 +11182,7 @@ import { createModalsSystem } from './js/modals.js';
                         ? (sy + 22)
                         : (sy + 28 + floraOff.jy);
 
-        const propShadow = (p.kind === 'mangue_nenufar' || p.kind === 'mangue_raizes')
+        const propShadow = (isTreeProp || isLowFloraProp || p.kind === 'mangue_nenufar' || p.kind === 'mangue_raizes' || p.kind === 'mangue_tronco')
           ? null
           : (p.kind === 'canion_fossil_cranio' || p.kind === 'canion_fossil_costelas')
           ? (customBiomeSpr
@@ -11221,9 +11214,7 @@ import { createModalsSystem } from './js/modals.js';
               true,
               0.18
             ]
-          : isTreeProp && plantSpr
-            ? [sx + 16 + floraOff.jx, sy + 28 + floraOff.jy, Math.max(12, Math.min(32, Math.round(plantSpr.width * 0.22))), 4.8, 0, true, 0.18]
-            : isRockOrLogProp && plantSpr
+          : isRockOrLogProp && plantSpr
               ? [
                   sx + 16,
                   sy + (p.kind === 'stump' ? 27 : 28),
@@ -11233,9 +11224,7 @@ import { createModalsSystem } from './js/modals.js';
                   true,
                   0.18
                 ]
-              : (p.kind === 'berry_bush' || p.kind === 'flower_bush') && plantSpr
-                ? [sx + 16, sy + 28, Math.max(8, Math.round(plantSpr.width * 0.36)), 3.6, 0, true, 0.18]
-                : (isCampBuilding || isCampTent)
+              : (isCampBuilding || isCampTent)
                   ? null
                     : isCampLamp
                       ? [lampFootX, sy + 29, 7.5, 3.0, 0, true, 0.18]
@@ -11279,7 +11268,7 @@ import { createModalsSystem } from './js/modals.js';
                                   true,
                                   0.18
                                 ]
-                              : [sx + 16 + floraOff.jx, sy + 28 + floraOff.jy, isLowFloraProp && plantSpr ? Math.max(6, Math.round(plantSpr.width * 0.34)) : 11, 3.2, 0, true, isLowFloraProp ? 0.14 : 0.18];
+                              : null;
 
         actors.push({
           y: propSortY,
@@ -15533,10 +15522,8 @@ import { createModalsSystem } from './js/modals.js';
               { dx: -4, dy: -2, kind: 'amber_rock', v: 0, theme: 'valley' },      // rock_large.png
               { dx: -2, dy: -2, kind: 'amber_rock', v: 1, theme: 'valley' },      // rock_medium.png
               { dx:  0, dy: -2, kind: 'amber_node', v: 0, theme: 'valley' },      // veio de âmbar
-              { dx:  2, dy: -2, kind: 'giant_skeleton', v: 0, theme: 'valley' },  // fossil_skeleton.png
-              { dx:  4, dy: -2, kind: 'giant_skeleton', v: 1, theme: 'valley' },  // fossil_ammonite.png
               { dx: -3, dy:  2, kind: 'nest', v: 0, theme: 'valley' },            // ninho de dino
-              { dx: -1, dy:  2, kind: 'dig_spot', v: 0, theme: 'valley' },        // ponto de escavação amonite
+              { dx: -1, dy:  2, kind: 'dig_spot', v: 0, theme: 'badlands' },      // ponto de escavação (exclusivo Cânion)
               { dx:  3, dy:  2, kind: 'camp_fire_out', v: 0, theme: 'valley' }    // campfire_out.png (fogueira apagada)
             ]
           : mode === 'biomes'
