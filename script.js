@@ -92,12 +92,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
   }
 
   function isInCampBounds(tx, ty) {
-    return Math.abs(tx) <= 13 && ty >= -9 && ty <= 10;
+    return Math.abs(tx) <= 13 && ty >= -9 && ty <= 12;
   }
 
-  // Cercado Principal Expandido (Área Natural dos Dinossauros) na parte sul da Vila (+55.6% área interna)
-  // Interior caminhável: x ∈ [-3..3] (7 tiles = 224px) × y ∈ [4..7] (4 tiles = 128px) -> 28 tiles abertos
-  // Portão aberto largo na borda Norte: x = -1, 0, 1 (3 tiles = 96px) alinhado à avenida central
+  // Área livre ampla do Acampamento Base onde os dinossauros recrutados passeiam e descansam (sem cerca)
   /* CAMP_PEN importado de ./js/data.js */
 
   function isInCampPen(tx, ty) {
@@ -105,18 +103,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
   }
 
   function isInCampPenClearance(tx, ty) {
-    return tx >= CAMP_PEN.minTileX - 2 && tx <= CAMP_PEN.maxTileX + 2 && ty >= CAMP_PEN.minTileY - 1 && ty <= CAMP_PEN.maxTileY + 3;
-  }
-
-  // Colisão exata alinhada às linhas visuais da cerca de madeira (permite entrar/sair apenas pelo vão largo do portão Norte)
-  function isCampFenceEdgeBlocked(fx, fy, nx, ny) {
-    const fromIn = isInCampPen(fx, fy);
-    const toIn = isInCampPen(nx, ny);
-    if (fromIn === toIn) return false;
-    const crossingNorthGate = ((fy === CAMP_PEN.minTileY - 1 && ny === CAMP_PEN.minTileY) || (fy === CAMP_PEN.minTileY && ny === CAMP_PEN.minTileY - 1))
-      && fx === nx
-      && CAMP_PEN.gateTilesX.includes(fx);
-    return !crossingNorthGate;
+    return tx >= CAMP_PEN.minTileX - 1 && tx <= CAMP_PEN.maxTileX + 1 && ty >= CAMP_PEN.minTileY && ty <= CAMP_PEN.maxTileY + 2;
   }
 
   function getWorldSeed() {
@@ -665,25 +652,20 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const biome = getBiomeAt(tx, ty);
     const dist = Math.hypot(tx, ty);
 
-    // 0. Interior do Cercado Expandido (Área Natural dos Dinossauros): sempre limpo e transitável
-    if (isInCampPen(tx, ty)) {
-      return { ground: 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
-    }
-
-    // 1. Vila do Acampamento Base expandida centrada em (0, 0), conectada por trilhas largas e pátio central aberto
+    // 1. Vila do Acampamento Base expandida centrada em (0, 0), conectada por trilhas largas e prado sul amplo sem cerca
     if (isInCampBounds(tx, ty)) {
       const struct = CAMP_STRUCT_MAP.get(`${tx},${ty}`);
       const onCentralPlaza = Math.abs(tx) <= 2 && Math.abs(ty) <= 2;
       const onNSRoad = Math.abs(tx) <= 1 && ty >= -5 && ty <= 3;
-      const onSouthExitRoad = Math.abs(tx) <= 1 && ty >= CAMP_PEN.maxTileY + 1 && ty <= 10;
+      const onSouthExitRoad = Math.abs(tx) <= 1 && ty >= 11 && ty <= 12;
       const onEWRoad = Math.abs(ty) <= 1 && tx >= -13 && tx <= 13;
       const onLabSpur = (tx >= -10 && tx <= -2 && ty === -3) || (tx >= -10 && tx <= -6 && ty === -4);
       const onShopSpur = (tx >= 2 && tx <= 10 && ty === -3) || (tx >= 6 && tx <= 10 && ty === -4);
       const onClinicSpur = (tx >= -10 && tx <= -4 && ty === 4) || (tx >= -10 && tx <= -6 && ty === 1);
       const onRestSpur = (tx >= 4 && tx <= 9 && ty === 1) || (tx >= 4 && tx <= 6 && ty >= 2 && ty <= 5);
       const onPath = onCentralPlaza || onNSRoad || onSouthExitRoad || onEWRoad || onLabSpur || onShopSpur || onClinicSpur || onRestSpur;
-      const isBorder = Math.abs(tx) === 13 || ty === -9 || ty === 10;
-      const gateOpen = Math.abs(tx) <= 1 || Math.abs(ty) <= 1;
+      const isBorder = Math.abs(tx) === 13 || ty === -9 || ty === 12;
+      const gateOpen = Math.abs(tx) <= 2 || Math.abs(ty) <= 1;
       if (struct) {
         if (struct.propKind) {
           return {
@@ -695,9 +677,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         return { ground: 2, biome: 'camp', solid: true, prop: { kind: 'struct', tile: struct.tile, tx, ty, action: struct.action }, water: false, shallow: false };
       }
       if (isBorder && !gateOpen) {
-        // Anel arborizado amplo em volta da vila, mantendo árvores e arbustos afastados das entradas e do cercado expandido
-        const nearPenSouth = ty >= 8 && tx >= CAMP_PEN.minTileX - 2 && tx <= CAMP_PEN.maxTileX + 2;
-        if (nearPenSouth) {
+        // Anel arborizado amplo em volta da vila, mantendo entrada sul e prado aberto livres de obstáculos
+        const nearSouthOpen = ty === 12 && Math.abs(tx) <= 6;
+        if (nearSouthOpen) {
           return { ground: onPath ? 2 : 0, biome: 'camp', solid: false, prop: null, water: false, shallow: false };
         }
         if ((Math.abs(tx + ty) % 3) === 0) {
@@ -1578,7 +1560,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     'mangue_mato_1', 'mangue_mato_2', 'mangue_nenufar'
   ]);
   const MYSTIC_GLOW_PROPS = {
-    mistico_cogumelos: { r: 28, dayA: 0.22, nightA: 0.40, cutR: 34, yOff: 20, tone: 'cyan' },
+    mistico_cogumelos: { r: 22, dayA: 0.22, nightA: 0.40, cutR: 28, yOff: 23, tone: 'cyan' },
     mistico_cristal:   { r: 36, dayA: 0.26, nightA: 0.44, cutR: 44, yOff: 18, tone: 'cyan' },
     mistico_ametista:  { r: 36, dayA: 0.24, nightA: 0.42, cutR: 44, yOff: 18, tone: 'violet' },
     mistico_tronco:    { r: 40, dayA: 0.22, nightA: 0.40, cutR: 48, yOff: 16, tone: 'violet' },
@@ -3257,7 +3239,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     );
 
     if (inPen) {
-      // No cercado do acampamento: ignora estruturas/placas externas à cerca e usa margem interna confortável
+      // Na área livre ampliada do acampamento: garante margem confortável e checa TODOS os obstáculos sólidos, fogueiras e NPCs
       const zPen = CAMP_NATURAL_ZONES[0];
       const penHalfW = Math.max(0.45, Math.min(1.05, ((sleepSpr ? sleepSpr.width : 48 * sc) / (2 * TILE_SIZE)) * 0.72));
       const penUp = Math.max(0.42, Math.min(0.85, (sleepSpr ? sleepSpr.height * 0.45 : 24 * sc) / TILE_SIZE));
@@ -3267,17 +3249,25 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       if (x < zPen.minX + padX || x > zPen.maxX - padX || y < zPen.minY + padTop || y > zPen.maxY - 0.35) {
         return false;
       }
+      if (CAMP_NPCS.some((n) => Math.hypot(x - (n.x + 0.5), y - (n.y + 0.5)) < 1.15)) {
+        return false;
+      }
       const minTx = Math.floor(x - penHalfW);
       const maxTx = Math.floor(x + penHalfW);
       const minTy = Math.floor(y - penUp);
       const maxTy = Math.floor(y + penDown);
       for (let ty = minTy; ty <= maxTy; ty++) {
         for (let tx = minTx; tx <= maxTx; tx++) {
-          if (!isInCampPen(tx, ty)) continue;
           if (state.activeCampfire && state.activeCampfire.x === tx && state.activeCampfire.y === ty) return false;
           const t = getWorldTileData(tx, ty);
           if (!t || isWaterOrShore(t)) return false;
           if (t.lava || t.ground === 14 || t.solid) return false;
+          if (t.prop && t.prop.kind) {
+            const pk = t.prop.kind;
+            if (SOLID_TRUNK_PROPS.has(pk) || SOLID_OBJECT_PROPS.has(pk)) {
+              return false;
+            }
+          }
         }
       }
       return true;
@@ -6240,7 +6230,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       const fx = state.player.x + dx;
       const fy = state.player.y + dy;
       const frontCell = getWorldTileData(fx, fy);
-      if (frontCell && !frontCell.solid && !frontCell.water && !frontCell.lava && !isCampFenceEdgeBlocked(state.player.x, state.player.y, fx, fy)) {
+      if (frontCell && !frontCell.solid && !frontCell.water && !frontCell.lava) {
         placeX = fx;
         placeY = fy;
         break;
@@ -6972,133 +6962,6 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     }
   ];
 
-  // Pré-renderização em offscreen canvas do Cercado Expandido (7×4 tiles) usando camp_fence.png
-  function getCampPenSprites() {
-    const fenceSpr = getCampPropPngCanvas('camp_fence', false);
-    const key = `camp_pen_sprites_v6_${fenceSpr ? 'png' : 'proc'}`;
-    if (tileCache.has(key)) return tileCache.get(key);
-
-    const zx = CAMP_PEN.minTileX * TILE_SIZE;
-    const zy = CAMP_PEN.minTileY * TILE_SIZE;
-    const zw = (CAMP_PEN.maxTileX - CAMP_PEN.minTileX + 1) * TILE_SIZE;
-    const zh = (CAMP_PEN.maxTileY - CAMP_PEN.minTileY + 1) * TILE_SIZE;
-    const padX = 16;
-    const padTop = 28;
-    const padBot = 16;
-    const W = zw + padX * 2;
-    const H = zh + padTop + padBot;
-    const ox = padX;
-    const oy = padTop;
-
-    const gateX1 = ox + (CAMP_PEN.gateTilesX[0] - CAMP_PEN.minTileX) * TILE_SIZE;
-    const gateX2 = ox + (CAMP_PEN.gateTilesX[CAMP_PEN.gateTilesX.length - 1] - CAMP_PEN.minTileX + 1) * TILE_SIZE;
-
-    const drawPost = (c, pxPos, pyPos) => {
-      c.imageSmoothingEnabled = false;
-      if (fenceSpr) {
-        // Mourão esquerdo nativo de camp_fence.png (x=0..9, h=28)
-        c.drawImage(fenceSpr, 0, 0, 10, fenceSpr.height, Math.round(pxPos - 5), Math.round(pyPos - fenceSpr.height + 3), 10, fenceSpr.height);
-        return;
-      }
-      const pw = 5;
-      const ph = 16;
-      const lx = Math.round(pxPos - pw / 2);
-      c.fillStyle = '#2A180B';
-      c.fillRect(lx, pyPos - ph, pw, ph + 1);
-      c.fillStyle = '#7E4F2A';
-      c.fillRect(lx + 1, pyPos - ph + 1, pw - 2, ph - 1);
-      c.fillStyle = '#C89660';
-      c.fillRect(lx + 1, pyPos - ph + 1, pw - 2, 2);
-    };
-
-    const drawFenceSpan = (c, x1, x2, fy) => {
-      const spanW = x2 - x1;
-      if (spanW <= 4) return;
-      c.imageSmoothingEnabled = false;
-      if (fenceSpr && fenceSpr.width > 12) {
-        // Sombra discreta no chão sob a cerca
-        c.fillStyle = 'rgba(18, 28, 16, 0.22)';
-        c.fillRect(x1, fy + 1, spanW, 3);
-        const topY = Math.round(fy - fenceSpr.height + 3);
-        if (spanW <= fenceSpr.width) {
-          // Trecho curto (64px ao lado do portão): fatia esquerda + mourão final direito de camp_fence.png
-          const bodyW = Math.max(8, spanW - 10);
-          c.drawImage(fenceSpr, 0, 0, bodyW, fenceSpr.height, x1, topY, bodyW, fenceSpr.height);
-          c.drawImage(fenceSpr, fenceSpr.width - 10, 0, 10, fenceSpr.height, x2 - 10, topY, 10, fenceSpr.height);
-        } else {
-          // Trecho longo (192px na cerca Sul): repete o módulo interno (75px entre centros dos mourões externos) sem deformar pixels
-          const step = 75;
-          let curX = x1;
-          while (curX < x2 - 10) {
-            const rem = x2 - curX;
-            if (rem <= fenceSpr.width) {
-              const bodyW = Math.max(8, rem - 10);
-              c.drawImage(fenceSpr, 0, 0, bodyW, fenceSpr.height, curX, topY, bodyW, fenceSpr.height);
-              c.drawImage(fenceSpr, fenceSpr.width - 10, 0, 10, fenceSpr.height, x2 - 10, topY, 10, fenceSpr.height);
-              break;
-            }
-            c.drawImage(fenceSpr, 0, 0, step, fenceSpr.height, curX, topY, step, fenceSpr.height);
-            curX += step;
-          }
-        }
-        return;
-      }
-      c.fillStyle = 'rgba(20, 30, 18, 0.24)';
-      c.fillRect(x1, fy + 1, spanW, 3);
-      for (const railY of [fy - 11, fy - 5]) {
-        c.fillStyle = '#2A180B';
-        c.fillRect(x1, railY, spanW, 4);
-        c.fillStyle = '#8C5B32';
-        c.fillRect(x1, railY + 1, spanW, 2);
-      }
-      drawPost(c, x1, fy);
-      drawPost(c, x2, fy);
-    };
-
-    const drawSide = (c, sx, yTop, yBot) => {
-      const h = yBot - yTop;
-      c.imageSmoothingEnabled = false;
-      c.fillStyle = 'rgba(18, 28, 16, 0.20)';
-      c.fillRect(sx - 2, yTop, 6, h);
-      // Travessa lateral vertical na mesma paleta de madeira de camp_fence.png
-      c.fillStyle = '#2E1A0D';
-      c.fillRect(sx - 3, yTop - 16, 6, h + 16);
-      c.fillStyle = '#8B5A34';
-      c.fillRect(sx - 2, yTop - 15, 4, h + 14);
-      c.fillStyle = '#B88352';
-      c.fillRect(sx - 2, yTop - 15, 1, h + 14);
-      for (let pyStep = yTop + 32; pyStep < yBot - 14; pyStep += 32) {
-        drawPost(c, sx, pyStep);
-      }
-    };
-
-    // 1. Camada de chão limpo (cercas laterais sem retângulo semi-transparente no portão nem filtro sobre a grama)
-    const groundCv = makeOffscreen(W, H);
-    const gc = groundCv.getContext('2d');
-    gc.imageSmoothingEnabled = false;
-
-    // Cercas laterais (Oeste e Leste)
-    drawSide(gc, ox + 3, oy, oy + zh);
-    drawSide(gc, ox + zw - 3, oy, oy + zh);
-
-    // 2. Camada da Cerca Norte (traseira com portão aberto em x=-1..0) — inserida em actors com y = zy + 1
-    const northCv = makeOffscreen(W, 34);
-    const nc = northCv.getContext('2d');
-    const ny = 28;
-    drawFenceSpan(nc, ox - 2, gateX1 + 2, ny);
-    drawFenceSpan(nc, gateX2 - 2, ox + zw + 2, ny);
-
-    // 3. Camada da Cerca Sul (frontal contínua) — inserida em actors com y = zy + zh + 1
-    const southCv = makeOffscreen(W, 34);
-    const sc = southCv.getContext('2d');
-    const sy = 28;
-    drawFenceSpan(sc, ox - 2, ox + zw + 2, sy);
-
-    const pack = { groundCv, northCv, southCv, zx, zy, zw, zh, padX, padTop, nyOffset: 28 };
-    tileCache.set(key, pack);
-    return pack;
-  }
-
   function isOnCabinPorch(tx, ty) {
     return ty === -3 && tx >= -1 && tx <= 1;
   }
@@ -7122,11 +6985,58 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     return out.slice(0, 8);
   }
 
+  function isCampDinoPosBlocked(x, y, footRadius = 0.4) {
+    const z = CAMP_NATURAL_ZONES[0];
+    const pad = Math.max(0.45, footRadius + 0.15);
+    if (x < z.minX + pad || x > z.maxX - pad || y < z.minY + pad || y > z.maxY - pad) {
+      return true;
+    }
+    const r = Math.max(0.32, footRadius + 0.18);
+    for (let i = 0; i < 9; i++) {
+      let sx = x;
+      let sy = y;
+      if (i > 0) {
+        const ang = ((i - 1) / 8) * Math.PI * 2;
+        sx = x + Math.cos(ang) * r;
+        sy = y + Math.sin(ang) * r;
+      }
+      const t = getWorldTileData(Math.floor(sx), Math.floor(sy));
+      if (!t || t.solid || t.water || t.shallow || t.lava || t.ground === 14) return true;
+    }
+    if (state.activeCampfire && Math.hypot(x - (state.activeCampfire.x + 0.5), y - (state.activeCampfire.y + 0.5)) < footRadius + 0.72) {
+      return true;
+    }
+    for (let i = 0; i < CAMP_NPCS.length; i++) {
+      const n = CAMP_NPCS[i];
+      if (Math.hypot(x - (n.x + 0.5), y - (n.y + 0.5)) < footRadius + 0.85) return true;
+    }
+    return false;
+  }
+
+  function findFreeCampDinoSpot(prefX, prefY, footRadius, z) {
+    if (!isCampDinoPosBlocked(prefX, prefY, footRadius)) return { x: prefX, y: prefY };
+    for (let rad = 0.8; rad <= 6.5; rad += 0.8) {
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const cx = prefX + Math.cos(ang) * rad;
+        const cy = prefY + Math.sin(ang) * rad;
+        if (!isCampDinoPosBlocked(cx, cy, footRadius)) return { x: cx, y: cy };
+      }
+    }
+    for (let k = 0; k < 24; k++) {
+      const cx = -9.5 + ((k * 3.7) % 19);
+      const cy = 6.0 + ((k * 1.9) % 4.4);
+      if (!isCampDinoPosBlocked(cx, cy, footRadius)) return { x: cx, y: cy };
+    }
+    const midX = (z.minX + z.maxX) * 0.5;
+    return { x: Math.max(z.minX + 1, Math.min(z.maxX - 1, midX)), y: 8.0 };
+  }
+
   function clampCampDinoToPen(d, z) {
-    // Margens internas alinhadas à madeira da cerca para que nem espécies Adultas/grandes atravessem a cerca
-    const padX = Math.max(0.58, Math.min(1.05, d.footRadius + 0.30));
-    const padTop = Math.max(0.52, Math.min(0.95, d.footRadius + 0.24));
-    const padBot = Math.max(0.45, Math.min(0.85, d.footRadius + 0.18));
+    // Mantém os dinossauros dentro da área livre ampliada do acampamento sem nunca travar em bordas
+    const padX = Math.max(0.55, Math.min(1.05, d.footRadius + 0.25));
+    const padTop = Math.max(0.50, Math.min(0.95, d.footRadius + 0.22));
+    const padBot = Math.max(0.50, Math.min(0.90, d.footRadius + 0.22));
     const minX = z.minX + padX;
     const maxX = z.maxX - padX;
     const minY = z.minY + padTop;
@@ -7148,21 +7058,22 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const z = CAMP_NATURAL_ZONES[0];
     list.forEach((inst, idx) => {
       const existing = campDinoMap.get(inst.uid);
-      // Limita suavemente o porte máximo dentro do Cercado Expandido (1.55) para gigantes circularem com conforto sem cruzar a cerca
-      const sc = Math.min(1.55, getDinoVisualScale(inst.speciesId));
+      // Área livre ampla permite porte até 1.65 com conforto ao redor do acampamento
+      const sc = Math.min(1.65, getDinoVisualScale(inst.speciesId));
       const fRad = Math.max(0.26, Math.min(0.72, 0.16 + sc * 0.24));
       if (!existing) {
         const col = idx % 4;
         const row = Math.floor(idx / 4) % 2;
-        const sx = z.minX + 0.95 + col * 1.72;
-        const sy = z.minY + 0.95 + row * 1.95;
+        const rawSx = -6.8 + col * 4.5 + (row === 1 ? 1.4 : 0);
+        const rawSy = 6.6 + row * 2.8;
+        const free = findFreeCampDinoSpot(rawSx, rawSy, fRad, z);
         const entry = {
           uid: inst.uid,
           speciesId: inst.speciesId,
           variant: inst.variant || null,
           zoneIdx: 0,
-          x: sx,
-          y: sy,
+          x: free.x,
+          y: free.y,
           vx: 0,
           vy: 0,
           faceRight: col < 2,
@@ -7182,13 +7093,18 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         existing.scale = sc;
         existing.footRadius = fRad;
         clampCampDinoToPen(existing, z);
+        if (isCampDinoPosBlocked(existing.x, existing.y, fRad)) {
+          const free = findFreeCampDinoSpot(existing.x, existing.y, fRad, z);
+          existing.x = free.x;
+          existing.y = free.y;
+        }
       }
     });
     return Array.from(campDinoMap.values());
   }
 
   function updateCampDinos(dt, px, py, timeInfo) {
-    if (!state.started || Math.hypot(px, py) > 24) return [];
+    if (!state.started || Math.hypot(px, py) > 28) return [];
     const list = syncCampDinos();
     if (list.length === 0) return list;
 
@@ -7196,6 +7112,19 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const pCenterY = py + 0.5;
     const isNight = timeInfo && timeInfo.phase === 'night';
     const z = CAMP_NATURAL_ZONES[0];
+
+    const pickCampWalkTarget = (d) => {
+      const padX = Math.max(0.75, d.footRadius + 0.45);
+      const padY = Math.max(0.65, d.footRadius + 0.35);
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const tx = z.minX + padX + Math.random() * Math.max(0.4, (z.maxX - z.minX) - padX * 2);
+        const ty = z.minY + padY + Math.random() * Math.max(0.4, (z.maxY - z.minY) - padY * 2);
+        const distT = Math.hypot(tx - d.x, ty - d.y);
+        if (distT < 2.2 || distT > 10.5) continue;
+        if (!isCampDinoPosBlocked(tx, ty, d.footRadius)) return { x: tx, y: ty };
+      }
+      return findFreeCampDinoSpot(0, 8.0, d.footRadius, z);
+    };
 
     for (const d of list) {
       d._prevX = d.x;
@@ -7228,10 +7157,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         } else {
           let safeSpot = (d.sleepTarget && canDinoSleepAt(d.speciesId, d.sleepTarget.x, d.sleepTarget.y, d.scale, { inPen: true }))
             ? d.sleepTarget
-            : findNearestSafeSleepSpot(d.speciesId, d.x, d.y, d.scale, { maxRadius: 6, bounds: z, inPen: true });
+            : findNearestSafeSleepSpot(d.speciesId, d.x, d.y, d.scale, { maxRadius: 8, bounds: z, inPen: true });
           if (!safeSpot) {
-            const centerSpot = { x: (z.minX + z.maxX) * 0.5, y: (z.minY + z.maxY) * 0.5 };
-            if (canDinoSleepAt(d.speciesId, centerSpot.x, centerSpot.y, d.scale, { inPen: true })) safeSpot = centerSpot;
+            const southSpot = { x: 0, y: 8.0 };
+            if (canDinoSleepAt(d.speciesId, southSpot.x, southSpot.y, d.scale, { inPen: true })) safeSpot = southSpot;
           }
           if (safeSpot && Math.hypot(safeSpot.x - d.x, safeSpot.y - d.y) > 0.35) {
             d.sleepTarget = safeSpot;
@@ -7253,7 +7182,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         d.aiTimer -= dt;
         if (d.aiTimer <= 0) {
           if (d.aiState === 'idle') {
-            // Durante o dia os dinossauros recrutados também tiram cochilos tranquilos no Cercado (~32% das pausas)
+            // Durante o dia os dinossauros recrutados também tiram cochilos tranquilos no acampamento (~32% das pausas)
             if (distP >= 2.2 && (d.restCooldown || 0) <= 0 && campCanSleep && Math.random() < 0.32) {
               d.aiState = 'sleep';
               d.aiTimer = 4.2 + Math.random() * 4.5;
@@ -7261,14 +7190,11 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
               d.vy = 0;
             } else {
               d.aiState = 'walk';
-              d.aiTimer = 1.4 + Math.random() * 1.9;
+              d.aiTimer = 2.0 + Math.random() * 2.8;
               d.restCooldown = Math.max(d.restCooldown || 0, 2.5);
-              const padX = Math.max(0.75, d.footRadius + 0.45);
-              const padY = Math.max(0.65, d.footRadius + 0.35);
-              const tx = z.minX + padX + Math.random() * Math.max(0.4, (z.maxX - z.minX) - padX * 2);
-              const ty = z.minY + padY + Math.random() * Math.max(0.4, (z.maxY - z.minY) - padY * 2);
-              const ang = Math.atan2(ty - d.y, tx - d.x);
-              const spd = 0.56 + Math.random() * 0.24;
+              const tgt = pickCampWalkTarget(d);
+              const ang = Math.atan2(tgt.y - d.y, tgt.x - d.x);
+              const spd = 0.62 + Math.random() * 0.26;
               d.vx = Math.cos(ang) * spd;
               d.vy = Math.sin(ang) * spd;
               if (Math.abs(d.vx) > 0.05) updateDinoFacing(d, { vx: d.vx });
@@ -7296,8 +7222,25 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       if (d.aiState === 'walk') {
         const prevX = d.x;
         const prevY = d.y;
-        d.x += d.vx * dt;
-        d.y += d.vy * dt;
+        const nx = d.x + d.vx * dt;
+        const ny = d.y + d.vy * dt;
+        if (!isCampDinoPosBlocked(nx, ny, d.footRadius)) {
+          d.x = nx;
+          d.y = ny;
+        } else if (!isCampDinoPosBlocked(nx, d.y, d.footRadius)) {
+          d.x = nx;
+        } else if (!isCampDinoPosBlocked(d.x, ny, d.footRadius)) {
+          d.y = ny;
+        } else {
+          // Desvia suavemente de tendas, fogueiras ou demais estruturas sem atravessar nem ficar preso
+          const tgt = pickCampWalkTarget(d);
+          const ang = Math.atan2(tgt.y - d.y, tgt.x - d.x);
+          const spd = Math.max(0.58, Math.hypot(d.vx, d.vy));
+          d.vx = Math.cos(ang) * spd;
+          d.vy = Math.sin(ang) * spd;
+          d.aiTimer = Math.max(d.aiTimer, 1.2);
+          if (Math.abs(d.vx) > 0.05) updateDinoFacing(d, { vx: d.vx });
+        }
         clampCampDinoToPen(d, z);
         const moved = Math.hypot(d.x - prevX, d.y - prevY);
         if (moved > 0.001) {
@@ -7309,18 +7252,22 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         }
       }
 
-      // Repulsão suave em relação ao Explorador (nunca trava o jogador dentro do cercado!)
+      // Repulsão suave em relação ao Explorador (nunca empurra o dino para dentro de tendas ou fogueiras!)
       const minPlayerSep = d.footRadius + 0.65;
       if (distP < minPlayerSep) {
         const pushAng = distP > 0.001 ? Math.atan2(d.y - pCenterY, d.x - pCenterX) : (d.phase || 0.7);
         const step = Math.min(0.24, (minPlayerSep - distP) * Math.min(1, dt * 8) + 0.02);
-        d.x += Math.cos(pushAng) * step;
-        d.y += Math.sin(pushAng) * step;
+        const rx = d.x + Math.cos(pushAng) * step;
+        const ry = d.y + Math.sin(pushAng) * step;
+        if (!isCampDinoPosBlocked(rx, ry, d.footRadius)) {
+          d.x = rx;
+          d.y = ry;
+        }
         clampCampDinoToPen(d, z);
       }
     }
 
-    // Repulsão física reforçada entre dinossauros da área natural (zero empilhamento mesmo com espécies Adultas)
+    // Repulsão física reforçada entre dinossauros da área livre (nunca empurra para dentro de estruturas sólidas)
     for (let pass = 0; pass < 4; pass++) {
       for (let i = 0; i < list.length; i++) {
         const a = list[i];
@@ -7333,10 +7280,12 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           if (dist >= minSep) continue;
           const ang = dist > 0.001 ? Math.atan2(dy, dx) : (a.phase + j * 1.4);
           const push = Math.min(0.28, (minSep - dist) * 0.52 + 0.02);
-          a.x -= Math.cos(ang) * push;
-          a.y -= Math.sin(ang) * push;
-          b.x += Math.cos(ang) * push;
-          b.y += Math.sin(ang) * push;
+          const ax = a.x - Math.cos(ang) * push;
+          const ay = a.y - Math.sin(ang) * push;
+          const bx = b.x + Math.cos(ang) * push;
+          const by = b.y + Math.sin(ang) * push;
+          if (!isCampDinoPosBlocked(ax, ay, a.footRadius)) { a.x = ax; a.y = ay; }
+          if (!isCampDinoPosBlocked(bx, by, b.footRadius)) { b.x = bx; b.y = by; }
           clampCampDinoToPen(a, z);
           clampCampDinoToPen(b, z);
         }
@@ -9051,22 +9000,6 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     let nx = state.player.x + dx;
     let ny = state.player.y + dy;
 
-    // Física exata da cerca de madeira do Cercado (0, 0) + deslize suave nas quinas do portão aberto
-    if (isCampFenceEdgeBlocked(state.player.x, state.player.y, nx, ny)) {
-      const gateMin = CAMP_PEN.gateTilesX[0];
-      const gateMax = CAMP_PEN.gateTilesX[CAMP_PEN.gateTilesX.length - 1];
-      const onGateApproach = (dir === 'down' && state.player.y === CAMP_PEN.minTileY - 1) || (dir === 'up' && state.player.y === CAMP_PEN.minTileY);
-      if (onGateApproach && state.player.x === gateMin - 1 && !isTileSolidWorld(gateMin, state.player.y) && !CAMP_NPCS.some((n) => n.x === gateMin && n.y === state.player.y)) {
-        nx = gateMin;
-        ny = state.player.y;
-      } else if (onGateApproach && state.player.x === gateMax + 1 && !isTileSolidWorld(gateMax, state.player.y) && !CAMP_NPCS.some((n) => n.x === gateMax && n.y === state.player.y)) {
-        nx = gateMax;
-        ny = state.player.y;
-      } else {
-        return;
-      }
-    }
-
     if (CAMP_NPCS.some((n) => n.x === nx && n.y === ny)) return;
     if (isVillageNpcOccupying(nx, ny)) return;
     const nextCell = getWorldTileData(nx, ny);
@@ -10395,11 +10328,6 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       const countCompBlocked = (nx, ny) => {
         if (isFlyer) return 0;
         let hits = 0;
-        const baseTx = Math.round(this.x);
-        const baseTy = Math.round(this.y);
-        const nextTx = Math.round(nx);
-        const nextTy = Math.round(ny);
-        if (isCampFenceEdgeBlocked(baseTx, baseTy, nextTx, nextTy)) hits += 3;
         for (const [ox, oy] of compSampleOffsets) {
           hits += tileBlockWeight(Math.round(nx + ox), Math.round(ny + oy));
         }
@@ -10418,7 +10346,6 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
               const tx = baseX + ox;
               const ty = baseY + oy;
               if (tileBlockWeight(tx, ty) !== 0) continue;
-              if (isCampFenceEdgeBlocked(baseX, baseY, tx, ty)) continue;
               const score = Math.hypot(tx - this.x, ty - this.y) + Math.hypot(tx - px, ty - py) * 0.45;
               if (score < bestScore) {
                 bestScore = score;
@@ -11798,31 +11725,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       ctx.fillRect(bx + 8, by + 18, 2, 3);
     };
 
-    // 3b. Área Natural Expandida (Cercado de Madeira pré-renderizado em offscreen canvas, sempre visível mesmo vazio)
+    // 3b. Área livre ampla do Acampamento Base (sem cerca)
     const campDinosList = updateCampDinos(dt, px, py, timeInfo);
-    if (Math.hypot(px, py) < 24) {
-      const pen = getCampPenSprites();
-      if (!(pen.zx + pen.zw < camX - 48 || pen.zx > camX + viewW + 48 || pen.zy + pen.zh < camY - 48 || pen.zy > camY + viewH + 48)) {
-        // Piso, detalhes internos e cercas laterais
-        ctx.drawImage(pen.groundCv, pen.zx - pen.padX, pen.zy - pen.padTop);
-        // Cerca Norte (com portão largo aberto em x=3..4) em actors para Y-sorting exato (Explorador atrás em y=2, na frente em y=3)
-        actors.push({
-          y: pen.zy + 1,
-          shadow: null,
-          draw: () => {
-            ctx.drawImage(pen.northCv, pen.zx - pen.padX, pen.zy - pen.nyOffset);
-          }
-        });
-        // Cerca Sul (frente contínua) em actors para Y-sorting exato (Explorador e dinos atrás em y=6, na frente em y=7)
-        actors.push({
-          y: pen.zy + pen.zh + 1,
-          shadow: null,
-          draw: () => {
-            ctx.drawImage(pen.southCv, pen.zx - pen.padX, pen.zy + pen.zh - pen.nyOffset);
-          }
-        });
-      }
-    }
 
     // Helper de partículas Zzz suaves subindo acima da cabeça do dinossauro dormindo
     const drawSleepingZzz = (cxPos, baseFootY, dScale, faceR, phaseVal) => {

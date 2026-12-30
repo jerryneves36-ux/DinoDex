@@ -985,14 +985,12 @@ export const CAMP_NPCS = [
 
 export const CAMP_STRUCT_MAP = new Map(CAMP_STRUCTURES.map((s) => [`${s.x},${s.y}`, s]));
 
-// Cercado Principal Expandido (+55.6% área interna: 7×4 = 28 tiles, antes 6×3 = 18 tiles)
-// Portão largo centralizado em x = -1..1 (alinhado à avenida central N-S)
+// Área livre ampla do Acampamento Base onde os dinossauros recrutados passeiam e descansam (sem cerca)
 export const CAMP_PEN = {
-  minTileX: -3,
-  maxTileX: 3,
-  minTileY: 4,
-  maxTileY: 7,
-  gateTilesX: [-1, 0, 1]
+  minTileX: -11,
+  maxTileX: 11,
+  minTileY: -3,
+  maxTileY: 11
 };
 
 // Definições das 4 Vilas dos Biomas (geração determinística, >= 50 tiles entre si, raio seguro sem predadores)

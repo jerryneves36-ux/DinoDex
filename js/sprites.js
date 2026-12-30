@@ -2113,7 +2113,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const CAMP_PNG_FILES = [
     'camp_cabin', 'camp_lab', 'camp_clinic', 'camp_shop',
     'tenda_grande', 'poste_lanterna', 'camp_tent_small',
-    'camp_firewood', 'camp_sign', 'camp_fence'
+    'camp_firewood', 'camp_sign'
   ];
   const campPngImages = new Map();
   const campPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -4798,9 +4798,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     wildflower_pink:   { targetH: 20 },
     wildflower_purple: { targetH: 20 },
     clover_new:        { targetH: 20 },
-    mushroom_red:      { targetH: 20 },
-    mushroom_brown:    { targetH: 20 },
-    mushroom_white:    { targetH: 20 },
+    mushroom_red:      { targetH: 14 },
+    mushroom_brown:    { targetH: 14 },
+    mushroom_white:    { targetH: 14 },
     sprout:            { targetH: 20 },
     pebbles_moss:      { targetH: 20 },
     pebbles_small:     { targetH: 20 }
@@ -4821,7 +4821,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     canion_mato_2:     { targetH: 20 },
     mistico_mato_1:    { targetH: 20 },
     mistico_mato_2:    { targetH: 20 },
-    mistico_cogumelos: { targetH: 20 },
+    mistico_cogumelos: { targetH: 14 },
     mangue_mato_1:     { targetH: 20 },
     mangue_mato_2:     { targetH: 20 }
   };
@@ -4847,7 +4847,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     fern_ground:     0.65,
     grass_tuft:      0.65,
     succulent:       0.65,
-    mushrooms:       0.65,
+    mushrooms:       0.45,
     reeds:           0.78,
     tree_leaf:       1.30,
     tree_oak:        1.30,
@@ -5276,7 +5276,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     camp_barrels:       { map: 'prop', name: 'par_barris' },
     camp_firewood:      { map: 'camp', name: 'camp_firewood' },
     camp_sign:          { map: 'camp', name: 'camp_sign' },
-    camp_fence:         { map: 'camp', name: 'camp_fence' },
     camp_fire_lit:      { map: 'obj',  name: 'campfire_lit' },
     camp_fire_out:      { map: 'obj',  name: 'campfire_out' }
   };
@@ -5914,7 +5913,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       if (img) {
         const hasGolden = (v | 0) >= 10;
         const flipX = Boolean((v | 0) & 1);
-        const nestScale = 0.60;
+        const nestScale = 1.15;
         const cacheKey = `nest_bio_${nestFile}_sc${Math.round(nestScale * 100)}_${hasGolden ? 'gold' : 'std'}_${flipX ? 'f' : 'n'}`;
         if (spriteCache.has(cacheKey)) { spriteCacheStats.hits += 1; return spriteCache.get(cacheKey); }
         spriteCacheStats.misses += 1;
@@ -5929,8 +5928,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         if (hasGolden) {
           const gEgg = ninhosOvosPngImages.get('ovo_dourado');
           if (gEgg) {
-            const ew = Math.max(7, Math.round(gEgg.naturalWidth * 0.34));
-            const eh = Math.max(9, Math.round(gEgg.naturalHeight * 0.34));
+            const ew = Math.max(10, Math.round(gEgg.naturalWidth * 0.58));
+            const eh = Math.max(12, Math.round(gEgg.naturalHeight * 0.58));
             c.drawImage(gEgg, Math.round((cv.width - ew) / 2), Math.max(1, Math.round(cv.height * 0.12)), ew, eh);
           }
         }
