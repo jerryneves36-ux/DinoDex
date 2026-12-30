@@ -7734,6 +7734,46 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     return null;
   }
 
+  function getDinoSellPrice(dino) {
+    if (!dino || !SPECIES_MAP[dino.speciesId]) return 0;
+    const sp = SPECIES_MAP[dino.speciesId];
+    const eco = getSpeciesEco(sp.speciesKey);
+    const stageBase = { filhote: 35, jovem: 70, adulto: 120, alfa: 180 }[sp.stage] || 50;
+    const sizeMult = { small: 1.0, medium: 1.15, large: 1.35, giant: 1.60 }[eco.sizeTier] || 1.0;
+    const varMult = (dino.variant === 'albino' || dino.variant === 'melanico') ? 1.75 : 1.0;
+    return Math.max(15, Math.round((stageBase * sizeMult * varMult) / 5) * 5);
+  }
+
+  function sellRecruitedDino(uid) {
+    if (!uid) return { ok: false };
+    const pIdx = Array.isArray(state.party) ? state.party.findIndex((d) => d && d.uid === uid) : -1;
+    const sIdx = pIdx < 0 && Array.isArray(state.storage) ? state.storage.findIndex((d) => d && d.uid === uid) : -1;
+    if (pIdx < 0 && sIdx < 0) return { ok: false };
+    if (pIdx >= 0 && state.party.length <= 1) {
+      Sound.ui();
+      showToast('Você precisa manter pelo menos 1 dinossauro na equipe.');
+      return { ok: false };
+    }
+    const inst = pIdx >= 0 ? state.party.splice(pIdx, 1)[0] : state.storage.splice(sIdx, 1)[0];
+    const price = getDinoSellPrice(inst);
+    if (pIdx === 0) {
+      companion.notifyLeaderChanged();
+      if (isInCampBounds(state.player.x, state.player.y)) {
+        companion.reset('world', state.player.x, state.player.y);
+      }
+    }
+    // Remove imediatamente da área do acampamento sem deixar referência fantasma (Y-sort intacto)
+    campDinoMap.delete(uid);
+    syncCampDinos();
+    // Soma créditos mantendo registro intacto na DinoDex (dexSeen/dexCaught/dexVariants não são tocados)
+    state.credits = (state.credits || 0) + price;
+    Sound.fossil();
+    updateTopHud();
+    saveGame(true);
+    showToast(`💰 ${formatDinoDisplayName(inst)} vendido por +${price} CR!`);
+    return { ok: true, price, dino: inst };
+  }
+
   function openCampDinoModal(campDino) {
     const dlg = document.getElementById('modal-camp-dino');
     const title = document.getElementById('camp-dino-title');
@@ -7796,6 +7836,38 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       dlg.close();
     });
     actions.appendChild(btnPet);
+
+    const sellPrice = getDinoSellPrice(inst);
+    const inParty = state.party.some((d) => d && d.uid === inst.uid);
+    const canSell = !inParty || state.party.length > 1;
+    const btnSell = document.createElement('button');
+    btnSell.id = 'btn-camp-dino-sell';
+    btnSell.type = 'button';
+    btnSell.className = 'retro-btn retro-btn-danger';
+    btnSell.textContent = `💰 Vender (+${sellPrice} CR)`;
+    btnSell.disabled = !canSell;
+    if (!canSell) btnSell.title = 'Você precisa manter pelo menos 1 dinossauro na equipe';
+    let sellResetTimer = null;
+    btnSell.addEventListener('click', () => {
+      if (!canSell) return;
+      if (btnSell.dataset.confirming !== '1') {
+        btnSell.dataset.confirming = '1';
+        btnSell.classList.add('is-confirming');
+        btnSell.textContent = `Confirmar venda? (+${sellPrice} CR)`;
+        Sound.ui();
+        if (sellResetTimer) clearTimeout(sellResetTimer);
+        sellResetTimer = setTimeout(() => {
+          btnSell.dataset.confirming = '0';
+          btnSell.classList.remove('is-confirming');
+          btnSell.textContent = `💰 Vender (+${sellPrice} CR)`;
+        }, 4000);
+        return;
+      }
+      if (sellResetTimer) clearTimeout(sellResetTimer);
+      const res = sellRecruitedDino(inst.uid);
+      if (res && res.ok) dlg.close();
+    });
+    actions.appendChild(btnSell);
 
     body.appendChild(actions);
     if (!dlg.open) {
@@ -10841,7 +10913,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         pendingFloatingTags.push({
           text: `✦ ${sp.speciesName} ${varMeta.label}`,
           worldX: footPxX,
-          worldY: footPxY + 6,
+          worldY: footPxY + 3,
           borderCol: activeVariant === 'albino' ? '#D6C8B4' : '#F2B844',
           textCol: activeVariant === 'albino' ? '#F5EFE6' : '#FFE28A'
         });
@@ -12860,7 +12932,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           return true;
         };
         if (!fits(rx, ry)) {
-          const step = h + 4;
+          const step = h + 2;
           const dirs = preferUp ? [-1, 1] : [1, -1];
           let found = false;
           for (let k = 1; k <= 6 && !found; k++) {
@@ -12880,21 +12952,21 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
 
       if (pendingFloatingTags.length > 0) {
         ctx.save();
-        ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+        ctx.font = '600 8px system-ui, -apple-system, sans-serif';
         for (const tag of pendingFloatingTags) {
-          const twPx = Math.ceil(ctx.measureText(tag.text).width) + 14;
-          const thPx = 18;
+          const twPx = Math.ceil(ctx.measureText(tag.text).width) + 6;
+          const thPx = 11;
           const sxTag = tag.worldX - camX - twPx / 2;
           const syTag = tag.worldY - camY;
           if (sxTag + twPx < -24 || sxTag > viewW + 24 || syTag + thPx < -24 || syTag > viewH + 24) continue;
           const box = placeFloatingRect(sxTag, syTag, twPx, thPx, false);
-          ctx.fillStyle = 'rgba(20, 26, 28, 0.90)';
+          ctx.fillStyle = 'rgba(18, 22, 26, 0.80)';
           ctx.fillRect(box.x, box.y, box.w, box.h);
           ctx.strokeStyle = tag.borderCol;
-          ctx.lineWidth = 1;
+          ctx.lineWidth = 0.75;
           ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
           ctx.fillStyle = tag.textCol;
-          ctx.fillText(tag.text, box.x + 7, box.y + 13);
+          ctx.fillText(tag.text, box.x + 3, box.y + 8.5);
         }
         ctx.restore();
       }
@@ -13873,7 +13945,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     isInCampBounds: (x, y) => isInCampBounds(x, y),
     feedDino: (d, kind) => feedDino(d, kind),
     startDialogue: (sp, lines) => startDialogue(sp, lines),
-    getBiomeDefAt: (x, y) => getBiomeDefAt(x, y)
+    getBiomeDefAt: (x, y) => getBiomeDefAt(x, y),
+    getDinoSellPrice: (d) => getDinoSellPrice(d),
+    sellRecruitedDino: (uid) => sellRecruitedDino(uid)
   });
   const {
     setupTitleScreen, openStarterScreen, renderStarterGrid, confirmStarterSelection, cycleStarterSelection,
@@ -14831,6 +14905,29 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       },
       openCabinTab: (tab) => openCabinModal(tab),
       testCappedWoodAdd: (amount) => addCappedResource('wood', amount),
+      sellDino: (uid) => sellRecruitedDino(uid),
+      getSellPrice: (uid) => {
+        const inst = state.party.find((d) => d && d.uid === uid) || state.storage.find((d) => d && d.uid === uid);
+        return inst ? getDinoSellPrice(inst) : 0;
+      },
+      recruitVariantTestDino: (speciesKey = 'parassaurolofo', stage = 'adulto', variant = 'albino', toStorage = true) => {
+        const sp = Object.values(SPECIES_MAP).find((s) => s.speciesKey === speciesKey && s.stage === stage) || SPECIES_MAP[1];
+        const inst = createDinoInstance(sp.id, variant);
+        if (toStorage) state.storage.push(inst);
+        else state.party.push(inst);
+        markCaught(sp.id, variant);
+        syncCampDinos();
+        updateTopHud();
+        saveGame(true);
+        return { uid: inst.uid, speciesId: sp.id, price: getDinoSellPrice(inst) };
+      },
+      getEconomyInfo: () => ({
+        credits: state.credits || 0,
+        partyCount: state.party.length,
+        storageCount: state.storage.length,
+        dexSeen: [...(state.dexSeen || [])],
+        dexCaught: [...(state.dexCaught || [])]
+      }),
       getState: () => {
         const campList = Array.from(campDinoMap.values());
         let overlappingPairs = 0;

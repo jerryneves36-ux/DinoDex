@@ -14,7 +14,8 @@ export function createModalsSystem(deps) {
     createFreshState, createDinoInstance, markCaught, loadRawSave, saveGame, saveSystem,
     clearWorldChunks, companion, camera, updateTopHud, syncHelenaTutorialUi, showToast,
     Sound, drawSpriteFit, getDinoSprite, getDinoIconUrl, formatDinoDisplayName,
-    getSizeCategory, getCompanionPassive, isInCampBounds, feedDino, startDialogue, getBiomeDefAt
+    getSizeCategory, getCompanionPassive, isInCampBounds, feedDino, startDialogue, getBiomeDefAt,
+    getDinoSellPrice, sellRecruitedDino
   } = deps;
 
   let selectedStarterId = STARTER_IDS[0];
@@ -512,6 +513,34 @@ export function createModalsSystem(deps) {
           actions.appendChild(btnStore);
         }
 
+        if (state.party.length > 1 && typeof getDinoSellPrice === 'function' && typeof sellRecruitedDino === 'function') {
+          const price = getDinoSellPrice(d);
+          const btnSell = document.createElement('button');
+          btnSell.type = 'button';
+          btnSell.className = 'mini-btn mini-btn-danger';
+          btnSell.textContent = `💰 Vender (+${price} CR)`;
+          let resetTimer = null;
+          btnSell.addEventListener('click', () => {
+            if (btnSell.dataset.confirming !== '1') {
+              btnSell.dataset.confirming = '1';
+              btnSell.classList.add('is-confirming');
+              btnSell.textContent = `Confirmar? (+${price} CR)`;
+              Sound.ui();
+              if (resetTimer) clearTimeout(resetTimer);
+              resetTimer = setTimeout(() => {
+                btnSell.dataset.confirming = '0';
+                btnSell.classList.remove('is-confirming');
+                btnSell.textContent = `💰 Vender (+${price} CR)`;
+              }, 4000);
+              return;
+            }
+            if (resetTimer) clearTimeout(resetTimer);
+            const res = sellRecruitedDino(d.uid);
+            if (res && res.ok) renderPartyModal();
+          });
+          actions.appendChild(btnSell);
+        }
+
         grid.appendChild(card);
       });
     } else {
@@ -565,6 +594,34 @@ export function createModalsSystem(deps) {
             renderPartyModal();
           });
           actions.appendChild(btnTake);
+        }
+
+        if (typeof getDinoSellPrice === 'function' && typeof sellRecruitedDino === 'function') {
+          const price = getDinoSellPrice(d);
+          const btnSell = document.createElement('button');
+          btnSell.type = 'button';
+          btnSell.className = 'mini-btn mini-btn-danger';
+          btnSell.textContent = `💰 Vender (+${price} CR)`;
+          let resetTimer = null;
+          btnSell.addEventListener('click', () => {
+            if (btnSell.dataset.confirming !== '1') {
+              btnSell.dataset.confirming = '1';
+              btnSell.classList.add('is-confirming');
+              btnSell.textContent = `Confirmar? (+${price} CR)`;
+              Sound.ui();
+              if (resetTimer) clearTimeout(resetTimer);
+              resetTimer = setTimeout(() => {
+                btnSell.dataset.confirming = '0';
+                btnSell.classList.remove('is-confirming');
+                btnSell.textContent = `💰 Vender (+${price} CR)`;
+              }, 4000);
+              return;
+            }
+            if (resetTimer) clearTimeout(resetTimer);
+            const res = sellRecruitedDino(d.uid);
+            if (res && res.ok) renderPartyModal();
+          });
+          actions.appendChild(btnSell);
         }
         grid.appendChild(card);
       });

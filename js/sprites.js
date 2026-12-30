@@ -5898,7 +5898,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       }
     }
 
-    // L1 de ninhos_ovos.jpeg: ninhos selvagens por bioma reduzidos a ~60% (com variante de ovo dourado quando v >= 10!)
+    // Ninhos selvagens por bioma em pixel art nativa 1:1 (42×32 px, sem reescala borrada; variante ovo dourado 13×16 quando v >= 10)
     if (kind === 'nest') {
       const nestFile = theme === 'canyon'
         ? 'ninho_deserto'
@@ -5913,24 +5913,21 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       if (img) {
         const hasGolden = (v | 0) >= 10;
         const flipX = Boolean((v | 0) & 1);
-        const nestScale = 1.15;
-        const cacheKey = `nest_bio_${nestFile}_sc${Math.round(nestScale * 100)}_${hasGolden ? 'gold' : 'std'}_${flipX ? 'f' : 'n'}`;
+        const cacheKey = `nest_bio_v2_${nestFile}_${hasGolden ? 'gold' : 'std'}_${flipX ? 'f' : 'n'}`;
         if (spriteCache.has(cacheKey)) { spriteCacheStats.hits += 1; return spriteCache.get(cacheKey); }
         spriteCacheStats.misses += 1;
-        const base = makeOffscreen(img.naturalWidth, img.naturalHeight);
-        const bc = base.getContext('2d', { willReadFrequently: true });
-        bc.imageSmoothingEnabled = false;
-        if (flipX) { bc.translate(base.width, 0); bc.scale(-1, 1); }
-        bc.drawImage(img, 0, 0);
-        const cv = crispResample(base, Math.max(16, Math.round(img.naturalWidth * nestScale)), Math.max(12, Math.round(img.naturalHeight * nestScale)));
+        const cv = makeOffscreen(img.naturalWidth, img.naturalHeight);
         const c = cv.getContext('2d');
         c.imageSmoothingEnabled = false;
+        if (flipX) { c.translate(cv.width, 0); c.scale(-1, 1); }
+        c.drawImage(img, 0, 0);
+        if (flipX) c.setTransform(1, 0, 0, 1, 0, 0);
         if (hasGolden) {
           const gEgg = ninhosOvosPngImages.get('ovo_dourado');
           if (gEgg) {
-            const ew = Math.max(10, Math.round(gEgg.naturalWidth * 0.58));
-            const eh = Math.max(12, Math.round(gEgg.naturalHeight * 0.58));
-            c.drawImage(gEgg, Math.round((cv.width - ew) / 2), Math.max(1, Math.round(cv.height * 0.12)), ew, eh);
+            const ew = gEgg.naturalWidth;
+            const eh = gEgg.naturalHeight;
+            c.drawImage(gEgg, Math.round((cv.width - ew) / 2), Math.max(1, Math.round(cv.height * 0.25)), ew, eh);
           }
         }
         cv._pngObj = true;

@@ -2676,6 +2676,25 @@ html.is-fullscreen .battle-panel {
   color: #FFF8DF;
 }
 
+.retro-btn-danger,
+.mini-btn-danger {
+  background: #6B2A26;
+  border-color: #D8746A;
+  color: #FFF3F0;
+}
+
+.retro-btn-danger:hover:not(:disabled),
+.mini-btn-danger:hover:not(:disabled) {
+  background: #85342E;
+}
+
+.retro-btn-danger.is-confirming,
+.mini-btn-danger.is-confirming {
+  background: #B83A28;
+  border-color: #FFE066;
+  color: #FFFDF0;
+}
+
 /* Orientação Inicial Opcional (Dra. Helena — não bloqueante) */
 .helena-guide {
   position: absolute;
