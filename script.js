@@ -826,8 +826,8 @@ import { createModalsSystem } from './js/modals.js';
               fishProp = { kind: 'fish_spot', tx, ty, key: fKey, forageKind: 'fish', v: (rSub * 3) | 0, theme };
             }
           }
-          // Nenúfar flutuante sem colisão sobre água rasa/margens do Manguezal (14%) e Pântano (7%), espaçado em células 2×2
-          if (!fishProp && (biome === 'mangue' || biome === 'swamp')) {
+          // Nenúfar flutuante sem colisão apenas sobre tiles inteiramente de água longe da margem (Manguezal e Pântano), espaçado em células 2×2
+          if (!fishProp && !nearDryShore && (biome === 'mangue' || biome === 'swamp')) {
             const lcx = Math.floor(tx / 2);
             const lcy = Math.floor(ty / 2);
             const lPick = Math.floor(hashInt2(lcx, lcy, seed + 6421) * 4);
@@ -853,7 +853,18 @@ import { createModalsSystem } from './js/modals.js';
 
         // Miolo profundo escuro (deep_water): colisão sólida para o Explorador e dinossauros estritamente terrestres (leito limpo sem pedras!)
         const waterGround = (biome === 'swamp' || biome === 'mangue') ? 20 : 4;
-        const prop = null;
+        let prop = null;
+        if (!nearDryShore && (biome === 'mangue' || biome === 'swamp')) {
+          const lcx = Math.floor(tx / 2);
+          const lcy = Math.floor(ty / 2);
+          const lPick = Math.floor(hashInt2(lcx, lcy, seed + 6421) * 4);
+          if (tx === lcx * 2 + (lPick & 1) && ty === lcy * 2 + ((lPick >> 1) & 1)) {
+            const lilyChance = biome === 'mangue' ? 0.38 : 0.18;
+            if (hashInt2(lcx, lcy, seed + 6427) < lilyChance) {
+              prop = { kind: 'mangue_nenufar', tx, ty, v: 0, theme: 'mangue' };
+            }
+          }
+        }
         return {
           ground: waterGround,
           biome,
@@ -2572,11 +2583,6 @@ import { createModalsSystem } from './js/modals.js';
             if (nb.biome === 'mangue') return 39;
             if (nb.biome === 'swamp') return 19;
             if (nb.biome === 'snow') return 33;
-            if (nb.biome === 'canyon') return 11;
-            if (nb.biome === 'badlands') return 37;
-            if (nb.biome === 'mystic') return 38;
-            if (nb.biome === 'forest') return 24;
-            if (nb.biome === 'volcano') return 13;
             return myG;
           };
           const hasDryDiff = isDryId(myG) && (
@@ -3955,8 +3961,8 @@ import { createModalsSystem } from './js/modals.js';
     }
     if (kind === 'mangue_nenufar') {
       return {
-        jx: Math.round((hashInt2(tx, ty, 9221) - 0.5) * 10),
-        jy: Math.round((hashInt2(tx, ty, 9227) - 0.5) * 8)
+        jx: Math.round((hashInt2(tx, ty, 9221) - 0.5) * 6),
+        jy: Math.round((hashInt2(tx, ty, 9227) - 0.5) * 6)
       };
     }
     return { jx: 0, jy: 0 };
@@ -11481,10 +11487,20 @@ import { createModalsSystem } from './js/modals.js';
                 ctx.fillRect(gx, gy, 1, 1);
               }
             } else if (p.kind === 'mangue_nenufar' && customBiomeSpr) {
-              const spr = customBiomeSpr;
-              const ox = Math.round((TILE_SIZE - spr.width) / 2) + floraOff.jx;
-              const oy = Math.round((TILE_SIZE - spr.height) / 2) + floraOff.jy;
-              ctx.drawImage(spr, sx + ox, sy + oy);
+              // Garante que o nenúfar só seja desenhado em tile inteiramente de água (todos os 8 vizinhos também de água)
+              let allWater = true;
+              for (let dyN = -1; dyN <= 1 && allWater; dyN++) {
+                for (let dxN = -1; dxN <= 1; dxN++) {
+                  const tc = getWorldTileData(p.tx + dxN, p.ty + dyN);
+                  if (!tc || !tc.water) { allWater = false; break; }
+                }
+              }
+              if (allWater) {
+                const spr = customBiomeSpr;
+                const ox = Math.round((TILE_SIZE - spr.width) / 2) + floraOff.jx;
+                const oy = Math.round((TILE_SIZE - spr.height) / 2) + floraOff.jy;
+                ctx.drawImage(spr, sx + ox, sy + oy);
+              }
             } else if (isBiomeFossilOrArch && customBiomeSpr) {
               const spr = customBiomeSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
