@@ -161,6 +161,40 @@ import { createModalsSystem } from './js/modals.js';
     return dec;
   }
 
+  // Cache O(1) de bolsões/deltas orgânicos do Manguezal / Floresta Alagada (macro-células 96×96, sem anéis!)
+  const MANGUE_POCKET_CELL = 96;
+  let manguePocketSeed = null;
+  const manguePocketCache = new Map();
+
+  function getManguePocketDecision(mcx, mcy, seed) {
+    if (manguePocketSeed !== seed) {
+      manguePocketSeed = seed;
+      manguePocketCache.clear();
+    }
+    const key = `${mcx},${mcy}`;
+    if (manguePocketCache.has(key)) return manguePocketCache.get(key);
+    let dec = null;
+    const px = mcx * MANGUE_POCKET_CELL + 24 + Math.floor(hashInt2(mcx, mcy, seed + 6211) * 48);
+    const py = mcy * MANGUE_POCKET_CELL + 24 + Math.floor(hashInt2(mcx, mcy, seed + 6217) * 48);
+    if (Math.hypot(px, py) >= 42 && hashInt2(mcx, mcy, seed + 6229) < 0.62) {
+      const cMoist = fbm2D(px * BIOME_MOISTURE_FREQ, py * BIOME_MOISTURE_FREQ, seed + 101, 3);
+      const cHeat = fbm2D(px * BIOME_HEAT_FREQ, py * BIOME_HEAT_FREQ, seed + 307, 3);
+      if (cMoist >= 0.48 && cHeat > 0.34 && cHeat < 0.64) {
+        dec = {
+          px,
+          py,
+          baseR: 15 + hashInt2(mcx, mcy, seed + 6247) * 7,
+          phase: hashInt2(mcx, mcy, seed + 6257) * Math.PI * 2
+        };
+      }
+    }
+    if (manguePocketCache.size >= 2048) {
+      manguePocketCache.delete(manguePocketCache.keys().next().value);
+    }
+    manguePocketCache.set(key, dec);
+    return dec;
+  }
+
   function getBiomeAt(tx, ty) {
     if (isInCampBounds(tx, ty)) return 'camp';
     const seed = getWorldSeed();
@@ -199,6 +233,20 @@ import { createModalsSystem } from './js/modals.js';
         const lobe = Math.sin(angP * 2 + mp.phase) * 2.2 + Math.cos(angP * 3 - mp.phase) * 1.4;
         const rWarp = (fbm2D(tx * 0.048, ty * 0.048, seed + 5171, 2) - 0.5) * 9.0;
         if (dP <= Math.min(26, mp.baseR + lobe + rWarp)) return 'mystic';
+      }
+    }
+
+    // Manguezal / Floresta Alagada: bolsões e deltas orgânicos independentes próximos a áreas úmidas/pântanos
+    const mg = getManguePocketDecision(Math.floor(tx / MANGUE_POCKET_CELL), Math.floor(ty / MANGUE_POCKET_CELL), seed);
+    if (mg && effDist >= 30 && heat > 0.33 && heat < 0.64) {
+      const dxM = tx - mg.px;
+      const dyM = ty - mg.py;
+      const dM = Math.hypot(dxM, dyM);
+      if (dM <= mg.baseR + 7) {
+        const angM = Math.atan2(dyM, dxM);
+        const lobeM = Math.sin(angM * 2 + mg.phase) * 2.8 + Math.cos(angM * 3 - mg.phase) * 1.8;
+        const rWarpM = (fbm2D(tx * 0.044, ty * 0.044, seed + 6271, 2) - 0.5) * 10.0;
+        if (dM <= Math.min(27, mg.baseR + lobeM + rWarpM)) return 'mangue';
       }
     }
 
@@ -773,8 +821,20 @@ import { createModalsSystem } from './js/modals.js';
               fishProp = { kind: 'fish_spot', tx, ty, key: fKey, forageKind: 'fish', v: (rSub * 3) | 0, theme };
             }
           }
+          // Nenúfar flutuante sem colisão sobre água rasa/margens do Manguezal (14%) e Pântano (7%), espaçado em células 2×2
+          if (!fishProp && (biome === 'mangue' || biome === 'swamp')) {
+            const lcx = Math.floor(tx / 2);
+            const lcy = Math.floor(ty / 2);
+            const lPick = Math.floor(hashInt2(lcx, lcy, seed + 6421) * 4);
+            if (tx === lcx * 2 + (lPick & 1) && ty === lcy * 2 + ((lPick >> 1) & 1)) {
+              const lilyChance = biome === 'mangue' ? 0.38 : 0.18;
+              if (hashInt2(lcx, lcy, seed + 6427) < lilyChance) {
+                fishProp = { kind: 'mangue_nenufar', tx, ty, v: 0, theme: 'mangue' };
+              }
+            }
+          }
           return {
-            ground: biome === 'swamp' ? 36 : 30,
+            ground: (biome === 'swamp' || biome === 'mangue') ? 36 : 30,
             biome,
             solid: false,
             prop: fishProp,
@@ -787,7 +847,7 @@ import { createModalsSystem } from './js/modals.js';
         }
 
         // Miolo profundo escuro (deep_water): colisão sólida para o Explorador e dinossauros estritamente terrestres (leito limpo sem pedras!)
-        const waterGround = biome === 'swamp' ? 20 : 4;
+        const waterGround = (biome === 'swamp' || biome === 'mangue') ? 20 : 4;
         const prop = null;
         return {
           ground: waterGround,
@@ -801,7 +861,7 @@ import { createModalsSystem } from './js/modals.js';
       }
 
       if (isRiverBank || isLakeBank) {
-        const bankGround = biome === 'snow' ? 33 : biome === 'swamp' ? 19 : 29; // Neve, lama úmida ou areia na margem
+        const bankGround = biome === 'snow' ? 33 : biome === 'mangue' ? 39 : biome === 'swamp' ? 19 : 29; // Neve, lama de mangue, lama úmida ou areia na margem
         const bankPatch = fbm2D(tx * 0.24, ty * 0.24, seed + 1483, 2);
         let prop = null;
         let solid = false;
@@ -837,6 +897,7 @@ import { createModalsSystem } from './js/modals.js';
     let ground = 0;
     if (biome === 'forest') ground = 24;
     else if (biome === 'swamp') ground = 19;
+    else if (biome === 'mangue') ground = 39;
     else if (biome === 'canyon') ground = 11;
     else if (biome === 'badlands') ground = 37;
     else if (biome === 'mystic') ground = 38;
@@ -1143,6 +1204,46 @@ import { createModalsSystem } from './js/modals.js';
       return { ground, biome, solid: false, prop: null, water: false, shallow: false };
     }
 
+    if (biome === 'mangue') {
+      // Árvores de mangue em macro-células 4×4 (mínimo 2–3 tiles livres entre raízes, offset orgânico e alternância uniforme 1↔2)
+      const tCell = 4;
+      const tcx = Math.floor(tx / tCell);
+      const tcy = Math.floor(ty / tCell);
+      const tOx = 1 + Math.floor(hashInt2(tcx, tcy, seed + 6511) * 2);
+      const tOy = 1 + Math.floor(hashInt2(tcx, tcy, seed + 6521) * 2);
+      if (tx === tcx * tCell + tOx && ty === tcy * tCell + tOy && cluster > 0.34 && hashInt2(tcx, tcy, seed + 6529) < 0.64) {
+        const pickCellVar = (cxV, cyV) => hashInt2(cxV * 17 + 5, cyV * 31 + 13, seed + 6551) < 0.5 ? 0 : 1;
+        let vPick = pickCellVar(tcx, tcy);
+        const wVar = pickCellVar(tcx - 1, tcy);
+        const nVar = pickCellVar(tcx, tcy - 1);
+        if (vPick === wVar && vPick === nVar && hashInt2(tcx, tcy, seed + 6563) < 0.72) vPick = 1 - vPick;
+        else if ((vPick === wVar || vPick === nVar) && hashInt2(tcx, tcy, seed + 6571) < 0.45) vPick = 1 - vPick;
+        const mTree = vPick === 0 ? 'mangue_arvore_1' : 'mangue_arvore_2';
+        return { ground, biome, solid: true, prop: { kind: mTree, tx, ty, v, theme: 'mangue' }, water: false, shallow: false };
+      }
+      // Raízes aéreas e troncos caídos nas clareiras (macro-células 5×5 independentes)
+      const pCell = 5;
+      const pcx = Math.floor(tx / pCell);
+      const pcy = Math.floor(ty / pCell);
+      if (hashInt2(pcx, pcy, seed + 6599) < 0.36) {
+        const pxM = pcx * pCell + 1 + Math.floor(hashInt2(pcx, pcy, seed + 6607) * 3);
+        const pyM = pcy * pCell + 1 + Math.floor(hashInt2(pcx, pcy, seed + 6619) * 3);
+        if (tx === pxM && ty === pyM) {
+          const mKind = hashInt2(pcx, pcy, seed + 6637) < 0.54 ? 'mangue_raizes' : 'mangue_tronco';
+          return { ground, biome, solid: true, prop: { kind: mKind, tx, ty, v: 0, theme: 'mangue' }, water: false, shallow: false };
+        }
+      }
+      // Vegetação rasteira esparsa sem colisão (células 2×2 com offset orgânico)
+      const mmx = Math.floor(tx / 2);
+      const mmy = Math.floor(ty / 2);
+      const mmPick = Math.floor(hashInt2(mmx, mmy, seed + 6653) * 4);
+      if (tx === mmx * 2 + (mmPick & 1) && ty === mmy * 2 + ((mmPick >> 1) & 1) && foliagePatch > 0.50 && hashInt2(mmx, mmy, seed + 6661) < 0.36) {
+        const mLow = rSub < 0.54 ? 'mangue_mato_1' : 'mangue_mato_2';
+        return { ground, biome, solid: false, prop: { kind: mLow, tx, ty, v, theme: 'mangue' }, water: false, shallow: false };
+      }
+      return { ground, biome, solid: false, prop: null, water: false, shallow: false };
+    }
+
     if (biome === 'canyon') {
       if (canPlaceBigTree && rMain < 0.088) {
         const kind = rSub < 0.58 ? 'tree_dead' : 'tree_palm';
@@ -1416,7 +1517,8 @@ import { createModalsSystem } from './js/modals.js';
   const SOLID_TRUNK_PROPS = new Set([
     'tree_palm', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine',
     'tree_willow', 'tree_giant', 'tree_fern_giant', 'tree_fern', 'tree_dead',
-    'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2'
+    'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2',
+    'mangue_arvore_1', 'mangue_arvore_2'
   ]);
   const SLEEP_BLOCKING_BUSHES = new Set(['berry_bush', 'flower_bush', 'reeds']);
   const SOLID_OBJECT_PROPS = new Set([
@@ -1424,6 +1526,7 @@ import { createModalsSystem } from './js/modals.js';
     'mountain', 'mountain_blocker', 'canion_rocha', 'canion_rocha_blocker', 'canion_arco', 'canion_arco_blocker',
     'canion_fossil_cranio', 'canion_fossil_costelas',
     'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
+    'mangue_raizes', 'mangue_tronco',
     'village_prop', 'village_blocker',
     'giant_skeleton', 'meteor_crater', 'amber_crater',
     'camp_cabin', 'camp_clinic', 'camp_lab', 'camp_shop',
@@ -1437,13 +1540,16 @@ import { createModalsSystem } from './js/modals.js';
     'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'mushrooms', 'footprints', 'dig_spot', 'fish_spot',
     'amber_nugget', 'hot_spring',
     'canion_mato_1', 'canion_mato_2',
-    'mistico_mato_1', 'mistico_mato_2', 'mistico_cogumelos'
+    'mistico_mato_1', 'mistico_mato_2', 'mistico_cogumelos',
+    'mangue_mato_1', 'mangue_mato_2', 'mangue_nenufar'
   ]);
   const BIOME_PROP_KINDS = new Set([
     'canion_rocha', 'canion_arco', 'canion_fossil_cranio', 'canion_fossil_costelas',
     'canion_mato_1', 'canion_mato_2', 'canion_arvore_1', 'canion_arvore_2',
     'mistico_cogumelos', 'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
-    'mistico_mato_1', 'mistico_mato_2', 'mistico_arvore_1', 'mistico_arvore_2'
+    'mistico_mato_1', 'mistico_mato_2', 'mistico_arvore_1', 'mistico_arvore_2',
+    'mangue_arvore_1', 'mangue_arvore_2', 'mangue_raizes', 'mangue_tronco',
+    'mangue_mato_1', 'mangue_mato_2', 'mangue_nenufar'
   ]);
   const MYSTIC_GLOW_PROPS = {
     mistico_cogumelos: { r: 28, dayA: 0.22, nightA: 0.40, cutR: 34, yOff: 20, tone: 'cyan' },
@@ -1681,7 +1787,7 @@ import { createModalsSystem } from './js/modals.js';
         const getNbPixels = (nb, dxOff, dyOff) => {
           const refG = (nb && !nb.water && nb.ground !== 14)
             ? nb.ground
-            : (cell.biome === 'volcano' ? 13 : cell.biome === 'snow' ? 33 : cell.biome === 'canyon' ? 11 : cell.biome === 'badlands' ? 37 : cell.biome === 'mystic' ? 38 : cell.biome === 'swamp' ? 19 : cell.biome === 'forest' ? 24 : 0);
+            : (cell.biome === 'volcano' ? 13 : cell.biome === 'snow' ? 33 : cell.biome === 'canyon' ? 11 : cell.biome === 'badlands' ? 37 : cell.biome === 'mystic' ? 38 : cell.biome === 'mangue' ? 39 : cell.biome === 'swamp' ? 19 : cell.biome === 'forest' ? 24 : 0);
           const nv = tileVariantAt(tx + dxOff, ty + dyOff);
           const ck = (refG << 4) | nv;
           let arr = nbPixCache.get(ck);
@@ -1806,6 +1912,17 @@ import { createModalsSystem } from './js/modals.js';
                 if (mF > 0.52) blendRectColor(px + sx4, py + sy4, 4, 4, 35, 91, 100, Math.min(0.32, (mF - 0.52) * 0.85) * edgeAtten);
                 else if (mF < 0.46) blendRectColor(px + sx4, py + sy4, 4, 4, 25, 35, 59, Math.min(0.30, (0.46 - mF) * 0.80) * edgeAtten);
                 if (vF > 0.53) blendRectColor(px + sx4, py + sy4, 4, 4, 85, 66, 117, Math.min(0.32, (vF - 0.53) * 0.86) * edgeAtten);
+              } else if (effG === 39) {
+                // Manguezal: tons EXATOS da base de mangue_raizes.png (lama #282019/#352E22/#423225 e lodo oliva #23221C/#494726/#545324) + poças úmidas
+                const wetM = fbm2D(wx4 * 0.18, wy4 * 0.18, wetSeed + 131, 2);
+                const mossM = fbm2D(wx4 * 0.15, wy4 * 0.15, mossSwampSeed + 137, 2);
+                const puddleM = fbm2D(wx4 * 0.22, wy4 * 0.22, toneSeed + 149, 2);
+                if (wetM < 0.45) blendRectColor(px + sx4, py + sy4, 4, 4, 40, 32, 25, Math.min(0.45, (0.45 - wetM) * 1.4) * edgeAtten);
+                else if (wetM > 0.56) blendRectColor(px + sx4, py + sy4, 4, 4, 66, 50, 37, Math.min(0.36, (wetM - 0.56) * 1.1) * edgeAtten);
+                if (mossM > 0.55) blendRectColor(px + sx4, py + sy4, 4, 4, 73, 71, 38, Math.min(0.38, (mossM - 0.55) * 1.15) * edgeAtten);
+                else if (mossM > 0.48 && mossM <= 0.55) blendRectColor(px + sx4, py + sy4, 4, 4, 35, 34, 28, Math.min(0.24, (mossM - 0.48) * 1.1) * edgeAtten);
+                // Pequenas poças rasas escuras com leve brilho úmido
+                if (puddleM > 0.67) blendRectColor(px + sx4, py + sy4, 4, 4, 46, 54, 48, Math.min(0.34, (puddleM - 0.67) * 1.4) * edgeAtten);
               }
             }
           }
@@ -2115,6 +2232,7 @@ import { createModalsSystem } from './js/modals.js';
               if (g === 28) return 9;
               if (g === 38) return 8.5;
               if (g === 0)  return 8;
+              if (g === 39) return 7.5;
               if (g === 19) return 7;
               if (g === 2)  return 6;
               if (g === 29) return 5;
@@ -2622,6 +2740,12 @@ import { createModalsSystem } from './js/modals.js';
           } else {
             putWorldPx(lx, ly, 38, h4 < 0.5 ? 46 : 75, h4 < 0.5 ? 82 : 54, h4 < 0.5 ? 96 : 104, 0.34, 2, 1); // folhinha caída
           }
+        } else if (g === 39) {
+          // Manguezal: grumos discretos de lama e lodo oliva de mangue_raizes.png (zero riscos retos!)
+          if (h3 < 0.46) putWorldPx(lx, ly, 39, 40, 32, 25, 0.40, h4 > 0.6 ? 2 : 1, 1);
+          else if (h3 < 0.74) putWorldPx(lx, ly, 39, 66, 50, 37, 0.32, 2, 1);
+          else if (h3 < 0.90) putWorldPx(lx, ly, 39, 73, 71, 38, 0.32, 2, 1);
+          else putWorldPx(lx, ly, 39, 84, 83, 36, 0.24, 1, 1);
         }
       });
 
@@ -2750,6 +2874,20 @@ import { createModalsSystem } from './js/modals.js';
           const h = 2 + ((h4 * 2) | 0);
           if (h3 < 0.5) putWorldPx(lx, ly, 38, 36, 94, 102, 0.22, w, h);
           else putWorldPx(lx, ly, 38, 86, 66, 118, 0.22, w, h);
+        } else if (g === 39) {
+          // Manguezal: manchas orgânicas de lama/lodo e poças rasas com brilho úmido sutil
+          const w = 4 + ((h3 * 4) | 0);
+          const h = 2 + ((h4 * 2) | 0);
+          if (h3 < 0.44) {
+            putWorldPx(lx, ly, 39, 40, 32, 25, 0.28, w, h);
+            putWorldPx(lx + 1, ly - 1, 39, 40, 32, 25, 0.16, Math.max(2, w - 2), 1);
+          } else if (h3 < 0.72) {
+            putWorldPx(lx, ly, 39, 73, 71, 38, 0.24, w, h);
+          } else {
+            // Pequena poça rasa com reflexo úmido muito discreto
+            putWorldPx(lx, ly, 39, 36, 42, 38, 0.30, w, h);
+            putWorldPx(lx + 1, ly, 39, 104, 116, 106, 0.18, Math.max(1, w - 3), 1);
+          }
         }
       });
 
@@ -3356,7 +3494,8 @@ import { createModalsSystem } from './js/modals.js';
   const CHOPPABLE_PROPS = new Set([
     'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine', 'tree_palm',
     'tree_fern', 'tree_fern_giant', 'tree_giant', 'tree_willow', 'tree_dead', 'fallen_log', 'stump',
-    'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2', 'mistico_tronco'
+    'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2', 'mistico_tronco',
+    'mangue_arvore_1', 'mangue_arvore_2', 'mangue_tronco'
   ]);
   const TREE_REGROW_CYCLES = 2.5;
   const chopProgressMap = new Map(); // key "tx,ty" -> { hits, maxHits, shakeT }
@@ -3672,10 +3811,12 @@ import { createModalsSystem } from './js/modals.js';
   const SMALL_PREY_KEYS = new Set(['compsognato', 'parassaurolofo', 'triceratops', 'iguanodonte', 'paquicefalossauro']);
   const NOCTURNAL_EYE_KEYS = new Set(['velociraptor', 'dilofossauro', 'carnotauro']);
   const GIANT_TERRITORIAL_KEYS = new Set(['trex', 'giganotossauro']);
+  const TERRITORIAL_HERBIVORE_KEYS = new Set(['therizinosaurus']);
+  const CALM_GIANT_KEYS = new Set(['deinocheirus', 'braquiossauro']);
   const SKITTISH_KEYS = new Set(['triceratops', 'estegossauro', 'parassaurolofo', 'braquiossauro', 'compsognato', 'iguanodonte', 'paquicefalossauro', 'anquilossauro']);
   const GRAZE_PROPS = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'tree_broad', 'tree_oak', 'tree_fern', 'tree_willow']);
-  const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern', 'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2']);
-  const LOW_FLORA_SET = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'reeds', 'succulent', 'mushrooms', 'canion_mato_1', 'canion_mato_2', 'mistico_mato_1', 'mistico_mato_2', 'mistico_cogumelos']);
+  const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern', 'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2', 'mangue_arvore_1', 'mangue_arvore_2']);
+  const LOW_FLORA_SET = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'reeds', 'succulent', 'mushrooms', 'canion_mato_1', 'canion_mato_2', 'mistico_mato_1', 'mistico_mato_2', 'mistico_cogumelos', 'mangue_mato_1', 'mangue_mato_2']);
   const NO_ELLIPSE_SHADOW_VILLAGE_PNGS = new Set([
     'asteca_piramide', 'asteca_casa', 'asteca_templo_menor', 'asteca_oca', 'asteca_mercado', 'asteca_fonte', 'asteca_plantacao', 'asteca_suprimentos',
     'oasis_tenda', 'oasis_casa', 'oasis_bazar', 'oasis_poco', 'oasis_jarros',
@@ -3686,16 +3827,22 @@ import { createModalsSystem } from './js/modals.js';
     'mountain', 'canion_rocha', 'canion_arco', 'village_prop', 'camp_cabin', 'camp_lab', 'camp_clinic', 'camp_shop', 'tenda_grande', 'camp_tent', 'camp_tent_small'
   ]);
   function getLowFloraOrganicOffset(kind, tx, ty) {
-    if (kind === 'mistico_mato_1' || kind === 'mistico_mato_2' || kind === 'mistico_cogumelos' || kind === 'canion_mato_1' || kind === 'canion_mato_2') {
+    if (kind === 'mistico_mato_1' || kind === 'mistico_mato_2' || kind === 'mistico_cogumelos' || kind === 'canion_mato_1' || kind === 'canion_mato_2' || kind === 'mangue_mato_1' || kind === 'mangue_mato_2') {
       return {
         jx: Math.round((hashInt2(tx, ty, 9137) - 0.5) * 18),
         jy: Math.round((hashInt2(tx, ty, 9161) - 0.5) * 12)
       };
     }
-    if (kind === 'mistico_arvore_1' || kind === 'mistico_arvore_2') {
+    if (kind === 'mistico_arvore_1' || kind === 'mistico_arvore_2' || kind === 'mangue_arvore_1' || kind === 'mangue_arvore_2') {
       return {
         jx: Math.round((hashInt2(tx, ty, 9187) - 0.5) * 12),
         jy: Math.round((hashInt2(tx, ty, 9199) - 0.5) * 8)
+      };
+    }
+    if (kind === 'mangue_nenufar') {
+      return {
+        jx: Math.round((hashInt2(tx, ty, 9221) - 0.5) * 10),
+        jy: Math.round((hashInt2(tx, ty, 9227) - 0.5) * 8)
       };
     }
     return { jx: 0, jy: 0 };
@@ -4205,6 +4352,9 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
+      const isTerritorialHerb = TERRITORIAL_HERBIVORE_KEYS.has(sp.speciesKey) && sp.stage !== 'filhote';
+      const isCalmGiant = CALM_GIANT_KEYS.has(sp.speciesKey);
+
       // 0b. Suspeita progressiva (? -> !) quando o Explorador se aproxima em Modo Furtivo (C)
       if (canAggro && isStealth && playerOutsideCamp && !isAqua && !sameSpeciesCalm && !isAnyDialogOpen() && encounterCooldown <= 0
         && d.aiState !== 'chase' && d.aiState !== 'roar' && d.aiState !== 'protect' && d.aiState !== 'flee') {
@@ -4223,7 +4373,14 @@ import { createModalsSystem } from './js/modals.js';
             if (d.isPredator) {
               d.aiState = 'chase';
               d.aiTimer = 0.6;
-            } else if (isSkittish || d.isHerbivoreHerd) {
+            } else if (isTerritorialHerb) {
+              d.aiState = 'roar';
+              d.roarTimer = 0.85;
+              d.roarCooldown = 7.0;
+              d.vx = 0;
+              d.vy = 0;
+              Sound.roar(true);
+            } else if ((isSkittish || d.isHerbivoreHerd) && !isCalmGiant) {
               d.aiState = 'flee';
               d.fleeTimer = 2.4;
               d.fleeFromX = pCenterX;
@@ -4252,8 +4409,8 @@ import { createModalsSystem } from './js/modals.js';
         }
       }
 
-      // A. Comportamento de Espécies Ariscas e Bandos Herbívoros (recuam se correr perto; ficam calmos em Furtivo na grama alta ou com companheiro da mesma espécie)
-      if ((d.isHerbivoreHerd || isSkittish) && !d.isNestGuard && d.aiState !== 'protect' && !sameSpeciesCalm && !inStealthCover) {
+      // A. Comportamento de Espécies Ariscas e Bandos Herbívoros (Therizinosaurus territorial e Deinocheirus gigante pacífico não fogem!)
+      if ((d.isHerbivoreHerd || isSkittish) && !isTerritorialHerb && !isCalmGiant && !d.isNestGuard && d.aiState !== 'protect' && !sameSpeciesCalm && !inStealthCover) {
         const sprintFleeRange = (playerSprinting ? 5.2 : 3.6) * detectMult;
         const triggerFlee = (d.herdId && panickedHerds.has(d.herdId))
           || (distToPlayer < sprintFleeRange && (playerSprinting || (playerRunning && !isStealth)));
@@ -4337,6 +4494,57 @@ import { createModalsSystem } from './js/modals.js';
           const backAng = Math.atan2(d.homeY - d.y, d.homeX - d.x);
           d.vx = Math.cos(backAng) * 1.35;
           d.vy = Math.sin(backAng) * 1.35;
+          updateDinoFacing(d, { vx: d.vx });
+        }
+      } else if (canAggro && isTerritorialHerb && !isAqua && d.aiState !== 'protect' && playerOutsideCamp && !isAnyDialogOpen() && encounterCooldown <= 0 && !sameSpeciesCalm) {
+        // Herbívoro territorial (Therizinosaurus): pacífico à distância, intimida e investe apenas se o Explorador invadir seu espaço
+        const warnRange = 4.2 * detectMult;
+        const territoryLimit = 8.5;
+        const chaseRange = isStealth ? 4.4 : 5.8;
+        const inWarn = distToPlayer < warnRange && distHome < territoryLimit;
+        const keepChase = d.aiState === 'chase' && distToPlayer < chaseRange && distHome < (territoryLimit + 1.0);
+
+        if (d.aiState === 'roar') {
+          d.vx = 0;
+          d.vy = 0;
+          updateDinoFacing(d, { dxPx: (pCenterX - d.x) * TILE_SIZE });
+          if (d.roarTimer <= 0) {
+            if (distToPlayer < 4.8 && distHome < territoryLimit + 1.0) {
+              d.aiState = 'chase';
+              d.alertTimer = 0.85;
+            } else {
+              d.aiState = 'idle';
+              d.aiTimer = 1.2;
+            }
+          }
+        } else if (inWarn && d.aiState !== 'chase') {
+          wakeFromRest();
+          if ((d.roarCooldown || 0) <= 0) {
+            d.aiState = 'roar';
+            d.roarTimer = 0.85;
+            d.roarCooldown = 7.0;
+            d.alertTimer = 1.0;
+            d.vx = 0;
+            d.vy = 0;
+            updateDinoFacing(d, { dxPx: (pCenterX - d.x) * TILE_SIZE });
+            Sound.roar(true);
+            showToast(`⚠ ${sp.speciesName} ergueu as garras em defesa de seu território!`);
+          } else {
+            d.aiState = 'chase';
+            d.alertTimer = 0.85;
+            d.aiTimer = 0.4;
+          }
+        } else if (keepChase) {
+          const chaseAng = Math.atan2(pCenterY - d.y, pCenterX - d.x);
+          d.vx = Math.cos(chaseAng) * 2.05;
+          d.vy = Math.sin(chaseAng) * 2.05;
+          updateDinoFacing(d, { vx: d.vx });
+        } else if (d.aiState === 'chase') {
+          d.aiState = 'walk';
+          d.aiTimer = 2.0;
+          const backAng = Math.atan2(d.homeY - d.y, d.homeX - d.x);
+          d.vx = Math.cos(backAng) * 1.30;
+          d.vy = Math.sin(backAng) * 1.30;
           updateDinoFacing(d, { vx: d.vx });
         }
       } else if (d.aiState === 'chase' || d.aiState === 'roar') {
@@ -10808,7 +11016,7 @@ import { createModalsSystem } from './js/modals.js';
 
         const isTreeProp = SWAY_TREES.has(p.kind);
         const isLowFloraProp = LOW_FLORA_SET.has(p.kind);
-        const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump' || p.kind === 'mistico_cristal' || p.kind === 'mistico_ametista' || p.kind === 'mistico_tronco';
+        const isRockOrLogProp = p.kind === 'boulder' || p.kind === 'river_rock' || p.kind === 'fallen_log' || p.kind === 'stump' || p.kind === 'mistico_cristal' || p.kind === 'mistico_ametista' || p.kind === 'mistico_tronco' || p.kind === 'mangue_raizes' || p.kind === 'mangue_tronco';
         const isMountainProp = p.kind === 'mountain' || p.kind === 'canion_rocha';
         const isBiomeFossilOrArch = p.kind === 'canion_arco' || p.kind === 'canion_fossil_cranio' || p.kind === 'canion_fossil_costelas';
         const isCustomBiomeProp = BIOME_PROP_KINDS.has(p.kind);
@@ -10839,9 +11047,11 @@ import { createModalsSystem } from './js/modals.js';
           ? getNaturePropSprite(p.kind, p.v || 0, 'valley')
           : null;
         // Pivot da base: montanhas/vilas em sy+28..30 (Y-sorting natural ao passar por trás do topo); postes em sy+28; fogueira com caldeirão em sy+22
-        const floraOff = (isLowFloraProp || p.kind === 'mistico_arvore_1' || p.kind === 'mistico_arvore_2') ? getLowFloraOrganicOffset(p.kind, p.tx, p.ty) : { jx: 0, jy: 0 };
+        const floraOff = (isLowFloraProp || p.kind === 'mistico_arvore_1' || p.kind === 'mistico_arvore_2' || p.kind === 'mangue_arvore_1' || p.kind === 'mangue_arvore_2' || p.kind === 'mangue_nenufar') ? getLowFloraOrganicOffset(p.kind, p.tx, p.ty) : { jx: 0, jy: 0 };
         const lampFootX = sx + Math.round((TILE_SIZE - (campSpr ? campSpr.width : 19)) / 2) + 6;
-        const propSortY = (plantSpr && plantSpr._groundMat)
+        const propSortY = p.kind === 'mangue_nenufar'
+          ? (sy + 6)
+          : (plantSpr && plantSpr._groundMat)
           ? (sy + 14 + floraOff.jy)
           : isAmberNugget
             ? (sy + 22)
@@ -10859,7 +11069,9 @@ import { createModalsSystem } from './js/modals.js';
                         ? (sy + 22)
                         : (sy + 28 + floraOff.jy);
 
-        const propShadow = (p.kind === 'canion_fossil_cranio' || p.kind === 'canion_fossil_costelas')
+        const propShadow = (p.kind === 'mangue_nenufar' || p.kind === 'mangue_raizes')
+          ? null
+          : (p.kind === 'canion_fossil_cranio' || p.kind === 'canion_fossil_costelas')
           ? (customBiomeSpr
               ? [sx + 16, sy + 27, Math.max(10, Math.round(customBiomeSpr.width * 0.38)), 3.2, 0, true, 0.14]
               : null)
@@ -11154,6 +11366,11 @@ import { createModalsSystem } from './js/modals.js';
                 ctx.fillStyle = '#FFFFFF';
                 ctx.fillRect(gx, gy, 1, 1);
               }
+            } else if (p.kind === 'mangue_nenufar' && customBiomeSpr) {
+              const spr = customBiomeSpr;
+              const ox = Math.round((TILE_SIZE - spr.width) / 2) + floraOff.jx;
+              const oy = Math.round((TILE_SIZE - spr.height) / 2) + floraOff.jy;
+              ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (isBiomeFossilOrArch && customBiomeSpr) {
               const spr = customBiomeSpr;
               const ox = Math.round((TILE_SIZE - spr.width) / 2);
@@ -12734,7 +12951,7 @@ import { createModalsSystem } from './js/modals.js';
   }
 
   function bakeBattleBg(rawTheme) {
-    const theme = rawTheme === 'plateau' ? 'canyon' : (rawTheme || 'valley');
+    const theme = rawTheme === 'plateau' ? 'canyon' : rawTheme === 'mangue' ? 'swamp' : (rawTheme || 'valley');
     const cv = makeOffscreen(viewW, viewH);
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = false;

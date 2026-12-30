@@ -1,5 +1,5 @@
 /* Service Worker offline do DinoDex (compatível com GitHub Pages) */
-const CACHE_NAME = 'dinodex-cache-v98';
+const CACHE_NAME = 'dinodex-cache-v99';
 
 const PRECACHE_ASSETS = [
   './',
@@ -24,6 +24,13 @@ const PRECACHE_ASSETS = [
   './assets/sprites/biomes/canion_mato_1.png',
   './assets/sprites/biomes/canion_mato_2.png',
   './assets/sprites/biomes/canion_rocha.png',
+  './assets/sprites/biomes/mangue_arvore_1.png',
+  './assets/sprites/biomes/mangue_arvore_2.png',
+  './assets/sprites/biomes/mangue_mato_1.png',
+  './assets/sprites/biomes/mangue_mato_2.png',
+  './assets/sprites/biomes/mangue_nenufar.png',
+  './assets/sprites/biomes/mangue_raizes.png',
+  './assets/sprites/biomes/mangue_tronco.png',
   './assets/sprites/biomes/mistico_ametista.png',
   './assets/sprites/biomes/mistico_arvore_1.png',
   './assets/sprites/biomes/mistico_arvore_2.png',
@@ -48,6 +55,8 @@ const PRECACHE_ASSETS = [
   './assets/sprites/dinos/braquiossauro.png',
   './assets/sprites/dinos/carnotauro.png',
   './assets/sprites/dinos/compsognato.png',
+  './assets/sprites/dinos/deinocheirus_adulto.png',
+  './assets/sprites/dinos/deinocheirus_adulto_walk.png',
   './assets/sprites/dinos/dilofossauro.png',
   './assets/sprites/dinos/espinossauro.png',
   './assets/sprites/dinos/estegossauro_adulto.png',
@@ -62,6 +71,8 @@ const PRECACHE_ASSETS = [
   './assets/sprites/dinos/plesiossauro.png',
   './assets/sprites/dinos/pteranodon.png',
   './assets/sprites/dinos/quetzalcoatlus.png',
+  './assets/sprites/dinos/therizinosaurus_adulto.png',
+  './assets/sprites/dinos/therizinosaurus_adulto_walk.png',
   './assets/sprites/dinos/trex_adulto.png',
   './assets/sprites/dinos/trex_adulto_walk.png',
   './assets/sprites/dinos/trex_filhote.png',
@@ -78,6 +89,7 @@ const PRECACHE_ASSETS = [
   './assets/sprites/dinos_deitados/braquiossauro.png',
   './assets/sprites/dinos_deitados/carnotauro.png',
   './assets/sprites/dinos_deitados/compsognato.png',
+  './assets/sprites/dinos_deitados/deinocheirus.png',
   './assets/sprites/dinos_deitados/dilofossauro.png',
   './assets/sprites/dinos_deitados/espinossauro.png',
   './assets/sprites/dinos_deitados/estegossauro.png',
@@ -89,6 +101,7 @@ const PRECACHE_ASSETS = [
   './assets/sprites/dinos_deitados/plesiossauro.png',
   './assets/sprites/dinos_deitados/pteranodon.png',
   './assets/sprites/dinos_deitados/quetzalcoatlus.png',
+  './assets/sprites/dinos_deitados/therizinosaurus.png',
   './assets/sprites/dinos_deitados/trex.png',
   './assets/sprites/dinos_deitados/triceratops.png',
   './assets/sprites/dinos_deitados/velociraptor.png',

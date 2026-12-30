@@ -727,11 +727,79 @@ export const SPECIES_LIST = [
     habitat: 'Terras Vulcânicas',
     desc: 'Titã supremo das Terras Vulcânicas cuja mandíbula colossal estremece o solo.',
     palette: { main: '#5F5949', dark: '#343026', light: '#89826E', accent: '#494336', belly: '#BAB29B' }
+  },
+  // 21. Therizinosaurus (Planta — herbívoro territorial de 3 estágios)
+  {
+    id: 48, speciesKey: 'therizinosaurus', speciesName: 'Therizinosaurus',
+    name: 'Therizinosaurus Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'planta',
+    base: { hp: 50, atk: 58, def: 44, spd: 46 }, catchRate: 0.50,
+    evolveTo: 49, growthThreshold: 3,
+    moves: ['investida', 'chicote', 'arranhao'],
+    habitat: 'Manguezal e Floresta Densa',
+    desc: 'Filhote plumado de garras compridas que vigia as raízes úmidas do Manguezal.',
+    palette: { main: '#5E5B3F', dark: '#353422', light: '#8D8960', accent: '#766A4A', belly: '#C6BA98' }
+  },
+  {
+    id: 49, speciesKey: 'therizinosaurus', speciesName: 'Therizinosaurus',
+    name: 'Therizinosaurus Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'planta',
+    base: { hp: 72, atk: 84, def: 62, spd: 58 }, catchRate: 0.34,
+    evolveTo: 50, growthThreshold: 5,
+    moves: ['chicote', 'folhaNavalha', 'arranhao', 'cabecada'],
+    habitat: 'Manguezal e Floresta Densa',
+    desc: 'Herbívoro ágil cuja plumagem camufla seu corpo entre os troncos alagados.',
+    palette: { main: '#58553B', dark: '#313020', light: '#86825A', accent: '#6F6445', belly: '#C0B492' }
+  },
+  {
+    id: 50, speciesKey: 'therizinosaurus', speciesName: 'Therizinosaurus',
+    name: 'Therizinosaurus Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'planta',
+    base: { hp: 98, atk: 112, def: 82, spd: 68 }, catchRate: 0.22,
+    evolveTo: null, growthThreshold: null,
+    moves: ['folhaNavalha', 'chifrada', 'tempJurassica', 'caudaFerro'],
+    habitat: 'Manguezal e Floresta Densa',
+    desc: 'Gigante herbívoro territorial armado com garras enormes; pacífico à distância, mas feroz se invadido.',
+    palette: { main: '#504D36', dark: '#2C2B1D', light: '#7C7853', accent: '#675C3F', belly: '#B8AC8A' }
+  },
+  // 22. Deinocheirus (Água — onívoro gigante semi-aquático de 3 estágios)
+  {
+    id: 51, speciesKey: 'deinocheirus', speciesName: 'Deinocheirus',
+    name: 'Deinocheirus Filhote', stage: 'filhote', stageLabel: 'Filhote',
+    type: 'agua',
+    base: { hp: 56, atk: 48, def: 52, spd: 42 }, catchRate: 0.50,
+    evolveTo: 52, growthThreshold: 3,
+    moves: ['investida', 'jatoAgua', 'chicote'],
+    habitat: 'Manguezal e Margens Úmidas',
+    desc: 'Filhote dócil de bico largo que busca brotos e peixinhos nas poças do Manguezal.',
+    palette: { main: '#6D634C', dark: '#3F382B', light: '#998D70', accent: '#5A5842', belly: '#BCAE8E' }
+  },
+  {
+    id: 52, speciesKey: 'deinocheirus', speciesName: 'Deinocheirus',
+    name: 'Deinocheirus Jovem', stage: 'jovem', stageLabel: 'Jovem',
+    type: 'agua',
+    base: { hp: 82, atk: 70, def: 74, spd: 52 }, catchRate: 0.34,
+    evolveTo: 53, growthThreshold: 5,
+    moves: ['jatoAgua', 'mordidaMar', 'folhaNavalha', 'cabecada'],
+    habitat: 'Manguezal e Margens Úmidas',
+    desc: 'Jovem de vela dorsal baixa que atravessa águas rasas com passadas tranquilas.',
+    palette: { main: '#665C47', dark: '#3A3427', light: '#918569', accent: '#54523D', belly: '#B6A888' }
+  },
+  {
+    id: 53, speciesKey: 'deinocheirus', speciesName: 'Deinocheirus',
+    name: 'Deinocheirus Adulto', stage: 'adulto', stageLabel: 'Adulto',
+    type: 'agua',
+    base: { hp: 114, atk: 96, def: 98, spd: 60 }, catchRate: 0.22,
+    evolveTo: null, growthThreshold: null,
+    moves: ['ondaCretacea', 'turbilhao', 'caudaFerro', 'impactoSismo'],
+    habitat: 'Manguezal e Margens Úmidas',
+    desc: 'Colosso semi-aquático de corcova imponente e braços compridos; pacífico nas margens alagadas.',
+    palette: { main: '#5E5541', dark: '#352F23', light: '#897D62', accent: '#4D4B38', belly: '#AEA081' }
   }
 ];
 
 export const SPECIES_MAP = Object.fromEntries(SPECIES_LIST.map((s) => [s.id, s]));
-export const TOTAL_SPECIES_COUNT = new Set(SPECIES_LIST.map((s) => s.speciesKey)).size; // 20 espécies
+export const TOTAL_SPECIES_COUNT = new Set(SPECIES_LIST.map((s) => s.speciesKey)).size; // 22 espécies
 
 // Classificação ecológica oficial (sem tipos elementais) e tabela fixa de crescimento biológico por porte (em segundos, sem aleatoriedade)
 export const GROWTH_SECONDS_BY_SIZE = {
@@ -778,7 +846,9 @@ export const SPECIES_ECO = {
   espinossauro:      { sizeTier: 'gigante', diet: 'carnivoro', locomotion: 'aquatico',  biomeHint: 'Rios, Lagos e Pântanos' },
   trex:              { sizeTier: 'gigante', diet: 'carnivoro', locomotion: 'terrestre', biomeHint: 'Terras Vulcânicas e Cânions' },
   giganotossauro:    { sizeTier: 'gigante', diet: 'carnivoro', locomotion: 'terrestre', biomeHint: 'Terras Vulcânicas' },
-  quetzalcoatlus:    { sizeTier: 'gigante', diet: 'carnivoro', locomotion: 'voador',    biomeHint: 'Cânions e Tundra Nevada' }
+  quetzalcoatlus:    { sizeTier: 'gigante', diet: 'carnivoro', locomotion: 'voador',    biomeHint: 'Cânions e Tundra Nevada' },
+  therizinosaurus:   { sizeTier: 'grande',  diet: 'herbivoro', locomotion: 'terrestre', biomeHint: 'Manguezal e Floresta Densa' },
+  deinocheirus:      { sizeTier: 'gigante', diet: 'onivoro',   locomotion: 'aquatico',  biomeHint: 'Manguezal e Margens Úmidas' }
 };
 
 export function getSpeciesEco(speciesKeyOrId) {
@@ -814,6 +884,7 @@ export const BIOME_DEFS = {
   meadow:   { id: 'meadow',   name: 'Campos Abertos',          theme: 'valley',   battleTheme: 'valley'   },
   forest:   { id: 'forest',   name: 'Floresta Densa',          theme: 'forest',   battleTheme: 'forest'   },
   swamp:    { id: 'swamp',    name: 'Rios, Lagos e Pântanos',  theme: 'swamp',    battleTheme: 'swamp'    },
+  mangue:   { id: 'mangue',   name: 'Manguezal / Floresta Alagada', theme: 'mangue', battleTheme: 'swamp' },
   canyon:   { id: 'canyon',   name: 'Cânions de Âmbar',        theme: 'canyon',   battleTheme: 'canyon'   },
   badlands: { id: 'badlands', name: 'Cânion / Badlands',       theme: 'badlands', battleTheme: 'badlands' },
   mystic:   { id: 'mystic',   name: 'Bosque de Cristal',       theme: 'mystic',   battleTheme: 'mystic'   },
@@ -1102,6 +1173,7 @@ export const BIOME_WEATHER_POOLS = {
   meadow:   ['clear', 'drizzle', 'heavy_rain', 'fog'],
   forest:   ['clear', 'drizzle', 'heavy_rain', 'fog'],
   swamp:    ['clear', 'fog', 'drizzle', 'heavy_rain'],
+  mangue:   ['clear', 'fog', 'drizzle', 'heavy_rain'],
   canyon:   ['heat', 'clear', 'sandstorm'],
   badlands: ['heat', 'clear', 'sandstorm'],
   mystic:   ['clear', 'fog', 'drizzle'],
@@ -1132,6 +1204,7 @@ export const MINIMAP_COLORS = {
   meadow: '#58A84E',
   forest: '#245E32',
   swamp: '#2E7A74',
+  mangue: '#465336',
   canyon: '#B88552',
   badlands: '#C4683B',
   mystic: '#6B4C9A',
@@ -1146,8 +1219,9 @@ export const MINIMAP_COLORS = {
 export const WILD_POOLS = {
   near: {
     meadow:   [1, 4, 10, 24, 32],             // Filhotes dos Campos Abertos
-    swamp:    [18, 34, 16, 7, 28],            // Filhotes de Rios, Lagos e Pântanos
-    forest:   [36, 38, 40],                   // Filhotes da Floresta Densa
+    swamp:    [18, 34, 16, 7, 28, 51],        // Filhotes de Rios, Lagos e Pântanos (inclui Deinocheirus)
+    mangue:   [48, 51, 34, 18],               // Filhotes do Manguezal (Therizinosaurus e Deinocheirus)
+    forest:   [36, 38, 40, 48],               // Filhotes da Floresta Densa (inclui Therizinosaurus)
     canyon:   [12, 26, 14, 30],               // Filhotes dos Cânions de Âmbar
     badlands: [1, 12, 40, 21],                // Filhotes de Cânion / Badlands (Tricerátops, Anquilossauro, Alossauro, T-Rex)
     mystic:   [10, 32, 36, 38, 40, 1],        // Filhotes do Bosque de Cristal
@@ -1156,8 +1230,9 @@ export const WILD_POOLS = {
   },
   mid: {
     meadow:   [2, 5, 47],                     // Jovens dos Campos Abertos (Triceratops, Velociraptor e Estegossauro)
-    swamp:    [19, 8],                        // Jovens de Rios, Lagos e Pântanos (Espinossauro e Plesiossauro)
-    forest:   [41, 41, 37, 39],               // Jovens e fauna madura da Floresta Densa
+    swamp:    [19, 8, 52],                    // Jovens de Rios, Lagos e Pântanos
+    mangue:   [49, 52, 19, 35],               // Jovens do Manguezal
+    forest:   [41, 41, 37, 39, 49],           // Jovens e fauna madura da Floresta Densa
     canyon:   [13, 27, 15],                   // Espécies maduras dos Cânions (espécies de 2 estágios)
     badlands: [2, 13, 41, 22],                // Jovens/adultos de Cânion / Badlands
     mystic:   [47, 33, 37, 39, 41, 2],        // Fauna intermediária do Bosque de Cristal
@@ -1166,8 +1241,9 @@ export const WILD_POOLS = {
   },
   far: {
     meadow:   [6, 11, 25, 33],                // Adultos normais dos Campos Abertos (sem Alfas)
-    swamp:    [35, 17, 9, 29],                // Adultos normais de Rios, Lagos e Pântanos
-    forest:   [37, 39],                       // Adultos normais da Floresta Densa
+    swamp:    [35, 17, 9, 29, 53],            // Adultos normais de Rios, Lagos e Pântanos
+    mangue:   [50, 53, 35, 17],               // Adultos do Manguezal
+    forest:   [37, 39, 50],                   // Adultos normais da Floresta Densa
     canyon:   [13, 27, 15],                   // Adultos normais dos Cânions
     badlands: [2, 13, 41, 22],                // Fauna madura de Cânion / Badlands
     mystic:   [11, 33, 37, 39, 25],           // Adultos do Bosque de Cristal
@@ -1177,6 +1253,7 @@ export const WILD_POOLS = {
   alfa: {
     meadow:   [3],                            // Triceratops Alfa
     swamp:    [20],                           // Espinossauro Alfa
+    mangue:   [20, 50, 53],                   // Manguezal (Espinossauro Alfa, Therizinosaurus, Deinocheirus)
     forest:   [42],                           // Alossauro Alfa
     canyon:   [31],                           // Quetzalcoatlus Alfa
     badlands: [23, 42, 3],                    // Alfas de Cânion / Badlands (T-Rex, Alossauro, Tricerátops)

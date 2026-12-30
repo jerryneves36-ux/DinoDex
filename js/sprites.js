@@ -579,9 +579,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     braquiossauro:     4.35,
     espinossauro:      2.24,
     giganotossauro:    2.18,
+    deinocheirus:      2.10,
     trex:              2.05,
     quetzalcoatlus:    2.18,
     // Grandes
+    therizinosaurus:   1.80,
     carnotauro:        1.72,
     alossauro:         1.72,
     baryonyx:          1.66,
@@ -603,16 +605,19 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
   // Multiplicadores proporcionais por estágio (filhote/jovem proporcionais, adulto = 1.0x, Alfa ampliado com aura)
   const STAGE_SCALE_MUL = { filhote: 0.54, jovem: 0.76, adulto: 1.00, alfa: 1.12 };
+  const MANGROVE_STAGE_MUL = { filhote: 0.35, jovem: 0.65, adulto: 1.00, alfa: 1.12 };
 
   function getDinoStageTargetScale(speciesId) {
     const sp = SPECIES_MAP[speciesId];
     if (!sp) return 1.0;
     const adultScale = DINO_ADULT_TARGET_SCALE[sp.speciesKey] ?? 1.0;
-    const stageMul = (sp.speciesKey === 'compsognato' && sp.stage === 'filhote')
-      ? 0.78
-      : (sp.speciesKey === 'velociraptor' && sp.stage === 'filhote')
-        ? 0.60
-        : (STAGE_SCALE_MUL[sp.stage] ?? 1.0);
+    const stageMul = (sp.speciesKey === 'therizinosaurus' || sp.speciesKey === 'deinocheirus')
+      ? (MANGROVE_STAGE_MUL[sp.stage] ?? 1.0)
+      : (sp.speciesKey === 'compsognato' && sp.stage === 'filhote')
+        ? 0.78
+        : (sp.speciesKey === 'velociraptor' && sp.stage === 'filhote')
+          ? 0.60
+          : (STAGE_SCALE_MUL[sp.stage] ?? 1.0);
     return Math.round(adultScale * stageMul * 100) / 100;
   }
 
@@ -637,7 +642,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     38: 0.90, 39: 1.66,          // Iguanodonte (Filhote → Adulto)
     40: 0.93, 41: 1.31, 42: 1.93,// Alossauro (Filhote → Jovem → Alfa)
     43: 0.93, 44: 1.93,          // Carnotauro (Filhote → Alfa)
-    45: 1.66, 46: 2.44           // Giganotossauro (Jovem → Alfa)
+    45: 1.66, 46: 2.44,          // Giganotossauro (Jovem → Alfa)
+    48: 0.63, 49: 1.17, 50: 1.80,// Therizinosaurus (Filhote 35% → Jovem 65% → Adulto)
+    51: 0.74, 52: 1.37, 53: 2.10 // Deinocheirus (Filhote 35% → Jovem 65% → Adulto)
   };
 
   function getDinoVisualScale(speciesId) {
@@ -1904,7 +1911,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
 
   const AQUATIC = new Set(['plesiossauro', 'ictiossauro', 'mosassauro']);
   const FLYING = new Set(['pteranodon', 'quetzalcoatlus']);
-  const SEMI_AQUATIC = new Set(['espinossauro', 'baryonyx']);
+  const SEMI_AQUATIC = new Set(['espinossauro', 'baryonyx', 'deinocheirus']);
 
   const WALK_STRIDES = [0, 1, 0, -1];
 
@@ -2071,13 +2078,17 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     giganotossauro:    [136, 64, 66, 61, 'terrestrial'],
     trex:              [142, 70, 71, 67, 'terrestrial', 'trex_walk'],
     triceratops:       [134, 68, 62, 65, 'terrestrial', 'triceratops_walk'],
-    estegossauro:      [136, 76, 62, 73, 'terrestrial', 'estegossauro_walk']
+    estegossauro:      [136, 76, 62, 73, 'terrestrial', 'estegossauro_walk'],
+    therizinosaurus:   [81, 68, 41, 66, 'terrestrial', 'therizinosaurus_adulto_walk'],
+    deinocheirus:      [134, 70, 67, 68, 'terrestrial', 'deinocheirus_adulto_walk']
   };
   // Fallback de estágios estáticos (estagios.png) usado apenas caso alguma tira *_walk falhe ao carregar
   const DINO_STAGE_DEFS = {
-    trex:         { filhote: [55, 35, 28, 32], jovem: [93, 46, 45, 43], adulto: [138, 64, 67, 61] },
-    triceratops:  { filhote: [53, 32, 26, 29], jovem: [82, 43, 38, 40], adulto: [129, 57, 61, 54] },
-    estegossauro: { filhote: [56, 31, 25, 28], jovem: [91, 46, 39, 43], adulto: [133, 63, 54, 60] }
+    trex:            { filhote: [55, 35, 28, 32], jovem: [93, 46, 45, 43], adulto: [138, 64, 67, 61] },
+    triceratops:     { filhote: [53, 32, 26, 29], jovem: [82, 43, 38, 40], adulto: [129, 57, 61, 54] },
+    estegossauro:    { filhote: [56, 31, 25, 28], jovem: [91, 46, 39, 43], adulto: [133, 63, 54, 60] },
+    therizinosaurus: { adulto: [84, 66, 42, 65] },
+    deinocheirus:    { adulto: [129, 68, 62, 67] }
   };
   // Referência geométrica sqrt(fw*fh) correspondente à escala 1.0x relativa ao Explorador (48×52 px)
   const DINO_VISUAL_REF_PX = 58;
@@ -2207,7 +2218,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     'canion_rocha', 'canion_arco', 'canion_fossil_cranio', 'canion_fossil_costelas',
     'canion_mato_1', 'canion_mato_2', 'canion_arvore_1', 'canion_arvore_2',
     'mistico_cogumelos', 'mistico_cristal', 'mistico_ametista', 'mistico_tronco',
-    'mistico_mato_1', 'mistico_mato_2', 'mistico_arvore_1', 'mistico_arvore_2'
+    'mistico_mato_1', 'mistico_mato_2', 'mistico_arvore_1', 'mistico_arvore_2',
+    'mangue_arvore_1', 'mangue_arvore_2', 'mangue_raizes', 'mangue_tronco',
+    'mangue_mato_1', 'mangue_mato_2', 'mangue_nenufar'
   ];
   const biomePropPngImages = new Map();
   const biomePropPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -2235,6 +2248,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     files.push('trex_filhote', 'trex_jovem', 'trex_adulto', 'trex_adulto_walk');
     files.push('triceratops_filhote', 'triceratops_jovem', 'triceratops_adulto');
     files.push('estegossauro_filhote', 'estegossauro_jovem', 'estegossauro_adulto');
+    files.push('therizinosaurus_adulto', 'deinocheirus_adulto');
     return files;
   }
 
@@ -2440,6 +2454,37 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const stageDefs = DINO_STAGE_DEFS[key];
     const stageName = sp.stage === 'alfa' ? 'adulto' : sp.stage;
     const isTrexAdultOrAlfa = key === 'trex' && (sp.stage === 'adulto' || sp.stage === 'alfa');
+    const isMangroveRightFacing = key === 'therizinosaurus' || key === 'deinocheirus';
+    if (isMangroveRightFacing) {
+      if (opts.preferStageSprite && stageDefs && stageDefs.adulto) {
+        const def = stageDefs.adulto;
+        const img = dinoPngImages.get(`${key}_adulto`);
+        if (img) {
+          const fw = (img.naturalWidth > 0) ? img.naturalWidth : def[0];
+          const fh = (img.naturalHeight > 0) ? img.naturalHeight : def[1];
+          const ax = def[2] * (fw / def[0]);
+          const ay = def[3] * (fh / def[1]);
+          const geomRef = Math.sqrt(fw * fh);
+          const mul = opts.nativeScale ? 1 : ((targetScale * DINO_VISUAL_REF_PX) / geomRef);
+          return {
+            img, frames: 1, fw, fh, ax, ay,
+            align: 'terrestrial', mul, targetScale, singleFrame: true, stageFile: `${key}_adulto`,
+            nativeFaceRight: true
+          };
+        }
+      }
+      const strip = DINO_STRIP_DEFS[key];
+      const stripImg = strip ? dinoPngImages.get(strip[5]) : null;
+      if (strip && stripImg) {
+        const geomRef = Math.sqrt(strip[0] * strip[1]);
+        const mul = opts.nativeScale ? 1 : ((targetScale * DINO_VISUAL_REF_PX) / geomRef);
+        return {
+          img: stripImg, frames: 4, fw: strip[0], fh: strip[1], ax: strip[2], ay: strip[3],
+          align: strip[4], mul, targetScale, singleFrame: false, stripFile: strip[5],
+          nativeFaceRight: true
+        };
+      }
+    }
     if (isTrexAdultOrAlfa && !opts.preferStageSprite) {
       const adultWalkImg = dinoPngImages.get('trex_adulto_walk');
       if (adultWalkImg) {
@@ -3077,6 +3122,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return cv;
   }
 
+  const NATIVE_FACE_RIGHT_SLEEP = new Set(['therizinosaurus', 'deinocheirus']);
+
   // Sprite deitado / dormindo (assets/sprites/dinos_deitados/<speciesKey>.png), normalizado pela massa real do sprite em pé e alinhado à paleta da espécie
   function getDinoSleepSprite(speciesId, variant = null) {
     const sp = SPECIES_MAP[speciesId];
@@ -3096,14 +3143,25 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     let cv = makeOffscreen(sw, sh);
     const c = cv.getContext('2d', { willReadFrequently: true });
     c.imageSmoothingEnabled = false;
-    c.drawImage(img, 0, 0);
+    if (NATIVE_FACE_RIGHT_SLEEP.has(keyName)) {
+      c.save();
+      c.translate(sw, 0);
+      c.scale(-1, 1);
+      c.drawImage(img, 0, 0);
+      c.restore();
+    } else {
+      c.drawImage(img, 0, 0);
+    }
     // Padroniza automaticamente as cores do sprite deitado para a paleta do sprite em pé ANTES de gerar variantes Albina/Melânica
     matchSleepPaletteToStanding(cv, speciesId);
     if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
 
     // Normaliza largura/altura/massa diretamente a partir do sprite em pé da mesma espécie e estágio (sem encolher nem inflar ao deitar!)
     const standMetrics = getStandingVisualMetrics(speciesId);
-    const stageSleepScale = sp.stage === 'filhote' ? 0.85 : sp.stage === 'jovem' ? 0.92 : 1.0;
+    // Therizinosaurus e Deinocheirus já escalam o próprio standMetrics para 35%/65%/100%, mantendo proporção exata sem dupla redução
+    const stageSleepScale = NATIVE_FACE_RIGHT_SLEEP.has(keyName)
+      ? 1.0
+      : (sp.stage === 'filhote' ? 0.85 : sp.stage === 'jovem' ? 0.92 : 1.0);
     let mulW = 1;
     let mulH = 1;
     if (standMetrics) {
@@ -4604,6 +4662,12 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
   }
 
+  // Lama marrom-escura úmida do Manguezal amostrada literalmente da base de arte/mangue_raizes.png (#352E22)
+  function paintNaturalMangroveMud(c) {
+    c.fillStyle = '#352E22';
+    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+  }
+
   // Neve suave em tom branco-azulado/cinza-gelo calmo (-12% brilho para destacar Explorador, dinos e sombras)
   function paintNaturalSnow(c) {
     c.fillStyle = '#B8CBD9';
@@ -4695,6 +4759,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       paintNaturalMysticMoss(c);
       return true;
     }
+    if (id === 39) {
+      paintNaturalMangroveMud(c);
+      return true;
+    }
     return false;
   }
 
@@ -4735,6 +4803,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       case 36: paintShallowSwampWater(c, v, f); break;
       case 37: paintNaturalBadlandsStone(c); break;
       case 38: paintNaturalMysticMoss(c); break;
+      case 39: paintNaturalMangroveMud(c); break;
       default: paintSoil(c, SOIL_THEMES.grass, v);
     }
     tileCache.set(key, cv);
