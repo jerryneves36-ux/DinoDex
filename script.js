@@ -1494,6 +1494,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     getWorldSeed: () => getWorldSeed(),
     sampleWorldTile: (tx, ty) => sampleWorldTile(tx, ty),
     getActiveWildDinos: () => getActiveWildDinos(),
+    getCampDinos: () => Array.from(campDinoMap.values()),
+    SPECIES_MAP,
     makeOffscreen,
     Sound
   });
@@ -3896,11 +3898,14 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           if (!ch.poiScanned) {
             ch.poiScanned = true;
             for (const p of ch.props) {
-              if (p.kind === 'nest') registerPoiMarker('nest', p.tx, p.ty);
-              else if (p.kind === 'amber_node') registerPoiMarker('amber', p.tx, p.ty);
-            }
-            for (const d of ch.dinos) {
-              if (d.variant) registerPoiMarker('rare', Math.floor(d.x), Math.floor(d.y), SPECIES_MAP[d.speciesId].speciesName);
+              if (p.kind === 'nest') {
+                const nestKey = `nest:${p.tx},${p.ty}`;
+                if (!Array.isArray(state.lootedPois) || !state.lootedPois.includes(nestKey)) {
+                  registerPoiMarker(p.hasGoldenEgg ? 'golden_nest' : 'nest', p.tx, p.ty);
+                }
+              } else if (p.kind === 'amber_node') {
+                registerPoiMarker('amber', p.tx, p.ty);
+              }
             }
           }
         }
@@ -3928,6 +3933,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       const idx = ch.dinos.findIndex((d) => d.id === dinoId);
       if (idx >= 0) {
         ch.dinos.splice(idx, 1);
+        renderMinimap(true);
         return;
       }
     }
@@ -4431,7 +4437,6 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       // Aviso sutil na HUD + faísca discreta ✦ ao avistar um espécime raro (Alfa ou Variante Cromática) próximo ao jogador
       if (!d.spottedNotified && (d.variant || sp.stage === 'alfa') && distToPlayer < 9.5 && !isTileOffscreen(Math.floor(d.x), Math.floor(d.y), 0)) {
         d.spottedNotified = true;
-        registerPoiMarker('rare', Math.floor(d.x), Math.floor(d.y), sp.speciesName);
         const rx = d.x * TILE_SIZE;
         const ry = d.y * TILE_SIZE - Math.round(14 * d.scale);
         for (let i = 0; i < 6; i++) {
@@ -7779,6 +7784,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     // Remove imediatamente da área do acampamento sem deixar referência fantasma (Y-sort intacto)
     campDinoMap.delete(uid);
     syncCampDinos();
+    renderMinimap(true);
     // Soma créditos mantendo registro intacto na DinoDex (dexSeen/dexCaught/dexVariants não são tocados)
     state.credits = (state.credits || 0) + price;
     Sound.fossil();
@@ -8624,7 +8630,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         state.scannedNests.push(nestKey);
         state.credits = (state.credits || 0) + 35;
       }
-      registerPoiMarker('nest', nestProp.tx, nestProp.ty, sp.speciesName);
+      if (!alreadyCollected) {
+        registerPoiMarker(nestProp.hasGoldenEgg ? 'golden_nest' : 'nest', nestProp.tx, nestProp.ty, sp.speciesName);
+      }
       Sound.scan();
       explorerState.triggerMood('happy', 2.2);
       updateTopHud();
@@ -8678,6 +8686,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       });
       if (isGolden) state.credits = (state.credits || 0) + 80;
       state.lootedPois.push(nestKey);
+      removePoiMarker('golden_nest', nestProp.tx, nestProp.ty);
+      removePoiMarker('nest', nestProp.tx, nestProp.ty);
+      renderMinimap(true);
       markSeen(babyId);
       const alerted = alertAdultsNearNest(sp.speciesKey, nestProp.tx, nestProp.ty);
       Sound.fossil();

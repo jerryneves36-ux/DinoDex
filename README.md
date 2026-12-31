@@ -29,7 +29,8 @@ Jogo **sandbox 16-bit de exploração livre em mundo aberto infinito**, feito em
 ## Executar localmente e publicar
 1. **Local:** sirva a raiz via HTTP (necessário para módulos ES), por exemplo: `python -m http.server 8080` ou `npx serve .` e abra `http://localhost:8080`.
 2. **GitHub Pages:** publique a branch `main` (pasta `/`). `manifest.webmanifest`, `sw.js` e imports ES usam caminhos relativos (`./`).
-   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v112`**, com **221 ativos** em `PRECACHE_ASSETS`).
+   - Ao alterar arquivos publicados, incremente `CACHE_NAME` em `sw.js` (atualmente **`dinodex-cache-v113`**, com **221 ativos** em `PRECACHE_ASSETS`).
+   - **`v113`:** marcadores em tempo real distintos no mapa/minimapa para **Albino**, **Melânico** e **Alfa** (selvagens e acampamento, com margem segura de `6px`), ícone dedicado pulsante de **Ovo Raro** (`golden_nest`), remoção de marcadores legados `'rare'` estáticos e limpeza imediata após coleta de ovo, captura/derrota ou venda.
    - **`v112`:** correção do downscale pixel art (`crispResample` com média ponderada separando corpo e contorno, reforço sutil de borda e remoção de pixels isolados) e da ordem de `recolorVariantCanvas` (após o redimensionamento) para sprites em estágio filhote (normais, Albino e Melânico, em pé e dormindo).
    - **`v111`:** reajuste dos preços base de venda dos dinossauros (estágio × porte × raridade da espécie) com multiplicador exato de **`2×`** para variantes **Albino** e **Melânico**.
    - **`v110`:** ninhos e ovo dourado redesenhados em pixel art nítida `1:1` (`42×32 px` e `13×16 px`) com contorno escuro `1px`, textura de gravetos, folhas/detalhes por bioma e ovos sombreados com manchinhas; placas de nome compactas para dinos raros; opção de **Vender Dino** com confirmação rápida em 2 cliques no acampamento e em Equipe & Cercado (preservando a DinoDex).

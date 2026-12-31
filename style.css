@@ -2630,6 +2630,13 @@ html.is-fullscreen .battle-panel {
   border-radius: 50%;
 }
 
+.leg-sym-golden-nest {
+  background: linear-gradient(180deg, #FFE878 0%, #F5AE24 100%);
+  border: 2px solid #3A2208;
+  border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
+  box-shadow: 0 0 5px rgba(255, 224, 96, 0.85);
+}
+
 .leg-sym-amber {
   background: #F5AE24;
   clip-path: polygon(50% 0%, 95% 40%, 75% 100%, 25% 100%, 5% 40%);
@@ -2661,9 +2668,9 @@ html.is-fullscreen .battle-panel {
 }
 
 .leg-sym-rare {
-  color: #7CF5FF;
+  color: #FFE88A;
   font-weight: 900;
-  text-shadow: 0 0 4px rgba(124, 245, 255, 0.8);
+  text-shadow: 0 0 2px #1B1208, 0 0 5px rgba(255, 224, 102, 0.85);
 }
 
 .mini-btn-feed {

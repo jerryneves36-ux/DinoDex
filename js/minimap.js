@@ -6,6 +6,8 @@ import { CHUNK_SIZE, MINIMAP_COLORS } from './data.js';
 
 export function createMinimapSystem(deps) {
   const { makeOffscreen } = deps;
+  const getCampDinos = typeof deps.getCampDinos === 'function' ? deps.getCampDinos : () => [];
+  const SPECIES_MAP = deps.SPECIES_MAP || {};
 
   const miniChunkCache = new Map();
   let minimapLastRedraw = 0;
@@ -111,11 +113,20 @@ export function createMinimapSystem(deps) {
       mc.drawImage(getMiniChunkCanvas(cx, cy), sx, sy, chunkDrawSize, chunkDrawSize);
     }
 
-    // 2. Pontos de interesse descobertos (ninhos, âmbar, POIs procedurais, meteoro e raros ✦)
+    // 2. Pontos de interesse descobertos (ninhos, âmbar, POIs procedurais e meteoro; ovos raros acima dos comuns)
     const pois = Array.isArray(state.poiMarkers) ? state.poiMarkers : [];
+    const lootedSet = Array.isArray(state.lootedPois) && state.lootedPois.length > 0 ? new Set(state.lootedPois) : null;
+    const goldenNests = [];
     for (const m of pois) {
+      // Ignora marcadores legados 'rare' estáticos (dinos especiais são renderizados em tempo real no passo 3)
+      if (m.type === 'rare') continue;
+      if ((m.type === 'nest' || m.type === 'golden_nest') && lootedSet && lootedSet.has(`nest:${m.x},${m.y}`)) continue;
       const mx = toScreenX(m.x + 0.5);
       const my = toScreenY(m.y + 0.5);
+      if (m.type === 'golden_nest') {
+        if (mx >= 6 && mx <= w - 6 && my >= 6 && my <= h - 6) goldenNests.push([mx, my]);
+        continue;
+      }
       if (mx < 4 || mx > w - 4 || my < 4 || my > h - 4) continue;
       if (m.type === 'nest') {
         mc.fillStyle = '#1E1A12'; mc.fillRect(mx - 3, my - 3, 6, 6);
@@ -143,25 +154,95 @@ export function createMinimapSystem(deps) {
         mc.fillStyle = '#F2A93B'; mc.fillRect(mx - 4, my - 3, 8, 3);
         mc.fillStyle = '#FFF0C2'; mc.fillRect(mx - 3, my, 6, 4);
         mc.fillStyle = '#7A421E'; mc.fillRect(mx - 1, my + 1, 2, 3);
-      } else if (m.type === 'rare') {
-        mc.fillStyle = '#0D2630'; mc.fillRect(mx - 4, my - 4, 8, 8);
-        mc.fillStyle = '#7CF5FF'; mc.fillRect(mx - 3, my - 1, 6, 2); mc.fillRect(mx - 1, my - 3, 2, 6);
-        mc.fillStyle = '#FFFFFF'; mc.fillRect(mx - 1, my - 1, 2, 2);
       }
     }
 
-    // 3. Dinossauros raros ✦ ativos nos chunks atuais (piscando em tempo real)
-    for (const d of getActiveWildDinos()) {
-      if (!d.variant) continue;
+    const pulseNow = 0.5 + 0.5 * Math.sin(performance.now() * 0.005);
+
+    // 2b. Ovos raros (golden_nest) em destaque acima dos POIs comuns
+    for (let i = 0; i < goldenNests.length; i++) {
+      const mx = goldenNests[i][0];
+      const my = goldenNests[i][1];
+      // Halo pulsante dourado discreto
+      mc.fillStyle = `rgba(255, 224, 96, ${(0.22 + pulseNow * 0.30).toFixed(2)})`;
+      mc.fillRect(mx - 5, my - 5, 10, 10);
+      // Contorno escuro do ovo
+      mc.fillStyle = '#3A2208';
+      mc.fillRect(mx - 2, my - 4, 4, 1);
+      mc.fillRect(mx - 3, my - 3, 6, 5);
+      mc.fillRect(mx - 2, my + 2, 4, 2);
+      // Corpo dourado do ovo
+      mc.fillStyle = '#F5AE24';
+      mc.fillRect(mx - 2, my - 2, 4, 4);
+      mc.fillRect(mx - 1, my - 3, 2, 6);
+      mc.fillStyle = '#FFE066';
+      mc.fillRect(mx - 1, my - 2, 2, 3);
+      // Brilho pixel art no topo
+      mc.fillStyle = '#FFFFFF';
+      mc.fillRect(mx - 1, my - 2, 1, 1);
+    }
+
+    // 3. Dinossauros especiais ativos em tempo real (selvagens e acampamento: Albino, Melânico e Alfa)
+    const drawSpecialDino = (d) => {
+      if (!d) return;
+      const variant = d.variant === 'albino' ? 'albino' : d.variant === 'melanico' ? 'melanico' : null;
+      const sp = SPECIES_MAP[d.speciesId];
+      const isAlfa = !variant && Boolean(sp && sp.stage === 'alfa');
+      if (!variant && !isAlfa) return;
       const dx = toScreenX(d.x);
       const dy = toScreenY(d.y);
-      if (dx < 4 || dx > w - 4 || dy < 4 || dy > h - 4) continue;
-      mc.fillStyle = '#7CF5FF';
-      mc.fillRect(dx - 3, dy - 1, 7, 2);
-      mc.fillRect(dx - 1, dy - 3, 2, 7);
-      mc.fillStyle = '#FFFFFF';
-      mc.fillRect(dx - 1, dy - 1, 2, 2);
-    }
+      if (dx < 6 || dx > w - 6 || dy < 6 || dy > h - 6) return;
+      if (variant === 'albino') {
+        mc.fillStyle = `rgba(255, 253, 246, ${(0.20 + pulseNow * 0.28).toFixed(2)})`;
+        mc.fillRect(dx - 5, dy - 5, 10, 10);
+        // Contorno escuro (garante contraste até sobre neve)
+        mc.fillStyle = '#26201C';
+        mc.fillRect(dx - 4, dy - 1, 9, 3);
+        mc.fillRect(dx - 1, dy - 4, 3, 9);
+        mc.fillRect(dx - 2, dy - 2, 5, 5);
+        // Corpo branco-pérola
+        mc.fillStyle = '#FFFDF6';
+        mc.fillRect(dx - 3, dy, 7, 1);
+        mc.fillRect(dx, dy - 3, 1, 7);
+        mc.fillRect(dx - 1, dy - 1, 3, 3);
+        mc.fillStyle = '#FFFFFF';
+        mc.fillRect(dx, dy, 1, 1);
+      } else if (variant === 'melanico') {
+        mc.fillStyle = `rgba(255, 216, 88, ${(0.22 + pulseNow * 0.30).toFixed(2)})`;
+        mc.fillRect(dx - 5, dy - 5, 10, 10);
+        // Contorno obsidiana
+        mc.fillStyle = '#101218';
+        mc.fillRect(dx - 4, dy - 1, 9, 3);
+        mc.fillRect(dx - 1, dy - 4, 3, 9);
+        mc.fillRect(dx - 2, dy - 2, 5, 5);
+        // Pontas douradas e núcleo grafite
+        mc.fillStyle = '#FFD858';
+        mc.fillRect(dx - 3, dy, 7, 1);
+        mc.fillRect(dx, dy - 3, 1, 7);
+        mc.fillStyle = '#232836';
+        mc.fillRect(dx - 1, dy - 1, 3, 3);
+        mc.fillStyle = '#FFF4B8';
+        mc.fillRect(dx, dy, 1, 1);
+      } else {
+        // Alfa
+        mc.fillStyle = `rgba(255, 158, 44, ${(0.22 + pulseNow * 0.28).toFixed(2)})`;
+        mc.fillRect(dx - 5, dy - 5, 10, 10);
+        mc.fillStyle = '#2B1406';
+        mc.fillRect(dx - 4, dy - 1, 9, 3);
+        mc.fillRect(dx - 1, dy - 4, 3, 9);
+        mc.fillRect(dx - 2, dy - 2, 5, 5);
+        mc.fillStyle = '#FF9E2C';
+        mc.fillRect(dx - 3, dy, 7, 1);
+        mc.fillRect(dx, dy - 3, 1, 7);
+        mc.fillRect(dx - 1, dy - 1, 3, 3);
+        mc.fillStyle = '#FFF3B0';
+        mc.fillRect(dx, dy, 1, 1);
+      }
+    };
+    const wildList = getActiveWildDinos();
+    for (let i = 0; i < wildList.length; i++) drawSpecialDino(wildList[i]);
+    const campList = getCampDinos();
+    for (let i = 0; i < campList.length; i++) drawSpecialDino(campList[i]);
 
     // 4. Cabana / Acampamento Base (0, 0) com ícone de cabana sempre marcado (ou seta + casinha na borda quando longe)
     const campX = toScreenX(0);
