@@ -2556,7 +2556,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     return src.targetScale;
   }
 
-  /* ---- Reamostragem pixel-art nítida (sem novas cores, contorno escuro preservado) ---- */
+  /* ---- Reamostragem pixel-art nítida (box filter por área + preservação de textura e contorno para filhotes) ---- */
   function crispResample(src, dw, dh) {
     const sw = src.width;
     const sh = src.height;
@@ -2567,36 +2567,59 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     const oc = out.getContext('2d');
     const oImg = oc.createImageData(dw, dh);
     const o = oImg.data;
-    const darkIdx = new Int32Array(dw * dh).fill(-1);
-    const darkFrac = new Float32Array(dw * dh);
     const fx = sw / dw;
     const fy = sh / dh;
     const downscale = fx > 1.001 || fy > 1.001;
-    // Protege sprites pequenos (ex.: Compsognato e Velociraptor Filhote): preserva contorno escuro nítido sem engolir o corpo colorido
+
+    // Upscale ou escala ~1:1: nearest-neighbor puro (preserva 100% de Adultos, Jovens e Alfas sem tocar em nada)
+    if (!downscale) {
+      for (let ty = 0; ty < dh; ty++) {
+        const sy = Math.min(sh - 1, Math.floor((ty + 0.5) * fy));
+        for (let tx = 0; tx < dw; tx++) {
+          const sx = Math.min(sw - 1, Math.floor((tx + 0.5) * fx));
+          const si = (sy * sw + sx) * 4;
+          const oi = (ty * dw + tx) * 4;
+          if (sData[si + 3] >= 128) {
+            o[oi] = sData[si];
+            o[oi + 1] = sData[si + 1];
+            o[oi + 2] = sData[si + 2];
+            o[oi + 3] = 255;
+          }
+        }
+      }
+      oc.putImageData(oImg, 0, 0);
+      return out;
+    }
+
+    // Downscale: média ponderada de área separando corpo/textura (lum >= 58) de contorno (lum < 58), alpha binário nítido
+    const darkIdx = new Int32Array(dw * dh).fill(-1);
+    const darkFrac = new Float32Array(dw * dh);
     const isSmallTarget = Math.min(dw, dh) <= 36;
-    const alphaCut = isSmallTarget ? 0.34 : 0.50;
-    const darkRatioCut = isSmallTarget ? 0.44 : 0.34;
+    const alphaCut = isSmallTarget ? 0.30 : 0.42;
+    const outRatioThreshold = isSmallTarget ? 0.62 : 0.56;
+    const edgeMixStrength = isSmallTarget ? 0.35 : 0.45;
+
     for (let ty = 0; ty < dh; ty++) {
       const y0 = ty * fy;
       const y1 = y0 + fy;
+      const syStart = Math.floor(y0);
+      const syEnd = Math.min(sh, Math.ceil(y1));
       for (let tx = 0; tx < dw; tx++) {
         const x0 = tx * fx;
         const x1 = x0 + fx;
+        const sxStart = Math.floor(x0);
+        const sxEnd = Math.min(sw, Math.ceil(x1));
         let total = 0;
         let opaqueW = 0;
-        let darkW = 0;
-        let bestW = -1;
-        let bestI = -1;
-        let bestColorW = -1;
-        let bestColorI = -1;
+        let bodyW = 0, bodyR = 0, bodyG = 0, bodyB = 0;
+        let outW = 0, outR = 0, outG = 0, outB = 0;
         let darkestL = 999;
         let darkestI = -1;
-        // Acumula pesos por pixel de origem (agrupa cores iguais para eleger a dominante)
-        const weights = new Map();
-        for (let sy = Math.floor(y0); sy < Math.min(sh, Math.ceil(y1)); sy++) {
+
+        for (let sy = syStart; sy < syEnd; sy++) {
           const wy = Math.min(y1, sy + 1) - Math.max(y0, sy);
           if (wy <= 0) continue;
-          for (let sx = Math.floor(x0); sx < Math.min(sw, Math.ceil(x1)); sx++) {
+          for (let sx = sxStart; sx < sxEnd; sx++) {
             const wx = Math.min(x1, sx + 1) - Math.max(x0, sx);
             if (wx <= 0) continue;
             const w = wx * wy;
@@ -2604,66 +2627,87 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
             const i = (sy * sw + sx) * 4;
             if (sData[i + 3] < 128) continue;
             opaqueW += w;
-            const lum = sData[i] * 0.299 + sData[i + 1] * 0.587 + sData[i + 2] * 0.114;
-            if (lum < 72) darkW += w;
+            const r = sData[i], g = sData[i + 1], b = sData[i + 2];
+            const lum = r * 0.299 + g * 0.587 + b * 0.114;
             if (lum < darkestL) { darkestL = lum; darkestI = i; }
-            const ck = (sData[i] << 16) | (sData[i + 1] << 8) | sData[i + 2];
-            const acc = (weights.get(ck) || 0) + w;
-            weights.set(ck, acc);
-            if (acc > bestW) { bestW = acc; bestI = i; }
-            if (lum >= 62 && acc > bestColorW) { bestColorW = acc; bestColorI = i; }
+            if (lum >= 58) {
+              bodyW += w; bodyR += r * w; bodyG += g * w; bodyB += b * w;
+            } else {
+              outW += w; outR += r * w; outG += g * w; outB += b * w;
+            }
           }
         }
+
         const oi = (ty * dw + tx) * 4;
-        if (total <= 0 || opaqueW / total < alphaCut || bestI < 0) continue;
-        const dRatio = darkW / opaqueW;
-        let pick;
-        if (downscale && dRatio >= darkRatioCut) {
-          pick = darkestI;
-        } else if (isSmallTarget && bestColorI >= 0 && dRatio < 0.44) {
-          // Em sprites pequenos, prioriza a cor viva do corpo em vez de deixar o contorno dominar o interior
-          pick = bestColorI;
+        if (total <= 0 || opaqueW / total < alphaCut) continue;
+        const outRatio = outW / opaqueW;
+        let rr, gg, bb;
+        if (bodyW <= 0.0001 || outRatio >= outRatioThreshold) {
+          rr = outR / Math.max(0.0001, outW);
+          gg = outG / Math.max(0.0001, outW);
+          bb = outB / Math.max(0.0001, outW);
         } else {
-          pick = bestI;
+          rr = bodyR / bodyW;
+          gg = bodyG / bodyW;
+          bb = bodyB / bodyW;
+          if (outRatio >= 0.25 && outW > 0.0001) {
+            const mix = Math.min(0.32, (outRatio - 0.25) * edgeMixStrength);
+            rr = rr * (1 - mix) + (outR / outW) * mix;
+            gg = gg * (1 - mix) + (outG / outW) * mix;
+            bb = bb * (1 - mix) + (outB / outW) * mix;
+          }
         }
-        o[oi] = sData[pick];
-        o[oi + 1] = sData[pick + 1];
-        o[oi + 2] = sData[pick + 2];
+        o[oi] = Math.max(0, Math.min(255, Math.round(rr)));
+        o[oi + 1] = Math.max(0, Math.min(255, Math.round(gg)));
+        o[oi + 2] = Math.max(0, Math.min(255, Math.round(bb)));
         o[oi + 3] = 255;
         darkIdx[ty * dw + tx] = darkestI;
-        darkFrac[ty * dw + tx] = dRatio;
+        darkFrac[ty * dw + tx] = outRatio;
       }
     }
-    // Reforça o contorno escuro na silhueta após reduzir (em sprites pequenos, preserva contorno contínuo sem escurecer o miolo colorido!)
-    if (downscale) {
-      const isOpaque = (x, y) => x >= 0 && y >= 0 && x < dw && y < dh && o[(y * dw + x) * 4 + 3] > 0;
-      const isInterior = (x, y) => isOpaque(x, y) && isOpaque(x - 1, y) && isOpaque(x + 1, y) && isOpaque(x, y - 1) && isOpaque(x, y + 1);
-      const edges = [];
-      for (let y = 0; y < dh; y++) {
-        for (let x = 0; x < dw; x++) {
-          if (!isOpaque(x, y)) continue;
-          if (isInterior(x, y)) continue;
-          const di = darkIdx[y * dw + x];
-          if (di < 0) continue;
-          if (isSmallTarget) {
-            const touchesInterior = isInterior(x - 1, y) || isInterior(x + 1, y) || isInterior(x, y - 1) || isInterior(x, y + 1);
-            const lumD = sData[di] * 0.299 + sData[di + 1] * 0.587 + sData[di + 2] * 0.114;
-            if (lumD >= 68) continue;
-            if (!touchesInterior && darkFrac[y * dw + x] < 0.30) continue;
-          }
-          edges.push([(y * dw + x) * 4, di]);
-        }
-      }
-      for (const [oi, di] of edges) {
+
+    // Reforço sutil apenas em bordas claras adjacentes ao interior (nunca engole caudas, pernas ou cabeças finas!)
+    const isOpaque = (x, y) => x >= 0 && y >= 0 && x < dw && y < dh && o[(y * dw + x) * 4 + 3] > 0;
+    const isInterior = (x, y) => isOpaque(x, y) && isOpaque(x - 1, y) && isOpaque(x + 1, y) && isOpaque(x, y - 1) && isOpaque(x, y + 1);
+    const edgeBlends = [];
+    for (let y = 0; y < dh; y++) {
+      for (let x = 0; x < dw; x++) {
+        if (!isOpaque(x, y) || isInterior(x, y)) continue;
+        const idx = y * dw + x;
+        const di = darkIdx[idx];
+        if (di < 0 || darkFrac[idx] < 0.35) continue;
+        const touchesInterior = isInterior(x - 1, y) || isInterior(x + 1, y) || isInterior(x, y - 1) || isInterior(x, y + 1);
+        if (!touchesInterior) continue;
+        const oi = idx * 4;
         const lumO = o[oi] * 0.299 + o[oi + 1] * 0.587 + o[oi + 2] * 0.114;
         const lumD = sData[di] * 0.299 + sData[di + 1] * 0.587 + sData[di + 2] * 0.114;
-        if (lumD < lumO) {
-          o[oi] = sData[di];
-          o[oi + 1] = sData[di + 1];
-          o[oi + 2] = sData[di + 2];
-        }
+        if (lumO > 105 && lumD < 64) edgeBlends.push([oi, di]);
       }
     }
+    for (const [oi, di] of edgeBlends) {
+      o[oi] = Math.round(o[oi] * 0.58 + sData[di] * 0.42);
+      o[oi + 1] = Math.round(o[oi + 1] * 0.58 + sData[di + 1] * 0.42);
+      o[oi + 2] = Math.round(o[oi + 2] * 0.58 + sData[di + 2] * 0.42);
+    }
+
+    // Remove pixels isolados (0 vizinhos opacos 8-conectados) para eliminar qualquer ponto/traço solto fora da silhueta
+    const isolated = [];
+    for (let y = 0; y < dh; y++) {
+      for (let x = 0; x < dw; x++) {
+        if (!isOpaque(x, y)) continue;
+        let neigh = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            if (isOpaque(x + dx, y + dy)) { neigh = 1; break; }
+          }
+          if (neigh) break;
+        }
+        if (!neigh) isolated.push((y * dw + x) * 4 + 3);
+      }
+    }
+    for (const ai of isolated) o[ai] = 0;
+
     oc.putImageData(oImg, 0, 0);
     return out;
   }
@@ -2813,7 +2857,6 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     } else {
       c.drawImage(src.img, srcFrame * src.fw, 0, src.fw, src.fh, 0, 0, src.fw, src.fh);
     }
-    if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
     let ax = src.nativeFaceRight ? (src.fw - src.ax) : src.ax;
     let ay = src.ay;
     // Alinha rigorosamente a sola das patas do Braquiossauro entre os 4 quadros (zero salto vertical!)
@@ -2839,6 +2882,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       ay = ay * (dh / src.fh);
       cv = scaled;
     }
+    // Recoloração Albino/Melânico APÓS o redimensionamento para nunca confundir corpo escuro com contorno no downscale
+    if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
     tagPngCanvas(cv, src, sp, ax, ay);
     cv._sourceFile = src.stageFile || src.stripFile || '';
     spriteCache.set(key, cv);
@@ -3150,9 +3195,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     } else {
       c.drawImage(img, 0, 0);
     }
-    // Padroniza automaticamente as cores do sprite deitado para a paleta do sprite em pé ANTES de gerar variantes Albina/Melânica
+    // Padroniza automaticamente as cores do sprite deitado para a paleta do sprite em pé ANTES do redimensionamento e variantes
     matchSleepPaletteToStanding(cv, speciesId);
-    if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
 
     // Normaliza largura/altura/massa diretamente a partir do sprite em pé da mesma espécie e estágio (sem encolher nem inflar ao deitar!)
     const standMetrics = getStandingVisualMetrics(speciesId);
@@ -3203,6 +3247,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
       ax = Math.round(ax * (dw / sw));
       ay = Math.max(1, dh - 2);
     }
+    // Recoloração Albino/Melânico APÓS o redimensionamento para preservar textura e contraste em filhotes dormindo
+    if (variant && VARIANT_RAMPS[variant]) recolorVariantCanvas(cv, variant);
 
     const align = AQUATIC.has(keyName) ? 'aquatic' : 'terrestrial';
     tagPngCanvas(cv, { align, singleFrame: true }, sp, ax, ay);
