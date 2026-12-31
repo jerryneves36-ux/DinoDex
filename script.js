@@ -10887,6 +10887,24 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
 
+    const drawPixelStar5 = (cxPx, cyPx, fillHex, hiHex) => {
+      const x = Math.round(cxPx);
+      const y = Math.round(cyPx);
+      // Contorno escuro 1px nítido (substitui fillText '✦' com anti-aliasing)
+      ctx.fillStyle = '#141A1C';
+      ctx.fillRect(x - 1, y - 3, 3, 7);
+      ctx.fillRect(x - 3, y - 1, 7, 3);
+      ctx.fillRect(x - 2, y - 2, 5, 5);
+      // Corpo da estrela
+      ctx.fillStyle = fillHex;
+      ctx.fillRect(x, y - 2, 1, 5);
+      ctx.fillRect(x - 2, y, 5, 1);
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+      // Centro iluminado
+      ctx.fillStyle = hiHex;
+      ctx.fillRect(x, y, 1, 1);
+    };
+
     // Estrelinhas discretas ✦ orbitando na borda externa de Alfas (sem cobrir o sprite)
     if (isAlfa && !activeVariant) {
       const tw = animTick * 2.6 + phase;
@@ -10900,11 +10918,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         ctx.fillRect(sx - 1, sy, 3, 1);
         ctx.fillRect(sx, sy - 1, 1, 3);
       }
-      ctx.fillStyle = '#141a1c';
-      ctx.font = 'bold 11px monospace';
-      ctx.fillText('✦', Math.round(cx - 4), Math.round(dy + 6));
-      ctx.fillStyle = '#FFD858';
-      ctx.fillText('✦', Math.round(cx - 5), Math.round(dy + 5));
+      drawPixelStar5(cx, dy + 2, '#FFD858', '#FFF6D0');
     }
 
     // Estrelinhas discretas (✦) ao redor de variantes Albinas e Melânicas (nunca ofuscam o sprite!)
@@ -10926,11 +10940,12 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         ctx.fillStyle = activeVariant === 'albino' ? '#F5EFE6' : '#FFF3C4';
         ctx.fillRect(sx, sy, 1, 1);
       }
-      ctx.fillStyle = '#141a1c';
-      ctx.font = 'bold 11px monospace';
-      ctx.fillText('✦', Math.round(cx - 4), Math.round(dy + 5));
-      ctx.fillStyle = activeVariant === 'albino' ? '#F5EFE6' : '#FFE066';
-      ctx.fillText('✦', Math.round(cx - 5), Math.round(dy + 4));
+      drawPixelStar5(
+        cx,
+        dy + 1,
+        activeVariant === 'albino' ? '#F5EFE6' : '#FFE066',
+        activeVariant === 'albino' ? '#FFFFFF' : '#FFF8D6'
+      );
 
       // Enfileira rótulo de variante rara para renderização final anti-sobreposição e sem cortes nas bordas da tela
       const varMeta = VARIANT_META[activeVariant];

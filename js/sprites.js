@@ -2065,7 +2065,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     pteranodon:        [90, 58, 46, 26, 'flyer'],
     braquiossauro:     [148, 94, 69, 91, 'terrestrial'],
     espinossauro:      [120, 58, 61, 55, 'terrestrial'],
-    compsognato:       [50, 24, 24, 21, 'terrestrial'],
+    compsognato:       [52, 25, 25, 22, 'terrestrial'],
     paquicefalossauro: [80, 40, 38, 37, 'terrestrial'],
     ictiossauro:       [94, 44, 46, 23, 'aquatic'],
     quetzalcoatlus:    [128, 76, 62, 36, 'flyer'],
@@ -2613,6 +2613,7 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         let opaqueW = 0;
         let bodyW = 0, bodyR = 0, bodyG = 0, bodyB = 0;
         let outW = 0, outR = 0, outG = 0, outB = 0;
+        let brightW = 0, brightestL = -1, brightestI = -1;
         let darkestL = 999;
         let darkestI = -1;
 
@@ -2630,6 +2631,10 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
             const r = sData[i], g = sData[i + 1], b = sData[i + 2];
             const lum = r * 0.299 + g * 0.587 + b * 0.114;
             if (lum < darkestL) { darkestL = lum; darkestI = i; }
+            if (lum > 224) {
+              brightW += w;
+              if (lum > brightestL) { brightestL = lum; brightestI = i; }
+            }
             if (lum >= 58) {
               bodyW += w; bodyR += r * w; bodyG += g * w; bodyB += b * w;
             } else {
@@ -2642,7 +2647,11 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
         if (total <= 0 || opaqueW / total < alphaCut) continue;
         const outRatio = outW / opaqueW;
         let rr, gg, bb;
-        if (bodyW <= 0.0001 || outRatio >= outRatioThreshold) {
+        if (brightestI >= 0 && outRatio < outRatioThreshold && brightW / opaqueW >= 0.22) {
+          rr = sData[brightestI];
+          gg = sData[brightestI + 1];
+          bb = sData[brightestI + 2];
+        } else if (bodyW <= 0.0001 || outRatio >= outRatioThreshold) {
           rr = outR / Math.max(0.0001, outW);
           gg = outG / Math.max(0.0001, outW);
           bb = outB / Math.max(0.0001, outW);
