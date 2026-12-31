@@ -7734,14 +7734,28 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     return null;
   }
 
+  const DINO_SELL_APEX_SPECIES = new Set([
+    'trex', 'giganotossauro', 'espinossauro', 'braquiossauro',
+    'quetzalcoatlus', 'therizinosaurus', 'deinocheirus'
+  ]);
+  const DINO_SELL_RARE_SPECIES = new Set([
+    'carnotauro', 'alossauro', 'plesiossauro', 'ictiossauro', 'baryonyx', 'anquilossauro'
+  ]);
+
   function getDinoSellPrice(dino) {
     if (!dino || !SPECIES_MAP[dino.speciesId]) return 0;
     const sp = SPECIES_MAP[dino.speciesId];
     const eco = getSpeciesEco(sp.speciesKey);
-    const stageBase = { filhote: 35, jovem: 70, adulto: 120, alfa: 180 }[sp.stage] || 50;
-    const sizeMult = { small: 1.0, medium: 1.15, large: 1.35, giant: 1.60 }[eco.sizeTier] || 1.0;
-    const varMult = (dino.variant === 'albino' || dino.variant === 'melanico') ? 1.75 : 1.0;
-    return Math.max(15, Math.round((stageBase * sizeMult * varMult) / 5) * 5);
+    const stageBase = { filhote: 90, jovem: 180, adulto: 320, alfa: 500 }[sp.stage] || 120;
+    const sizeMult = { pequeno: 1.0, medio: 1.20, grande: 1.45, gigante: 1.75 }[eco.sizeTier] || 1.0;
+    const rarityMult = DINO_SELL_APEX_SPECIES.has(sp.speciesKey)
+      ? 1.25
+      : DINO_SELL_RARE_SPECIES.has(sp.speciesKey)
+        ? 1.10
+        : 1.0;
+    const basePrice = Math.max(50, Math.round((stageBase * sizeMult * rarityMult) / 10) * 10);
+    const isRareVariant = dino.variant === 'albino' || dino.variant === 'melanico';
+    return isRareVariant ? basePrice * 2 : basePrice;
   }
 
   function sellRecruitedDino(uid) {
