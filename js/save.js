@@ -281,12 +281,16 @@ export function createSaveSystem({
       dayCycles: 0,
       lanternOn: false,
       upgrades: { lantern: 0, boots: 0, tools: 0, backpack: 0 },
+      worldPlaySec: 0,
       choppedTrees: {},
+      choppedTreeTimers: {},
       brokenProps: [],
       activeCampfire: null,
       minedAmber: [],
       dugSpots: [],
       foragedSpots: [],
+      foragedTimers: {},
+      totemPuzzles: {},
       exploredChunks: [],
       poiMarkers: [],
       discoveredPois: [],
@@ -435,7 +439,24 @@ export function createSaveSystem({
         tools: toSafeInt(parsed.upgrades?.tools, 0, 0, 2),
         backpack: toSafeInt(parsed.upgrades?.backpack, 0, 0, 3)
       },
+      worldPlaySec: (typeof parsed.worldPlaySec === 'number' && Number.isFinite(parsed.worldPlaySec))
+        ? Math.max(0, Math.min(99999999, parsed.worldPlaySec))
+        : 0,
       choppedTrees: cleanChopped,
+      choppedTreeTimers: (() => {
+        const out = {};
+        if (parsed.choppedTreeTimers && typeof parsed.choppedTreeTimers === 'object' && !Array.isArray(parsed.choppedTreeTimers)) {
+          const entries = Object.entries(parsed.choppedTreeTimers);
+          for (let i = 0; i < entries.length && i < 1500; i += 1) {
+            const [k, v] = entries[i];
+            const nv = Number(v);
+            if (typeof k === 'string' && /^-?\d+,-?\d+$/.test(k) && Number.isFinite(nv) && nv >= 0) {
+              out[k] = nv;
+            }
+          }
+        }
+        return out;
+      })(),
       brokenProps: sanitizeStringArray(parsed.brokenProps, 2000),
       activeCampfire: (parsed.activeCampfire && typeof parsed.activeCampfire.x === 'number' && typeof parsed.activeCampfire.y === 'number' && Number.isFinite(parsed.activeCampfire.x) && Number.isFinite(parsed.activeCampfire.y))
         ? { x: sanitizeCoord(parsed.activeCampfire.x, 0), y: sanitizeCoord(parsed.activeCampfire.y, 0), lit: parsed.activeCampfire.lit !== false }
@@ -443,6 +464,36 @@ export function createSaveSystem({
       minedAmber: sanitizeStringArray(parsed.minedAmber, 1000),
       dugSpots: sanitizeStringArray(parsed.dugSpots, 1000),
       foragedSpots: sanitizeStringArray(parsed.foragedSpots, 1000),
+      foragedTimers: (() => {
+        const out = {};
+        if (parsed.foragedTimers && typeof parsed.foragedTimers === 'object' && !Array.isArray(parsed.foragedTimers)) {
+          const entries = Object.entries(parsed.foragedTimers);
+          for (let i = 0; i < entries.length && i < 1000; i += 1) {
+            const [k, v] = entries[i];
+            const nv = Number(v);
+            if (typeof k === 'string' && /^-?\d+,-?\d+$/.test(k) && Number.isFinite(nv) && nv >= 0) {
+              out[k] = nv;
+            }
+          }
+        }
+        return out;
+      })(),
+      totemPuzzles: (() => {
+        const out = {};
+        if (parsed.totemPuzzles && typeof parsed.totemPuzzles === 'object' && !Array.isArray(parsed.totemPuzzles)) {
+          const entries = Object.entries(parsed.totemPuzzles);
+          for (let i = 0; i < entries.length && i < 200; i += 1) {
+            const [k, v] = entries[i];
+            if (typeof k !== 'string' || !/^totem:-?\d+,-?\d+$/.test(k)) continue;
+            if (!v || typeof v !== 'object') continue;
+            const syms = Array.isArray(v.symbols) && v.symbols.length === 3
+              ? v.symbols.map((s) => toSafeInt(s, 0, 0, 3))
+              : [0, 0, 0];
+            out[k] = { symbols: syms, solved: Boolean(v.solved) };
+          }
+        }
+        return out;
+      })(),
       exploredChunks: sanitizeExploredChunks(parsed.exploredChunks),
       poiMarkers: sanitizePoiMarkers(parsed.poiMarkers),
       discoveredPois: sanitizeStringArray(parsed.discoveredPois, 1000),

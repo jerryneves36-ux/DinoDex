@@ -8,7 +8,7 @@ export const CANVAS_H = 480;
 export const CHROMATIC_RATE = 0.0075;      // 0,75% (0,5%–1%) para Albinos e Melânicos genuinamente raros
 export const ALPHA_EXTREME_RATE = 0.016;   // 1,6% (1%–2%) para Alfas ✦ em biomas distantes/extremos (Neve e Vulcão)
 export const LEGENDARY_COMBO_RATE = 0.003; // < 0,5% para combinação única Alfa + Variante Rara
-export const MAX_ACTIVE_WILD_DINOS = 20;   // Limite global ativo nos 3x3 chunks (~45–50% menos superlotação)
+export const MAX_ACTIVE_WILD_DINOS = 26;   // Limite global ativo nos 3x3 chunks (suporta bandos/manadas de 2–5)
 export const FOSSIL_COST = 3;
 export const CHUNK_SIZE = 16;
 
@@ -1298,4 +1298,24 @@ export const CAMP_BOARD_POOL = [
   { id: 'feed_trough',       kind: 'feed_trough',      title: 'Abasteça o Comedouro (2×)',       target: 2, reward: 120, meta: {} },
   { id: 'mine_amber',        kind: 'mine_amber',       title: 'Minere 2 veios de âmbar',         target: 2, reward: 150, meta: {} },
   { id: 'scan_dinos',        kind: 'scan_dino',        title: 'Escaneie 3 dinossauros',          target: 3, reward: 140, meta: {} }
+];
+
+// ---- Comportamentos de grupo por espécie (matilhas de carnívoros e manadas de herbívoros) ----
+export const SPECIES_GROUP_CONFIG = {
+  compsognato:       { kind: 'pack', min: 3, max: 5, speedMult: 1.55 },
+  velociraptor:      { kind: 'pack', min: 2, max: 4, speedMult: 1.40 },
+  dilofossauro:      { kind: 'pack', min: 2, max: 3, speedMult: 1.28 },
+  parassaurolofo:    { kind: 'herd', min: 2, max: 4 },
+  iguanodonte:       { kind: 'herd', min: 2, max: 4 },
+  paquicefalossauro: { kind: 'herd', min: 2, max: 3 },
+  estegossauro:      { kind: 'herd', min: 2, max: 3 },
+  triceratops:       { kind: 'herd', min: 2, max: 3, family: true }
+};
+
+// ---- Símbolos do Puzzle dos 3 Totens (Cânion, Floresta e Deserto) ----
+export const TOTEM_SYMBOLS = [
+  { id: 'pegada', label: 'Pegada', icon: '🐾', color: '#E8A84C' },
+  { id: 'sol',    label: 'Sol',    icon: '☀',  color: '#FFE066' },
+  { id: 'folha',  label: 'Folha',  icon: '🍃', color: '#6AE07A' },
+  { id: 'ovo',    label: 'Ovo',    icon: '🥚', color: '#FFF2C8' }
 ];

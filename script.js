@@ -21,6 +21,7 @@ import {
   SIZE_TIER_LABELS, DIET_LABELS, LOCOMOTION_LABELS, getSpeciesEco, getGrowthDurationSeconds, formatDurationShort,
   BIOME_DEFS, CAMP_STRUCTURES, CAMP_NIGHT_LIGHTS, CAMP_NPCS, CAMP_STRUCT_MAP, CAMP_PEN, VILLAGE_DEFS,
   CAMP_INCUBATOR_LEVELS, CAMP_INCUBATOR_BASE_SEC, CAMP_FEEDER_ITEMS, CAMP_BOARD_POOL,
+  SPECIES_GROUP_CONFIG, TOTEM_SYMBOLS,
   WEATHER_DEFS, WEATHER_CLASSES, BIOME_WEATHER_POOLS, WEATHER_TARGETS, normalizeWeatherId,
   MINIMAP_COLORS, WILD_POOLS
 } from './js/data.js';
@@ -1303,7 +1304,12 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
   }
 
   // Comportamento ecológico da fauna no overworld
-  const HERBIVORE_HERD = new Set(['triceratops', 'estegossauro', 'parassaurolofo', 'braquiossauro']);
+  const HERBIVORE_HERD = new Set(['triceratops', 'estegossauro', 'parassaurolofo', 'iguanodonte', 'paquicefalossauro', 'braquiossauro']);
+  const PACK_CARNIVORES = new Set(['compsognato', 'velociraptor', 'dilofossauro']);
+  const packDashSchedules = new Map();
+  const TREE_REGROW_SEC = 180;
+  const FORAGE_REGROW_SEC = 120;
+  let regrowCheckAcc = 0;
   const PREDATOR_TERRITORIAL = new Set(['velociraptor', 'trex', 'carnotauro', 'espinossauro', 'dilofossauro', 'alossauro', 'giganotossauro']);
   const NOCTURNAL_PREDATORS = {
     near: [4, 36],   // Velociraptor Filhote, Dilofossauro Filhote
@@ -1453,6 +1459,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const key = `${tx},${ty}`;
     if (!Array.isArray(state.foragedSpots)) state.foragedSpots = [];
     if (!state.foragedSpots.includes(key)) state.foragedSpots.push(key);
+    if (!state.foragedTimers || typeof state.foragedTimers !== 'object') state.foragedTimers = {};
+    state.foragedTimers[key] = state.worldPlaySec || 0;
     const { cx, cy } = worldToChunk(tx, ty);
     const ch = chunkCache.get(chunkKey(cx, cy));
     if (ch) {
@@ -1547,7 +1555,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     'prop_crate_single', 'prop_crate_stack', 'prop_barrel_single', 'prop_barrel_pair', 'prop_mixed_stack',
     'camp_fire_lit', 'camp_fire_out', 'camp_cauldron', 'camp_firewood', 'camp_log', 'camp_stump',
     'camp_barrels', 'camp_sign', 'camp_bedroll', 'camp_lamp', 'poste_lanterna',
-    'camp_incubator', 'camp_feeder', 'camp_board'
+    'camp_incubator', 'camp_feeder', 'camp_board',
+    'totem_pillar', 'totem_pedestal'
   ]);
   const WALKABLE_LOW_FLORA = new Set([
     'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'mushrooms', 'footprints', 'dig_spot', 'fish_spot',
@@ -3371,7 +3380,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const centerDist = Math.hypot(ox + CHUNK_SIZE / 2, oy + CHUNK_SIZE / 2);
     const rng = mulberry32(((chunk.cx * 73856093) ^ (chunk.cy * 19349663) ^ seed) >>> 0);
     const isNight = getTimeOfDayInfo().phase === 'night';
-    const maxChunkDinos = Math.min(3, Math.max(1, MAX_ACTIVE_WILD_DINOS - existingCount));
+    const maxChunkDinos = Math.min(5, Math.max(1, MAX_ACTIVE_WILD_DINOS - existingCount));
     const targetGroups = centerDist < 18 ? 1 : (rng() < 0.55 ? 1 : 2); // 1 a 2 núcleos espaçados por chunk (redução de ~50%)
     let chunkHasSpecial = hasActiveSpecialRare(); // Garante nunca gerar vários especiais juntos!
     const isTooCloseForWildSpawn = (tx, ty) => (
@@ -3525,7 +3534,14 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
 
       const isAlfaStage = sp.stage === 'alfa';
       const variant = rollRareVariant(isAlfaStage, cell.biome);
-      const herdId = HERBIVORE_HERD.has(sp.speciesKey) ? `herd_${chunk.cx}_${chunk.cy}_${groupsSpawned}` : null;
+      const grpCfg = SPECIES_GROUP_CONFIG[sp.speciesKey] || null;
+      const isPackSpecies = Boolean(grpCfg && grpCfg.kind === 'pack');
+      const isHerdSpecies = Boolean((grpCfg && grpCfg.kind === 'herd') || HERBIVORE_HERD.has(sp.speciesKey));
+      const herdId = isPackSpecies
+        ? `pack_${chunk.cx}_${chunk.cy}_${groupsSpawned}`
+        : isHerdSpecies
+          ? `herd_${chunk.cx}_${chunk.cy}_${groupsSpawned}`
+          : null;
       dinos.push(makeDinoObj(speciesId, variant, tx, ty, {
         herdId,
         herdX: tx + 0.5,
@@ -3533,25 +3549,19 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       }));
       groupsSpawned += 1;
 
-      // Bando compacto: manadas de herbívoros têm boa chance de incluir pelo menos 1 Adulto ao lado de Jovens ou Filhotes
-      if (dinos.length < maxChunkDinos && !isAqua && !isFlyer && (herdId || (sp.stage !== 'filhote' && rng() < 0.34))) {
+      // Matilhas (Compsognato 3-5, Raptors 2-4) e Manadas (Parassaurolofo/Iguanodonte 2-4, Paquicefalossauro/Estegossauro 2-3, Tricerátops família)
+      if (dinos.length < maxChunkDinos && !isAqua && !isFlyer && (grpCfg || herdId || (sp.stage !== 'filhote' && rng() < 0.34))) {
         const babyId = getBabyStageId(speciesId);
         const adultId = getNormalAdultStageId(speciesId);
         const juvId = getJuvenileStageId(speciesId);
-        let companionId;
-        if (herdId) {
-          if (sp.stage === 'filhote') {
-            companionId = rng() < 0.72 ? adultId : juvId;
-          } else if (sp.stage === 'jovem') {
-            const roll = rng();
-            companionId = roll < 0.48 ? adultId : roll < 0.76 ? juvId : babyId;
-          } else {
-            companionId = rng() < 0.56 ? juvId : babyId;
-          }
-        } else {
-          companionId = rng() < 0.55 ? juvId : babyId;
-        }
-        for (const [hdx, hdy] of [[2, 1], [-2, 1], [1, -2], [-1, 2], [2, -1]]) {
+        const desiredTotal = grpCfg
+          ? (grpCfg.min + Math.floor(rng() * (grpCfg.max - grpCfg.min + 1)))
+          : 2;
+        const groupOffsets = [[2, 1], [-2, 1], [1, -2], [-1, 2], [2, -1], [-2, -1], [0, 2], [0, -2], [3, 0], [-3, 0], [1, 2], [-1, -2]];
+        let added = 0;
+        const needExtra = Math.max(1, desiredTotal - 1);
+        for (let oi = 0; oi < groupOffsets.length && added < needExtra && dinos.length < maxChunkDinos; oi++) {
+          const [hdx, hdy] = groupOffsets[oi];
           const hlx = lx + hdx;
           const hly = ly + hdy;
           if (hlx < 1 || hlx >= CHUNK_SIZE - 1 || hly < 1 || hly >= CHUNK_SIZE - 1) continue;
@@ -3560,8 +3570,30 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           if (isTooCloseForWildSpawn(htx, hty)) continue;
           const hc = chunk.cells[hly][hlx];
           if (hc.solid || hc.water || hc.shallow || hc.biome === 'camp') continue;
+          let companionId;
+          if (isPackSpecies) {
+            const roll = rng();
+            companionId = sp.stage === 'filhote'
+              ? (roll < 0.55 ? babyId : juvId)
+              : (roll < 0.45 ? adultId : roll < 0.80 ? juvId : babyId);
+          } else if (grpCfg && grpCfg.family) {
+            // Tricerátops: família com adulto + jovens/filhotes
+            if (added === 0 && sp.stage !== 'adulto' && sp.stage !== 'alfa') companionId = adultId;
+            else companionId = rng() < 0.55 ? juvId : babyId;
+          } else if (herdId) {
+            if (sp.stage === 'filhote') {
+              companionId = rng() < 0.72 ? adultId : juvId;
+            } else if (sp.stage === 'jovem') {
+              const roll = rng();
+              companionId = roll < 0.48 ? adultId : roll < 0.76 ? juvId : babyId;
+            } else {
+              companionId = rng() < 0.56 ? juvId : babyId;
+            }
+          } else {
+            companionId = rng() < 0.55 ? juvId : babyId;
+          }
           if (!canDinoStandAt(SPECIES_MAP[companionId].speciesKey, htx + 0.5, hty + 0.5, getDinoFootRadius(companionId))) continue;
-          if (dinos.some((d) => Math.hypot(d.x - (htx + 0.5), d.y - (hty + 0.5)) < 1.8)) continue;
+          if (dinos.some((d) => Math.hypot(d.x - (htx + 0.5), d.y - (hty + 0.5)) < 1.55)) continue;
           dinos.push(makeDinoObj(companionId, null, htx, hty, {
             herdId,
             herdX: tx + 0.5,
@@ -3569,7 +3601,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
             homeX: tx + 0.5,
             homeY: ty + 0.5
           }));
-          break;
+          added += 1;
         }
       }
     }
@@ -3720,13 +3752,29 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           cell.poiKind = null;
           cell.poiKey = null;
         }
+        const foragedTimersMap = (state.foragedTimers && typeof state.foragedTimers === 'object') ? state.foragedTimers : null;
+        if (foragedTimersMap && Object.prototype.hasOwnProperty.call(foragedTimersMap, cKey) && (state.worldPlaySec || 0) - foragedTimersMap[cKey] >= FORAGE_REGROW_SEC) {
+          delete foragedTimersMap[cKey];
+          if (Array.isArray(state.foragedSpots)) {
+            const fIdx = state.foragedSpots.indexOf(cKey);
+            if (fIdx >= 0) state.foragedSpots.splice(fIdx, 1);
+          }
+          const freshF = sampleWorldTile(tx, ty);
+          cell.prop = freshF.prop;
+          cell.forageKey = freshF.forageKey || null;
+          cell.forageKind = freshF.forageKind || null;
+        }
+        const treeTimersMap = (state.choppedTreeTimers && typeof state.choppedTreeTimers === 'object') ? state.choppedTreeTimers : null;
         if (cell.prop && CHOPPABLE_PROPS.has(cell.prop.kind) && Object.prototype.hasOwnProperty.call(choppedMap, cKey)) {
           const rawStamp = choppedMap[cKey];
           const fullyCleared = typeof rawStamp === 'number' && rawStamp < 0;
           const stamped = Math.abs(Number(rawStamp) || 0);
-          if (curCycle - stamped >= TREE_REGROW_CYCLES) {
-            // Regenera naturalmente após alguns ciclos de dia/noite quando o jogador retorna ao chunk!
+          const secElapsed = treeTimersMap && Object.prototype.hasOwnProperty.call(treeTimersMap, cKey)
+            ? ((state.worldPlaySec || 0) - treeTimersMap[cKey])
+            : -1;
+          if (secElapsed >= TREE_REGROW_SEC || curCycle - stamped >= TREE_REGROW_CYCLES) {
             delete choppedMap[cKey];
+            if (treeTimersMap) delete treeTimersMap[cKey];
           } else if (fullyCleared || cell.prop.kind === 'fallen_log' || cell.prop.kind === 'stump') {
             cell.solid = false;
             cell.prop = null;
@@ -3806,6 +3854,57 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const tx = ox + lx;
     const ty = oy + ly;
     const b = cell.biome;
+    // Puzzle raro dos 3 Totens em clareiras abertas de Cânion (badlands), Deserto (canyon) ou Floresta (forest)
+    const totemRoll = hashInt2(cx * 53 + 11, cy * 67 + 23, (seed ^ 0x707E) >>> 0);
+    if ((b === 'badlands' || b === 'canyon' || b === 'forest') && centerDist >= 22 && totemRoll < 0.095) {
+      if (lx >= 3 && lx <= CHUNK_SIZE - 4 && ly >= 3 && ly <= CHUNK_SIZE - 4) {
+        let clear = true;
+        for (let dyT = -2; dyT <= 2 && clear; dyT++) {
+          for (let dxT = -2; dxT <= 2; dxT++) {
+            const tc = cells[ly + dyT] && cells[ly + dyT][lx + dxT];
+            if (!tc || tc.water || tc.shallow || tc.lava || tc.ground === 14 || tc.villageId) { clear = false; break; }
+            if (tc.prop && (tc.prop.kind === 'mountain' || tc.prop.kind === 'mountain_blocker' || tc.prop.kind === 'canion_montanha' || tc.prop.kind === 'canion_montanha_blocker' || tc.prop.kind === 'canion_arco' || tc.prop.kind === 'canion_arco_blocker' || tc.prop.kind === 'camp_cabin')) {
+              clear = false; break;
+            }
+          }
+        }
+        if (clear) {
+          const pTx = ox + lx;
+          const pTy = oy + ly;
+          const puzzleId = `totem:${pTx},${pTy}`;
+          const solution = [
+            Math.floor(hashInt2(pTx, pTy, seed + 901) * 4) % 4,
+            Math.floor(hashInt2(pTx, pTy, seed + 907) * 4) % 4,
+            Math.floor(hashInt2(pTx, pTy, seed + 919) * 4) % 4
+          ];
+          const pTheme = BIOME_DEFS[b] ? BIOME_DEFS[b].theme : 'valley';
+          const clearSlot = (clx, cly) => {
+            const cRef = cells[cly][clx];
+            if (cRef.prop) {
+              const idx = props.indexOf(cRef.prop);
+              if (idx >= 0) props.splice(idx, 1);
+            }
+            cRef.prop = null;
+            cRef.solid = false;
+            solid[cly][clx] = false;
+          };
+          const placeTotem = (dlx, dly, obj, isSolid) => {
+            clearSlot(lx + dlx, ly + dly);
+            cells[ly + dly][lx + dlx].prop = obj;
+            cells[ly + dly][lx + dlx].solid = isSolid;
+            solid[ly + dly][lx + dlx] = isSolid;
+            props.push(obj);
+          };
+          placeTotem(0, 0, { kind: 'totem_pedestal', tx: pTx, ty: pTy, puzzleId, solution, biome: b, theme: pTheme }, true);
+          placeTotem(-2, -1, { kind: 'totem_pillar', tx: pTx - 2, ty: pTy - 1, totemIndex: 0, puzzleId, solution, biome: b, theme: pTheme }, true);
+          placeTotem(0, -2, { kind: 'totem_pillar', tx: pTx, ty: pTy - 2, totemIndex: 1, puzzleId, solution, biome: b, theme: pTheme }, true);
+          placeTotem(2, -1, { kind: 'totem_pillar', tx: pTx + 2, ty: pTy - 1, totemIndex: 2, puzzleId, solution, biome: b, theme: pTheme }, true);
+          placeTotem(0, 2, { kind: 'totem_clue', tx: pTx, ty: pTy + 2, puzzleId, solution, biome: b, theme: pTheme }, false);
+          return;
+        }
+      }
+    }
+
     const subRoll = hashInt2(tx, ty, seed + 307);
     if (!(b === 'canyon' && centerDist >= 32 && subRoll < 0.28)) return;
     const poiKind = 'amber_crater';
@@ -3949,7 +4048,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
   const TERRITORIAL_HERBIVORE_KEYS = new Set(['therizinosaurus']);
   const CALM_GIANT_KEYS = new Set(['deinocheirus', 'braquiossauro']);
   const SKITTISH_KEYS = new Set(['triceratops', 'estegossauro', 'parassaurolofo', 'braquiossauro', 'compsognato', 'iguanodonte', 'paquicefalossauro', 'anquilossauro']);
-  const GRAZE_PROPS = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'tree_broad', 'tree_oak', 'tree_fern', 'tree_willow']);
+  const GRAZE_PROPS = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'tree_broad', 'tree_oak', 'tree_fern', 'tree_willow', 'canion_mato_1', 'canion_mato_2', 'mistico_mato_1', 'mistico_mato_2', 'mangue_mato_1', 'mangue_mato_2']);
   const SWAY_TREES = new Set(['tree_giant', 'tree_leaf', 'tree_broad', 'tree_oak', 'tree_birch', 'tree_pine', 'tree_palm', 'tree_willow', 'tree_fern_giant', 'tree_dead', 'tree_fern', 'canion_arvore_1', 'canion_arvore_2', 'mistico_arvore_1', 'mistico_arvore_2', 'mangue_arvore_1', 'mangue_arvore_2']);
   const LOW_FLORA_SET = new Set(['grass_tuft', 'fern_ground', 'flower_bush', 'berry_bush', 'reeds', 'succulent', 'mushrooms', 'canion_mato_1', 'canion_mato_2', 'mistico_mato_1', 'mistico_mato_2', 'mistico_cogumelos', 'mangue_mato_1', 'mangue_mato_2']);
   const NO_ELLIPSE_SHADOW_VILLAGE_PNGS = new Set([
@@ -4833,7 +4932,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           }
         } else {
           let nearestParent = null;
-          let bestParentDist = 10.5;
+          let bestParentDist = 13.5;
           for (const cand of allActive) {
             if (cand.id === d.id) continue;
             if (isNight && cand.aiState === 'watch') continue;
@@ -4920,8 +5019,43 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         d.vy = 0;
       }
 
+      // B3b. Corrida curta coordenada em matilha (Compsognato e Raptors)
+      if (!isNight && !isAqua && !isFlyer && d.herdId && d.herdId.startsWith('pack_') && PACK_CARNIVORES.has(sp.speciesKey) && d.aiState !== 'chase' && d.aiState !== 'flee' && d.aiState !== 'sleep' && d.aiState !== 'rest') {
+        let pDash = packDashSchedules.get(d.herdId);
+        if (!pDash) {
+          pDash = { timer: 6 + Math.random() * 6, active: false, dur: 0, tx: d.herdX, ty: d.herdY };
+          packDashSchedules.set(d.herdId, pDash);
+        }
+        pDash.timer -= dt * 0.45;
+        if (!pDash.active && pDash.timer <= 0) {
+          const angD = Math.random() * Math.PI * 2;
+          const distD = 4 + Math.random() * 3.5;
+          pDash.active = true;
+          pDash.dur = 2.4 + Math.random() * 0.8;
+          pDash.tx = d.herdX + Math.cos(angD) * distD;
+          pDash.ty = d.herdY + Math.sin(angD) * distD;
+        }
+        if (pDash.active) {
+          pDash.dur -= dt * 0.45;
+          if (pDash.dur <= 0 || Math.hypot(pDash.tx - d.x, pDash.ty - d.y) < 1.1) {
+            pDash.active = false;
+            pDash.timer = 8 + Math.random() * 6;
+            d.herdX = d.x;
+            d.herdY = d.y;
+          } else {
+            const pCfg = SPECIES_GROUP_CONFIG[sp.speciesKey];
+            const dashSpd = 1.9 * (pCfg?.speedMult || 1.3);
+            const angP = Math.atan2(pDash.ty - d.y, pDash.tx - d.x);
+            d.aiState = 'walk';
+            d.vx = Math.cos(angP) * dashSpd;
+            d.vy = Math.sin(angP) * dashSpd;
+            updateDinoFacing(d, { vx: d.vx });
+          }
+        }
+      }
+
       // B4. Pastagem natural de herbívoros próximos a arbustos, flores ou árvores
-      if (!d.isPredator && !isAqua && !isFlyer && !isNight && d.aiState === 'idle' && Math.random() < dt * 0.28) {
+      if (!d.isPredator && !isAqua && !isFlyer && !isNight && d.aiState === 'idle' && Math.random() < dt * (d.isHerbivoreHerd ? 0.42 : 0.28)) {
         const tx = Math.floor(d.x);
         const ty = Math.floor(d.y);
         for (const [gx, gy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -5538,7 +5672,15 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     actionTimer: 0,
     mood: 'neutral',    // 'neutral' | 'happy' | 'alert'
     moodTimer: 0,
+    sprintSustainedSec: 0,
+    reaction: null,     // { kind: 'exclaim' | 'heart', timer, dur }
+    exclaimCooldown: 0,
+    lastExclaimTargetKey: '',
     lastHudKey: '',
+    triggerReaction(kind, dur = 1.4) {
+      if (this.reaction && this.reaction.kind === 'heart' && kind === 'exclaim' && this.reaction.timer > 0.3) return;
+      this.reaction = { kind, timer: dur, dur };
+    },
     isStealth() {
       return this.stealthToggle;
     },
@@ -7882,6 +8024,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     btnPet.addEventListener('click', () => {
       campDino.reactTimer = 3.0;
       explorerState.triggerMood('happy', 2.2);
+      explorerState.triggerReaction('heart', 1.6);
       Sound.eat();
       showToast(`♥ ${sp.speciesName} adorou o carinho no Acampamento!`);
       dlg.close();
@@ -8181,9 +8324,11 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     if (droppedBerry) state.bag.berries = (state.bag.berries || 0) + 1;
 
     if (!state.choppedTrees || typeof state.choppedTrees !== 'object') state.choppedTrees = {};
+    if (!state.choppedTreeTimers || typeof state.choppedTreeTimers !== 'object') state.choppedTreeTimers = {};
     const curCyc = getCurrentDayCycleFloat();
     // Valor positivo: árvore virou toco; valor negativo: tronco caído ou toco totalmente removido
     state.choppedTrees[key] = isTree ? curCyc : -(curCyc + 0.001);
+    state.choppedTreeTimers[key] = state.worldPlaySec || 0;
 
     // Atualiza o chunk em memória: árvore vira toco (colisão na base) e toco/tronco libera a passagem!
     const { cx, cy } = worldToChunk(tx, ty);
@@ -8494,6 +8639,20 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     }
     if (cell && cell.prop && POI_META[cell.prop.kind]) {
       interactPoiAt(cell.prop, fx, fy);
+      return;
+    }
+
+    // 3c1. Puzzle dos 3 Totens (girar pilar, ler placa no chão ou inspecionar pedestal)
+    const underTotem = underCell && underCell.prop && (underCell.prop.kind === 'totem_clue') ? underCell.prop : null;
+    const faceTotem = cell && cell.prop && (cell.prop.kind === 'totem_pillar' || cell.prop.kind === 'totem_pedestal' || cell.prop.kind === 'totem_clue') ? cell.prop : null;
+    if (underTotem) {
+      interactTotemClue(underTotem);
+      return;
+    }
+    if (faceTotem) {
+      if (faceTotem.kind === 'totem_pillar') interactTotemPillar(faceTotem);
+      else if (faceTotem.kind === 'totem_clue') interactTotemClue(faceTotem);
+      else interactTotemPedestal(faceTotem);
       return;
     }
 
@@ -9325,6 +9484,192 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
   function openCampBoardModal() {
     renderCampBoardModal();
     openCampStationDialog();
+  }
+
+  /* ========================================================================
+     REGENERAÇÃO PERSISTIDA DE RECURSOS & PUZZLE DOS 3 TOTENS
+     ======================================================================== */
+  function updateResourceRegrowth(forceSave = false) {
+    if (!state.started) return { trees: 0, forage: 0 };
+    const nowSec = state.worldPlaySec || 0;
+    let regrownTrees = 0;
+    let regrownForage = 0;
+
+    if (state.choppedTreeTimers && typeof state.choppedTreeTimers === 'object') {
+      const keys = Object.keys(state.choppedTreeTimers);
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        if (nowSec - (Number(state.choppedTreeTimers[key]) || 0) < TREE_REGROW_SEC) continue;
+        const [txStr, tyStr] = key.split(',');
+        const tx = Number(txStr);
+        const ty = Number(tyStr);
+        if (!Number.isFinite(tx) || !Number.isFinite(ty)) { delete state.choppedTreeTimers[key]; continue; }
+        if (Math.hypot(state.player.x - tx, state.player.y - ty) < 1.0) continue;
+        delete state.choppedTreeTimers[key];
+        if (state.choppedTrees) delete state.choppedTrees[key];
+        regrownTrees += 1;
+        const { cx, cy } = worldToChunk(tx, ty);
+        const ch = chunkCache.get(chunkKey(cx, cy));
+        if (ch) {
+          const lx = tx - cx * CHUNK_SIZE;
+          const ly = ty - cy * CHUNK_SIZE;
+          const fresh = sampleWorldTile(tx, ty);
+          ch.props = ch.props.filter((p) => !(p.tx === tx && p.ty === ty));
+          ch.cells[ly][lx].prop = fresh.prop;
+          ch.cells[ly][lx].solid = isCellSolidByRule(ch.cells[ly][lx]);
+          ch.solid[ly][lx] = ch.cells[ly][lx].solid;
+          if (fresh.prop) ch.props.push(fresh.prop);
+        }
+      }
+    }
+
+    if (state.foragedTimers && typeof state.foragedTimers === 'object') {
+      const keys = Object.keys(state.foragedTimers);
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        if (nowSec - (Number(state.foragedTimers[key]) || 0) < FORAGE_REGROW_SEC) continue;
+        const [txStr, tyStr] = key.split(',');
+        const tx = Number(txStr);
+        const ty = Number(tyStr);
+        delete state.foragedTimers[key];
+        if (Array.isArray(state.foragedSpots)) {
+          const idx = state.foragedSpots.indexOf(key);
+          if (idx >= 0) state.foragedSpots.splice(idx, 1);
+        }
+        regrownForage += 1;
+        const { cx, cy } = worldToChunk(tx, ty);
+        const ch = chunkCache.get(chunkKey(cx, cy));
+        if (ch) {
+          const lx = tx - cx * CHUNK_SIZE;
+          const ly = ty - cy * CHUNK_SIZE;
+          const fresh = sampleWorldTile(tx, ty);
+          ch.props = ch.props.filter((p) => !((p.kind === 'berry_bush' || p.kind === 'fish_spot') && p.tx === tx && p.ty === ty));
+          ch.cells[ly][lx].prop = fresh.prop;
+          ch.cells[ly][lx].forageKey = fresh.forageKey || null;
+          ch.cells[ly][lx].forageKind = fresh.forageKind || null;
+          if (fresh.prop) ch.props.push(fresh.prop);
+        }
+      }
+    }
+
+    if (forceSave || regrownTrees > 0 || regrownForage > 0) {
+      saveGame(true);
+    }
+    return { trees: regrownTrees, forage: regrownForage };
+  }
+
+  function getTotemPuzzleState(puzzleId, solution) {
+    if (!state.totemPuzzles || typeof state.totemPuzzles !== 'object') state.totemPuzzles = {};
+    if (!state.totemPuzzles[puzzleId]) {
+      const sol = Array.isArray(solution) && solution.length === 3 ? solution : [0, 1, 2];
+      state.totemPuzzles[puzzleId] = {
+        symbols: [(sol[0] + 1) % 4, (sol[1] + 2) % 4, (sol[2] + 3) % 4],
+        solved: false
+      };
+    }
+    return state.totemPuzzles[puzzleId];
+  }
+
+  function drawTotemSymbolPx(symIdx, cx, cy, sz = 1) {
+    const def = TOTEM_SYMBOLS[symIdx % 4] || TOTEM_SYMBOLS[0];
+    ctx.fillStyle = def.color;
+    const x = Math.round(cx);
+    const y = Math.round(cy);
+    if (symIdx === 0) {
+      // Pegada (3 dedos + palma)
+      ctx.fillRect(x - 2 * sz, y, 4 * sz, 3 * sz);
+      ctx.fillRect(x - 3 * sz, y - 2 * sz, sz, 2 * sz);
+      ctx.fillRect(x, y - 3 * sz, sz, 2 * sz);
+      ctx.fillRect(x + 2 * sz, y - 2 * sz, sz, 2 * sz);
+    } else if (symIdx === 1) {
+      // Sol
+      ctx.fillRect(x - 2 * sz, y - 2 * sz, 4 * sz, 4 * sz);
+      ctx.fillRect(x, y - 4 * sz, sz, 8 * sz);
+      ctx.fillRect(x - 4 * sz, y, 8 * sz, sz);
+    } else if (symIdx === 2) {
+      // Folha
+      ctx.fillRect(x - 2 * sz, y - 2 * sz, 5 * sz, 4 * sz);
+      ctx.fillRect(x - sz, y - 3 * sz, 3 * sz, 6 * sz);
+      ctx.fillRect(x, y + 2 * sz, sz, 2 * sz);
+    } else {
+      // Ovo
+      ctx.fillRect(x - 2 * sz, y - 2 * sz, 4 * sz, 5 * sz);
+      ctx.fillRect(x - sz, y - 3 * sz, 2 * sz, 7 * sz);
+    }
+  }
+
+  function interactTotemClue(prop) {
+    const sol = prop.solution || [0, 1, 2];
+    const s0 = TOTEM_SYMBOLS[sol[0]] || TOTEM_SYMBOLS[0];
+    const s1 = TOTEM_SYMBOLS[sol[1]] || TOTEM_SYMBOLS[1];
+    const s2 = TOTEM_SYMBOLS[sol[2]] || TOTEM_SYMBOLS[2];
+    const st = getTotemPuzzleState(prop.puzzleId, sol);
+    Sound.ui();
+    startDialogue('Pedra Ancestral dos Totens', [
+      st.solved
+        ? 'Os símbolos brilham em paz. Este pedestal já revelou seu tesouro antigo.'
+        : `A inscrição antiga mostra a ordem dos 3 pilares (Esquerda → Centro → Direita): ${s0.icon} ${s0.label}  ·  ${s1.icon} ${s1.label}  ·  ${s2.icon} ${s2.label}.`
+    ]);
+  }
+
+  function interactTotemPedestal(prop) {
+    const st = getTotemPuzzleState(prop.puzzleId, prop.solution);
+    Sound.ui();
+    showToast(st.solved
+      ? '✨ O pedestal antigo já foi aberto e sua recompensa coletada!'
+      : '🗿 Gire os 3 totens ao redor (E) até alinhar a sequência gravada na pedra ao sul.');
+  }
+
+  function interactTotemPillar(prop) {
+    const sol = prop.solution || [0, 1, 2];
+    const st = getTotemPuzzleState(prop.puzzleId, sol);
+    if (st.solved) {
+      Sound.ui();
+      showToast('✨ Este conjunto de totens antigos já foi resolvido!');
+      return true;
+    }
+    const idx = Math.max(0, Math.min(2, Number(prop.totemIndex) || 0));
+    st.symbols[idx] = (st.symbols[idx] + 1) % 4;
+    const symDef = TOTEM_SYMBOLS[st.symbols[idx]];
+    Sound.ui();
+    // Pequenas faíscas ao girar
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      stepFx.push({ kind: 'sparkle', x: prop.tx * TILE_SIZE + 16, y: prop.ty * TILE_SIZE + 10, vx: Math.cos(a) * 18, vy: Math.sin(a) * 14 - 10, t: 0, dur: 0.35, col: symDef.color });
+    }
+    if (st.symbols[0] === sol[0] && st.symbols[1] === sol[1] && st.symbols[2] === sol[2]) {
+      st.solved = true;
+      Sound.evolve();
+      explorerState.triggerMood('happy', 3.4);
+      explorerState.triggerReaction('exclaim', 1.4);
+      if (!Array.isArray(state.incubatingEggs)) state.incubatingEggs = [];
+      if (state.incubatingEggs.length < 6) {
+        const pool = (WILD_POOLS.far && WILD_POOLS.far[prop.biome]) || [1, 4, 10];
+        const chosenId = getBabyStageId(pool[(Math.random() * pool.length) | 0] || 1);
+        const variant = Math.random() < 0.5 ? 'albino' : 'melanico';
+        state.incubatingEggs.push({
+          id: `egg_totem_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+          speciesId: chosenId,
+          speciesName: SPECIES_MAP[chosenId]?.speciesName || 'Dinossauro',
+          collectedCycle: state.dayCycles || 0,
+          readyCycle: (state.dayCycles || 0) + 1,
+          variant,
+          golden: true,
+          biome: prop.biome || 'canyon'
+        });
+        state.credits = (state.credits || 0) + 80;
+        showToast('✨🗿 Totens alinhados! O pedestal abriu e revelou um Ovo Raro garantido (+80 CR)!');
+      } else {
+        addCappedResource('fragments', 3);
+        state.credits = (state.credits || 0) + 160;
+        showToast('✨🗿 Totens alinhados! O pedestal abriu e liberou +3 Âmbar ✦ e +160 CR!');
+      }
+      updateTopHud();
+    } else {
+      showToast(`🗿 Totem ${idx + 1}: ${symDef.icon} ${symDef.label}`);
+    }
+    saveGame(true);
+    return true;
   }
 
   /* ---- Pequenos Eventos de Mundo (Manadas, Meteoro Noturno e Sombras de Pterossauros) ---- */
@@ -11536,6 +11881,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const stepRate = (scale >= 2.00 ? 3.2 : scale >= 1.55 ? 3.9 : 4.6) * speedMult;
     const isSleepPose = pose === 'sleep' && !walking;
     const isDrinkPose = pose === 'drink';
+    const isGrazePose = pose === 'graze';
     const isRoarPose = pose === 'roar';
     // Ciclo contínuo de passadas sincronizado ao deslocamento real: [1, 0, 3, 2] inicia já com passada aberta (zero deslize em idle!)
     const WALK_CYCLE = [1, 0, 3, 2];
@@ -11657,9 +12003,11 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           : 1;
     const tiltRad = (!usingSleepPng && isDrinkPose)
       ? (0.14 + Math.abs(Math.sin(animTick * 2.4 + phase)) * 0.10) * (faceRight ? 1 : -1)
-      : (!usingSleepPng && isRoarPose)
-        ? -0.09 * (faceRight ? 1 : -1)
-        : 0;
+      : (!usingSleepPng && isGrazePose)
+        ? (0.08 + Math.abs(Math.sin(animTick * 4.2 + phase)) * 0.08) * (faceRight ? 1 : -1)
+        : (!usingSleepPng && isRoarPose)
+          ? -0.09 * (faceRight ? 1 : -1)
+          : 0;
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -11870,6 +12218,57 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     updateWildDinos(dt, px, py);
     updateDinoGrowthTimers(dt);
     updateCampIncubator(dt);
+    if (state.started && mode === 'EXPLORE') {
+      state.worldPlaySec = (state.worldPlaySec || 0) + dt;
+      regrowCheckAcc += dt;
+      if (regrowCheckAcc >= 3.5) {
+        regrowCheckAcc = 0;
+        updateResourceRegrowth(false);
+      }
+    }
+    // Atualiza cronômetros de reações rápidas do Explorador (suor, exclamação e coração)
+    if (explorerState.reaction) {
+      explorerState.reaction.timer = Math.max(0, explorerState.reaction.timer - dt);
+      if (explorerState.reaction.timer <= 0) explorerState.reaction = null;
+    }
+    if (explorerState.exclaimCooldown > 0) {
+      explorerState.exclaimCooldown = Math.max(0, explorerState.exclaimCooldown - dt);
+    }
+    if (state.started && mode === 'EXPLORE') {
+      const spRunNow = explorerState.isSprinting() && (moveState.moving || moveState.heldDirs.length > 0);
+      explorerState.sprintSustainedSec = spRunNow
+        ? (explorerState.sprintSustainedSec + dt)
+        : Math.max(0, explorerState.sprintSustainedSec - dt * 2.2);
+      if (explorerState.exclaimCooldown <= 0) {
+        let nearKey = '';
+        const rnM = state.worldEvents && state.worldEvents.meteorRareNest;
+        if (rnM && !rnM.collected && Math.hypot(rnM.x - px, rnM.y - py) <= 5.5) nearKey = `mrn:${rnM.x},${rnM.y}`;
+        if (!nearKey) {
+          for (const chE of activeChunks) {
+            for (const pE of chE.props) {
+              if (pE.kind === 'nest' && pE.hasGoldenEgg && Math.hypot(pE.tx - px, pE.ty - py) <= 5.5) {
+                const nk = `nest:${pE.tx},${pE.ty}`;
+                if (!Array.isArray(state.lootedPois) || !state.lootedPois.includes(nk)) { nearKey = nk; break; }
+              }
+            }
+            if (nearKey) break;
+          }
+        }
+        if (!nearKey) {
+          for (const wd of getActiveWildDinos()) {
+            if ((wd.variant === 'albino' || wd.variant === 'melanico') && Math.hypot(wd.x - (px + 0.5), wd.y - (py + 0.5)) <= 5.5) {
+              nearKey = `var:${wd.id}`;
+              break;
+            }
+          }
+        }
+        if (nearKey && nearKey !== explorerState.lastExclaimTargetKey) {
+          explorerState.lastExclaimTargetKey = nearKey;
+          explorerState.exclaimCooldown = 5.0;
+          explorerState.triggerReaction('exclaim', 1.25);
+        }
+      }
+    }
 
     ctx.fillStyle = '#131B16';
     ctx.fillRect(0, 0, viewW, viewH);
@@ -12045,6 +12444,63 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           continue;
         }
         if (p.kind === 'village_blocker' || p.kind === 'mountain_blocker' || p.kind === 'canion_montanha_blocker' || p.kind === 'canion_arco_blocker') continue;
+        if (p.kind === 'totem_clue') {
+          const stT = getTotemPuzzleState(p.puzzleId, p.solution);
+          ctx.fillStyle = '#3B342E';
+          ctx.fillRect(sx + 2, sy + 7, 28, 18);
+          ctx.fillStyle = '#7C7268';
+          ctx.fillRect(sx + 3, sy + 8, 26, 16);
+          ctx.fillStyle = stT.solved ? '#4C5A3D' : '#584E45';
+          ctx.fillRect(sx + 4, sy + 10, 24, 12);
+          const sol = p.solution || [0, 1, 2];
+          drawTotemSymbolPx(sol[0], sx + 8, sy + 16, 1);
+          drawTotemSymbolPx(sol[1], sx + 16, sy + 16, 1);
+          drawTotemSymbolPx(sol[2], sx + 24, sy + 16, 1);
+          continue;
+        }
+        if (p.kind === 'totem_pillar' || p.kind === 'totem_pedestal') {
+          const stT = getTotemPuzzleState(p.puzzleId, p.solution);
+          actors.push({
+            y: sy + 28,
+            shadow: [sx + 16, sy + 28, p.kind === 'totem_pedestal' ? 14 : 11, 4, 0, true, 0.28],
+            draw: () => {
+              if (p.kind === 'totem_pillar') {
+                const sym = stT.symbols[p.totemIndex || 0] || 0;
+                ctx.fillStyle = '#2A2522';
+                ctx.fillRect(sx + 5, sy - 8, 22, 37);
+                ctx.fillStyle = stT.solved ? '#9E9688' : '#7C7268';
+                ctx.fillRect(sx + 6, sy - 7, 20, 35);
+                ctx.fillStyle = '#B8AE9E';
+                ctx.fillRect(sx + 6, sy - 7, 20, 4);
+                ctx.fillStyle = '#221E1B';
+                ctx.fillRect(sx + 8, sy + 1, 16, 16);
+                drawTotemSymbolPx(sym, sx + 16, sy + 9, 1);
+                if (stT.solved) {
+                  ctx.fillStyle = 'rgba(255, 228, 120, 0.28)';
+                  ctx.fillRect(sx + 6, sy - 7, 20, 35);
+                }
+              } else {
+                const pulseP = 0.5 + 0.5 * Math.sin(animTick * 4.5);
+                ctx.fillStyle = '#2A2522';
+                ctx.fillRect(sx + 3, sy + 2, 26, 27);
+                ctx.fillStyle = '#8A8074';
+                ctx.fillRect(sx + 4, sy + 3, 24, 25);
+                ctx.fillStyle = '#B5AA9C';
+                ctx.fillRect(sx + 4, sy + 3, 24, 5);
+                if (stT.solved) {
+                  ctx.fillStyle = `rgba(255, 224, 96, ${(0.65 + pulseP * 0.35).toFixed(2)})`;
+                  ctx.fillRect(sx + 9, sy + 8, 14, 8);
+                  ctx.fillStyle = '#FFFFFF';
+                  ctx.fillRect(sx + 13, sy + 10, 6, 4);
+                } else {
+                  ctx.fillStyle = '#3C352F';
+                  ctx.fillRect(sx + 9, sy + 9, 14, 6);
+                }
+              }
+            }
+          });
+          continue;
+        }
         if (p.kind === 'dig_spot') {
           const spr = getNaturePropSprite('dig_spot', p.v, p.theme);
           const mineRec = mineProgressMap.get(`${p.tx},${p.ty}`);
@@ -12922,7 +13378,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         const effScale = d.scale * sleepStageFac;
         const shRx = Math.max(7, Math.round((isFlyer ? 12 : wildIsSauropod ? (isSleeping ? 15.5 : 11.4) : isSleeping ? 17.5 : 14.5) * effScale));
         const shRy = Math.max(2.6, Math.min(12.5, Math.round((isFlyer ? 4.0 : wildIsSauropod ? (isSleeping ? 4.8 : 3.3) : isSleeping ? 5.4 : 4.6) * effScale)));
-        const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'roar' ? 'roar' : null;
+        const dinoPose = isSleeping ? 'sleep' : d.aiState === 'drink' ? 'drink' : d.aiState === 'graze' ? 'graze' : d.aiState === 'roar' ? 'roar' : null;
         actors.push({
           y: fy,
           isDinoShadow: true,
@@ -13332,6 +13788,49 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           ctx.font = 'bold 10px monospace';
           ctx.fillText(inCoverStealth ? '● OCULTO' : '◐ FURTIVO', pFootX - 24, drawY + 2);
           ctx.restore();
+        }
+        // Reações rápidas pixel art do Explorador: gota de suor, exclamação (!) e coração (♥)
+        if (explorerState.sprintSustainedSec >= 4.2 || (isSprinting && explorerState.energy < 38)) {
+          const bobSw = Math.round(Math.sin(animTick * 10) * 1.5);
+          const swX = pFootX + 11;
+          const swY = drawY + 10 + bobSw;
+          ctx.fillStyle = '#1A384A';
+          ctx.fillRect(swX, swY - 1, 3, 5);
+          ctx.fillRect(swX - 1, swY + 1, 5, 3);
+          ctx.fillStyle = '#8CE8FF';
+          ctx.fillRect(swX, swY, 3, 3);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(swX, swY, 1, 1);
+        }
+        if (explorerState.reaction) {
+          const rKind = explorerState.reaction.kind;
+          const uR = 1 - (explorerState.reaction.timer / Math.max(0.1, explorerState.reaction.dur));
+          if (rKind === 'exclaim') {
+            const jY = drawY - 12 - Math.round(Math.abs(Math.sin(uR * Math.PI * 2)) * 4);
+            ctx.fillStyle = '#1A1408';
+            ctx.fillRect(pFootX - 4, jY - 5, 8, 12);
+            ctx.fillStyle = '#FFE066';
+            ctx.fillRect(pFootX - 3, jY - 4, 6, 10);
+            ctx.fillStyle = '#2B1606';
+            ctx.fillRect(pFootX - 1, jY - 2, 2, 4);
+            ctx.fillRect(pFootX - 1, jY + 3, 2, 2);
+          } else if (rKind === 'heart') {
+            const hY = drawY - 8 - Math.round(uR * 12);
+            ctx.globalAlpha = Math.max(0, 1 - Math.max(0, (uR - 0.65) / 0.35));
+            ctx.fillStyle = '#2B1018';
+            ctx.fillRect(pFootX - 4, hY - 3, 3, 3);
+            ctx.fillRect(pFootX + 1, hY - 3, 3, 3);
+            ctx.fillRect(pFootX - 3, hY - 1, 6, 3);
+            ctx.fillRect(pFootX - 2, hY + 2, 4, 2);
+            ctx.fillStyle = '#FF5E7E';
+            ctx.fillRect(pFootX - 3, hY - 2, 2, 2);
+            ctx.fillRect(pFootX + 1, hY - 2, 2, 2);
+            ctx.fillRect(pFootX - 2, hY, 4, 2);
+            ctx.fillRect(pFootX - 1, hY + 2, 2, 1);
+            ctx.fillStyle = '#FFD2DC';
+            ctx.fillRect(pFootX - 2, hY - 1, 1, 1);
+            ctx.globalAlpha = 1;
+          }
         }
         // Brilho dourado de descoberta ✦ acima do cristal erguido
         if (activeAction === 'discover') {
@@ -13945,6 +14444,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       let label = '';
       let toolBadge = '';
       if (hasMeteor) label = 'E: ☄ Meteoro';
+      else if (cell && cell.prop && cell.prop.kind === 'totem_pillar') label = 'E: 🗿 Girar Totem';
+      else if ((cell && cell.prop && cell.prop.kind === 'totem_clue') || (underCell && underCell.prop && underCell.prop.kind === 'totem_clue')) label = 'E: 📜 Ler Sequência';
+      else if (cell && cell.prop && cell.prop.kind === 'totem_pedestal') label = 'E: 🗿 Pedestal Antigo';
       else if (hasMeteorRareNest) label = 'E: ✨ Ninho Raro (Meteoros)';
       else if (facingVillageNpc) label = `E: 💬 ${facingVillageNpc.name}`;
       else if (villageActionProp) label = villageActionProp.label || 'E: Interagir';
@@ -15927,6 +16429,66 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       triggerMeteorShower: () => triggerMeteorShowerEvent(),
       finishMeteorShowerNow: () => finishMeteorShowerNow(),
       triggerPteroFlock: () => triggerPteroFlockEvent(),
+      spawnTestTotemPuzzleNearPlayer: () => {
+        const px = state.player.x;
+        const py = state.player.y - 3;
+        const { cx, cy } = worldToChunk(px, py);
+        const ch = getChunk(cx, cy);
+        const puzzleId = `totem:${px},${py}`;
+        const solution = [1, 2, 3];
+        const put = (tx, ty, obj, isSolid) => {
+          const { cx: ccx, cy: ccy } = worldToChunk(tx, ty);
+          const tch = getChunk(ccx, ccy);
+          const lx = tx - ccx * CHUNK_SIZE;
+          const ly = ty - ccy * CHUNK_SIZE;
+          tch.props = tch.props.filter((p) => !(p.tx === tx && p.ty === ty));
+          tch.cells[ly][lx].prop = obj;
+          tch.cells[ly][lx].solid = isSolid;
+          tch.solid[ly][lx] = isSolid;
+          tch.props.push(obj);
+        };
+        put(px, py, { kind: 'totem_pedestal', tx: px, ty: py, puzzleId, solution, biome: 'badlands', theme: 'canyon' }, true);
+        put(px - 2, py - 1, { kind: 'totem_pillar', tx: px - 2, ty: py - 1, totemIndex: 0, puzzleId, solution, biome: 'badlands', theme: 'canyon' }, true);
+        put(px, py - 2, { kind: 'totem_pillar', tx: px, ty: py - 2, totemIndex: 1, puzzleId, solution, biome: 'badlands', theme: 'canyon' }, true);
+        put(px + 2, py - 1, { kind: 'totem_pillar', tx: px + 2, ty: py - 1, totemIndex: 2, puzzleId, solution, biome: 'badlands', theme: 'canyon' }, true);
+        put(px, py + 2, { kind: 'totem_clue', tx: px, ty: py + 2, puzzleId, solution, biome: 'badlands', theme: 'canyon' }, false);
+        return { puzzleId, solution, center: { x: px, y: py } };
+      },
+      getTotemPuzzlesState: () => JSON.parse(JSON.stringify(state.totemPuzzles || {})),
+      testRegrow: (advanceSec) => {
+        state.worldPlaySec = (state.worldPlaySec || 0) + advanceSec;
+        return updateResourceRegrowth(true);
+      },
+      testMarkTreeAndForage: (tx, ty) => {
+        const k = `${tx},${ty}`;
+        if (!state.choppedTrees) state.choppedTrees = {};
+        if (!state.choppedTreeTimers) state.choppedTreeTimers = {};
+        if (!state.foragedTimers) state.foragedTimers = {};
+        if (!Array.isArray(state.foragedSpots)) state.foragedSpots = [];
+        state.choppedTrees[k] = getCurrentDayCycleFloat();
+        state.choppedTreeTimers[k] = state.worldPlaySec || 0;
+        const fk = `${tx + 1},${ty}`;
+        if (!state.foragedSpots.includes(fk)) state.foragedSpots.push(fk);
+        state.foragedTimers[fk] = state.worldPlaySec || 0;
+        saveGame(true);
+        return { treeKey: k, forageKey: fk };
+      },
+      getExplorerReactions: () => ({
+        sprintSustainedSec: Number(explorerState.sprintSustainedSec.toFixed(2)),
+        reaction: explorerState.reaction ? { ...explorerState.reaction } : null
+      }),
+      triggerTestReactions: () => {
+        explorerState.sprintSustainedSec = 5.0;
+        explorerState.triggerReaction('heart', 1.6);
+      },
+      getGroupStats: () => {
+        const byGroup = {};
+        for (const d of getActiveWildDinos()) {
+          if (!d.herdId) continue;
+          byGroup[d.herdId] = (byGroup[d.herdId] || 0) + 1;
+        }
+        return { activeTotal: getActiveWildDinos().length, groupCount: Object.keys(byGroup).length, byGroup };
+      },
       setPlayerFacing: (dir) => { state.player.dir = dir; },
       interactNow: () => interactFacing(),
       openCabinNow: () => openCabinModal(),
