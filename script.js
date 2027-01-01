@@ -20,6 +20,7 @@ import {
   SPECIES_LIST, SPECIES_MAP, TOTAL_SPECIES_COUNT, STARTER_IDS, LAB_RECIPES,
   SIZE_TIER_LABELS, DIET_LABELS, LOCOMOTION_LABELS, getSpeciesEco, getGrowthDurationSeconds, formatDurationShort,
   BIOME_DEFS, CAMP_STRUCTURES, CAMP_NIGHT_LIGHTS, CAMP_NPCS, CAMP_STRUCT_MAP, CAMP_PEN, VILLAGE_DEFS,
+  CAMP_INCUBATOR_LEVELS, CAMP_INCUBATOR_BASE_SEC, CAMP_FEEDER_ITEMS, CAMP_BOARD_POOL,
   WEATHER_DEFS, WEATHER_CLASSES, BIOME_WEATHER_POOLS, WEATHER_TARGETS, normalizeWeatherId,
   MINIMAP_COLORS, WILD_POOLS
 } from './js/data.js';
@@ -1412,6 +1413,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       if (!Array.isArray(state.minedAmber)) state.minedAmber = [];
       if (!state.minedAmber.includes(key)) state.minedAmber.push(key);
       removePoiMarker('amber', tx, ty);
+      progressCampBoardTask('mine_amber');
     }
     if (opts.dig) {
       if (!Array.isArray(state.dugSpots)) state.dugSpots = [];
@@ -1544,7 +1546,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     'camp_table', 'camp_crates', 'camp_rack', 'camp_bench',
     'prop_crate_single', 'prop_crate_stack', 'prop_barrel_single', 'prop_barrel_pair', 'prop_mixed_stack',
     'camp_fire_lit', 'camp_fire_out', 'camp_cauldron', 'camp_firewood', 'camp_log', 'camp_stump',
-    'camp_barrels', 'camp_sign', 'camp_bedroll', 'camp_lamp', 'poste_lanterna'
+    'camp_barrels', 'camp_sign', 'camp_bedroll', 'camp_lamp', 'poste_lanterna',
+    'camp_incubator', 'camp_feeder', 'camp_board'
   ]);
   const WALKABLE_LOW_FLORA = new Set([
     'succulent', 'flower_bush', 'berry_bush', 'grass_tuft', 'fern_ground', 'reeds', 'mushrooms', 'footprints', 'dig_spot', 'fish_spot',
@@ -4437,6 +4440,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       // Aviso sutil na HUD + faísca discreta ✦ ao avistar um espécime raro (Alfa ou Variante Cromática) próximo ao jogador
       if (!d.spottedNotified && (d.variant || sp.stage === 'alfa') && distToPlayer < 9.5 && !isTileOffscreen(Math.floor(d.x), Math.floor(d.y), 0)) {
         d.spottedNotified = true;
+        if (d.variant === 'albino' || d.variant === 'melanico') progressCampBoardTask('discover_variant', { variant: d.variant });
         const rx = d.x * TILE_SIZE;
         const ry = d.y * TILE_SIZE - Math.round(14 * d.scale);
         for (let i = 0; i < 6; i++) {
@@ -5489,6 +5493,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           explorerState.triggerMood('happy', 3.0);
         }
       }
+      if (state.started && typeof progressCampBoardTask === 'function') {
+        progressCampBoardTask('discover_variant', { variant });
+      }
     }
   }
 
@@ -6155,14 +6162,36 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     return false;
   }
 
+  let feederSaveTimer = 0;
   function updateDinoGrowthTimers(dt) {
     if (!state.started || mode !== 'EXPLORE' || dt <= 0) return;
     const lead = getActiveLeadCompanion();
+    const inCamp = isInCampBounds(state.player.x, state.player.y);
+    const feederActive = Boolean(state.campFeeder && state.campFeeder.food > 0);
+    const FEEDER_MULT = 2.5;
+    let boostedAny = false;
     for (const d of (state.party || [])) {
-      advanceDinoGrowth(d, dt, 'crescimento natural', Boolean(lead && lead.uid === d.uid));
+      const isLead = Boolean(lead && lead.uid === d.uid);
+      const sp = SPECIES_MAP[d.speciesId];
+      const canGrow = Boolean(sp && sp.evolveTo && (sp.stage === 'filhote' || sp.stage === 'jovem'));
+      const getsBoost = feederActive && canGrow && (!isLead || inCamp);
+      if (getsBoost) boostedAny = true;
+      advanceDinoGrowth(d, getsBoost ? dt * FEEDER_MULT : dt, getsBoost ? 'comedouro do acampamento' : 'crescimento natural', isLead);
     }
     for (const d of (state.storage || [])) {
-      advanceDinoGrowth(d, dt, 'crescimento no cercado', false);
+      const sp = SPECIES_MAP[d.speciesId];
+      const canGrow = Boolean(sp && sp.evolveTo && (sp.stage === 'filhote' || sp.stage === 'jovem'));
+      const getsBoost = feederActive && canGrow;
+      if (getsBoost) boostedAny = true;
+      advanceDinoGrowth(d, getsBoost ? dt * FEEDER_MULT : dt, getsBoost ? 'comedouro do acampamento' : 'crescimento no cercado', false);
+    }
+    if (boostedAny && state.campFeeder && state.campFeeder.food > 0) {
+      state.campFeeder.food = Math.max(0, state.campFeeder.food - dt * 0.25);
+      feederSaveTimer += dt;
+      if (feederSaveTimer >= 15 || state.campFeeder.food <= 0) {
+        feederSaveTimer = 0;
+        saveGame(true);
+      }
     }
   }
 
@@ -7787,6 +7816,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     renderMinimap(true);
     // Soma créditos mantendo registro intacto na DinoDex (dexSeen/dexCaught/dexVariants não são tocados)
     state.credits = (state.credits || 0) + price;
+    const soldSp = SPECIES_MAP[inst.speciesId];
+    if (soldSp) progressCampBoardTask('sell_dino', { stage: soldSp.stage });
     Sound.fossil();
     updateTopHud();
     saveGame(true);
@@ -8230,6 +8261,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const varTxt = wild.variant && VARIANT_META[wild.variant] ? ` ✦ ${VARIANT_META[wild.variant].label}` : '';
     showToast(`🔍 Escaneamento furtivo: ${sp.speciesName} [${sp.stageLabel}]${varTxt} — ${sp.habitat}`);
     updateTopHud();
+    progressCampBoardTask('scan_dino');
     completeTutorialStep('scanDino');
     saveGame(true);
   }
@@ -8310,6 +8342,18 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     }
     if (action === 'map') {
       openMapModal();
+      return;
+    }
+    if (action === 'incubator') {
+      openCampIncubatorModal();
+      return;
+    }
+    if (action === 'feeder') {
+      openCampFeederModal();
+      return;
+    }
+    if (action === 'board') {
+      openCampBoardModal();
       return;
     }
     if (action === 'campfire') {
@@ -8661,10 +8705,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     btnCollect.className = 'retro-btn retro-btn-amber';
     btnCollect.textContent = alreadyCollected
       ? '🥚 Ovo já coletado'
-      : eggs.length >= 3
-        ? '🥚 Incubadora Cheia (3/3)'
+      : eggs.length >= 6
+        ? '🥚 Bolsa de Ovos Cheia (6/6)'
         : '🥚 Coletar Ovo';
-    btnCollect.disabled = alreadyCollected || eggs.length >= 3;
+    btnCollect.disabled = alreadyCollected || eggs.length >= 6;
     btnCollect.addEventListener('click', () => {
       if (!Array.isArray(state.incubatingEggs)) state.incubatingEggs = [];
       if (!Array.isArray(state.lootedPois)) state.lootedPois = [];
@@ -8675,6 +8719,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         ? (Math.random() < 0.5 ? 'albino' : 'melanico')
         : (varRoll < CHROMATIC_RATE ? (Math.random() < 0.5 ? 'albino' : 'melanico') : null);
       const curCycle = state.dayCycles || 0;
+      const nestTile = getWorldTileData(nestProp.tx, nestProp.ty);
+      const nestBiome = nestProp.biome || (nestTile ? nestTile.biome : '') || '';
       state.incubatingEggs.push({
         id: `egg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         speciesId: babyId,
@@ -8682,8 +8728,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         collectedCycle: curCycle,
         readyCycle: curCycle + 1,
         variant,
-        golden: isGolden
+        golden: isGolden,
+        biome: nestBiome
       });
+      progressCampBoardTask('find_egg', { biome: nestBiome });
       if (isGolden) state.credits = (state.credits || 0) + 80;
       state.lootedPois.push(nestKey);
       removePoiMarker('golden_nest', nestProp.tx, nestProp.ty);
@@ -8731,8 +8779,531 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     updateTopHud();
     showToast(`🐣 Um ${formatDinoDisplayName(dino)} chocou e entrou para ${where}!`);
     progressMission('hatch_egg_1', 1);
+    progressCampBoardTask('hatch_egg');
     saveGame(true);
     return dino;
+  }
+
+  /* ========================================================================
+     ESTAÇÕES DO ACAMPAMENTO: Chocadeira, Comedouro e Quadro de Encomendas
+     ======================================================================== */
+  let activeCampStationMode = null; // 'incubator' | 'feeder' | 'board' | null
+  let campStationUiRefreshAcc = 0;
+
+  function ensureCampIncubatorState() {
+    if (!state.campIncubator || typeof state.campIncubator !== 'object') {
+      state.campIncubator = { level: 0, activeEgg: null };
+    }
+    state.campIncubator.level = Math.max(0, Math.min(CAMP_INCUBATOR_LEVELS.length - 1, Math.floor(Number(state.campIncubator.level) || 0)));
+    return state.campIncubator;
+  }
+
+  function ensureCampFeederState() {
+    if (!state.campFeeder || typeof state.campFeeder !== 'object') {
+      state.campFeeder = { food: 0, maxFood: 100 };
+    }
+    const f = Number(state.campFeeder.food);
+    state.campFeeder.food = Number.isFinite(f) ? Math.max(0, Math.min(100, f)) : 0;
+    state.campFeeder.maxFood = 100;
+    return state.campFeeder;
+  }
+
+  function ensureCampBoardState() {
+    if (!state.campBoard || typeof state.campBoard !== 'object' || !Array.isArray(state.campBoard.tasks) || state.campBoard.tasks.length === 0) {
+      state.campBoard = {
+        rotation: 1,
+        tasks: CAMP_BOARD_POOL.slice(0, 3).map((t) => ({
+          id: t.id, kind: t.kind, title: t.title, target: t.target, progress: 0, reward: t.reward, claimed: false,
+          meta: t.meta ? { ...t.meta } : {}
+        }))
+      };
+    }
+    return state.campBoard;
+  }
+
+  function getIncubatorSpeedMult() {
+    const inc = ensureCampIncubatorState();
+    return (CAMP_INCUBATOR_LEVELS[inc.level] || CAMP_INCUBATOR_LEVELS[0]).mult;
+  }
+
+  function formatMmSs(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
+  function startIncubatingEgg(eggId) {
+    const inc = ensureCampIncubatorState();
+    if (inc.activeEgg) {
+      showToast('A Chocadeira já está com um ovo em incubação.');
+      return false;
+    }
+    if (!Array.isArray(state.incubatingEggs)) return false;
+    const idx = state.incubatingEggs.findIndex((e) => e && e.id === eggId);
+    if (idx < 0) return false;
+    const egg = state.incubatingEggs.splice(idx, 1)[0];
+    const isRare = Boolean(egg.golden);
+    const totalSec = isRare ? CAMP_INCUBATOR_BASE_SEC.rare : CAMP_INCUBATOR_BASE_SEC.common;
+    inc.activeEgg = {
+      id: egg.id,
+      speciesId: egg.speciesId,
+      speciesName: egg.speciesName || (SPECIES_MAP[egg.speciesId]?.speciesName || 'Dinossauro'),
+      golden: isRare,
+      variant: (egg.variant === 'albino' || egg.variant === 'melanico') ? egg.variant : null,
+      biome: egg.biome || '',
+      totalSec,
+      remainingSec: totalSec,
+      readyNotified: false
+    };
+    Sound.ui();
+    showToast(`🥚 Ovo de ${inc.activeEgg.speciesName} colocado na Chocadeira (${isRare ? 'raro' : 'comum'})!`);
+    saveGame(true);
+    return true;
+  }
+
+  function upgradeCampIncubator() {
+    const inc = ensureCampIncubatorState();
+    if (inc.level >= CAMP_INCUBATOR_LEVELS.length - 1) return false;
+    const next = CAMP_INCUBATOR_LEVELS[inc.level + 1];
+    if ((state.credits || 0) < next.cost) {
+      Sound.ui();
+      showToast(`Moedas insuficientes! Precisa de ${next.cost} CR.`);
+      return false;
+    }
+    state.credits -= next.cost;
+    inc.level += 1;
+    Sound.fossil();
+    updateTopHud();
+    showToast(`⚡ Chocadeira melhorada para ${next.label}!`);
+    saveGame(true);
+    return true;
+  }
+
+  function collectHatchedIncubatorEgg() {
+    const inc = ensureCampIncubatorState();
+    const egg = inc.activeEgg;
+    if (!egg || egg.remainingSec > 0) return null;
+    const babyId = getBabyStageId(egg.speciesId);
+    let variant = (egg.variant === 'albino' || egg.variant === 'melanico') ? egg.variant : null;
+    if (!variant) {
+      if (egg.golden) {
+        if (Math.random() < 0.85) variant = Math.random() < 0.5 ? 'albino' : 'melanico';
+      } else if (Math.random() < 0.05) {
+        variant = Math.random() < 0.5 ? 'albino' : 'melanico';
+      }
+    }
+    const dino = createDinoInstance(babyId, variant);
+    inc.activeEgg = null;
+    markCaught(dino.speciesId, dino.variant);
+    let where = 'sua Equipe';
+    if (state.party.length < 6) {
+      state.party.push(dino);
+    } else {
+      state.storage.push(dino);
+      where = 'o Cercado';
+    }
+    syncCampDinos();
+    Sound.evolve();
+    explorerState.triggerMood('happy', 3.4);
+    updateTopHud();
+    showToast(`🐣 ${formatDinoDisplayName(dino)} chocou na Chocadeira e entrou para ${where}!`);
+    progressMission('hatch_egg_1', 1);
+    progressCampBoardTask('hatch_egg');
+    saveGame(true);
+    return dino;
+  }
+
+  function updateCampIncubator(dt) {
+    if (!state.started || dt <= 0) return;
+    const inc = ensureCampIncubatorState();
+    const egg = inc.activeEgg;
+    if (!egg) return;
+    if (egg.remainingSec > 0) {
+      const prev = egg.remainingSec;
+      egg.remainingSec = Math.max(0, egg.remainingSec - dt * getIncubatorSpeedMult());
+      if (prev > 0 && egg.remainingSec <= 0 && !egg.readyNotified) {
+        egg.readyNotified = true;
+        Sound.discoveryChime('golden_egg');
+        showToast(`🐣 Ovo de ${egg.speciesName} pronto na Chocadeira! Volte perto da fogueira e aperte E.`);
+        saveGame(true);
+      }
+    }
+    const dlg = document.getElementById('modal-camp-station');
+    if (dlg && dlg.open && activeCampStationMode === 'incubator') {
+      campStationUiRefreshAcc += dt;
+      if (campStationUiRefreshAcc >= 0.4) {
+        campStationUiRefreshAcc = 0;
+        const barEl = document.getElementById('inc-progress-fill');
+        const txtEl = document.getElementById('inc-time-label');
+        if (barEl && txtEl && egg.totalSec > 0) {
+          const pct = Math.min(100, Math.round(((egg.totalSec - egg.remainingSec) / egg.totalSec) * 100));
+          barEl.style.width = `${pct}%`;
+          txtEl.textContent = egg.remainingSec <= 0
+            ? 'Pronto para chocar!'
+            : `Tempo restante: ${formatMmSs(egg.remainingSec / getIncubatorSpeedMult())}`;
+          if (egg.remainingSec <= 0) renderCampIncubatorModal();
+        }
+      }
+    }
+  }
+
+  function feedCampTrough(itemKey, qty = 1) {
+    const def = CAMP_FEEDER_ITEMS[itemKey];
+    if (!def) return false;
+    const feeder = ensureCampFeederState();
+    const have = Math.max(0, Math.floor(Number(state.bag?.[itemKey]) || 0));
+    if (have <= 0 || qty <= 0) return false;
+    if (feeder.food >= feeder.maxFood) {
+      showToast('O comedouro já está cheio (100%)!');
+      return false;
+    }
+    const useQty = Math.min(have, qty);
+    state.bag[itemKey] = have - useQty;
+    feeder.food = Math.min(feeder.maxFood, feeder.food + def.food * useQty);
+    progressCampBoardTask('feed_trough');
+    Sound.ui();
+    updateTopHud();
+    showToast(`🌿 Comedouro abastecido com ${useQty}× ${def.label} (${Math.round(feeder.food)}%). Filhotes e Jovens crescem 2.5× mais rápido!`);
+    saveGame(true);
+    return true;
+  }
+
+  function getCampGrowingDinos() {
+    const list = [];
+    const lead = getActiveLeadCompanion();
+    const inCamp = isInCampBounds(state.player.x, state.player.y);
+    for (const d of (state.party || [])) {
+      const sp = SPECIES_MAP[d.speciesId];
+      if (!sp || !sp.evolveTo || (sp.stage !== 'filhote' && sp.stage !== 'jovem')) continue;
+      if (lead && lead.uid === d.uid && !inCamp) continue;
+      list.push(d);
+    }
+    for (const d of (state.storage || [])) {
+      const sp = SPECIES_MAP[d.speciesId];
+      if (!sp || !sp.evolveTo || (sp.stage !== 'filhote' && sp.stage !== 'jovem')) continue;
+      list.push(d);
+    }
+    return list;
+  }
+
+  function rotateCampBoardTasks() {
+    const board = ensureCampBoardState();
+    const prevIds = new Set(board.tasks.map((t) => t.id));
+    const freshPool = CAMP_BOARD_POOL.filter((t) => !prevIds.has(t.id));
+    const source = freshPool.length >= 3 ? [...freshPool] : [...CAMP_BOARD_POOL];
+    for (let i = source.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      const tmp = source[i]; source[i] = source[j]; source[j] = tmp;
+    }
+    board.rotation = (board.rotation || 1) + 1;
+    board.tasks = source.slice(0, 3).map((t) => ({
+      id: t.id, kind: t.kind, title: t.title, target: t.target, progress: 0, reward: t.reward, claimed: false,
+      meta: t.meta ? { ...t.meta } : {}
+    }));
+    saveGame(true);
+    return board.tasks;
+  }
+
+  function hasClaimableBoardTask() {
+    const board = ensureCampBoardState();
+    return board.tasks.some((t) => !t.claimed && t.progress >= t.target);
+  }
+
+  function progressCampBoardTask(eventType, payload = {}) {
+    if (!state.started) return false;
+    const board = ensureCampBoardState();
+    let changed = false;
+    for (const t of board.tasks) {
+      if (t.claimed || t.progress >= t.target) continue;
+      let match = false;
+      if (eventType === 'find_egg' && t.kind === 'find_egg') {
+        match = !t.meta?.biome || payload.biome === t.meta.biome;
+      } else if (eventType === 'sell_dino' && t.kind === 'sell_dino') {
+        match = !t.meta?.stage || payload.stage === t.meta.stage;
+      } else if (eventType === 'discover_variant' && t.kind === 'discover_variant') {
+        match = !t.meta?.variant || payload.variant === t.meta.variant;
+      } else if (t.kind === eventType) {
+        match = true;
+      }
+      if (!match) continue;
+      t.progress = Math.min(t.target, (t.progress || 0) + (payload.delta || 1));
+      changed = true;
+      if (t.progress >= t.target) {
+        Sound.ui();
+        showToast(`📋 Encomenda concluída: "${t.title}"! Resgate +${t.reward} CR no Quadro.`);
+      }
+    }
+    if (changed) {
+      const dlg = document.getElementById('modal-camp-station');
+      if (dlg && dlg.open && activeCampStationMode === 'board') renderCampBoardModal();
+      saveGame(true);
+    }
+    return changed;
+  }
+
+  function claimCampBoardTask(taskId) {
+    const board = ensureCampBoardState();
+    const task = board.tasks.find((t) => t.id === taskId);
+    if (!task || task.claimed || task.progress < task.target) return false;
+    task.claimed = true;
+    state.credits = (state.credits || 0) + task.reward;
+    Sound.fossil();
+    updateTopHud();
+    showToast(`💰 Encomenda resgatada! +${task.reward} CR.`);
+    if (board.tasks.every((t) => t.claimed)) {
+      rotateCampBoardTasks();
+      showToast('📋 Todas as encomendas foram entregues! 3 novas missões disponíveis.');
+    } else {
+      saveGame(true);
+    }
+    return true;
+  }
+
+  function openCampStationDialog() {
+    const dlg = document.getElementById('modal-camp-station');
+    if (dlg && !dlg.open) {
+      Sound.ui();
+      dlg.showModal();
+    }
+  }
+
+  function renderCampIncubatorModal() {
+    const title = document.getElementById('camp-station-title');
+    const sub = document.getElementById('camp-station-subtitle');
+    const body = document.getElementById('camp-station-body');
+    if (!body) return;
+    activeCampStationMode = 'incubator';
+    const inc = ensureCampIncubatorState();
+    const lvDef = CAMP_INCUBATOR_LEVELS[inc.level] || CAMP_INCUBATOR_LEVELS[0];
+    const nextLv = CAMP_INCUBATOR_LEVELS[inc.level + 1] || null;
+    const eggs = Array.isArray(state.incubatingEggs) ? state.incubatingEggs : [];
+    if (title) title.textContent = `🥚 Chocadeira — ${lvDef.label}`;
+    if (sub) sub.textContent = `Tempo real · Comum: ~${formatMmSs(CAMP_INCUBATOR_BASE_SEC.common / lvDef.mult)} · Raro: ~${formatMmSs(CAMP_INCUBATOR_BASE_SEC.rare / lvDef.mult)} · Saldo: ${state.credits || 0} CR`;
+    body.innerHTML = '';
+
+    const secActive = document.createElement('section');
+    secActive.className = 'campfire-section';
+    secActive.innerHTML = '<h3>Incubação Ativa</h3>';
+    if (inc.activeEgg) {
+      const e = inc.activeEgg;
+      const pct = e.totalSec > 0 ? Math.min(100, Math.round(((e.totalSec - e.remainingSec) / e.totalSec) * 100)) : 100;
+      const ready = e.remainingSec <= 0;
+      const card = document.createElement('div');
+      card.className = `board-task-card${ready ? ' ready' : ''}`;
+      card.innerHTML = `
+        <div class="board-task-head">
+          <span>${e.golden ? '✨ Ovo Raro' : '🥚 Ovo'} de ${e.speciesName}</span>
+          <span id="inc-time-label">${ready ? 'Pronto para chocar!' : 'Tempo restante: ' + formatMmSs(e.remainingSec / lvDef.mult)}</span>
+        </div>
+        <div class="camp-meter-track"><div id="inc-progress-fill" class="camp-meter-fill${e.golden ? ' rare' : ''}" style="width:${pct}%"></div></div>
+        <div class="board-task-foot">
+          <span>${e.golden ? 'Chance ampliada de Albino ou Melânico!' : 'Incubação padrão em tempo real.'}</span>
+        </div>
+      `;
+      const btnHatch = document.createElement('button');
+      btnHatch.id = 'btn-inc-hatch';
+      btnHatch.type = 'button';
+      btnHatch.className = `mini-btn ${ready ? 'mini-btn-primary' : ''}`;
+      btnHatch.textContent = ready ? '🐣 Chocar Agora' : 'Chocando...';
+      btnHatch.disabled = !ready;
+      btnHatch.addEventListener('click', () => {
+        collectHatchedIncubatorEgg();
+        renderCampIncubatorModal();
+      });
+      card.querySelector('.board-task-foot').appendChild(btnHatch);
+      secActive.appendChild(card);
+    } else {
+      const note = document.createElement('p');
+      note.className = 'campfire-note';
+      note.textContent = 'Nenhum ovo na Chocadeira. Escolha um ovo coletado abaixo.';
+      secActive.appendChild(note);
+    }
+    body.appendChild(secActive);
+
+    const secUp = document.createElement('section');
+    secUp.className = 'campfire-section';
+    secUp.innerHTML = '<h3>Melhorar Velocidade</h3>';
+    const upRow = document.createElement('div');
+    upRow.className = 'camp-station-row';
+    const upInfo = document.createElement('span');
+    upInfo.textContent = nextLv
+      ? `Próximo: ${nextLv.label} · Custa ${nextLv.cost} CR`
+      : `Nível máximo atingido (${lvDef.label})`;
+    upRow.appendChild(upInfo);
+    const btnUp = document.createElement('button');
+    btnUp.id = 'btn-inc-upgrade';
+    btnUp.type = 'button';
+    btnUp.className = `mini-btn ${nextLv ? 'mini-btn-primary' : ''}`;
+    btnUp.textContent = nextLv ? `Melhorar (${nextLv.cost} CR)` : 'MÁX';
+    btnUp.disabled = !nextLv || (state.credits || 0) < nextLv.cost;
+    btnUp.addEventListener('click', () => {
+      upgradeCampIncubator();
+      renderCampIncubatorModal();
+    });
+    upRow.appendChild(btnUp);
+    secUp.appendChild(upRow);
+    body.appendChild(secUp);
+
+    const secBag = document.createElement('section');
+    secBag.className = 'campfire-section';
+    secBag.innerHTML = `<h3>Ovos Coletados (${eggs.length}/6)</h3>`;
+    if (eggs.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'campfire-note';
+      p.textContent = 'Explore ninhos selvagens para coletar ovos comuns e dourados.';
+      secBag.appendChild(p);
+    } else {
+      for (const egg of eggs) {
+        const sp = SPECIES_MAP[egg.speciesId];
+        const row = document.createElement('div');
+        row.className = 'camp-station-row';
+        const txt = document.createElement('span');
+        txt.textContent = `${egg.golden ? '✨ Raro' : '🥚 Comum'} · ${sp ? sp.speciesName : egg.speciesName}`;
+        row.appendChild(txt);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mini-btn mini-btn-primary';
+        btn.textContent = 'Colocar';
+        btn.disabled = Boolean(inc.activeEgg);
+        btn.addEventListener('click', () => {
+          startIncubatingEgg(egg.id);
+          renderCampIncubatorModal();
+        });
+        row.appendChild(btn);
+        secBag.appendChild(row);
+      }
+    }
+    body.appendChild(secBag);
+  }
+
+  function openCampIncubatorModal() {
+    renderCampIncubatorModal();
+    openCampStationDialog();
+  }
+
+  function renderCampFeederModal() {
+    const title = document.getElementById('camp-station-title');
+    const sub = document.getElementById('camp-station-subtitle');
+    const body = document.getElementById('camp-station-body');
+    if (!body) return;
+    activeCampStationMode = 'feeder';
+    const feeder = ensureCampFeederState();
+    const pct = Math.round((feeder.food / feeder.maxFood) * 100);
+    const growing = getCampGrowingDinos();
+    if (title) title.textContent = '🌿 Comedouro dos Dinos';
+    if (sub) sub.textContent = `Enquanto abastecido, Filhotes e Jovens no acampamento crescem 2.5× mais rápido (${growing.length} crescendo agora)`;
+    body.innerHTML = '';
+
+    const secMeter = document.createElement('section');
+    secMeter.className = 'campfire-section';
+    secMeter.innerHTML = `
+      <h3>Nível de Comida (${pct}%)</h3>
+      <div class="camp-meter-track"><div class="camp-meter-fill${pct >= 60 ? '' : ' rare'}" style="width:${pct}%"></div></div>
+      <p class="campfire-note">${pct > 0 ? 'Bônus ativo: crescimento 2.5× para Filhotes e Jovens presentes no acampamento.' : 'Comedouro vazio. Abasteça com frutas, peixe/carne ou cogumelos abaixo.'}</p>
+    `;
+    body.appendChild(secMeter);
+
+    const secFood = document.createElement('section');
+    secFood.className = 'campfire-section';
+    secFood.innerHTML = '<h3>Abastecer com Recursos da Mochila</h3>';
+    for (const [key, def] of Object.entries(CAMP_FEEDER_ITEMS)) {
+      const have = Math.max(0, Math.floor(Number(state.bag?.[key]) || 0));
+      const row = document.createElement('div');
+      row.className = 'camp-station-row';
+      const txt = document.createElement('span');
+      txt.textContent = `${def.label} (+${def.food}% · Você tem ${have})`;
+      row.appendChild(txt);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mini-btn mini-btn-feed';
+      btn.dataset.feederItem = key;
+      btn.textContent = 'Colocar 1';
+      btn.disabled = have <= 0 || feeder.food >= feeder.maxFood;
+      btn.addEventListener('click', () => {
+        feedCampTrough(key, 1);
+        renderCampFeederModal();
+      });
+      row.appendChild(btn);
+      secFood.appendChild(row);
+    }
+    body.appendChild(secFood);
+  }
+
+  function openCampFeederModal() {
+    renderCampFeederModal();
+    openCampStationDialog();
+  }
+
+  function renderCampBoardModal() {
+    const title = document.getElementById('camp-station-title');
+    const sub = document.getElementById('camp-station-subtitle');
+    const body = document.getElementById('camp-station-body');
+    if (!body) return;
+    activeCampStationMode = 'board';
+    const board = ensureCampBoardState();
+    if (title) title.textContent = `📋 Quadro de Encomendas (#${board.rotation || 1})`;
+    if (sub) sub.textContent = `Missões simples e rotativas · Saldo atual: ${state.credits || 0} CR`;
+    body.innerHTML = '';
+
+    for (const t of board.tasks) {
+      const pct = Math.min(100, Math.round((t.progress / t.target) * 100));
+      const ready = !t.claimed && t.progress >= t.target;
+      const card = document.createElement('div');
+      card.className = `board-task-card${ready ? ' ready' : ''}${t.claimed ? ' claimed' : ''}`;
+      card.dataset.boardTaskId = t.id;
+      card.innerHTML = `
+        <div class="board-task-head">
+          <span>${t.claimed ? '✅ ' : ready ? '⭐ ' : '📌 '}${t.title}</span>
+          <span>${t.progress}/${t.target}</span>
+        </div>
+        <div class="camp-meter-track"><div class="camp-meter-fill${ready ? ' rare' : ''}" style="width:${pct}%"></div></div>
+        <div class="board-task-foot">
+          <span>Recompensa: <strong>+${t.reward} CR</strong></span>
+        </div>
+      `;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mini-btn ${ready ? 'mini-btn-primary' : ''}`;
+      btn.textContent = t.claimed ? 'Resgatada' : ready ? `Resgatar +${t.reward} CR` : 'Em andamento';
+      btn.disabled = !ready;
+      if (ready) {
+        btn.addEventListener('click', () => {
+          claimCampBoardTask(t.id);
+          renderCampBoardModal();
+        });
+      }
+      card.querySelector('.board-task-foot').appendChild(btn);
+      body.appendChild(card);
+    }
+
+    const footRow = document.createElement('div');
+    footRow.className = 'camp-station-row';
+    footRow.style.marginTop = '10px';
+    const note = document.createElement('span');
+    note.textContent = 'Ao concluir as 3 encomendas, novas surgem automaticamente.';
+    footRow.appendChild(note);
+    const btnRotate = document.createElement('button');
+    btnRotate.id = 'btn-board-rotate';
+    btnRotate.type = 'button';
+    btnRotate.className = 'mini-btn';
+    btnRotate.textContent = 'Trocar (30 CR)';
+    btnRotate.disabled = (state.credits || 0) < 30;
+    btnRotate.addEventListener('click', () => {
+      if ((state.credits || 0) < 30) return;
+      state.credits -= 30;
+      rotateCampBoardTasks();
+      updateTopHud();
+      showToast('📋 Encomendas renovadas!');
+      renderCampBoardModal();
+    });
+    footRow.appendChild(btnRotate);
+    body.appendChild(footRow);
+  }
+
+  function openCampBoardModal() {
+    renderCampBoardModal();
+    openCampStationDialog();
   }
 
   /* ---- Pequenos Eventos de Mundo (Manadas, Meteoro Noturno e Sombras de Pterossauros) ---- */
@@ -11086,6 +11657,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     // Atualiza IA dos dinossauros vivos nos chunks ativos e avança crescimento fixo por porte (Equipe + Cercado)
     updateWildDinos(dt, px, py);
     updateDinoGrowthTimers(dt);
+    updateCampIncubator(dt);
 
     ctx.fillStyle = '#131B16';
     ctx.fillRect(0, 0, viewW, viewH);
@@ -11227,7 +11799,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         const isCampTent = p.kind === 'tenda_grande' || p.kind === 'camp_tent' || p.kind === 'camp_tent_small';
         const isCampLamp = p.kind === 'poste_lanterna' || p.kind === 'camp_lamp';
         const isNewCrateBarrelProp = p.kind === 'prop_crate_single' || p.kind === 'prop_crate_stack' || p.kind === 'prop_barrel_single' || p.kind === 'prop_barrel_pair' || p.kind === 'prop_mixed_stack';
-        const isCampDecor = isNewCrateBarrelProp || p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out';
+        const isCampDecor = isNewCrateBarrelProp || p.kind === 'camp_crates' || p.kind === 'camp_barrels' || p.kind === 'camp_firewood' || p.kind === 'camp_sign' || p.kind === 'camp_fire_out' || p.kind === 'camp_incubator' || p.kind === 'camp_feeder' || p.kind === 'camp_board';
         const isCampFireLit = p.kind === 'camp_fire_lit';
         const isFieldObj = p.kind === 'amber_node' || p.kind === 'amber_rock' || p.kind === 'amber_nugget' || p.kind === 'nest';
         const boulderSlot = p.kind === 'boulder' ? ((Math.abs((p.tx * 7 + p.ty * 13 + (p.v || 0)) | 0)) % 3) : 0;
@@ -11330,18 +11902,24 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
                             ]
                           : (isCampDecor && campSpr)
                             ? [
-                                p.kind === 'camp_sign' ? (sx + 15) : (sx + 16),
+                                p.kind === 'camp_sign' ? (sx + 15) : p.kind === 'camp_feeder' ? (sx + 32) : (sx + 16),
                                 sy + (p.kind === 'camp_fire_out' ? 27 : 29),
                                 p.kind === 'camp_sign'
                                   ? 8.5
-                                  : p.kind === 'camp_fire_out'
-                                    ? 18
-                                    : p.kind === 'camp_barrels'
-                                      ? 16
-                                      : p.kind === 'camp_firewood'
-                                        ? 15
-                                        : Math.max(12, Math.round(campSpr.width * 0.38)),
-                                p.kind === 'camp_sign' ? 3.2 : p.kind === 'camp_fire_out' ? 4.8 : 4.2,
+                                  : p.kind === 'camp_feeder'
+                                    ? 27
+                                    : p.kind === 'camp_incubator'
+                                      ? 15
+                                      : p.kind === 'camp_board'
+                                        ? 18
+                                        : p.kind === 'camp_fire_out'
+                                          ? 18
+                                          : p.kind === 'camp_barrels'
+                                            ? 16
+                                            : p.kind === 'camp_firewood'
+                                              ? 15
+                                              : Math.max(12, Math.round(campSpr.width * 0.38)),
+                                p.kind === 'camp_sign' ? 3.2 : p.kind === 'camp_fire_out' ? 4.8 : p.kind === 'camp_feeder' ? 5.2 : 4.2,
                                 0,
                                 true,
                                 0.18
@@ -11584,10 +12162,55 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
               ctx.drawImage(spr, sx + ox, sy + oy);
             } else if (isCampDecor) {
               const spr = campSpr;
-              const ox = Math.round((TILE_SIZE - spr.width) / 2);
+              const ox = p.kind === 'camp_feeder'
+                ? Math.round((TILE_SIZE * 2 - spr.width) / 2)
+                : Math.round((TILE_SIZE - spr.width) / 2);
               // Base real 0px de margem inferior pousada firmemente sobre a sombra de contato
               const oy = p.kind === 'camp_fire_out' ? (28 - spr.height) : (29 - spr.height);
               ctx.drawImage(spr, sx + ox, sy + oy);
+              if (p.kind === 'camp_incubator' && state.campIncubator?.activeEgg) {
+                const e = state.campIncubator.activeEgg;
+                if (e.remainingSec > 0) {
+                  const pct = e.totalSec > 0 ? Math.max(0, Math.min(1, (e.totalSec - e.remainingSec) / e.totalSec)) : 1;
+                  const bx = sx + 3;
+                  const by = sy + oy - 7;
+                  ctx.fillStyle = 'rgba(16, 20, 22, 0.88)';
+                  ctx.fillRect(bx - 1, by - 1, 28, 6);
+                  ctx.fillStyle = e.golden ? '#FFE066' : '#5CE08C';
+                  ctx.fillRect(bx, by, Math.max(1, Math.round(26 * pct)), 4);
+                } else {
+                  const bobE = Math.round(Math.sin(animTick * 5.2) * 2.5);
+                  const ex = sx + 16;
+                  const ey = sy + oy - 10 + bobE;
+                  ctx.fillStyle = '#1E1608';
+                  ctx.fillRect(ex - 4, ey - 5, 8, 10);
+                  ctx.fillRect(ex - 5, ey - 3, 10, 6);
+                  ctx.fillStyle = e.golden ? '#FFE066' : '#FFF4C8';
+                  ctx.fillRect(ex - 3, ey - 4, 6, 8);
+                  ctx.fillRect(ex - 4, ey - 2, 8, 4);
+                  ctx.fillStyle = '#FFFFFF';
+                  ctx.fillRect(ex - 2, ey - 3, 2, 2);
+                }
+              } else if (p.kind === 'camp_feeder' && state.campFeeder?.food > 0) {
+                const fPct = Math.max(0, Math.min(1, state.campFeeder.food / (state.campFeeder.maxFood || 100)));
+                const bx = sx + 18;
+                const by = sy + oy - 6;
+                ctx.fillStyle = 'rgba(16, 20, 22, 0.86)';
+                ctx.fillRect(bx - 1, by - 1, 30, 5);
+                ctx.fillStyle = fPct >= 0.5 ? '#6CE394' : '#F2B844';
+                ctx.fillRect(bx, by, Math.max(1, Math.round(28 * fPct)), 3);
+              } else if (p.kind === 'camp_board' && hasClaimableBoardTask()) {
+                const bobB = Math.round(Math.sin(animTick * 5.4) * 2);
+                const qx = sx + 16;
+                const qy = sy + oy - 11 + bobB;
+                ctx.fillStyle = '#1C1408';
+                ctx.fillRect(qx - 5, qy - 6, 10, 12);
+                ctx.fillStyle = '#FFE066';
+                ctx.fillRect(qx - 4, qy - 5, 8, 10);
+                ctx.fillStyle = '#2B1606';
+                ctx.fillRect(qx - 1, qy - 3, 2, 4);
+                ctx.fillRect(qx - 1, qy + 2, 2, 2);
+              }
             } else {
               const spr = getNaturePropSprite(p.kind, p.v, p.theme);
               const mineRec = BREAKABLE_RESOURCE_PROPS.has(p.kind) ? mineProgressMap.get(`${p.tx},${p.ty}`) : null;
@@ -14944,6 +15567,34 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         return extras.length;
       },
       openCabinTab: (tab) => openCabinModal(tab),
+      openIncubator: () => openCampIncubatorModal(),
+      openFeeder: () => openCampFeederModal(),
+      openBoard: () => openCampBoardModal(),
+      addTestEgg: (speciesId = 1, golden = false, biome = 'badlands') => {
+        if (!Array.isArray(state.incubatingEggs)) state.incubatingEggs = [];
+        const id = `egg_t_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        state.incubatingEggs.push({ id, speciesId, speciesName: SPECIES_MAP[speciesId]?.speciesName || 'Dino', collectedCycle: 0, readyCycle: 1, variant: null, golden, biome });
+        saveGame(true);
+        return id;
+      },
+      startIncubating: (id) => startIncubatingEgg(id),
+      upgradeIncubator: () => upgradeCampIncubator(),
+      hatchIncubator: () => collectHatchedIncubatorEgg(),
+      tickIncubator: (dt) => updateCampIncubator(dt),
+      feedTrough: (k, q) => feedCampTrough(k, q),
+      tickGrowth: (dt) => updateDinoGrowthTimers(dt),
+      triggerBoardEvent: (ev, p) => progressCampBoardTask(ev, p),
+      claimBoardTask: (id) => claimCampBoardTask(id),
+      getCampSystemsState: () => ({
+        credits: state.credits || 0,
+        bag: { ...(state.bag || {}) },
+        incubatingEggs: [...(state.incubatingEggs || [])],
+        campIncubator: JSON.parse(JSON.stringify(ensureCampIncubatorState())),
+        campFeeder: { ...ensureCampFeederState() },
+        campBoard: JSON.parse(JSON.stringify(ensureCampBoardState())),
+        growingCount: getCampGrowingDinos().length,
+        sampleGrowingGrowthSec: getCampGrowingDinos()[0] ? getDinoGrowthSecSafe(getCampGrowingDinos()[0]) : null
+      }),
       testCappedWoodAdd: (amount) => addCappedResource('wood', amount),
       sellDino: (uid) => sellRecruitedDino(uid),
       getSellPrice: (uid) => {

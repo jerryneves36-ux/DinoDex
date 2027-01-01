@@ -2,6 +2,8 @@
    DinoDex • Módulo de Persistência e Save (ES Module nativo)
    ========================================================================== */
 
+import { CAMP_BOARD_POOL, CAMP_INCUBATOR_LEVELS } from './data.js';
+
 export const SAVE_KEY = 'dinodex_save_v11';
 export const LEGACY_SAVE_KEYS = [
   'dinodex_save_v1', 'dinodex_save_v2', 'dinodex_save_v3', 'dinodex_save_v4',
@@ -22,6 +24,110 @@ export function createSaveSystem({
   getWeatherState,
   showToast
 }) {
+  function createDefaultCampIncubator() {
+    return { level: 0, activeEgg: null };
+  }
+
+  function createDefaultCampFeeder() {
+    return { food: 0, maxFood: 100 };
+  }
+
+  function createDefaultCampBoard() {
+    return {
+      rotation: 1,
+      tasks: CAMP_BOARD_POOL.slice(0, 3).map((t) => ({
+        id: t.id,
+        kind: t.kind,
+        title: t.title,
+        target: t.target,
+        progress: 0,
+        reward: t.reward,
+        claimed: false,
+        meta: t.meta ? { ...t.meta } : {}
+      }))
+    };
+  }
+
+  function sanitizeCampIncubator(raw) {
+    const base = createDefaultCampIncubator();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+    const maxLv = Math.max(0, CAMP_INCUBATOR_LEVELS.length - 1);
+    const level = toSafeInt(raw.level, 0, 0, maxLv);
+    let activeEgg = null;
+    if (raw.activeEgg && typeof raw.activeEgg === 'object' && typeof raw.activeEgg.speciesId === 'number' && SPECIES_MAP[raw.activeEgg.speciesId]) {
+      const e = raw.activeEgg;
+      const totalSec = Math.max(10, Math.min(3600, Number.isFinite(Number(e.totalSec)) ? Number(e.totalSec) : (e.golden ? 180 : 60)));
+      const rem = Number.isFinite(Number(e.remainingSec)) ? Math.max(0, Math.min(totalSec, Number(e.remainingSec))) : totalSec;
+      activeEgg = {
+        id: (typeof e.id === 'string' && e.id) ? e.id.slice(0, 64) : `egg_${Date.now()}`,
+        speciesId: e.speciesId,
+        speciesName: typeof e.speciesName === 'string' ? e.speciesName.slice(0, 64) : SPECIES_MAP[e.speciesId].speciesName,
+        golden: Boolean(e.golden),
+        variant: (e.variant === 'albino' || e.variant === 'melanico') ? e.variant : null,
+        biome: typeof e.biome === 'string' ? e.biome.slice(0, 32) : '',
+        totalSec,
+        remainingSec: rem,
+        readyNotified: Boolean(e.readyNotified)
+      };
+    }
+    return { level, activeEgg };
+  }
+
+  function sanitizeCampFeeder(raw) {
+    const base = createDefaultCampFeeder();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+    const food = Number.isFinite(Number(raw.food)) ? Math.max(0, Math.min(100, Number(raw.food))) : 0;
+    return { food, maxFood: 100 };
+  }
+
+  function sanitizeCampBoard(raw) {
+    const base = createDefaultCampBoard();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+    const rotation = toSafeInt(raw.rotation, 1, 1, 999999);
+    const poolMap = new Map(CAMP_BOARD_POOL.map((p) => [p.id, p]));
+    const clean = [];
+    const seen = new Set();
+    if (Array.isArray(raw.tasks)) {
+      for (const rt of raw.tasks) {
+        if (!rt || typeof rt !== 'object' || typeof rt.id !== 'string') continue;
+        const def = poolMap.get(rt.id);
+        if (!def || seen.has(def.id)) continue;
+        seen.add(def.id);
+        const target = def.target;
+        const progress = toSafeInt(rt.progress, 0, 0, target);
+        clean.push({
+          id: def.id,
+          kind: def.kind,
+          title: def.title,
+          target,
+          progress,
+          reward: def.reward,
+          claimed: Boolean(rt.claimed) && progress >= target,
+          meta: def.meta ? { ...def.meta } : {}
+        });
+        if (clean.length >= 3) break;
+      }
+    }
+    if (clean.length < 3) {
+      for (const def of CAMP_BOARD_POOL) {
+        if (seen.has(def.id)) continue;
+        seen.add(def.id);
+        clean.push({
+          id: def.id,
+          kind: def.kind,
+          title: def.title,
+          target: def.target,
+          progress: 0,
+          reward: def.reward,
+          claimed: false,
+          meta: def.meta ? { ...def.meta } : {}
+        });
+        if (clean.length >= 3) break;
+      }
+    }
+    return { rotation, tasks: clean.length > 0 ? clean : base.tasks };
+  }
+
   function createDefaultTutorialState() {
     return {
       prompted: false,
@@ -187,6 +293,9 @@ export function createSaveSystem({
       lootedPois: [],
       scannedNests: [],
       incubatingEggs: [],
+      campIncubator: createDefaultCampIncubator(),
+      campFeeder: createDefaultCampFeeder(),
+      campBoard: createDefaultCampBoard(),
       worldEvents: { meteorCrater: null },
       steps: 0,
       party: [],
@@ -342,16 +451,21 @@ export function createSaveSystem({
       incubatingEggs: Array.isArray(parsed.incubatingEggs)
         ? parsed.incubatingEggs
             .filter((e) => e && typeof e.speciesId === 'number' && SPECIES_MAP[e.speciesId])
-            .slice(0, 3)
+            .slice(0, 6)
             .map((e) => ({
               id: (typeof e.id === 'string' && e.id) ? e.id.slice(0, 64) : `egg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
               speciesId: e.speciesId,
               speciesName: typeof e.speciesName === 'string' ? e.speciesName.slice(0, 64) : SPECIES_MAP[e.speciesId].speciesName,
               collectedCycle: toSafeInt(e.collectedCycle, 0, 0, 9999999),
               readyCycle: toSafeInt(e.readyCycle, 1, 0, 9999999),
-              variant: (e.variant === 'albino' || e.variant === 'melanico') ? e.variant : null
+              variant: (e.variant === 'albino' || e.variant === 'melanico') ? e.variant : null,
+              golden: Boolean(e.golden),
+              biome: typeof e.biome === 'string' ? e.biome.slice(0, 32) : ''
             }))
         : [],
+      campIncubator: sanitizeCampIncubator(parsed.campIncubator),
+      campFeeder: sanitizeCampFeeder(parsed.campFeeder),
+      campBoard: sanitizeCampBoard(parsed.campBoard),
       worldEvents: {
         meteorCrater: (parsed.worldEvents && parsed.worldEvents.meteorCrater && typeof parsed.worldEvents.meteorCrater.x === 'number' && typeof parsed.worldEvents.meteorCrater.y === 'number' && Number.isFinite(parsed.worldEvents.meteorCrater.x) && Number.isFinite(parsed.worldEvents.meteorCrater.y) && !parsed.worldEvents.meteorCrater.collected)
           ? {

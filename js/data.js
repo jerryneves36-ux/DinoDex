@@ -949,21 +949,26 @@ export const CAMP_STRUCTURES = [
   { x: 5,  y: 5, propKind: 'camp_firewood',      v: 1, action: null,       label: '', name: 'Pilha de Lenha' },
   { x: 5,  y: 3, propKind: 'prop_barrel_single', v: 0, action: null,       label: '', name: 'Barril de Água' },
 
-  // 6. Pátio Central Aberto (0, 0) — Fogueira acesa com caldeirão, pilha de lenha, placa de madeira e postes com lampião fora do caminho da cabana
-  { x: 0,  y: 0,  propKind: 'camp_fire_lit',  v: 0, action: 'campfire', label: 'E: 🔥 Fogueira com Caldeirão', name: 'Fogueira Central' },
-  { x: 2,  y: 0,  propKind: 'camp_firewood',  v: 0, action: 'campfire', label: 'E: 🔥 Lenha da Fogueira', name: 'Pilha de Lenha' },
-  { x: -3, y: -1, propKind: 'poste_lanterna', v: 0, action: null,       label: '', name: 'Poste com Lampião' },
-  { x: 3,  y: -1, propKind: 'poste_lanterna', v: 0, action: null,       label: '', name: 'Poste com Lampião' },
-  { x: -4, y: 2,  propKind: 'poste_lanterna', v: 0, action: null,       label: '', name: 'Poste com Lampião' },
-  { x: -2, y: 2,  propKind: 'camp_sign',      v: 0, action: 'sign',     label: 'E: Placa do Acampamento', name: 'Placa de Madeira' },
+  // 6. Pátio Central Aberto (0, 0) — Fogueira acesa com caldeirão, chocadeira, pilha de lenha, placa, quadro de encomendas e postes com lampião
+  { x: 0,  y: 0,  propKind: 'camp_fire_lit',  v: 0, action: 'campfire',  label: 'E: 🔥 Fogueira com Caldeirão', name: 'Fogueira Central' },
+  { x: -2, y: 0,  propKind: 'camp_incubator', v: 0, action: 'incubator', label: 'E: 🥚 Chocadeira / Incubadora', name: 'Chocadeira' },
+  { x: 2,  y: 0,  propKind: 'camp_firewood',  v: 0, action: 'campfire',  label: 'E: 🔥 Lenha da Fogueira', name: 'Pilha de Lenha' },
+  { x: -3, y: -1, propKind: 'poste_lanterna', v: 0, action: null,        label: '', name: 'Poste com Lampião' },
+  { x: 3,  y: -1, propKind: 'poste_lanterna', v: 0, action: null,        label: '', name: 'Poste com Lampião' },
+  { x: -4, y: 2,  propKind: 'poste_lanterna', v: 0, action: null,        label: '', name: 'Poste com Lampião' },
+  { x: -2, y: 2,  propKind: 'camp_sign',      v: 0, action: 'sign',      label: 'E: Placa do Acampamento', name: 'Placa de Madeira' },
+  { x: 2,  y: 2,  propKind: 'camp_board',     v: 0, action: 'board',     label: 'E: 📋 Quadro de Encomendas', name: 'Quadro de Encomendas' },
 
-  // 7. Placa do Cercado Natural (ao lado esquerdo da cerca do cercado sul)
-  { x: -4, y: 4,  propKind: 'camp_sign', v: 0, action: 'storage', label: 'E: 🦖 Cercado Natural', name: 'Placa do Cercado' }
+  // 7. Placa do Cercado Natural e Comedouro na área aberta dos dinossauros
+  { x: -4, y: 4,  propKind: 'camp_sign',    v: 0, action: 'storage', label: 'E: 🦖 Cercado Natural', name: 'Placa do Cercado' },
+  { x: 1,  y: 6,  propKind: 'camp_feeder',  v: 0, action: 'feeder',  label: 'E: 🌿 Comedouro dos Dinos', name: 'Comedouro' },
+  { x: 2,  y: 6,  propKind: 'camp_blocker', v: 0, action: 'feeder',  label: 'E: 🌿 Comedouro dos Dinos', name: 'Comedouro' }
 ];
 
 // Fontes fixas de luz noturna da Vila (raios contidos e suaves, sem estourar o branco na neve)
 export const CAMP_NIGHT_LIGHTS = [
   { x: 0.5,  y: 0.4,  r: 82, str: 0.76, glowR: 42, rgb: [255, 168, 66],  alpha: 0.14, flicker: true },  // Fogueira Central com Caldeirão
+  { x: -1.5, y: 0.2,  r: 46, str: 0.56, glowR: 22, rgb: [255, 178, 86],  alpha: 0.11, flicker: true },  // Chocadeira / Incubadora
   { x: -2.6, y: -1.1, r: 62, str: 0.68, glowR: 32, rgb: [255, 214, 118], alpha: 0.11, flicker: false }, // Poste Lampião NW
   { x: 3.4,  y: -1.1, r: 62, str: 0.68, glowR: 32, rgb: [255, 214, 118], alpha: 0.11, flicker: false }, // Poste Lampião NE
   { x: -3.6, y: 1.9,  r: 62, str: 0.68, glowR: 32, rgb: [255, 214, 118], alpha: 0.11, flicker: false }, // Poste Lampião SW
@@ -1260,3 +1265,37 @@ export const WILD_POOLS = {
     volcano:  [23, 44, 46]                    // Alfas vulcânicos (T-Rex, Carnotauro, Giganotossauro)
   }
 };
+
+// ---- Estações do Acampamento Base (Chocadeira, Comedouro e Quadro de Encomendas) ----
+export const CAMP_INCUBATOR_LEVELS = [
+  { mult: 1.0,  cost: 0,    label: 'Nv. 1 (1.0×)' },
+  { mult: 1.35, cost: 250,  label: 'Nv. 2 (1.35×)' },
+  { mult: 1.75, cost: 550,  label: 'Nv. 3 (1.75×)' },
+  { mult: 2.25, cost: 1000, label: 'Nv. 4 (2.25×)' }
+];
+
+export const CAMP_INCUBATOR_BASE_SEC = {
+  common: 60,   // ~1 min para ovo comum
+  rare:   180   // ~3 min para ovo raro/dourado (faixa 2–5 min)
+};
+
+export const CAMP_FEEDER_ITEMS = {
+  berries:         { label: 'Frutas Silvestres', food: 25 },
+  fish:            { label: 'Peixe / Carne',     food: 35 },
+  mushrooms:       { label: 'Cogumelos',         food: 20 },
+  roastedBerry:    { label: 'Fruta Assada',      food: 40 },
+  grilledMushroom: { label: 'Cogumelo Grelhado', food: 40 }
+};
+
+export const CAMP_BOARD_POOL = [
+  { id: 'find_egg_canion',   kind: 'find_egg',         title: 'Encontre 1 ovo no Cânion',        target: 1, reward: 220, meta: { biome: 'badlands' } },
+  { id: 'sell_jovem',        kind: 'sell_dino',        title: 'Venda 1 dino Jovem',              target: 1, reward: 200, meta: { stage: 'jovem' } },
+  { id: 'discover_albino',   kind: 'discover_variant', title: 'Descubra uma variante Albino',    target: 1, reward: 320, meta: { variant: 'albino' } },
+  { id: 'find_egg_any',      kind: 'find_egg',         title: 'Colete 1 ovo de qualquer bioma',  target: 1, reward: 140, meta: {} },
+  { id: 'sell_adulto',       kind: 'sell_dino',        title: 'Venda 1 dino Adulto',             target: 1, reward: 280, meta: { stage: 'adulto' } },
+  { id: 'discover_melanico', kind: 'discover_variant', title: 'Descubra uma variante Melânico',  target: 1, reward: 320, meta: { variant: 'melanico' } },
+  { id: 'hatch_egg',         kind: 'hatch_egg',        title: 'Choque 1 ovo na Chocadeira',      target: 1, reward: 160, meta: {} },
+  { id: 'feed_trough',       kind: 'feed_trough',      title: 'Abasteça o Comedouro (2×)',       target: 2, reward: 120, meta: {} },
+  { id: 'mine_amber',        kind: 'mine_amber',       title: 'Minere 2 veios de âmbar',         target: 2, reward: 150, meta: {} },
+  { id: 'scan_dinos',        kind: 'scan_dino',        title: 'Escaneie 3 dinossauros',          target: 3, reward: 140, meta: {} }
+];

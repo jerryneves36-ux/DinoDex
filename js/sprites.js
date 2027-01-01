@@ -2113,7 +2113,8 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
   const CAMP_PNG_FILES = [
     'camp_cabin', 'camp_lab', 'camp_clinic', 'camp_shop',
     'tenda_grande', 'poste_lanterna', 'camp_tent_small',
-    'camp_firewood', 'camp_sign'
+    'camp_firewood', 'camp_sign',
+    'chocadeira_incubadora', 'comedouro_cocho', 'quadro_missoes'
   ];
   const campPngImages = new Map();
   const campPngStatus = { requested: 0, loaded: 0, failed: [] };
@@ -5331,6 +5332,9 @@ export function createSpriteSystem({ TILE_SIZE, VARIANT_META, SPECIES_MAP }) {
     camp_barrels:       { map: 'prop', name: 'par_barris' },
     camp_firewood:      { map: 'camp', name: 'camp_firewood' },
     camp_sign:          { map: 'camp', name: 'camp_sign' },
+    camp_incubator:     { map: 'camp', name: 'chocadeira_incubadora' },
+    camp_feeder:        { map: 'camp', name: 'comedouro_cocho' },
+    camp_board:         { map: 'camp', name: 'quadro_missoes' },
     camp_fire_lit:      { map: 'obj',  name: 'campfire_lit' },
     camp_fire_out:      { map: 'obj',  name: 'campfire_out' }
   };

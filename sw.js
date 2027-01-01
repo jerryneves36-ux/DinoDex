@@ -1,5 +1,5 @@
 /* Service Worker offline do DinoDex (compatível com GitHub Pages) */
-const CACHE_NAME = 'dinodex-cache-v114';
+const CACHE_NAME = 'dinodex-cache-v115';
 
 const PRECACHE_ASSETS = [
   './',
@@ -46,6 +46,9 @@ const PRECACHE_ASSETS = [
   './assets/sprites/camp/camp_lab.png',
   './assets/sprites/camp/camp_shop.png',
   './assets/sprites/camp/camp_sign.png',
+  './assets/sprites/camp/chocadeira_incubadora.png',
+  './assets/sprites/camp/comedouro_cocho.png',
+  './assets/sprites/camp/quadro_missoes.png',
   './assets/sprites/camp/camp_tent_small.png',
   './assets/sprites/camp/poste_lanterna.png',
   './assets/sprites/camp/tenda_grande.png',
