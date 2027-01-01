@@ -296,7 +296,7 @@ export function createSaveSystem({
       campIncubator: createDefaultCampIncubator(),
       campFeeder: createDefaultCampFeeder(),
       campBoard: createDefaultCampBoard(),
-      worldEvents: { meteorCrater: null },
+      worldEvents: { meteorCrater: null, meteorRareNest: null },
       steps: 0,
       party: [],
       storage: [],
@@ -472,6 +472,17 @@ export function createSaveSystem({
               x: sanitizeCoord(parsed.worldEvents.meteorCrater.x, 0),
               y: sanitizeCoord(parsed.worldEvents.meteorCrater.y, 0),
               createdCycle: toSafeInt(parsed.worldEvents.meteorCrater.createdCycle, 0, 0, 9999999),
+              collected: false
+            }
+          : null,
+        meteorRareNest: (parsed.worldEvents && parsed.worldEvents.meteorRareNest && typeof parsed.worldEvents.meteorRareNest.x === 'number' && typeof parsed.worldEvents.meteorRareNest.y === 'number' && Number.isFinite(parsed.worldEvents.meteorRareNest.x) && Number.isFinite(parsed.worldEvents.meteorRareNest.y) && SPECIES_MAP[parsed.worldEvents.meteorRareNest.speciesId] && !parsed.worldEvents.meteorRareNest.collected)
+          ? {
+              x: sanitizeCoord(parsed.worldEvents.meteorRareNest.x, 0),
+              y: sanitizeCoord(parsed.worldEvents.meteorRareNest.y, 0),
+              speciesId: parsed.worldEvents.meteorRareNest.speciesId,
+              biome: typeof parsed.worldEvents.meteorRareNest.biome === 'string' ? parsed.worldEvents.meteorRareNest.biome.slice(0, 32) : 'meadow',
+              theme: typeof parsed.worldEvents.meteorRareNest.theme === 'string' ? parsed.worldEvents.meteorRareNest.theme.slice(0, 32) : 'valley',
+              createdCycle: toSafeInt(parsed.worldEvents.meteorRareNest.createdCycle, 0, 0, 9999999),
               collected: false
             }
           : null

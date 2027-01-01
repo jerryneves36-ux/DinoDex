@@ -8470,6 +8470,24 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       collectMeteorCrater();
       return;
     }
+    const meteorRareNest = state.worldEvents && state.worldEvents.meteorRareNest;
+    if (meteorRareNest && !meteorRareNest.collected && (
+      (meteorRareNest.x === fx && meteorRareNest.y === fy) ||
+      (meteorRareNest.x === state.player.x && meteorRareNest.y === state.player.y)
+    )) {
+      openNestModal({
+        kind: 'nest',
+        tx: meteorRareNest.x,
+        ty: meteorRareNest.y,
+        v: 10,
+        theme: meteorRareNest.theme || 'valley',
+        biome: meteorRareNest.biome || 'meadow',
+        guardSpeciesId: meteorRareNest.speciesId,
+        hasGoldenEgg: true,
+        isMeteorRareNest: true
+      });
+      return;
+    }
     if (underCell && underCell.prop && POI_META[underCell.prop.kind]) {
       interactPoiAt(underCell.prop, state.player.x, state.player.y);
       return;
@@ -8734,6 +8752,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       progressCampBoardTask('find_egg', { biome: nestBiome });
       if (isGolden) state.credits = (state.credits || 0) + 80;
       state.lootedPois.push(nestKey);
+      if (nestProp.isMeteorRareNest && state.worldEvents) {
+        state.worldEvents.meteorRareNest = null;
+      }
       removePoiMarker('golden_nest', nestProp.tx, nestProp.ty);
       removePoiMarker('nest', nestProp.tx, nestProp.ty);
       renderMinimap(true);
@@ -9314,9 +9335,22 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     meteorTimer: 44,
     meteorAnim: null, // { sx, sy, ex, ey, t, dur, targetTx, targetTy }
     meteorShockwave: null, // { wx, wy, t, dur, maxR }
+    meteorShowerTimer: 75,
+    meteorShower: null, // { t, dur, spawnAcc, spawned }
+    meteorShowerPool: Array.from({ length: 12 }, (_, i) => ({
+      active: false, sx: 0, sy: 0, vx: 0, vy: 0, len: 64, t: 0, dur: 0.9, hue: i % 3
+    })),
     herdEventTimer: 52,
     activeHerdRoute: null // { herdId, vx, vy, timer }
   };
+
+  // Pools fixos zero-alocação para reações ambientais (ondas de chuva na água e vapor vulcânico)
+  const rainWaterRipplePool = Array.from({ length: 24 }, () => ({ active: false, wx: 0, wy: 0, t: 0, dur: 0.6, maxR: 8 }));
+  let rainWaterRippleCursor = 0;
+  let rainWaterRippleAcc = 0;
+  const volcanoSteamPool = Array.from({ length: 20 }, () => ({ active: false, wx: 0, wy: 0, vx: 0, vy: 0, t: 0, dur: 1.8, size: 3 }));
+  let volcanoSteamCursor = 0;
+  let volcanoSteamAcc = 0;
 
   function ensurePteroPool() {
     if (worldEventsState.pteroPool.length > 0) return;
@@ -9474,6 +9508,97 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     saveGame(true);
   }
 
+  function getCardinalDirectionPt(dx, dy) {
+    const deg = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+    if (deg >= 337.5 || deg < 22.5) return 'Leste';
+    if (deg < 67.5) return 'Sudeste';
+    if (deg < 112.5) return 'Sul';
+    if (deg < 157.5) return 'Sudoeste';
+    if (deg < 202.5) return 'Oeste';
+    if (deg < 247.5) return 'Noroeste';
+    if (deg < 292.5) return 'Norte';
+    return 'Nordeste';
+  }
+
+  function triggerMeteorShowerEvent() {
+    if (!state.started) return false;
+    for (let i = 0; i < worldEventsState.meteorShowerPool.length; i++) {
+      worldEventsState.meteorShowerPool[i].active = false;
+    }
+    worldEventsState.meteorShower = { t: 0, dur: 7.2, spawnAcc: 0.55, spawned: 0 };
+    Sound.chromatic();
+    showToast('🌠 Uma Chuva de Meteoros iluminou o céu noturno!');
+    return true;
+  }
+
+  function spawnMeteorRareNestNearPlayer() {
+    if (!state.started) return null;
+    if (!state.worldEvents) state.worldEvents = { meteorCrater: null, meteorRareNest: null };
+    if (state.worldEvents.meteorRareNest) {
+      removePoiMarker('golden_nest', state.worldEvents.meteorRareNest.x, state.worldEvents.meteorRareNest.y);
+    }
+    const px0 = state.player.x;
+    const py0 = state.player.y;
+    let spot = null;
+    for (let attempt = 0; attempt < 48; attempt++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 10 + Math.random() * 14;
+      const tx = Math.round(px0 + Math.cos(ang) * dist);
+      const ty = Math.round(py0 + Math.sin(ang) * dist);
+      if (Math.abs(tx) <= 13 && Math.abs(ty) <= 13) continue;
+      if (isTileSolidWorld(tx, ty)) continue;
+      const cell = getWorldTileData(tx, ty);
+      if (!cell || cell.water || cell.shallow || cell.lava || cell.ground === 14 || cell.prop) continue;
+      if (Array.isArray(state.lootedPois) && state.lootedPois.includes(`nest:${tx},${ty}`)) continue;
+      spot = { tx, ty, cell };
+      break;
+    }
+    if (!spot) {
+      // Fallback garantido mais próximo fora de água/lava/sólido
+      const alt = findAccessibleMeteorSpot(px0, py0);
+      if (!alt) return null;
+      const cell = getWorldTileData(alt.tx, alt.ty);
+      spot = { tx: alt.tx, ty: alt.ty, cell: cell || { biome: 'meadow' } };
+    }
+    const biome = (spot.cell && spot.cell.biome && BIOME_DEFS[spot.cell.biome]) ? spot.cell.biome : 'meadow';
+    const theme = biome === 'swamp' ? 'swamp'
+      : biome === 'mangue' ? 'mangue'
+        : biome === 'snow' ? 'snow'
+          : biome === 'volcano' ? 'volcano'
+            : (biome === 'canyon' || biome === 'badlands') ? 'canyon'
+              : 'valley';
+    const pool = (WILD_POOLS.far && WILD_POOLS.far[biome]) || (WILD_POOLS.near && WILD_POOLS.near[biome]) || [1, 4, 10];
+    const pickedId = pool[(Math.random() * pool.length) | 0] || 1;
+    const speciesId = getBabyStageId(pickedId);
+    state.worldEvents.meteorRareNest = {
+      x: spot.tx,
+      y: spot.ty,
+      speciesId,
+      biome,
+      theme,
+      createdCycle: state.dayCycles || 0,
+      collected: false
+    };
+    registerPoiMarker('golden_nest', spot.tx, spot.ty, 'Ninho Raro (Meteoros)');
+    renderMinimap(true);
+    const dirTxt = getCardinalDirectionPt(spot.tx - px0, spot.ty - py0);
+    const biomeName = (BIOME_DEFS[biome] && BIOME_DEFS[biome].name) ? BIOME_DEFS[biome].name : 'próximo';
+    Sound.discoveryChime('golden_egg');
+    showToast(`✨🌠 Ninho Raro revelado pela Chuva de Meteoros ao ${dirTxt} (${biomeName})! Veja no minimapa.`);
+    saveGame(true);
+    return state.worldEvents.meteorRareNest;
+  }
+
+  function finishMeteorShowerNow() {
+    if (worldEventsState.meteorShower) {
+      worldEventsState.meteorShower = null;
+      for (let i = 0; i < worldEventsState.meteorShowerPool.length; i++) {
+        worldEventsState.meteorShowerPool[i].active = false;
+      }
+    }
+    return spawnMeteorRareNestNearPlayer();
+  }
+
   function updateWorldEvents(dt, timeInfo) {
     if (!state.started || mode !== 'EXPLORE') return;
 
@@ -9534,6 +9659,54 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     if (mc && (state.dayCycles || 0) - (mc.createdCycle || 0) >= 2) {
       removePoiMarker('meteor', mc.x, mc.y);
       state.worldEvents.meteorCrater = null;
+    }
+
+    // 2c. Chuva de Meteoros estética à noite -> gera um ninho raro garantido ao terminar
+    if (worldEventsState.meteorShower) {
+      const sh = worldEventsState.meteorShower;
+      sh.t += dt;
+      sh.spawnAcc += dt;
+      while (sh.t < sh.dur && sh.spawnAcc >= 0.48) {
+        sh.spawnAcc -= 0.48;
+        const slot = worldEventsState.meteorShowerPool.find((s) => !s.active);
+        if (slot) {
+          slot.active = true;
+          slot.sx = Math.random() * (viewW + 180) - 120;
+          slot.sy = -36 - Math.random() * 80;
+          const spd = 290 + Math.random() * 140;
+          slot.vx = spd * 0.72;
+          slot.vy = spd * 0.78;
+          slot.len = 48 + Math.random() * 42;
+          slot.t = 0;
+          slot.dur = 0.65 + Math.random() * 0.35;
+          slot.hue = (sh.spawned++) % 3;
+        } else {
+          break;
+        }
+      }
+      let anyStreak = false;
+      for (let i = 0; i < worldEventsState.meteorShowerPool.length; i++) {
+        const s = worldEventsState.meteorShowerPool[i];
+        if (!s.active) continue;
+        s.t += dt;
+        s.sx += s.vx * dt;
+        s.sy += s.vy * dt;
+        if (s.t >= s.dur || s.sy > viewH + 60 || s.sx > viewW + 100) {
+          s.active = false;
+        } else {
+          anyStreak = true;
+        }
+      }
+      if (sh.t >= sh.dur && !anyStreak) {
+        worldEventsState.meteorShower = null;
+        spawnMeteorRareNestNearPlayer();
+      }
+    } else if (timeInfo.phase === 'night' && !worldEventsState.meteorAnim && !(state.worldEvents && state.worldEvents.meteorRareNest)) {
+      worldEventsState.meteorShowerTimer -= dt;
+      if (worldEventsState.meteorShowerTimer <= 0) {
+        worldEventsState.meteorShowerTimer = 95 + Math.random() * 45;
+        triggerMeteorShowerEvent();
+      }
     }
 
     // 3. Manadas em deslocamento suave entre biomas durante o dia
@@ -9653,6 +9826,43 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       ctx.beginPath();
       ctx.ellipse(sx, sy, rInner, rInner * 0.62, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2c. Riscos luminosos da Chuva de Meteoros no céu noturno
+    if (worldEventsState.meteorShower) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < worldEventsState.meteorShowerPool.length; i++) {
+        const s = worldEventsState.meteorShowerPool[i];
+        if (!s.active) continue;
+        const u = Math.min(1, s.t / s.dur);
+        const a = Math.sin(u * Math.PI);
+        const tx = s.sx - s.len * 0.72;
+        const ty = s.sy - s.len * 0.78;
+        const grad = ctx.createLinearGradient(tx, ty, s.sx, s.sy);
+        if (s.hue === 0) {
+          grad.addColorStop(0, 'rgba(255, 224, 130, 0)');
+          grad.addColorStop(0.65, `rgba(255, 206, 108, ${(a * 0.65).toFixed(2)})`);
+          grad.addColorStop(1, `rgba(255, 252, 232, ${(a * 0.96).toFixed(2)})`);
+        } else if (s.hue === 1) {
+          grad.addColorStop(0, 'rgba(130, 224, 255, 0)');
+          grad.addColorStop(0.65, `rgba(164, 232, 255, ${(a * 0.60).toFixed(2)})`);
+          grad.addColorStop(1, `rgba(255, 255, 255, ${(a * 0.95).toFixed(2)})`);
+        } else {
+          grad.addColorStop(0, 'rgba(255, 168, 86, 0)');
+          grad.addColorStop(0.65, `rgba(255, 186, 98, ${(a * 0.62).toFixed(2)})`);
+          grad.addColorStop(1, `rgba(255, 248, 212, ${(a * 0.95).toFixed(2)})`);
+        }
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(tx), Math.round(ty));
+        ctx.lineTo(Math.round(s.sx), Math.round(s.sy));
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 255, 240, ${(a * 0.92).toFixed(2)})`;
+        ctx.fillRect(Math.round(s.sx) - 1, Math.round(s.sy) - 1, 3, 3);
+      }
       ctx.restore();
     }
   }
@@ -10809,14 +11019,16 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
         }
       } else if (theme === 'forest') {
-        // Vagalumes dourados e folhas sob a copa densa
-        q.x += Math.sin(t * 1.5 + q.p) * 10 * dt + 6 * dt;
-        q.y += (8 + q.s * 9) * dt;
-        if (q.y > viewH + 4) { q.y = -4; q.x = Math.random() * viewW; }
-        if (q.x > viewW + 4) q.x = -4;
-        ctx.globalAlpha = 0.45 + 0.35 * Math.abs(Math.sin(t * 3 + q.p));
-        ctx.fillStyle = q.k === 0 ? '#D8FF8A' : q.k === 1 ? '#78C868' : '#E0A448';
-        ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 2);
+        // Folhas caindo e oscilando ao vento sob a copa da Floresta
+        const windBoost = 1 + (weatherState.windIntensity || 0) * 1.45;
+        q.x += (Math.sin(t * 2.0 + q.p) * 15 + 10 * windBoost) * dt;
+        q.y += (11 + q.s * 10) * windBoost * 0.85 * dt;
+        if (q.y > viewH + 6) { q.y = -6; q.x = Math.random() * viewW; }
+        if (q.x > viewW + 6) q.x = -6;
+        const flutter = Math.sin(t * 5.6 + q.p) > 0;
+        ctx.globalAlpha = 0.68;
+        ctx.fillStyle = q.k === 0 ? '#68B852' : q.k === 1 ? '#4F9440' : '#C9A448';
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), flutter ? 3 : 2, flutter ? 2 : 3);
       } else if (theme === 'sanctuary') {
         // Partículas sagradas de âmbar e turquesa subindo suavemente
         q.y -= (9 + q.s * 14) * dt * (q.k === 2 ? 1.8 : 1);
@@ -11675,6 +11887,76 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       ctx.drawImage(ch.canvases[frame], wx, wy);
     }
 
+    // 1a. Poças sutis no solo durante chuva + ondas concêntricas reais sobre a água (pools zero-alocação)
+    if (weatherState.rainIntensity > 0.12) {
+      const rInt = weatherState.rainIntensity;
+      const stTx = Math.floor(camX / TILE_SIZE);
+      const enTx = Math.floor((camX + viewW) / TILE_SIZE);
+      const stTy = Math.floor(camY / TILE_SIZE);
+      const enTy = Math.floor((camY + viewH) / TILE_SIZE);
+      const puddleDark = `rgba(22, 42, 64, ${(0.18 * rInt).toFixed(3)})`;
+      const puddleHi = `rgba(176, 214, 240, ${(0.16 * rInt).toFixed(3)})`;
+      for (let tyP = stTy; tyP <= enTy; tyP++) {
+        for (let txP = stTx; txP <= enTx; txP++) {
+          const h = ((txP * 73856093) ^ (tyP * 19349663)) >>> 0;
+          if ((h % 100) >= 9) continue;
+          const cell = getWorldTileData(txP, tyP);
+          if (!cell || cell.water || cell.shallow || cell.lava || cell.solid || cell.ground === 14) continue;
+          if (cell.biome !== 'forest' && cell.biome !== 'mangue' && cell.biome !== 'swamp' && cell.biome !== 'meadow' && cell.biome !== 'camp') continue;
+          const pxP = txP * TILE_SIZE + 7 + ((h >>> 8) % 10);
+          const pyP = tyP * TILE_SIZE + 12 + ((h >>> 12) % 9);
+          ctx.fillStyle = puddleDark;
+          ctx.fillRect(pxP, pyP, 11, 4);
+          ctx.fillRect(pxP + 2, pyP - 1, 7, 6);
+          ctx.fillStyle = puddleHi;
+          ctx.fillRect(pxP + 2, pyP, 4, 1);
+        }
+      }
+      // Ondas concêntricas geradas por gotas apenas sobre tiles de água visíveis
+      rainWaterRippleAcc = Math.min(rainWaterRipplePool.length, rainWaterRippleAcc + dt * (10 + rInt * 18));
+      while (rainWaterRippleAcc >= 1) {
+        rainWaterRippleAcc -= 1;
+        for (let att = 0; att < 4; att++) {
+          const wxR = camX + Math.random() * viewW;
+          const wyR = camY + Math.random() * viewH;
+          const cellR = getWorldTileData(Math.floor(wxR / TILE_SIZE), Math.floor(wyR / TILE_SIZE));
+          if (cellR && (cellR.water || cellR.shallow)) {
+            const slot = rainWaterRipplePool[rainWaterRippleCursor];
+            rainWaterRippleCursor = (rainWaterRippleCursor + 1) % rainWaterRipplePool.length;
+            slot.active = true;
+            slot.wx = wxR;
+            slot.wy = wyR;
+            slot.t = 0;
+            slot.dur = 0.48 + Math.random() * 0.24;
+            slot.maxR = 6 + Math.random() * 4;
+            break;
+          }
+        }
+      }
+    }
+    for (let i = 0; i < rainWaterRipplePool.length; i++) {
+      const rp = rainWaterRipplePool[i];
+      if (!rp.active) continue;
+      rp.t += dt;
+      if (rp.t >= rp.dur) { rp.active = false; continue; }
+      if (rp.wx < camX - 16 || rp.wx > camX + viewW + 16 || rp.wy < camY - 16 || rp.wy > camY + viewH + 16) continue;
+      const u = rp.t / rp.dur;
+      const r1 = 1.5 + u * rp.maxR;
+      const r2 = Math.max(0.8, r1 * 0.52);
+      const a1 = (0.48 * (1 - u)).toFixed(2);
+      ctx.strokeStyle = `rgba(218, 246, 255, ${a1})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(rp.wx | 0, rp.wy | 0, r1, r1 * 0.48, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      if (u > 0.22) {
+        ctx.strokeStyle = `rgba(235, 252, 255, ${(0.32 * (1 - u)).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(rp.wx | 0, rp.wy | 0, r2, r2 * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
     // 1b. Detalhes planos no solo (pegadas na areia/lama, cardumes na água rasa e pontos de escavação brilhantes)
     if (mode === 'EXPLORE' && moveState.moving) prewarmAdjacentChunkSurface(px, py, state.player.dir);
     const actors = overworldActorsPool;
@@ -12388,6 +12670,33 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
               ctx.fillStyle = '#FFFFFF';
               ctx.fillRect(gx, gy, 1, 1);
             }
+          }
+        });
+      }
+    }
+
+    // 2e. Ninho Raro garantido revelado pela Chuva de Meteoros
+    const activeRareMeteorNest = state.worldEvents && state.worldEvents.meteorRareNest;
+    if (activeRareMeteorNest && !activeRareMeteorNest.collected) {
+      const nsx = activeRareMeteorNest.x * TILE_SIZE;
+      const nsy = activeRareMeteorNest.y * TILE_SIZE;
+      if (nsx >= camX - 64 && nsx <= camX + viewW + 64 && nsy >= camY - 64 && nsy <= camY + viewH + 64) {
+        const nestSpr = getNaturePropSprite('nest', 10, activeRareMeteorNest.theme || 'valley');
+        actors.push({
+          y: nsy + 28,
+          shadow: [nsx + 16, nsy + 28, Math.max(10, Math.round(nestSpr.width * 0.38)), 4.0, 0, true, 0.22],
+          draw: () => {
+            const gp = 0.5 + 0.5 * Math.sin(animTick * 5.6 + activeRareMeteorNest.x);
+            const ox = Math.round((TILE_SIZE - nestSpr.width) / 2);
+            const oy = 29 - nestSpr.height;
+            ctx.drawImage(nestSpr, nsx + ox, nsy + oy);
+            const gx = nsx + 16 + Math.round(Math.sin(animTick * 2.5) * 3);
+            const gy = nsy + oy + 2 - Math.round(gp * 4);
+            ctx.fillStyle = `rgba(255, 232, 118, ${(0.50 + gp * 0.45).toFixed(2)})`;
+            ctx.fillRect(gx - 3, gy, 7, 1);
+            ctx.fillRect(gx, gy - 3, 1, 7);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(gx, gy, 1, 1);
           }
         });
       }
@@ -13166,6 +13475,56 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       ctx.globalAlpha = 1;
     }
 
+    // 6a2. Vapor leve subindo de poças/lava visíveis no bioma Vulcânico (pool zero-alocação)
+    {
+      let visLavaCount = 0;
+      for (const ch of activeChunks) {
+        if (!ch.lavaCells || ch.lavaCells.length === 0) continue;
+        const chWx = ch.cx * chunkPx;
+        const chWy = ch.cy * chunkPx;
+        if (chWx + chunkPx < camX - 32 || chWx > camX + viewW + 32 || chWy + chunkPx < camY - 32 || chWy > camY + viewH + 32) continue;
+        visLavaCount += ch.lavaCells.length;
+      }
+      if (visLavaCount > 0) {
+        volcanoSteamAcc = Math.min(volcanoSteamPool.length, volcanoSteamAcc + dt * Math.min(5.5, 1.5 + visLavaCount * 0.08));
+        while (volcanoSteamAcc >= 1) {
+          volcanoSteamAcc -= 1;
+          for (const ch of activeChunks) {
+            if (!ch.lavaCells || ch.lavaCells.length === 0) continue;
+            const pick = ch.lavaCells[(Math.random() * ch.lavaCells.length) | 0];
+            const wxL = (ch.cx * CHUNK_SIZE + pick[0]) * TILE_SIZE + 8 + Math.random() * 16;
+            const wyL = (ch.cy * CHUNK_SIZE + pick[1]) * TILE_SIZE + 8 + Math.random() * 14;
+            if (wxL < camX - 16 || wxL > camX + viewW + 16 || wyL < camY - 16 || wyL > camY + viewH + 16) continue;
+            const slot = volcanoSteamPool[volcanoSteamCursor];
+            volcanoSteamCursor = (volcanoSteamCursor + 1) % volcanoSteamPool.length;
+            slot.active = true;
+            slot.wx = wxL;
+            slot.wy = wyL;
+            slot.vx = (Math.random() - 0.5) * 7;
+            slot.vy = -12 - Math.random() * 10;
+            slot.t = 0;
+            slot.dur = 1.4 + Math.random() * 0.9;
+            slot.size = 3 + (Math.random() < 0.5 ? 1 : 0);
+            break;
+          }
+        }
+      }
+      for (let i = 0; i < volcanoSteamPool.length; i++) {
+        const vs = volcanoSteamPool[i];
+        if (!vs.active) continue;
+        vs.t += dt;
+        if (vs.t >= vs.dur) { vs.active = false; continue; }
+        vs.wx += (vs.vx + Math.sin(animTick * 2.4 + i) * 5) * dt;
+        vs.wy += vs.vy * dt;
+        if (vs.wx < camX - 24 || vs.wx > camX + viewW + 24 || vs.wy < camY - 24 || vs.wy > camY + viewH + 24) continue;
+        const u = vs.t / vs.dur;
+        const a = Math.sin(u * Math.PI) * 0.24;
+        const sz = Math.round(vs.size + u * 2.5);
+        ctx.fillStyle = `rgba(226, 222, 218, ${a.toFixed(3)})`;
+        ctx.fillRect(Math.round(vs.wx - sz * 0.5), Math.round(vs.wy - sz * 0.35), sz, Math.max(2, Math.round(sz * 0.7)));
+      }
+    }
+
     // 6b. Partículas de passos, nuvens de poeira da corrida, respingos na água, terra da escavação e faíscas ✦
     for (let i = stepFx.length - 1; i >= 0; i--) {
       const pf = stepFx[i];
@@ -13468,9 +13827,54 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         }
       }
 
-      // Vaga-lumes brilhando à noite nas florestas, pradarias e pântanos
-      if (currentBiomeDef.id === 'forest' || currentBiomeDef.id === 'meadow' || currentBiomeDef.id === 'swamp' || currentBiomeDef.id === 'camp') {
-        const fireflyCount = currentBiomeDef.id === 'forest' ? 26 : 14;
+      // Passe leve de brilho vivo ('lighter') à noite na fogueira, cristais/cogumelos e lava
+      ctx.globalCompositeOperation = 'lighter';
+      if (Math.hypot(px, py) < 28) {
+        const fCampX = 0.5 * TILE_SIZE - camX;
+        const fCampY = 0.4 * TILE_SIZE - camY;
+        drawSoftGlow(fCampX, fCampY, 46 * firePulse, 255, 168, 62, 0.16);
+      }
+      if (state.activeCampfire && state.activeCampfire.lit !== false) {
+        drawSoftGlow(state.activeCampfire.x * TILE_SIZE + 16 - camX, state.activeCampfire.y * TILE_SIZE + 14 - camY, 42 * firePulse, 255, 164, 58, 0.15);
+      }
+      for (const ch of activeChunks) {
+        const chWx = ch.cx * chunkPx;
+        const chWy = ch.cy * chunkPx;
+        if (chWx + chunkPx < camX - 96 || chWx > camX + viewW + 96 || chWy + chunkPx < camY - 96 || chWy > camY + viewH + 96) continue;
+        const ox = ch.cx * CHUNK_SIZE;
+        const oy = ch.cy * CHUNK_SIZE;
+        if (ch.lavaCells && ch.lavaCells.length > 0) {
+          for (let li = 0; li < ch.lavaCells.length; li++) {
+            const lx = ch.lavaCells[li][0];
+            const ly = ch.lavaCells[li][1];
+            const lxPx = (ox + lx) * TILE_SIZE + 16 - camX;
+            const lyPx = (oy + ly) * TILE_SIZE + 16 - camY;
+            if (lxPx < -34 || lxPx > viewW + 34 || lyPx < -34 || lyPx > viewH + 34) continue;
+            const lPulse = 0.86 + 0.14 * Math.sin(animTick * 4.2 + ox + lx + oy + ly);
+            drawSoftGlow(lxPx, lyPx, 20 * lPulse, 255, 112, 34, 0.14);
+          }
+        }
+        if (ch.props && ch.props.length > 0) {
+          for (let pi = 0; pi < ch.props.length; pi++) {
+            const mp = ch.props[pi];
+            const cfg = MYSTIC_GLOW_PROPS[mp.kind];
+            if (!cfg) continue;
+            const gx = mp.tx * TILE_SIZE - camX + 16;
+            const gy = mp.ty * TILE_SIZE - camY + cfg.yOff;
+            if (gx < -cfg.r - 16 || gx > viewW + cfg.r + 16 || gy < -cfg.r - 16 || gy > viewH + cfg.r + 16) continue;
+            const pulse = 0.88 + 0.12 * Math.sin(animTick * 2.4 + mp.tx * 0.7 + mp.ty * 0.5);
+            const gCv = getPurpleGlowCanvas(cfg.r, cfg.tone);
+            ctx.globalAlpha = Math.min(0.32, (0.20 + cfg.nightA * 0.25) * glowFactor * snowDamp * pulse);
+            ctx.drawImage(gCv, Math.round(gx - gCv.width * 0.5), Math.round(gy - gCv.height * 0.5));
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+
+      // Vaga-lumes brilhando à noite na Floresta, Manguezal, Pradarias e Pântanos
+      if (currentBiomeDef.id === 'forest' || currentBiomeDef.id === 'mangue' || currentBiomeDef.id === 'meadow' || currentBiomeDef.id === 'swamp' || currentBiomeDef.id === 'camp') {
+        const fireflyCount = currentBiomeDef.id === 'forest' ? 24 : currentBiomeDef.id === 'mangue' ? 20 : 14;
         for (let i = 0; i < fireflyCount; i++) {
           const fx = ((i * 97 + Math.sin(animTick * 0.7 + i * 2.1) * 34 + animTick * (4 + (i % 4))) % (viewW + 40) + (viewW + 40)) % (viewW + 40) - 20;
           const fy = ((i * 61 + Math.cos(animTick * 0.9 + i * 1.7) * 26) % (viewH + 30) + (viewH + 30)) % (viewH + 30) - 15;
@@ -13513,6 +13917,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         (state.worldEvents.meteorCrater.x === fx && state.worldEvents.meteorCrater.y === fy) ||
         (state.worldEvents.meteorCrater.x === state.player.x && state.worldEvents.meteorCrater.y === state.player.y)
       ));
+      const hasMeteorRareNest = Boolean(state.worldEvents && state.worldEvents.meteorRareNest && !state.worldEvents.meteorRareNest.collected && (
+        (state.worldEvents.meteorRareNest.x === fx && state.worldEvents.meteorRareNest.y === fy) ||
+        (state.worldEvents.meteorRareNest.x === state.player.x && state.worldEvents.meteorRareNest.y === state.player.y)
+      ));
       const poiProp = (cell && cell.prop && POI_META[cell.prop.kind])
         ? cell.prop
         : (underCell && underCell.prop && POI_META[underCell.prop.kind])
@@ -13537,6 +13945,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       let label = '';
       let toolBadge = '';
       if (hasMeteor) label = 'E: ☄ Meteoro';
+      else if (hasMeteorRareNest) label = 'E: ✨ Ninho Raro (Meteoros)';
       else if (facingVillageNpc) label = `E: 💬 ${facingVillageNpc.name}`;
       else if (villageActionProp) label = villageActionProp.label || 'E: Interagir';
       else if (hasAmberNugget) label = 'E: ✦ Pepita de Âmbar';
@@ -15515,6 +15924,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         };
       },
       triggerMeteor: () => triggerMeteorEvent(),
+      triggerMeteorShower: () => triggerMeteorShowerEvent(),
+      finishMeteorShowerNow: () => finishMeteorShowerNow(),
       triggerPteroFlock: () => triggerPteroFlockEvent(),
       setPlayerFacing: (dir) => { state.player.dir = dir; },
       interactNow: () => interactFacing(),
@@ -15534,6 +15945,10 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         scannedNests: [...(state.scannedNests || [])],
         incubatingEggs: [...(state.incubatingEggs || [])],
         meteorCrater: state.worldEvents ? state.worldEvents.meteorCrater : null,
+        meteorRareNest: state.worldEvents ? state.worldEvents.meteorRareNest : null,
+        meteorShowerActive: Boolean(worldEventsState.meteorShower),
+        rainRipplesActive: rainWaterRipplePool.filter((r) => r.active).length,
+        volcanoSteamActive: volcanoSteamPool.filter((v) => v.active).length,
         meteorAnimActive: Boolean(worldEventsState.meteorAnim),
         pteroActive: worldEventsState.pteroActive,
         pteroPoolSize: worldEventsState.pteroPool.length,

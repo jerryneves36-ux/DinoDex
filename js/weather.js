@@ -237,17 +237,22 @@ export function createWeatherSystem(deps) {
     if (b === 'volcano') {
       return roll > 0.56 ? 'sulfur_fog' : 'ashfall';
     }
-    if (b === 'swamp') {
-      const wet = roll + nearWater * 0.18;
-      if (wet > 0.82) return 'heavy_rain';
-      if (wet > 0.58) return 'drizzle';
+    if (b === 'swamp' || b === 'mangue') {
+      const wet = roll + nearWater * 0.18 + (b === 'mangue' ? 0.08 : 0);
+      if (wet > 0.80) return 'heavy_rain';
+      if (wet > 0.50) return 'drizzle';
       if (isMistHour || roll > 0.30) return 'fog';
       return 'clear';
     }
+    if (b === 'badlands') {
+      if (roll > 0.68) return 'sandstorm';
+      if (roll > 0.28) return 'heat';
+      return 'clear';
+    }
     // camp, meadow, forest
-    const wetBias = (b === 'forest' ? 0.16 : 0.06) + nearWater * 0.16;
-    if (roll + wetBias > 0.88) return 'heavy_rain';
-    if (roll + wetBias > 0.66) return 'drizzle';
+    const wetBias = (b === 'forest' ? 0.20 : 0.06) + nearWater * 0.16;
+    if (roll + wetBias > 0.86) return 'heavy_rain';
+    if (roll + wetBias > 0.60) return 'drizzle';
     if (isMistHour && roll > 0.44 && b !== 'camp') return 'fog';
     return 'clear';
   }
@@ -437,9 +442,9 @@ export function createWeatherSystem(deps) {
       }
       ctx.stroke();
 
-      // Pool fixo de respingos e ondulações de poças (zero alocação por frame, limite adaptativo no mobile)
+      // Pool fixo de micro-gotículas sutis na tela (as ondas concêntricas reais sobre a água são desenhadas em script.js)
       const spPool = weatherState.splashPool;
-      weatherState.rainSplashTick = Math.min(spPool.length, weatherState.rainSplashTick + dt * (r * 22 + st * 28) * mobileScale);
+      weatherState.rainSplashTick = Math.min(spPool.length, weatherState.rainSplashTick + dt * (r * 9 + st * 12) * mobileScale);
       while (weatherState.rainSplashTick >= 1) {
         weatherState.rainSplashTick -= 1;
         const slot = spPool[weatherState.splashCursor];
@@ -448,8 +453,8 @@ export function createWeatherSystem(deps) {
         slot.x = Math.random() * viewW;
         slot.y = Math.random() * viewH;
         slot.t = 0;
-        slot.dur = 0.26 + Math.random() * 0.22;
-        slot.big = st > 0.35 && Math.random() < 0.5;
+        slot.dur = 0.22 + Math.random() * 0.16;
+        slot.big = false;
       }
       for (let i = 0; i < spPool.length; i++) {
         const sp = spPool[i];
@@ -460,10 +465,10 @@ export function createWeatherSystem(deps) {
           continue;
         }
         const u = sp.t / sp.dur;
-        const rad = (sp.big ? 3.5 : 2) + u * (sp.big ? 7.5 : 4.5);
-        ctx.strokeStyle = `rgba(218, 244, 255, ${(0.52 * (1 - u) * r).toFixed(2)})`;
+        const rad = 1.5 + u * 3.2;
+        ctx.strokeStyle = `rgba(218, 244, 255, ${(0.28 * (1 - u) * r).toFixed(2)})`;
         ctx.beginPath();
-        ctx.ellipse(sp.x | 0, sp.y | 0, rad, Math.max(1, rad * 0.42), 0, 0, Math.PI * 2);
+        ctx.ellipse(sp.x | 0, sp.y | 0, rad, Math.max(1, rad * 0.45), 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
