@@ -5,6 +5,7 @@
 export const Sound = (() => {
   const AUDIO_PREF_KEY = 'dinodex_audio_prefs';
   let ctx = null;
+  let unlocked = false;
   let muted = false;
   let masterVolume = 0.85;
   let masterGain = null;
@@ -43,7 +44,7 @@ export const Sound = (() => {
   }
 
   function ensureContext() {
-    if (muted || masterVolume <= 0.001) return null;
+    if (!unlocked || muted || masterVolume <= 0.001) return null;
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
@@ -289,6 +290,7 @@ export const Sound = (() => {
       saveAudioPrefs();
     },
     unlock: () => {
+      unlocked = true;
       ensureContext();
       ensureAmbientGraph();
     },
@@ -331,27 +333,83 @@ export const Sound = (() => {
       }
     },
     stepTerrain: (surface = 'grass', sprinting = false) => {
-      if (muted || masterVolume <= 0.001) return;
+      if (!unlocked || muted || masterVolume <= 0.001) return;
       const j = pitchJitter(0.09);
-      const volMult = sprinting ? 1.18 : 0.92;
+      const volMult = sprinting ? 1.16 : 0.88;
       if (surface === 'water') {
-        noiseBurst(0.075, 'bandpass', 1180 * j, 1.4, 0.042 * volMult, 0);
-        tone(290 * j, 0.05, 'sine', 0.030 * volMult, 0.015);
+        noiseBurst(0.075, 'bandpass', 1180 * j, 1.4, 0.040 * volMult, 0);
+        tone(290 * j, 0.05, 'sine', 0.028 * volMult, 0.015);
       } else if (surface === 'snow') {
-        noiseBurst(0.055, 'highpass', 2400 * j, 1.1, 0.032 * volMult, 0);
-        tone(420 * j, 0.032, 'triangle', 0.022 * volMult, 0.01);
+        // Neve: crocância aguda bem sutil e macia
+        noiseBurst(0.062, 'highpass', 2600 * j, 1.2, 0.030 * volMult, 0);
+        noiseBurst(0.038, 'bandpass', 1800 * j, 1.5, 0.016 * volMult, 0.022);
+        tone(460 * j, 0.030, 'triangle', 0.018 * volMult, 0.008);
       } else if (surface === 'sand') {
-        noiseBurst(0.052, 'bandpass', 1480 * j, 0.85, 0.030 * volMult, 0);
-        tone(195 * j, 0.03, 'triangle', 0.020 * volMult, 0.012);
+        // Areia: sussurro granular quente e suave
+        noiseBurst(0.068, 'bandpass', 1320 * j, 0.78, 0.029 * volMult, 0);
+        tone(178 * j, 0.032, 'sine', 0.018 * volMult, 0.014);
       } else if (surface === 'stone') {
-        tone(142 * j, 0.038, 'triangle', 0.042 * volMult, 0);
-        tone(265 * j, 0.024, 'square', 0.018 * volMult, 0.008);
+        tone(142 * j, 0.038, 'triangle', 0.040 * volMult, 0);
+        tone(265 * j, 0.024, 'square', 0.016 * volMult, 0.008);
       } else {
-        // grass / folhas
-        noiseBurst(0.045, 'bandpass', 920 * j, 1.2, 0.024 * volMult, 0);
-        tone(175 * j, 0.038, 'triangle', 0.036 * volMult, 0);
-        tone(225 * j, 0.028, 'triangle', 0.026 * volMult, 0.025);
+        // Grama: toque fofo e leve de folhas
+        noiseBurst(0.042, 'bandpass', 880 * j, 1.35, 0.022 * volMult, 0);
+        tone(168 * j, 0.034, 'triangle', 0.030 * volMult, 0);
+        tone(218 * j, 0.026, 'sine', 0.022 * volMult, 0.022);
       }
+    },
+    eggPickup: () => {
+      if (!unlocked || muted || masterVolume <= 0.001) return;
+      const j = pitchJitter(0.04);
+      tone(587 * j, 0.075, 'sine', 0.070, 0);
+      tone(784 * j, 0.085, 'triangle', 0.068, 0.06);
+      tone(1046 * j, 0.13, 'sine', 0.075, 0.125);
+    },
+    eggHatch: () => {
+      if (!unlocked || muted || masterVolume <= 0.001) return;
+      const j = pitchJitter(0.04);
+      // Dois estalinhos leves de casca + acorde fofo de nascimento
+      noiseBurst(0.032, 'highpass', 2400 * j, 1.8, 0.042, 0);
+      noiseBurst(0.028, 'highpass', 2900 * j, 2.0, 0.036, 0.09);
+      tone(523 * j, 0.08, 'triangle', 0.068, 0.15);
+      tone(659 * j, 0.085, 'triangle', 0.070, 0.22);
+      tone(784 * j, 0.09, 'sine', 0.072, 0.29);
+      tone(1046 * j, 0.11, 'sine', 0.076, 0.36);
+      tone(1318 * j, 0.16, 'sine', 0.068, 0.44);
+    },
+    coinSell: () => {
+      if (!unlocked || muted || masterVolume <= 0.001) return;
+      const j = pitchJitter(0.03);
+      tone(988 * j, 0.065, 'sine', 0.068, 0);
+      tone(1318 * j, 0.09, 'triangle', 0.065, 0.055);
+      tone(1568 * j, 0.075, 'sine', 0.058, 0.115);
+      tone(1976 * j, 0.13, 'sine', 0.062, 0.165);
+    },
+    rareEncounter: (kind = 'variant') => {
+      if (!unlocked || muted || masterVolume <= 0.001) return;
+      const j = pitchJitter(0.04);
+      if (kind === 'egg') {
+        tone(659 * j, 0.10, 'sine', 0.065, 0);
+        tone(880 * j, 0.11, 'sine', 0.068, 0.065);
+        tone(1175 * j, 0.12, 'triangle', 0.064, 0.13);
+        tone(1568 * j, 0.17, 'sine', 0.070, 0.20);
+      } else {
+        // Rugidinho curto e suave + acorde cristalino
+        tone(240 * j, 0.11, 'sawtooth', 0.045, 0);
+        tone(185 * j, 0.14, 'triangle', 0.048, 0.07);
+        tone(784 * j, 0.09, 'sine', 0.062, 0.16);
+        tone(1046 * j, 0.10, 'sine', 0.065, 0.22);
+        tone(1318 * j, 0.12, 'triangle', 0.062, 0.28);
+        tone(1568 * j, 0.16, 'sine', 0.065, 0.35);
+      }
+    },
+    levelUp: () => {
+      if (!unlocked || muted || masterVolume <= 0.001) return;
+      tone(523, 0.085, 'triangle', 0.072, 0);
+      tone(659, 0.085, 'triangle', 0.072, 0.075);
+      tone(784, 0.09, 'sine', 0.074, 0.15);
+      tone(1046, 0.11, 'sine', 0.078, 0.23);
+      tone(1318, 0.20, 'sine', 0.072, 0.32);
     },
     stepGrass: () => {
       const j = pitchJitter(0.08);

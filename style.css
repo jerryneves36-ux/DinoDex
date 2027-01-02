@@ -2285,6 +2285,39 @@ html.is-fullscreen .battle-panel {
   background: linear-gradient(90deg, #F09638 0%, #FFE07D 100%);
 }
 
+.hud-xp-wrap {
+  width: 62px;
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.hud-level-badge {
+  font-family: var(--font-retro);
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1;
+  color: #FFE484;
+  white-space: nowrap;
+}
+
+.hud-xp-track {
+  flex: 1;
+  height: 5px;
+  background: #13191B;
+  border: 1px solid #6E5D38;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.hud-xp-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #E6AE35 0%, #FFE58A 100%);
+  transition: width 0.2s ease;
+}
+
 .hud-quick-snack {
   pointer-events: auto;
   margin-top: 4px;

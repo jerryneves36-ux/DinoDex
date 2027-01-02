@@ -274,6 +274,8 @@ export function createSaveSystem({
       worldSeed: generateWorldSeed(),
       started: false,
       player: { x: 0, y: 2, dir: 'down' },
+      explorerLevel: 1,
+      explorerXp: 0,
       credits: 150,
       fragments: 0,
       fossils: 0,
@@ -427,6 +429,8 @@ export function createSaveSystem({
       worldSeed,
       started: true,
       player: playerPos,
+      explorerLevel: toSafeInt(parsed.explorerLevel, 1, 1, 30),
+      explorerXp: toSafeInt(parsed.explorerXp, 0, 0, 999999),
       credits: toSafeInt(parsed.credits, base.credits, 0, 9999999),
       fragments: toSafeInt(parsed.fragments, 0, 0, 9999999),
       fossils: toSafeInt(parsed.fossils, 0, 0, 9999999),
@@ -580,7 +584,7 @@ export function createSaveSystem({
       const keysToRemove = [];
       for (let i = 0; i < localStorage.length; i += 1) {
         const key = localStorage.key(i);
-        if (!key || (!includeCurrent && key === SAVE_KEY)) continue;
+        if (!key || key === 'dinodex_audio_prefs' || (!includeCurrent && key === SAVE_KEY)) continue;
         if (/^dinodex/i.test(key)) {
           keysToRemove.push(key);
         }

@@ -5605,12 +5605,17 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     saveSystem.saveState(state, silent);
   }
 
-  function markSeen(speciesId) {
-    if (!state.dexSeen.includes(speciesId)) state.dexSeen.push(speciesId);
+  function markSeen(speciesId, opts = null) {
+    if (!state.dexSeen.includes(speciesId)) {
+      state.dexSeen.push(speciesId);
+      if (state.started && !(opts && opts.skipXp) && typeof grantExplorerXp === 'function') {
+        grantExplorerXp(25, 'nova espécie');
+      }
+    }
   }
 
-  function markCaught(speciesId, variant = null) {
-    markSeen(speciesId);
+  function markCaught(speciesId, variant = null, opts = null) {
+    markSeen(speciesId, opts);
     const isNew = !state.dexCaught.includes(speciesId);
     if (isNew) {
       state.dexCaught.push(speciesId);
@@ -6203,6 +6208,27 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       resChip.title = `Âmbar: ${state.fragments || 0}/${caps.fragments} ✦ · Fósseis: ${state.fossils || 0}/${caps.fossils} 🦴 · Madeira: ${state.wood || 0}/${caps.wood} 🪵`;
     }
     if (dexEl) dexEl.textContent = `DinoDex: ${state.dexCaught.length}/${SPECIES_LIST.length}`;
+    const lvBadgeEl = document.getElementById('hud-level-badge');
+    const xpFillEl = document.getElementById('hud-xp-fill');
+    const xpWrapEl = document.getElementById('hud-xp-wrap');
+    if (lvBadgeEl || xpFillEl || xpWrapEl) {
+      const lv = getExplorerLevel();
+      const curXp = Math.max(0, Math.floor(Number(state.explorerXp) || 0));
+      const nextXp = getExplorerXpForNextLevel(lv);
+      const isMax = lv >= MAX_EXPLORER_LEVEL;
+      const pct = isMax ? 100 : Math.min(100, Math.round((curXp / Math.max(1, nextXp)) * 100));
+      const b = getExplorerLevelBonuses(lv);
+      if (lvBadgeEl) lvBadgeEl.textContent = `NV ${lv}`;
+      if (xpFillEl) xpFillEl.style.width = `${pct}%`;
+      if (xpWrapEl) {
+        const bTxt = lv > 1
+          ? ` · Bônus: +${b.woodFoodBonus} mochila, +${Math.round(b.speedBonus * 100)}% vel., -${Math.round(b.discount * 100)}% loja/chocadeira`
+          : ' · Suba de nível para ganhar bônus de mochila, velocidade e desconto';
+        xpWrapEl.title = isMax
+          ? `Nível Máximo de Explorador (Nv. ${lv})${bTxt}`
+          : `Nível de Explorador: Nv. ${lv} · ${curXp}/${nextXp} XP${bTxt}`;
+      }
+    }
     const missionsBtn = document.getElementById('btn-missions');
     if (missionsBtn) missionsBtn.textContent = `Missões ${getCompletedMissionsCount()}/${FIELD_MISSIONS.length}`;
     const snackBtn = document.getElementById('btn-quick-snack');
@@ -6833,9 +6859,76 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     }
   };
 
+  const MAX_EXPLORER_LEVEL = 30;
+
+  function getExplorerLevel() {
+    return Math.max(1, Math.min(MAX_EXPLORER_LEVEL, Math.floor(Number(state && state.explorerLevel) || 1)));
+  }
+
+  function getExplorerXpForNextLevel(lv = getExplorerLevel()) {
+    return 60 + (Math.max(1, lv) - 1) * 35;
+  }
+
+  function getExplorerLevelBonuses(lv = getExplorerLevel()) {
+    const extraLv = Math.max(0, lv - 1);
+    return {
+      woodFoodBonus: Math.min(20, extraLv * 2),
+      rareCapBonus: Math.min(10, extraLv),
+      speedBonus: Math.min(0.15, Number((extraLv * 0.015).toFixed(3))),
+      discount: Math.min(0.20, Number((extraLv * 0.02).toFixed(2)))
+    };
+  }
+
+  function getDiscountedCost(baseCost) {
+    const d = getExplorerLevelBonuses().discount;
+    return Math.max(1, Math.round(Number(baseCost || 0) * (1 - d)));
+  }
+
+  function grantExplorerXp(amount, reason = '') {
+    const gain = Math.floor(Number(amount) || 0);
+    if (!state || !state.started || gain <= 0) {
+      return { gained: 0, leveledUp: false, level: getExplorerLevel() };
+    }
+    let lv = getExplorerLevel();
+    let xp = Math.max(0, Math.floor(Number(state.explorerXp) || 0));
+    if (lv >= MAX_EXPLORER_LEVEL) {
+      state.explorerLevel = MAX_EXPLORER_LEVEL;
+      state.explorerXp = 0;
+      return { gained: 0, leveledUp: false, level: lv };
+    }
+    xp += gain;
+    let leveledUp = false;
+    while (lv < MAX_EXPLORER_LEVEL) {
+      const need = getExplorerXpForNextLevel(lv);
+      if (xp < need) break;
+      xp -= need;
+      lv += 1;
+      leveledUp = true;
+    }
+    if (lv >= MAX_EXPLORER_LEVEL) xp = 0;
+    state.explorerLevel = lv;
+    state.explorerXp = xp;
+    updateTopHud();
+    if (leveledUp) {
+      const b = getExplorerLevelBonuses(lv);
+      Sound.levelUp();
+      if (typeof explorerState !== 'undefined') explorerState.triggerMood('happy', 3.4);
+      showToast(`⭐ Nível de Explorador ${lv}! Mochila +${b.woodFoodBonus}, Velocidade +${Math.round(b.speedBonus * 100)}%, Desconto -${Math.round(b.discount * 100)}%`, 4600);
+      saveGame(true);
+    }
+    return { gained: gain, leveledUp, level: lv, xp, nextXp: getExplorerXpForNextLevel(lv), reason };
+  }
+
   function getBackpackCaps() {
     const lv = Math.max(0, Math.min(3, (state.upgrades && state.upgrades.backpack) || 0));
-    return BACKPACK_TIERS[lv];
+    const base = BACKPACK_TIERS[lv];
+    const b = getExplorerLevelBonuses();
+    return {
+      wood: base.wood + b.woodFoodBonus,
+      food: base.food + b.woodFoodBonus,
+      fragments: base.fragments + b.rareCapBonus,
+      fossils: base.fossils + b.rareCapBonus
+    };
   }
 
   function addCappedResource(kind, amount) {
@@ -6888,7 +6981,8 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const terrainMult = inShallow ? shallowMult : (inSnow ? snowMult : 1.0);
     const bootsBonus = 1 + bootsLv * 0.08;
     const stanceMult = explorerState.isStealth() ? 0.64 : (explorerState.isSprinting() ? 1.5 : 1.0);
-    return 6.5 * terrainMult * bootsBonus * stanceMult;
+    const levelSpeedMult = 1 + getExplorerLevelBonuses().speedBonus;
+    return 6.5 * terrainMult * bootsBonus * stanceMult * levelSpeedMult;
   }
 
   function formatCostText(cost) {
@@ -7960,10 +8054,11 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     state.credits = (state.credits || 0) + price;
     const soldSp = SPECIES_MAP[inst.speciesId];
     if (soldSp) progressCampBoardTask('sell_dino', { stage: soldSp.stage });
-    Sound.fossil();
+    Sound.coinSell();
+    grantExplorerXp(15, 'dino vendido');
     updateTopHud();
     saveGame(true);
-    showToast(`💰 ${formatDinoDisplayName(inst)} vendido por +${price} CR!`);
+    showToast(`💰 ${formatDinoDisplayName(inst)} vendido por +${price} CR! (+15 XP)`);
     return { ok: true, price, dino: inst };
   }
 
@@ -8215,6 +8310,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       msg = '⛏ Escavação! Amostra fóssil rara (+1 🦴 e +45 CR)!';
     }
     Sound.fossil();
+    grantExplorerXp(12, 'escavação fóssil');
     updateTopHud();
     showToast(msg);
     saveGame(true);
@@ -8260,8 +8356,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       } else if (roll < 0.62) {
         addCappedResource('fossils', 1);
         Sound.fossil();
+        grantExplorerXp(12, 'fóssil');
         explorerState.triggerMood('happy', 2.0);
-        showToast(`⛏ Rocha quebrada! Encontrou 🦴 +1 Fóssil (${state.fossils})!`);
+        showToast(`⛏ Rocha quebrada! Encontrou 🦴 +1 Fóssil (${state.fossils})! (+12 XP)`);
       } else if (roll < 0.80) {
         addCappedResource('berries', 1);
         Sound.forage();
@@ -8366,10 +8463,11 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     }
 
     Sound.treeFall();
+    grantExplorerXp(6, 'árvore cortada');
     explorerState.triggerMood('happy', 1.8);
     updateTopHud();
     const berryTxt = droppedBerry ? ' + 1 Fruta Silvestre!' : '!';
-    showToast(`🪓 Caminho aberto! +${woodGain} Madeiras (${state.wood} 🪵)${berryTxt}`);
+    showToast(`🪓 Caminho aberto! +${woodGain} Madeiras (${state.wood} 🪵) +6 XP${berryTxt}`);
     completeTutorialStep('chopTree');
     saveGame(true);
     return true;
@@ -8817,7 +8915,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const eggs = Array.isArray(state.incubatingEggs) ? state.incubatingEggs : [];
 
     if (nestProp.hasGoldenEgg && !alreadyCollected) {
-      Sound.discoveryChime('golden_egg');
+      Sound.rareEncounter('egg');
     }
     if (title) title.textContent = nestProp.hasGoldenEgg
       ? `✨ Ninho com Ovo Dourado (${sp.speciesName})`
@@ -8919,7 +9017,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       renderMinimap(true);
       markSeen(babyId);
       const alerted = alertAdultsNearNest(sp.speciesKey, nestProp.tx, nestProp.ty);
-      Sound.fossil();
+      Sound.eggPickup();
       updateTopHud();
       showToast(isGolden
         ? `✨ Ovo Dourado de ${sp.speciesName} coletado! (+80 CR · variante rara Albino ou Melânico garantida na incubadora!)`
@@ -8954,10 +9052,11 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       state.storage.push(dino);
       where = 'o Cercado';
     }
-    Sound.evolve();
+    Sound.eggHatch();
+    grantExplorerXp(egg.golden ? 30 : 20, 'ovo chocado');
     explorerState.triggerMood('happy', 3.4);
     updateTopHud();
-    showToast(`🐣 Um ${formatDinoDisplayName(dino)} chocou e entrou para ${where}!`);
+    showToast(`🐣 Um ${formatDinoDisplayName(dino)} chocou e entrou para ${where}! (+${egg.golden ? 30 : 20} XP)`);
     progressMission('hatch_egg_1', 1);
     progressCampBoardTask('hatch_egg');
     saveGame(true);
@@ -9046,14 +9145,15 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     const inc = ensureCampIncubatorState();
     if (inc.level >= CAMP_INCUBATOR_LEVELS.length - 1) return false;
     const next = CAMP_INCUBATOR_LEVELS[inc.level + 1];
-    if ((state.credits || 0) < next.cost) {
+    const cost = getDiscountedCost(next.cost);
+    if ((state.credits || 0) < cost) {
       Sound.ui();
-      showToast(`Moedas insuficientes! Precisa de ${next.cost} CR.`);
+      showToast(`Moedas insuficientes! Precisa de ${cost} CR.`);
       return false;
     }
-    state.credits -= next.cost;
+    state.credits -= cost;
     inc.level += 1;
-    Sound.fossil();
+    Sound.coinSell();
     updateTopHud();
     showToast(`⚡ Chocadeira melhorada para ${next.label}!`);
     saveGame(true);
@@ -9084,10 +9184,11 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
       where = 'o Cercado';
     }
     syncCampDinos();
-    Sound.evolve();
+    Sound.eggHatch();
+    grantExplorerXp(egg.golden ? 30 : 20, 'ovo chocado');
     explorerState.triggerMood('happy', 3.4);
     updateTopHud();
-    showToast(`🐣 ${formatDinoDisplayName(dino)} chocou na Chocadeira e entrou para ${where}!`);
+    showToast(`🐣 ${formatDinoDisplayName(dino)} chocou na Chocadeira e entrou para ${where}! (+${egg.golden ? 30 : 20} XP)`);
     progressMission('hatch_egg_1', 1);
     progressCampBoardTask('hatch_egg');
     saveGame(true);
@@ -9306,17 +9407,19 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     secUp.innerHTML = '<h3>Melhorar Velocidade</h3>';
     const upRow = document.createElement('div');
     upRow.className = 'camp-station-row';
+    const discPct = Math.round(getExplorerLevelBonuses().discount * 100);
+    const upCost = nextLv ? getDiscountedCost(nextLv.cost) : 0;
     const upInfo = document.createElement('span');
     upInfo.textContent = nextLv
-      ? `Próximo: ${nextLv.label} · Custa ${nextLv.cost} CR`
+      ? `Próximo: ${nextLv.label} · Custa ${upCost} CR${upCost < nextLv.cost ? ` (-${discPct}%)` : ''}`
       : `Nível máximo atingido (${lvDef.label})`;
     upRow.appendChild(upInfo);
     const btnUp = document.createElement('button');
     btnUp.id = 'btn-inc-upgrade';
     btnUp.type = 'button';
     btnUp.className = `mini-btn ${nextLv ? 'mini-btn-primary' : ''}`;
-    btnUp.textContent = nextLv ? `Melhorar (${nextLv.cost} CR)` : 'MÁX';
-    btnUp.disabled = !nextLv || (state.credits || 0) < nextLv.cost;
+    btnUp.textContent = nextLv ? `Melhorar (${upCost} CR)` : 'MÁX';
+    btnUp.disabled = !nextLv || (state.credits || 0) < upCost;
     btnUp.addEventListener('click', () => {
       upgradeCampIncubator();
       renderCampIncubatorModal();
@@ -9639,6 +9742,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     }
     if (st.symbols[0] === sol[0] && st.symbols[1] === sol[1] && st.symbols[2] === sol[2]) {
       st.solved = true;
+      grantExplorerXp(35, 'totens resolvidos');
       Sound.evolve();
       explorerState.triggerMood('happy', 3.4);
       explorerState.triggerReaction('exclaim', 1.4);
@@ -9843,7 +9947,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         laidCycle: getCurrentDayCycleFloat(),
         readyCycle: getCurrentDayCycleFloat() + 0.5
       });
-      Sound.discoveryChime('golden_egg');
+      Sound.eggPickup();
       showToast('✨☄ Depósito de Meteoro + OVO DOURADO! +3 Âmbar ✦, +1 Fóssil 🦴 e Ovo Dourado guardado na Cabana!');
     } else {
       Sound.fossil();
@@ -10447,7 +10551,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     mode = 'BATTLE';
     document.getElementById('battle-ui').classList.remove('hidden');
 
-    if (enemy.variant) Sound.chromatic();
+    if (enemy.variant) Sound.rareEncounter('variant');
 
     const enemyTitle = formatDinoDisplayName(enemy);
     const intro = enemy.variant
@@ -12266,6 +12370,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
           explorerState.lastExclaimTargetKey = nearKey;
           explorerState.exclaimCooldown = 5.0;
           explorerState.triggerReaction('exclaim', 1.25);
+          Sound.rareEncounter(nearKey.startsWith('var:') ? 'variant' : 'egg');
         }
       }
     }
@@ -15499,7 +15604,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     resetLanternCycles: () => { lanternManualOffCycle = null; lanternAutoTriggeredCycle = null; },
     createFreshState: () => createFreshState(),
     createDinoInstance: (id, variant) => createDinoInstance(id, variant),
-    markCaught: (id, variant) => markCaught(id, variant),
+    markCaught: (id, variant, opts) => markCaught(id, variant, opts),
     loadRawSave: () => loadRawSave(),
     saveGame: (silent) => saveGame(silent),
     saveSystem,
@@ -15521,7 +15626,9 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     startDialogue: (sp, lines) => startDialogue(sp, lines),
     getBiomeDefAt: (x, y) => getBiomeDefAt(x, y),
     getDinoSellPrice: (d) => getDinoSellPrice(d),
-    sellRecruitedDino: (uid) => sellRecruitedDino(uid)
+    sellRecruitedDino: (uid) => sellRecruitedDino(uid),
+    getDiscountedCost: (c) => getDiscountedCost(c),
+    getExplorerLevelBonuses: () => getExplorerLevelBonuses()
   });
   const {
     setupTitleScreen, openStarterScreen, renderStarterGrid, confirmStarterSelection, cycleStarterSelection,
@@ -15885,6 +15992,7 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
     });
 
     window.addEventListener('pointerdown', () => Sound.unlock(), { passive: true });
+    window.addEventListener('keydown', () => Sound.unlock(), { passive: true });
 
     document.getElementById('btn-return-camp').addEventListener('click', returnToCamp);
     const closeOptionsIfOpen = () => {
@@ -16573,6 +16681,22 @@ import { paintWorldGroundMicroDetails } from './js/ground-details.js';
         sampleGrowingGrowthSec: getCampGrowingDinos()[0] ? getDinoGrowthSecSafe(getCampGrowingDinos()[0]) : null
       }),
       testCappedWoodAdd: (amount) => addCappedResource('wood', amount),
+      getExplorerProgress: () => ({
+        level: getExplorerLevel(),
+        xp: Math.max(0, Math.floor(Number(state.explorerXp) || 0)),
+        nextXp: getExplorerXpForNextLevel(),
+        bonuses: getExplorerLevelBonuses()
+      }),
+      grantExplorerXp: (n, r) => grantExplorerXp(n, r),
+      getDiscountedCost: (c) => getDiscountedCost(c),
+      testSound: (fn, ...args) => {
+        Sound.unlock();
+        if (typeof Sound[fn] === 'function') {
+          Sound[fn](...args);
+          return true;
+        }
+        return false;
+      },
       sellDino: (uid) => sellRecruitedDino(uid),
       getSellPrice: (uid) => {
         const inst = state.party.find((d) => d && d.uid === uid) || state.storage.find((d) => d && d.uid === uid);

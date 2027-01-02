@@ -15,7 +15,7 @@ export function createModalsSystem(deps) {
     clearWorldChunks, companion, camera, updateTopHud, syncHelenaTutorialUi, showToast,
     Sound, drawSpriteFit, getDinoSprite, getDinoIconUrl, formatDinoDisplayName,
     getSizeCategory, getCompanionPassive, isInCampBounds, feedDino, startDialogue, getBiomeDefAt,
-    getDinoSellPrice, sellRecruitedDino
+    getDinoSellPrice, sellRecruitedDino, getDiscountedCost, getExplorerLevelBonuses
   } = deps;
 
   let selectedStarterId = STARTER_IDS[0];
@@ -80,7 +80,7 @@ export function createModalsSystem(deps) {
     clearWorldChunks();
     const starter = createDinoInstance(selectedStarterId);
     state.party.push(starter);
-    markCaught(selectedStarterId);
+    markCaught(selectedStarterId, null, { skipXp: true });
     companion.reset('world', state.player.x, state.player.y);
     camera.snap = true;
     document.getElementById('starter-overlay').classList.add('hidden');
@@ -638,11 +638,16 @@ export function createModalsSystem(deps) {
 
   function renderShopModal() {
     let state = deps.getState();
-    document.getElementById('shop-credits').textContent = `Créditos disponíveis: ${state.credits} CR`;
+    const bonuses = typeof getExplorerLevelBonuses === 'function' ? getExplorerLevelBonuses() : { discount: 0 };
+    const discPct = Math.round((bonuses.discount || 0) * 100);
+    document.getElementById('shop-credits').textContent = discPct > 0
+      ? `Créditos disponíveis: ${state.credits} CR · Desconto de Explorador: -${discPct}%`
+      : `Créditos disponíveis: ${state.credits} CR`;
     const list = document.getElementById('shop-list');
     list.innerHTML = '';
 
     Object.values(ITEMS).forEach((item) => {
+      const price = typeof getDiscountedCost === 'function' ? getDiscountedCost(item.price) : item.price;
       const row = document.createElement('div');
       row.className = 'shop-row';
       row.innerHTML = `
@@ -650,13 +655,13 @@ export function createModalsSystem(deps) {
           <h3>${item.name} (Você tem: ${state.bag[item.id] || 0})</h3>
           <p>${item.desc}</p>
         </div>
-        <button class="retro-btn retro-btn-amber" type="button" ${state.credits < item.price ? 'disabled' : ''}>
-          Comprar (${item.price} CR)
+        <button class="retro-btn retro-btn-amber" type="button" ${state.credits < price ? 'disabled' : ''}>
+          Comprar (${price} CR${price < item.price ? ` · -${discPct}%` : ''})
         </button>
       `;
       row.querySelector('button').addEventListener('click', () => {
-        if (state.credits < item.price) return;
-        state.credits -= item.price;
+        if (state.credits < price) return;
+        state.credits -= price;
         state.bag[item.id] = (state.bag[item.id] || 0) + 1;
         Sound.ui();
         updateTopHud();
